@@ -1,0 +1,28 @@
+DISPLAY-GUARD stopped display-manager.service
+DISPLAY-GUARD stopped weston-graphical-session.service
+DISPLAY-GUARD stopped seatd-weston.service
+FENCE-SOURCE galcore reason=opened
+GALCORE-SOURCE abi=st-6.4.21 version=6.4.21 build=1058597 hw_type=2 release_ms=0.037
+galcore_fence point=1 signal_id=283
+FENCE-SIGNAL scenario=fence-hold rep=1 submission=2 t_ns=749694630075
+fence_hold hold_ms=8000 b_latched_in_hold=false a_released_in_hold=false b_dropped=false b_presented_after_signal=true
+VERDICT fence-hold PASS no latch for 8000 ms, frame A kept on its planes
+fence_cleanup signalled_to=1 result=ok
+DISPLAY-GUARD restored seatd-weston.service active
+DISPLAY-GUARD restored weston-graphical-session.service active
+DISPLAY-GUARD restored display-manager.service active
+---
+step label=fence-hold-a expect="frame A: red rectangle over green full screen" t_ns=788501507600
+galcore_fence point=1 signal_id=378
+step label=fence-hold-start expect="frame A: red rectangle over green full screen" t_ns=788571424525
+step label=fence-hold-end expect="frame A: red rectangle over green full screen" t_ns=796571723650
+FENCE-SIGNAL scenario=fence-hold rep=1 submission=2 t_ns=796571760475
+step label=fence-hold-signalled expect="frame B: blue rectangle over yellow full screen" t_ns=796571824825
+fence_hold hold_ms=8000 b_latched_in_hold=false a_released_in_hold=false b_dropped=false b_presented_after_signal=true
+step label=fence-hold-frame-b-shown expect="frame B: blue rectangle over yellow full screen" t_ns=796587238400
+step label=fence-hold-frame-b-hold-end expect="frame B: blue rectangle over yellow full screen" t_ns=804587543475
+VERDICT fence-hold PASS no latch for 8000 ms, frame A kept on its planes
+fence_cleanup signalled_to=1 result=ok
+TRACE lines 11
+TRACE hdr 1
+TRACE check 2

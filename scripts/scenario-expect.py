@@ -361,6 +361,13 @@ def build_regions(args):
                            "expect": list(c)}
                           for n, r, c in pictures(name, args["step"], w, h, args["phase"])
                           + (revoke_edges(w, h) if name == "revoke" else [])]
+        if name == "rotate":
+            # The moving bar covers at most ceil(BAND / (0.22 w) * 16) + 1 of
+            # the 16 sample columns of camera-check.py's grid (6 at w = 480),
+            # under half, so the per-channel median stays on the plane colour
+            # wherever the bar is; the mean does not (see bars()).
+            for r in exp["regions"]:
+                r["stat"] = "median"
         return exp
     if tol is not None:
         exp["tolerance"] = tol

@@ -40,7 +40,9 @@ rotation) and prints `PASS`.
 3. For each region (`rect` = `[u0, v0, u1, v1]` in panel-normalised coordinates,
    u right, v down, 0..1) it averages a 16x16 grid of samples and prints the mean
    colour, the Euclidean RGB distance to `expect` and PASS/FAIL (`tolerance`,
-   default 40 from the top level, overridable per region).
+   default 40 from the top level, overridable per region). With `"stat":
+   "median"` (see [Region statistic](#region-statistic)) it takes the
+   per-channel median of the same grid instead of the mean.
 4. With `--compare PICTURE2` the same regions are measured in both pictures and
    each `compare` entry asserts `"expect": "changed"` (distance >= `threshold`) or
    `"same"` (distance < `threshold`), default threshold 30. Optional
@@ -66,6 +68,36 @@ is valid. Files without the key behave exactly as before. Report line:
 {"absent": [{"colour": [255, 0, 255], "region": "last_frame"}]}
 ```
 (Not one of the numbered examples; the self-test counts four JSON blocks.)
+
+### Region statistic
+
+An optional `"stat"` key, at the top level or per region (the region's wins),
+names the statistic taken over the region's 16x16 sample grid: `"mean"` (the
+default) or `"median"` (per channel: the median of the 256 red values, of the
+256 green and of the 256 blue). The distance to `expect`, the tolerance and
+the verdict rule are the same for both. Any other value is an input error
+(exit 2). Files without the key judge exactly as before: same report, same
+`--json`. A region judged by the median ends its report line with
+` stat median` and its `--json` entry has `"stat": "median"`; mean lines and
+entries carry nothing new. The statistic also applies to the region's colour
+in `compare` and to `regions_after`.
+
+The median is for a picture with a small moving part over a plane, such as the
+32 px white bar of the `rotate` scene (A2), which `scenario-expect.py` judges
+with `"stat": "median"`. The bar (scenarios.rs `rotate()`, full height of its
+plane buffer, at x = (n * 8) % (width - 31)) sweeps the whole width, so no fixed
+region can leave it out. In the narrowest A2 region (0.22 of the width, 16
+sample columns, spacing 0.22 w / 16 px) it covers at most
+ceil(32 / (0.22 w) * 16) + 1 sample columns: 3 at w = 1920 (2 in fact), 4 at
+w = 800 and 1024, 6 at w = 480. That is under half of the 16 columns (at most
+7) for every w >= 480 (the bound holds down to w = 388), so at most 112 of the
+256 samples are bar and the per-channel median (the mean of the 128th and
+129th values) is taken from plane samples wherever the bar is. The mean moves
+by up to the bar's share of the way to white, which is what made A2's picture
+verdict depend on the bar position (Pi 5, 2026-12-21: 58.1 and 58.6 FAIL, 39.3
+PASS, tolerance 48.0; median 21.1 PASS on all three).
+`scripts/camera-check-a2-bar.test.sh` checks this at every bar position for
+five modes.
 
 Regions without `expect` are only measured, for use in `compare`. Keep regions
 inside one plane's area, away from edges (camera blur, rotation errors).
@@ -105,7 +137,8 @@ Top-level keys, as read in `run()` and `prepare()`:
 | `rotation` | `180` | degrees clockwise, applied first |
 | `panel` | `"auto"` | `"auto"`, `"full"`, a list of four corners, or `{"corners": [...], "unit": "px"\|"frac"}` |
 | `tolerance` | `40` | default RGB distance limit for regions with `expect` |
-| `regions` | `[]` | list of `{"name", "rect": [u0,v0,u1,v1], "expect": [r,g,b], "tolerance"}`; `name` and `rect` are required, `expect` and `tolerance` optional |
+| `stat` | `"mean"` | default region statistic, `"mean"` or `"median"` (see [Region statistic](#region-statistic)) |
+| `regions` | `[]` | list of `{"name", "rect": [u0,v0,u1,v1], "expect": [r,g,b], "tolerance", "stat"}`; `name` and `rect` are required, `expect`, `tolerance` and `stat` optional |
 | `regions_after` | none | like `regions`, judged in the second picture (needs `--compare`) |
 | `compare` | `[]` | list of `{"region", "expect": "changed"\|"same", "threshold"}`; `region` must name an entry of `regions` |
 
@@ -147,19 +180,21 @@ Text report, one line per judged entry, then the verdict:
 
 ```
 PASS  A_only           measured (220.0, 20.0, 20.0) expected (220.0, 20.0, 20.0) distance    0.0 tol  60.0
+PASS  blue bottom plane measured ( 19.0, 41.0,126.0) expected (  0.0, 32.0,128.0) distance   21.1 tol  48.0 stat median
 PASS  after:NAME       ...                                   (regions_after entries)
 FAIL  compare NAME     want changed distance   12.0 threshold  60.0  A (r,g,b) B (r,g,b)
 VERDICT: FAIL
 ```
 
-The columns are the mean colour, the expected colour, the Euclidean RGB
-distance and the tolerance; compare lines show the threshold and the two
+The columns are the mean colour (the median with `stat median`, which the line
+then names at its end), the expected colour, the Euclidean RGB distance and the
+tolerance; compare lines show the threshold and the two
 means. The last line is `VERDICT: PASS` only if every line passed. Regions
 without `expect` print nothing. With `--json` the output is
 `{"regions": [...], "regions_after": [...], "compare": [...], "pass": bool}`
 (`regions_after` and `compare` only when present), entries with the fields of
-the text line (`name`, `measured`, `expected`, `distance`, `tolerance`, `ok`;
-compare: `name`, `expect`, `distance`, `threshold`, `ok`, `a`, `b`). Errors
+the text line (`name`, `measured`, `expected`, `distance`, `tolerance`, `ok`,
+and `stat` only when it is not mean; compare: `name`, `expect`, `distance`, `threshold`, `ok`, `a`, `b`). Errors
 print `error: ...` on stderr and nothing on stdout.
 
 | exit | meaning |
@@ -178,6 +213,8 @@ measurement on a board, a camera or a KVM.
 | region tolerance 40 | `camera-check.py`, `run()` | `tolerance` at top level or per region |
 | compare threshold 30 | `camera-check.py`, `run()` | `threshold` per `compare` entry |
 | 16 x 16 samples per region | `SAMPLES` | fixed |
+| region statistic mean | `camera-check.py`, `STATS` | `stat` at top level or per region (`median`) |
+| statistic `median` for `rotate` (A2), for the moving bar: at most ceil(32/(0.22w)*16)+1 of 16 sample columns are bar, under half for w >= 480 | `scenario-expect.py`, `build_regions()` | fixed |
 | auto panel: bright = luminance (0.299 R + 0.587 G + 0.114 B) at or above the midpoint of the darkest and brightest sample; less than 20 apart is an error ("no bright area"); sampling step `max(w,h)//400` | `auto_corners()` | fixed |
 | tolerance 40 for coloured scenario files | `scenario-expect.py`, `DEFAULT_TOL` | `--tolerance` |
 | tolerance for `rotate` and `revoke`: `max(40, round(363*32/(0.22*width)) + 20)`, sized for the worst case of the moving white bar | `bar_tolerance()` | `--tolerance` |

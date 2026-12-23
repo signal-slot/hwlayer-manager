@@ -239,7 +239,7 @@ type Request = std::ffi::c_ulong;
 type Request = c_int;
 
 unsafe extern "C" {
-    /// `int ioctl(int fd, unsigned long request, ...)` of the C library.
+    /// `int ioctl(int fd, unsigned long request, ...)` on glibc, `int ioctl(int fd, int request, ...)` on musl.
     fn ioctl(fd: c_int, request: Request, ...) -> c_int;
 }
 

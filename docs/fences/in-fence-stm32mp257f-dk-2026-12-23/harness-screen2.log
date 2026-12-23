@@ -1,0 +1,38 @@
+DISPLAY-GUARD stopped display-manager.service
+DISPLAY-GUARD stopped weston-graphical-session.service
+DISPLAY-GUARD stopped seatd-weston.service
+harness version=0.1.0 scenario=fence-hold args="--device /dev/dri/card0 --connector HDMI-A-1 --profile generic --fence-source galcore --hold-ms 8000 --hold-after-signal-ms 8000 --trace /tmp/wd/trace-screen2.log fence-hold"
+FENCE-SOURCE galcore reason=opened
+GALCORE-SOURCE abi=st-6.4.21 version=6.4.21 build=1058597 hw_type=2 release_ms=0.036
+FENCE-WRITEBACK absent (not used)
+plane 34: IN_FENCE_FD yes
+plane 42: IN_FENCE_FD yes
+plane 49: IN_FENCE_FD yes
+crtc 41: OUT_FENCE_PTR yes
+session scenario=fence-hold source=master device=/dev/dri/card0 driver=stm master=yes profile=generic producers=local
+output index=0 id=41 connector=HDMI-A-1 width=1920 height=1080 refresh_mhz=60000 mode=1920x1080 vrefresh=60 clock_khz=148500 selected=yes
+plane id=34 kind=primary zpos=0..2 on_output=yes alpha=true blend_mask=2 scaling=false formats=AR24,XR24,AB24,XB24,RA24,RX24,BA24,BX24,RG16,BG16,RG24,BG24,AR15,XR15,AR12,XR12,C8??,YUYV,YVYU,UYVY,VYUY
+plane id=42 kind=overlay zpos=0..2 on_output=yes alpha=true blend_mask=2 scaling=false formats=AR24,XR24,AB24,XB24,RA24,RX24,BA24,BX24,RG16,BG16,RG24,BG24,AR15,XR15,AR12,XR12,C8??,YUYV,YVYU,UYVY,VYUY,NV12,NV21,YU12,YV12
+plane id=49 kind=overlay zpos=0..2 on_output=yes alpha=true blend_mask=2 scaling=false formats=AR24,XR24,AB24,XB24,RA24,RX24,BA24,BX24,RG16,BG16,RG24,BG24,AR15,XR15,AR12,XR12,C8??
+step label=fence-hold-a expect="frame A: red rectangle over green full screen" t_ns=788501507600
+assign step=fence-hold-a layer=0 buffer=1 plane=34 kind=primary zpos=0 alpha=0xffff blend=Opaque src=0,0,1920x1080 dst=0,0,1920x1080
+assign step=fence-hold-a layer=1 buffer=2 plane=42 kind=overlay zpos=1 alpha=0xffff blend=Opaque src=0,0,960x540 dst=480,270,960x540
+plan step=fence-hold-a layers=2 assigned=2 planes=34,42
+galcore_fence point=1 signal_id=378
+assign step=fence-hold-b layer=0 buffer=3 plane=34 kind=primary zpos=0 alpha=0xffff blend=Opaque src=0,0,1920x1080 dst=0,0,1920x1080
+assign step=fence-hold-b layer=1 buffer=4 plane=42 kind=overlay zpos=1 alpha=0xffff blend=Opaque src=0,0,960x540 dst=480,270,960x540
+plan step=fence-hold-b layers=2 assigned=2 planes=34,42
+commit step=fence-hold-b submission=2 fenced=yes planes=34,42
+step label=fence-hold-start expect="frame A: red rectangle over green full screen" t_ns=788571424525
+step label=fence-hold-end expect="frame A: red rectangle over green full screen" t_ns=796571723650
+FENCE-SIGNAL scenario=fence-hold rep=1 submission=2 t_ns=796571760475
+step label=fence-hold-signalled expect="frame B: blue rectangle over yellow full screen" t_ns=796571824825
+fence_hold hold_ms=8000 b_latched_in_hold=false a_released_in_hold=false b_dropped=false b_presented_after_signal=true
+step label=fence-hold-frame-b-shown expect="frame B: blue rectangle over yellow full screen" t_ns=796587238400
+step label=fence-hold-frame-b-hold-end expect="frame B: blue rectangle over yellow full screen" t_ns=804587543475
+VERDICT fence-hold PASS no latch for 8000 ms, frame A kept on its planes
+fence_cleanup signalled_to=1 result=ok
+trace lines=11 failed=0
+DISPLAY-GUARD restored seatd-weston.service active
+DISPLAY-GUARD restored weston-graphical-session.service active
+DISPLAY-GUARD restored display-manager.service active

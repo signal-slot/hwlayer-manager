@@ -27,7 +27,10 @@ A page fails when:
 - a line claims M1, M2 or M3 as reached (same rule as
   `check-fence-claims.sh` rule (a); the `claims-ok` opt-out is not honoured);
 - a PASS on fence-hold or fence-signal appears while the `FENCE-SOURCE` line
-  names a harness-controlled source (sw_sync or vgem) and no line says `not a producer`.
+  names a harness-controlled source (sw_sync, vgem, pvr-sw or galcore) and no line
+  says `not a producer`. pvr-sw and galcore are CPU-signalled vendor fences, not GPU
+  job fences (docs/fences/vendor-gpu-fence-sources-design.md sections 0 and 7);
+  kbase-kcpu is not in the set. The implicit-sync rule set is unchanged.
 
 ## Out-fence pages
 
@@ -154,6 +157,26 @@ fails when:
   `FENCE-SOURCE v3d reason=opened`;
 - a verdict or probe line whose text says `hold limit` is PASS, or does not
   name `10000` (the v3d limit in ms).
+
+## Readiness-latch pages
+
+`docs/fences/readiness-latch-<board>-YYYY-MM-DD.md` is a run of the drm-harness
+scenario F5 `readiness-latch` (readiness timeout against latch timeout on a
+held commit). It is part of the default page set. A page fails when:
+
+- (a) it lacks exactly one line at line start of the form
+  `VERDICT readiness-latch-<case> <PASS|FAIL|BLOCKED> <reason>` for each case
+  `below-latch`, `above-latch` and `above-hold`; a malformed line (unknown
+  case, bad status, empty reason) or a duplicate also fails;
+- (b) it has no `FENCE-SOURCE` line;
+- (c) it lacks the phrase `portability evidence only`;
+- (d) the date in the file name does not appear as `observed <date>`;
+- (e) a line claims M1, M2 or M3 as reached (same rule as for in-fence pages);
+- (f) a PASS verdict appears while a `FENCE-SOURCE` line names a
+  harness-controlled source (sw_sync, vgem, pvr-sw or galcore) and no line
+  says `not a producer`. kbase-kcpu, panthor and v3d are not in that set.
+
+The other rule sets are unchanged; no panthor or v3d rules run on these pages.
 
 ## In-fence screen pages
 
