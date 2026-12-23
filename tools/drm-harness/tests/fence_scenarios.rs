@@ -207,6 +207,67 @@ fn the_group_runs_the_five_in_order_and_ends_with_summary() {
     assert_eq!(out.status.code(), Some(1));
 }
 
+#[test]
+fn frame_layers_is_checked_and_only_for_the_fence_scenarios() {
+    refused(
+        &["--frame-layers", "3", "fence-hold"],
+        "--frame-layers: expected 1 or 2, not 3",
+    );
+    refused(
+        &["fence-hold", "--frame-layers"],
+        "--frame-layers needs a value",
+    );
+    for scenario in ["two-planes", "all", "implicit-hold", "readiness-latch"] {
+        refused(
+            &["--frame-layers", "1", scenario],
+            &format!(
+                "--frame-layers is for fence-hold, fence-signal, fence-timeout and fences, \
+                 not {scenario}"
+            ),
+        );
+    }
+    let out = harness(&["--help"]);
+    assert!(stdout(&out).contains("--frame-layers <1|2>"));
+}
+
+#[test]
+fn one_layer_group_names_the_layers_of_each_scenario_and_keeps_the_verdicts() {
+    let out = harness(&["--fence-source", "none", "--frame-layers", "1", "fences"]);
+    let text = stdout(&out);
+    let layers: Vec<&str> = text
+        .lines()
+        .filter(|l| l.starts_with("fence_frame_layers "))
+        .collect();
+    assert_eq!(
+        layers,
+        [
+            "fence_frame_layers scenario=fence-hold layers=1",
+            "fence_frame_layers scenario=fence-signal layers=1",
+            "fence_frame_layers scenario=fence-error layers=2",
+            "fence_frame_layers scenario=fence-badfd layers=2",
+            "fence_frame_layers scenario=fence-timeout layers=1",
+        ],
+        "{text}"
+    );
+    // The same verdicts as with two layers: nothing is blocked for the
+    // mode before a frame is planned.
+    let two = stdout(&harness(&["--fence-source", "none", "fences"]));
+    assert_eq!(verdicts(&text), verdicts(&two));
+    assert_eq!(out.status.code(), Some(1));
+}
+
+#[test]
+fn the_default_and_frame_layers_2_print_no_layers_line() {
+    for args in [
+        &["--fence-source", "none", "fences"][..],
+        &["--fence-source", "none", "--frame-layers", "2", "fences"][..],
+    ] {
+        let text = stdout(&harness(args));
+        assert!(!text.contains("fence_frame_layers"), "{args:?}: {text}");
+        assert_eq!(verdicts(&text).len(), 5, "{args:?}");
+    }
+}
+
 fn galcore_release(args: &[&str]) -> Output {
     Command::new(env!("CARGO_BIN_EXE_drm-harness"))
         .arg("galcore-release")

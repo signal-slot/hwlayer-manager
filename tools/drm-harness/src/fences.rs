@@ -63,8 +63,8 @@ use std::path::Path;
 use std::time::{Duration, Instant};
 
 use composition_core::{
-    BackendError, BufferId, BufferState, DisplayEvent, Error, Layer, Plan, PlaneId, ReadyToken,
-    Rect, Size, SubmissionId,
+    BackendError, BufferId, BufferState, DisplayEvent, Error, Layer, Plan, PlaneId, PlaneKind,
+    ReadyToken, Rect, Size, SubmissionId,
 };
 use composition_drm::{Card, DrmFailure};
 use drm::control::{connector, Device as ControlDevice};
@@ -164,6 +164,59 @@ pub struct FenceOptions {
     /// screen after it latched; 0 (the default) ends the scenario at once
     /// and prints no extra step line.
     pub hold_after_signal_ms: u64,
+    /// `--frame-layers`: how many layers each frame of F1, F2 and F4 has
+    /// (two, the default, or one on the primary plane).
+    pub frame_layers: FrameLayers,
+}
+
+/// How many layers the frames of a fence scenario have (`--frame-layers`).
+///
+/// [`FrameLayers::Two`], the default, is the `two-planes` geometry every
+/// fence scenario has always used: a full-screen bottom layer and a
+/// half-size top layer in the middle. [`FrameLayers::One`] draws the same
+/// picture into one full-screen buffer on the primary plane, for outputs
+/// with one plane per CRTC (`imx-drm` on the Armadillo-X2); that buffer
+/// carries the `IN_FENCE_FD`. Only F1, F2 and F4 have a one-layer form
+/// ([`ONE_LAYER_SCENARIOS`]); F3a and F3b keep two layers.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum FrameLayers {
+    /// One full-screen layer on the primary plane.
+    One,
+    /// Two layers (the default).
+    #[default]
+    Two,
+}
+
+/// The scenarios that run with one layer under `--frame-layers 1`.
+pub const ONE_LAYER_SCENARIOS: [&str; 3] = ["fence-hold", "fence-signal", "fence-timeout"];
+
+impl FrameLayers {
+    /// Parses the value of `--frame-layers`.
+    pub fn parse(text: &str) -> Result<Self, String> {
+        match text {
+            "1" => Ok(Self::One),
+            "2" => Ok(Self::Two),
+            other => Err(format!("--frame-layers: expected 1 or 2, not {other}")),
+        }
+    }
+
+    /// The number of layers.
+    pub fn count(self) -> usize {
+        match self {
+            Self::One => 1,
+            Self::Two => 2,
+        }
+    }
+
+    /// The layers `scenario` runs with: these for F1, F2 and F4, always two
+    /// for the others (F3a and F3b behave as without the option).
+    pub fn for_scenario(self, scenario: &str) -> Self {
+        if ONE_LAYER_SCENARIOS.contains(&scenario) {
+            self
+        } else {
+            Self::Two
+        }
+    }
 }
 
 impl FenceOptions {
@@ -177,6 +230,12 @@ impl FenceOptions {
         }
         self.hold_after_signal_ms = ms;
         Ok(self)
+    }
+
+    /// Sets `--frame-layers`.
+    pub fn with_frame_layers(mut self, layers: FrameLayers) -> Self {
+        self.frame_layers = layers;
+        self
     }
 
     /// Checks and completes the options; `latch` is the parsed
@@ -215,6 +274,7 @@ impl FenceOptions {
             latch_below_ms: below,
             latch_above_ms: above,
             hold_after_signal_ms: 0,
+            frame_layers: FrameLayers::Two,
         })
     }
 }
@@ -986,6 +1046,12 @@ pub fn run(options: &Options, fo: &FenceOptions, device: &Path, scenario: &str) 
     let mut session = None;
     let (mut passed, mut failed, mut blocked) = (0, 0, 0);
     for name in selected(scenario) {
+        if fo.frame_layers != FrameLayers::Two {
+            Record::new("fence_frame_layers")
+                .field("scenario", name)
+                .field("layers", fo.frame_layers.for_scenario(name).count())
+                .emit();
+        }
         let (verdict, errored) = pre_verdict(
             name,
             guard.as_mut(),
@@ -1119,52 +1185,147 @@ pub(crate) fn settle(s: &mut Session) {
     let _ = s.drain();
 }
 
-/// Frames A (unfenced, red over green) and B (blue over yellow) on the
-/// `two-planes` geometry, A presented.
+/// Frames A (unfenced, red over green) and B (blue over yellow), A
+/// presented: on the `two-planes` geometry, or with `--frame-layers 1` the
+/// same picture in one full-screen buffer per frame.
 pub(crate) struct Pictures {
-    pub(crate) a_layers: [Layer; 2],
-    pub(crate) b_layers: [Layer; 2],
-    pub(crate) a_buffers: [BufferId; 2],
-    pub(crate) b_buffers: [BufferId; 2],
+    pub(crate) a_layers: Vec<Layer>,
+    pub(crate) b_layers: Vec<Layer>,
+    pub(crate) a_buffers: Vec<BufferId>,
+    pub(crate) b_buffers: Vec<BufferId>,
     pub(crate) a_plan: Plan,
     pub(crate) submitted: u64,
+}
+
+/// One layer of a frame before its buffer exists: the buffer's size and
+/// drawing, and where the layer shows it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct LayerSpec {
+    pub(crate) size: Size,
+    pub(crate) ops: Vec<Op>,
+    pub(crate) source: Rect,
+    pub(crate) destination: Rect,
+}
+
+/// The layers of one frame on an output of `size`: `bottom` full screen
+/// with a `top` rectangle of half the size in the middle. Two layers (the
+/// `two-planes` geometry, bottom first) or one buffer with both drawn.
+pub(crate) fn frame_specs(
+    layers: FrameLayers,
+    size: Size,
+    bottom: u32,
+    top: u32,
+) -> Vec<LayerSpec> {
+    let (w, h) = (size.width, size.height);
+    let half = Size::new(w / 2, h / 2);
+    let whole = Rect::new(0, 0, w, h);
+    let middle = Rect::new((w / 4) as i32, (h / 4) as i32, half.width, half.height);
+    let fill = |rect: Rect, colour: u32| Op::Fill { rect, colour };
+    match layers {
+        FrameLayers::Two => vec![
+            LayerSpec {
+                size,
+                ops: vec![fill(whole, bottom)],
+                source: whole,
+                destination: whole,
+            },
+            LayerSpec {
+                size: half,
+                ops: vec![fill(Rect::new(0, 0, half.width, half.height), top)],
+                source: Rect::new(0, 0, half.width, half.height),
+                destination: middle,
+            },
+        ],
+        FrameLayers::One => vec![LayerSpec {
+            size,
+            ops: vec![fill(whole, bottom), fill(middle, top)],
+            source: whole,
+            destination: whole,
+        }],
+    }
+}
+
+/// The verdict of a one-layer scenario whose frame A was not planned as one
+/// layer on the primary plane: BLOCKED, as that is what the mode measures.
+/// `assigned` is each assigned plane with its kind. Two layers: never.
+pub(crate) fn blocked_by_frame_layers(
+    layers: FrameLayers,
+    assigned: &[(u32, PlaneKind)],
+) -> Option<Verdict> {
+    if layers != FrameLayers::One {
+        return None;
+    }
+    match assigned {
+        [(_, PlaneKind::Primary)] => None,
+        [(id, kind)] => Some(Verdict::Blocked(format!(
+            "one-layer frame not on the primary plane (plane {id} is {kind:?})"
+        ))),
+        other => Some(Verdict::Blocked(format!(
+            "one-layer frame planned on {} planes, not the primary plane alone",
+            other.len()
+        ))),
+    }
+}
+
+/// Each plane of `plan` with its kind, in layer order.
+fn plan_kinds(s: &Session, plan: &Plan) -> Vec<(u32, PlaneKind)> {
+    let caps = s.engine.capabilities();
+    planes_of(plan)
+        .into_iter()
+        .map(|id| {
+            let kind = caps
+                .planes
+                .iter()
+                .find(|p| p.id == PlaneId(id))
+                .map_or(PlaneKind::Overlay, |p| p.kind);
+            (id, kind)
+        })
+        .collect()
+}
+
+/// [`blocked_by_frame_layers`] for frame A of `p`, then the missing
+/// `IN_FENCE_FD` check every scenario makes on it.
+fn blocked_frame_a(s: &Session, p: &Pictures, layers: FrameLayers) -> Option<Verdict> {
+    blocked_by_frame_layers(layers, &plan_kinds(s, &p.a_plan))
+        .or_else(|| missing_in_fence(s, &p.a_plan).map(fence_judge::blocked_missing_plane))
 }
 
 pub(crate) const A_EXPECT: &str = "frame A: red rectangle over green full screen";
 pub(crate) const B_EXPECT: &str = "frame B: blue rectangle over yellow full screen";
 
-fn solid(s: &mut Session, layer: usize, size: Size, fill: u32) -> Result<BufferId, String> {
-    s.dumb(
-        layer,
-        size,
-        composition_core::PixelFormat::XRGB8888,
-        &[Op::Fill {
-            rect: Rect::new(0, 0, size.width, size.height),
-            colour: fill,
-        }],
-    )
+/// Allocates and draws the buffers of `specs`, one per layer, and returns
+/// the frame's layers and buffers.
+fn draw_frame(s: &mut Session, specs: &[LayerSpec]) -> Result<(Vec<Layer>, Vec<BufferId>), String> {
+    let mut layers = Vec::with_capacity(specs.len());
+    for (i, spec) in specs.iter().enumerate() {
+        let buffer = s.dumb(
+            i,
+            spec.size,
+            composition_core::PixelFormat::XRGB8888,
+            &spec.ops,
+        )?;
+        layers.push(Layer::new(buffer, spec.source, spec.destination, i as i32));
+    }
+    let buffers = layers.iter().map(|l| l.buffer).collect();
+    Ok((layers, buffers))
 }
 
+/// [`setup_layers`] with two layers, the geometry every scenario but F1, F2
+/// and F4 under `--frame-layers 1` uses.
 pub(crate) fn setup(s: &mut Session, name: &str) -> Result<Pictures, String> {
+    setup_layers(s, name, FrameLayers::Two)
+}
+
+/// Frames A and B with `layers` layers each, frame A presented.
+pub(crate) fn setup_layers(
+    s: &mut Session,
+    name: &str,
+    layers: FrameLayers,
+) -> Result<Pictures, String> {
     let p = s.palette;
     let size = s.size;
-    let (w, h) = (size.width, size.height);
-    let top = Size::new(w / 2, h / 2);
-    let whole = Rect::new(0, 0, w, h);
-    let middle = Rect::new((w / 4) as i32, (h / 4) as i32, top.width, top.height);
-    let top_src = Rect::new(0, 0, top.width, top.height);
-    let a_bottom = solid(s, 0, size, p.green)?;
-    let a_top = solid(s, 1, top, p.red)?;
-    let b_bottom = solid(s, 0, size, p.yellow)?;
-    let b_top = solid(s, 1, top, p.blue)?;
-    let a_layers = [
-        Layer::new(a_bottom, whole, whole, 0),
-        Layer::new(a_top, top_src, middle, 1),
-    ];
-    let b_layers = [
-        Layer::new(b_bottom, whole, whole, 0),
-        Layer::new(b_top, top_src, middle, 1),
-    ];
+    let (a_layers, a_buffers) = draw_frame(s, &frame_specs(layers, size, p.green, p.red))?;
+    let (b_layers, b_buffers) = draw_frame(s, &frame_specs(layers, size, p.yellow, p.blue))?;
     Record::new("step")
         .field("label", format!("{name}-a"))
         .field("expect", A_EXPECT)
@@ -1175,8 +1336,8 @@ pub(crate) fn setup(s: &mut Session, name: &str) -> Result<Pictures, String> {
     Ok(Pictures {
         a_layers,
         b_layers,
-        a_buffers: [a_bottom, a_top],
-        b_buffers: [b_bottom, b_top],
+        a_buffers,
+        b_buffers,
         a_plan: shown.plan,
         submitted: 1,
     })
@@ -1219,7 +1380,7 @@ fn commit_with_token(
     name: &str,
     token: ReadyToken,
 ) -> Result<Fenced, String> {
-    for b in p.b_buffers {
+    for &b in &p.b_buffers {
         s.engine
             .begin_write(b)
             .map_err(|e| format!("begin_write B: {}", describe(&e)))?;
@@ -1371,9 +1532,9 @@ fn after_signal_hold(
 /// F1: an unsignalled fence holds the previous frame.
 fn hold(s: &mut Session, g: &mut FenceGuard, fo: &FenceOptions) -> Result<Verdict, String> {
     const NAME: &str = "fence-hold";
-    let mut p = setup(s, NAME)?;
-    if let Some(id) = missing_in_fence(s, &p.a_plan) {
-        return Ok(fence_judge::blocked_missing_plane(id));
+    let mut p = setup_layers(s, NAME, fo.frame_layers)?;
+    if let Some(verdict) = blocked_frame_a(s, &p, fo.frame_layers) {
+        return Ok(verdict);
     }
     let (point, fence) = new_fence(g)?;
     let (submission, token) = match commit_fenced(s, &mut p, NAME, fence)? {
@@ -1421,9 +1582,9 @@ fn hold(s: &mut Session, g: &mut FenceGuard, fo: &FenceOptions) -> Result<Verdic
 /// F2: the signal releases the flip; latency from the signal to the flip.
 fn signal(s: &mut Session, g: &mut FenceGuard, fo: &FenceOptions) -> Result<Verdict, String> {
     const NAME: &str = "fence-signal";
-    let mut p = setup(s, NAME)?;
-    if let Some(id) = missing_in_fence(s, &p.a_plan) {
-        return Ok(fence_judge::blocked_missing_plane(id));
+    let mut p = setup_layers(s, NAME, fo.frame_layers)?;
+    if let Some(verdict) = blocked_frame_a(s, &p, fo.frame_layers) {
+        return Ok(verdict);
     }
     let mut samples = Vec::new();
     let (mut latched, mut dropped_n, mut violations) = (1u64, 0u64, 0u64);
@@ -1572,9 +1733,9 @@ fn timeout_run(
 /// F4: waiting on a fence versus the engine's latch timeout, below and then
 /// above the hold.
 fn timeout(s: &mut Session, g: &mut FenceGuard, fo: &FenceOptions) -> Result<Verdict, String> {
-    let mut p = setup(s, "fence-timeout")?;
-    if let Some(id) = missing_in_fence(s, &p.a_plan) {
-        return Ok(fence_judge::blocked_missing_plane(id));
+    let mut p = setup_layers(s, "fence-timeout", fo.frame_layers)?;
+    if let Some(verdict) = blocked_frame_a(s, &p, fo.frame_layers) {
+        return Ok(verdict);
     }
     let mut parts = Vec::new();
     let mut failed = false;
@@ -1750,7 +1911,7 @@ fn badfd(s: &mut Session) -> Result<Verdict, String> {
             .all(|b| s.engine.buffer_state(*b) == Some(BufferState::Scanning));
     // Frame B's buffers stay usable: written again, shown unfenced.
     let mut b_usable = Ok(());
-    for b in p.b_buffers {
+    for &b in &p.b_buffers {
         if b_usable.is_ok() {
             b_usable = s
                 .engine
@@ -1791,7 +1952,7 @@ fn badfd_validate(
     p: &Pictures,
     token: ReadyToken,
 ) -> Result<(), Result<i32, String>> {
-    for b in p.b_buffers {
+    for &b in &p.b_buffers {
         s.engine
             .begin_write(b)
             .and_then(|()| s.engine.finish_write_pending(b, token))
@@ -3804,5 +3965,449 @@ mod release_path {
         let m = m.borrow();
         assert!(m.dropped);
         assert_eq!(m.set_to, 0);
+    }
+}
+
+/// `--frame-layers` on the engine with the fake backend: an output with one
+/// plane per CRTC (the primary only, as `imx-drm` on the Armadillo-X2),
+/// whose "kernel" holds a commit until its readiness token signals, as it
+/// waits on an `IN_FENCE_FD`. F1, F2 and F4 are walked with the layers
+/// [`frame_specs`] gives and judged with the scenarios' own judges.
+#[cfg(test)]
+mod frame_layers_tests {
+    use super::*;
+    use composition_core::{
+        BufferInfo, Capabilities, Engine, FormatModifier, Frame, Modifier, OutputCaps, OutputId,
+        PixelFormat, PlaneCaps, Zpos,
+    };
+    use composition_fake::FakeBackend;
+
+    const OUT: OutputId = OutputId(0);
+    const SIZE: Size = Size::new(640, 480);
+    const STEP_MS: u64 = 20;
+    const HOLD_MS: u64 = 500;
+
+    fn plane(id: u32, kind: PlaneKind, zpos: i32) -> PlaneCaps {
+        let mut plane = PlaneCaps {
+            id: PlaneId(id),
+            kind,
+            outputs: 1,
+            zpos: Zpos::Fixed(zpos),
+            ..PlaneCaps::default()
+        };
+        plane
+            .formats
+            .push(FormatModifier::linear(PixelFormat::XRGB8888))
+            .unwrap();
+        plane
+    }
+
+    /// One output with `planes`.
+    fn caps(planes: &[PlaneCaps]) -> Capabilities {
+        let mut caps = Capabilities::default();
+        caps.outputs
+            .push(OutputCaps {
+                id: OUT,
+                size: SIZE,
+                refresh_mhz: 60_000,
+            })
+            .unwrap();
+        for p in planes {
+            caps.planes.push(*p).unwrap();
+        }
+        caps
+    }
+
+    fn primary_only() -> Capabilities {
+        caps(&[plane(31, PlaneKind::Primary, 0)])
+    }
+
+    /// The engine, the fake and frames A and B of `layers`, A not shown yet.
+    struct Rig {
+        e: Engine<FakeBackend>,
+        a: Vec<Layer>,
+        b: Vec<Layer>,
+        now: u64,
+        next_token: u64,
+    }
+
+    impl Rig {
+        fn new(layers: FrameLayers, caps: Capabilities) -> Self {
+            let mut fake = FakeBackend::new(caps);
+            fake.set_waits_for_readiness(true);
+            let mut e = Engine::new(fake);
+            let mut next = 1;
+            let mut frame = |e: &mut Engine<FakeBackend>, bottom, top| {
+                frame_specs(layers, SIZE, bottom, top)
+                    .iter()
+                    .enumerate()
+                    .map(|(i, spec)| {
+                        let buffer = BufferId(next);
+                        next += 1;
+                        let info = BufferInfo {
+                            size: spec.size,
+                            format: PixelFormat::XRGB8888,
+                            modifier: Modifier::LINEAR,
+                        };
+                        e.register_buffer(buffer, info).unwrap();
+                        e.finish_write(buffer).unwrap();
+                        Layer::new(buffer, spec.source, spec.destination, i as i32)
+                    })
+                    .collect::<Vec<_>>()
+            };
+            let a = frame(&mut e, 0x00ff00, 0xff0000);
+            let b = frame(&mut e, 0xffff00, 0x0000ff);
+            e.advance_time(0);
+            Self {
+                e,
+                a,
+                b,
+                now: 0,
+                next_token: 100,
+            }
+        }
+
+        fn buffers(layers: &[Layer]) -> Vec<BufferId> {
+            layers.iter().map(|l| l.buffer).collect()
+        }
+
+        /// One poll period: time passes, a vertical blank, the events.
+        fn period(&mut self, events: &mut Timed) {
+            self.now += STEP_MS;
+            self.e.advance_time(self.now);
+            self.e.backend_mut().vsync();
+            while let Some(event) = self.e.poll_event().unwrap() {
+                events.push((self.now * 1_000_000, event));
+            }
+        }
+
+        fn run_for(&mut self, ms: u64) -> Timed {
+            let mut events = Timed::new();
+            let end = self.now + ms;
+            while self.now < end {
+                self.period(&mut events);
+            }
+            events
+        }
+
+        /// Frame A, unfenced, presented and latched; returns its plan.
+        fn show_a(&mut self) -> Plan {
+            for l in self.a.clone() {
+                let _ = self.e.begin_write(l.buffer);
+                let _ = self.e.finish_write(l.buffer);
+            }
+            let frame = Frame {
+                output: OUT,
+                layers: &self.a,
+            };
+            let plan = self.e.validate(&frame).unwrap();
+            let a = self.e.commit(&frame, &plan).unwrap();
+            let events = self.run_for(STEP_MS);
+            assert!(presented(&events, a).is_some(), "frame A shown");
+            plan
+        }
+
+        /// Frame B with every buffer pending on a new token, committed as
+        /// `commit_with_token` does.
+        fn commit_b(&mut self) -> (SubmissionId, ReadyToken) {
+            let token = ReadyToken(self.next_token);
+            self.next_token += 1;
+            for l in self.b.clone() {
+                self.e.begin_write(l.buffer).unwrap();
+                self.e.finish_write_pending(l.buffer, token).unwrap();
+            }
+            let frame = Frame {
+                output: OUT,
+                layers: &self.b,
+            };
+            let plan = self.e.validate(&frame).unwrap();
+            let submission = self.e.commit(&frame, &plan).unwrap();
+            (submission, token)
+        }
+
+        fn signal(&mut self, token: ReadyToken) -> Timed {
+            self.e.backend_mut().signal_token(token);
+            let events = self.run_for(STEP_MS);
+            self.e.readiness_signalled(token);
+            events
+        }
+
+        fn kinds(&self, plan: &Plan) -> Vec<(u32, PlaneKind)> {
+            let caps = self.e.capabilities();
+            planes_of(plan)
+                .into_iter()
+                .map(|id| {
+                    let kind = caps
+                        .planes
+                        .iter()
+                        .find(|p| p.id == PlaneId(id))
+                        .unwrap()
+                        .kind;
+                    (id, kind)
+                })
+                .collect()
+        }
+
+        /// What the fake scans out now.
+        fn scanout(&self) -> Vec<BufferId> {
+            self.e
+                .backend()
+                .scanout(OUT)
+                .unwrap_or(&[])
+                .iter()
+                .map(|p| p.buffer)
+                .collect()
+        }
+    }
+
+    #[test]
+    fn the_default_stays_two_layers_on_the_two_planes_geometry() {
+        let fo = FenceOptions::default();
+        assert_eq!(fo.frame_layers, FrameLayers::Two);
+        assert_eq!(FrameLayers::default(), FrameLayers::Two);
+        let specs = frame_specs(fo.frame_layers, SIZE, 1, 2);
+        // The geometry `setup` drew before the option existed.
+        let whole = Rect::new(0, 0, 640, 480);
+        let top = Rect::new(0, 0, 320, 240);
+        assert_eq!(
+            specs,
+            vec![
+                LayerSpec {
+                    size: SIZE,
+                    ops: vec![Op::Fill {
+                        rect: whole,
+                        colour: 1
+                    }],
+                    source: whole,
+                    destination: whole,
+                },
+                LayerSpec {
+                    size: Size::new(320, 240),
+                    ops: vec![Op::Fill {
+                        rect: top,
+                        colour: 2
+                    }],
+                    source: top,
+                    destination: Rect::new(160, 120, 320, 240),
+                },
+            ]
+        );
+        // Two layers never block, and every scenario keeps two.
+        assert_eq!(
+            blocked_by_frame_layers(FrameLayers::Two, &[(1, PlaneKind::Overlay)]),
+            None
+        );
+        for (name, _) in SCENARIOS {
+            assert_eq!(FrameLayers::Two.for_scenario(name), FrameLayers::Two);
+        }
+    }
+
+    #[test]
+    fn one_layer_draws_the_same_picture_in_one_full_screen_buffer() {
+        let specs = frame_specs(FrameLayers::One, SIZE, 1, 2);
+        let whole = Rect::new(0, 0, 640, 480);
+        assert_eq!(
+            specs,
+            vec![LayerSpec {
+                size: SIZE,
+                ops: vec![
+                    Op::Fill {
+                        rect: whole,
+                        colour: 1
+                    },
+                    Op::Fill {
+                        rect: Rect::new(160, 120, 320, 240),
+                        colour: 2
+                    },
+                ],
+                source: whole,
+                destination: whole,
+            }]
+        );
+        assert_eq!(FrameLayers::One.count(), 1);
+        assert_eq!(FrameLayers::Two.count(), 2);
+        assert_eq!(FrameLayers::parse("1"), Ok(FrameLayers::One));
+        assert_eq!(FrameLayers::parse("2"), Ok(FrameLayers::Two));
+        assert!(FrameLayers::parse("3")
+            .unwrap_err()
+            .contains("expected 1 or 2"));
+    }
+
+    #[test]
+    fn only_f1_f2_and_f4_take_one_layer_f3a_and_f3b_keep_two() {
+        for name in ["fence-hold", "fence-signal", "fence-timeout"] {
+            assert_eq!(FrameLayers::One.for_scenario(name), FrameLayers::One);
+        }
+        for name in ["fence-error", "fence-badfd"] {
+            assert_eq!(FrameLayers::One.for_scenario(name), FrameLayers::Two);
+        }
+    }
+
+    #[test]
+    fn two_layers_find_no_plan_with_one_plane_and_one_layer_does() {
+        // What the X2 showed (NoPlane for layer 1), on the fake.
+        let mut two = Rig::new(FrameLayers::Two, primary_only());
+        let frame = Frame {
+            output: OUT,
+            layers: &two.a,
+        };
+        let error = two.e.validate(&frame).unwrap_err();
+        assert!(describe(&error).contains("NoPlane"), "{error:?}");
+        let mut one = Rig::new(FrameLayers::One, primary_only());
+        let plan = one.show_a();
+        let kinds = one.kinds(&plan);
+        assert_eq!(kinds, vec![(31, PlaneKind::Primary)]);
+        assert_eq!(blocked_by_frame_layers(FrameLayers::One, &kinds), None);
+    }
+
+    #[test]
+    fn one_layer_is_blocked_off_the_primary_plane() {
+        let blocked = |assigned: &[(u32, PlaneKind)]| match blocked_by_frame_layers(
+            FrameLayers::One,
+            assigned,
+        ) {
+            Some(Verdict::Blocked(reason)) => reason,
+            other => panic!("not blocked: {other:?}"),
+        };
+        let reason = blocked(&[(40, PlaneKind::Overlay)]);
+        assert!(
+            reason.contains("not on the primary plane (plane 40 is Overlay)"),
+            "{reason}"
+        );
+        assert!(blocked(&[]).contains("on 0 planes"));
+        assert!(
+            blocked(&[(31, PlaneKind::Primary), (40, PlaneKind::Overlay)]).contains("on 2 planes")
+        );
+        // The planner of a fake whose only plane for a full-screen layer is
+        // an overlay puts it there: the scenario is BLOCKED, not run.
+        let mut rig = Rig::new(FrameLayers::One, caps(&[plane(40, PlaneKind::Overlay, 1)]));
+        let plan = rig.show_a();
+        let kinds = rig.kinds(&plan);
+        assert!(matches!(
+            blocked_by_frame_layers(FrameLayers::One, &kinds),
+            Some(Verdict::Blocked(_))
+        ));
+    }
+
+    #[test]
+    fn one_layer_f1_b_is_not_latched_in_the_hold_and_is_after_the_signal() {
+        let mut rig = Rig::new(FrameLayers::One, primary_only());
+        rig.show_a();
+        let a_buffers = Rig::buffers(&rig.a);
+        let b_buffers = Rig::buffers(&rig.b);
+        let (b, token) = rig.commit_b();
+        let held = rig.run_for(HOLD_MS);
+        let obs = HoldObservation {
+            b_latched: presented(&held, b).is_some(),
+            b_presented: presented(&held, b).is_some(),
+            a_released: any_released(&held, &a_buffers),
+        };
+        assert!(!dropped(&held, b));
+        assert_eq!(
+            rig.scanout(),
+            a_buffers,
+            "A on the primary plane in the hold"
+        );
+        let verdict = fence_judge::judge_hold(HOLD_MS, obs);
+        assert!(matches!(verdict, Verdict::Pass(_)), "{verdict:?}");
+        let after = rig.signal(token);
+        assert!(presented(&after, b).is_some(), "B latched after the signal");
+        assert!(released(&after, &a_buffers).is_some());
+        assert_eq!(
+            rig.scanout(),
+            b_buffers,
+            "the fenced buffer on the primary plane"
+        );
+    }
+
+    #[test]
+    fn one_layer_f1_fails_when_the_fence_is_not_waited_for() {
+        // A "kernel" that ignores the fence: B latches in the hold, F1 FAILs.
+        let mut rig = Rig::new(FrameLayers::One, primary_only());
+        rig.show_a();
+        let a_buffers = Rig::buffers(&rig.a);
+        let (b, token) = rig.commit_b();
+        rig.e.backend_mut().signal_token(token);
+        let held = rig.run_for(HOLD_MS);
+        let obs = HoldObservation {
+            b_latched: presented(&held, b).is_some(),
+            b_presented: presented(&held, b).is_some(),
+            a_released: any_released(&held, &a_buffers),
+        };
+        assert!(matches!(
+            fence_judge::judge_hold(HOLD_MS, obs),
+            Verdict::Fail(_)
+        ));
+    }
+
+    #[test]
+    fn one_layer_f2_every_repetition_latches_after_its_signal_in_order() {
+        let mut rig = Rig::new(FrameLayers::One, primary_only());
+        rig.show_a();
+        let a_buffers = Rig::buffers(&rig.a);
+        let (mut submitted, mut latched, mut violations) = (1u64, 1u64, 0u64);
+        let mut samples = Vec::new();
+        for rep in 1..=5 {
+            if rep > 1 {
+                rig.show_a();
+                submitted += 1;
+                latched += 1;
+            }
+            let (b, token) = rig.commit_b();
+            submitted += 1;
+            let before = rig.run_for(PRE_SIGNAL_MS);
+            if presented(&before, b).is_some() {
+                violations += 1;
+            }
+            let t_signal = rig.now * 1_000_000;
+            let after = rig.signal(token);
+            let seen = presented(&after, b).expect("B presented after the signal");
+            latched += 1;
+            samples.push(SignalSample {
+                t_signal_ns: t_signal,
+                flip_ns: seen,
+                presented_ns: seen,
+                a_released_ns: released(&after, &a_buffers).expect("A released"),
+            });
+        }
+        let report = fence_judge::judge_signal(&samples, submitted, latched, 0, violations);
+        assert!(matches!(report.verdict, Verdict::Pass(_)), "{report:?}");
+        assert_eq!(report.latency.map(|l| l.n), Some(5));
+    }
+
+    /// One F4 run as `timeout_run` makes it, with the latch timeout at
+    /// `latch_ms`.
+    fn f4_run(rig: &mut Rig, rep: u32, latch_ms: u64) -> Verdict {
+        if rep > 1 {
+            rig.show_a();
+        }
+        rig.e.set_latch_timeout(Some(latch_ms));
+        let (b, token) = rig.commit_b();
+        let held = rig.run_for(HOLD_MS);
+        let after = rig.signal(token);
+        rig.e.set_latch_timeout(None);
+        assert!(presented(&held, b).is_none(), "B latched in the hold");
+        fence_judge::judge_timeout(TimeoutObservation {
+            timeout_reported: timed_out(&held, b),
+            stayed_pending: !dropped(&held, b),
+            latched_after_signal: presented(&after, b).is_some(),
+            second_timeout: timed_out(&after, b),
+        })
+    }
+
+    #[test]
+    fn one_layer_f4_waits_on_the_fence_below_and_above_the_latch_timeout() {
+        let mut rig = Rig::new(FrameLayers::One, primary_only());
+        rig.show_a();
+        let below = f4_run(&mut rig, 1, HOLD_MS / 2);
+        let Verdict::Pass(reason) = below else {
+            panic!("below: {below:?}");
+        };
+        assert!(reason.contains("timeout_reported=yes"), "{reason}");
+        let above = f4_run(&mut rig, 2, HOLD_MS * 2);
+        let Verdict::Pass(reason) = above else {
+            panic!("above: {above:?}");
+        };
+        assert!(reason.contains("timeout_reported=no"), "{reason}");
     }
 }
