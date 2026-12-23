@@ -118,6 +118,22 @@ Evidence kinds, taken from each file's own tags: **read from source**, **host**,
 | [implicit-sync-verdin-am62p-2026-12-13.md](implicit-sync-verdin-am62p-2026-12-13.md) | Implicit-sync board run on the Verdin AM62P (`tidss`, Torizon): `implicit-hold` and `implicit-override` both BLOCKED `no fence source` (no `sw_sync`); no commit made; portability evidence only. | observed 2026-12-13 |
 | [out-fence-verdin-am62p-2026-12-13.md](out-fence-verdin-am62p-2026-12-13.md) | Out-fence board run on the Verdin AM62P (`tidss`, Torizon): `out-fence-timing` PASS 120 frames (`fence_minus_flip_ns` 0, same wakeup on 119 of 119; kernel fence minus flip min 4, median 503, max 987 ns; 0 release fences missing) and `fence_chain` PASS (8 frames, all latched); portability evidence only. | observed 2026-12-13 |
 
+## Vendor GPU fence sources (plan #481)
+
+`pvr-sw` (Verdin AM62P) and `galcore` (Armadillo-X2, STM32MP257F-DK) give the three boards without `sw_sync` a CPU-signalled fence. Both are software timelines, **not a producer** and not GPU completion; every PASS is a software-timeline result about the display driver's in-fence handling. None counts toward M1, M2 or M3. F3a is BLOCKED on all three.
+
+| Note | Summary | Evidence kind |
+| --- | --- | --- |
+| [vendor-gpu-fence-sources-design.md](vendor-gpu-fence-sources-design.md) | Host design (plan #478): `--fence-source pvr-sw` and `--fence-source galcore` behind `FenceSource`; all feasible with limits, none a GPU job fence; `galcore` is not crash-safe (orphaned fences after `kill -9`), release by signal id. | read from source, design/proposal |
+| [vendor-fence-board-runbook.md](vendor-fence-board-runbook.md) | Board runbook for `pvr-sw` and `galcore` sessions (preflight, orphan release, F1 to F4). | design/proposal |
+| [in-fence-verdin-am62p-2026-12-22.md](in-fence-verdin-am62p-2026-12-22.md) | `pvr-sw` preflight on the Verdin AM62P (Torizon): `FENCE-SOURCE pvr-sw reason=opened`, self-test `release_ms` 0.030 to 0.035 (not GPU time); no display commit; `TORIZON UP`. | observed 2026-12-22 |
+| [in-fence-verdin-am62p-2026-12-23.md](in-fence-verdin-am62p-2026-12-23.md) | F1 to F4 with `pvr-sw` on the AM62P (tidss, display-guard): F1, F2 (13.9 to 16.6 ms, median 16.4), F3b, F4 PASS, F3a BLOCKED; software-timeline results, not GPU completion; screen not observed; `TORIZON UP`. | observed 2026-12-23 |
+| [in-fence-armadillo-x2-2026-12-22.md](in-fence-armadillo-x2-2026-12-22.md) | `galcore` on the Armadillo-X2 (imx-drm): preflight (ABI `nxp-6.4.11`, `release_ms` 0.029 to 0.030), `kill -9` orphan release by id worked; F1, F2, F3b, F4 FAIL in two-layer frame planning (one plane per CRTC), F3a BLOCKED; no result about LCDIF. | observed 2026-12-22 |
+| [in-fence-stm32mp257f-dk-2026-12-22.md](in-fence-stm32mp257f-dk-2026-12-22.md) | `galcore` preflight on the STM32MP257F-DK: ABI `st-6.4.21`, `release_ms` 0.040 to 0.041, `kill -9` orphans set by `galcore-release --signal-id` (ids stayed in the driver table after the holder's exit). | observed 2026-12-22 |
+| [in-fence-stm32mp257f-dk-2026-12-23.md](in-fence-stm32mp257f-dk-2026-12-23.md) | F1 to F4 with `galcore` on the STM32MP257F-DK (LTDC, display-guard): F1, F2 (median 16.5 ms), F3b, F4 PASS, F3a BLOCKED; software-timeline results; weston restored. | observed 2026-12-23 |
+
+Open: GPU-signalled fences, F1/F2/F4 on the X2 (needs a one-layer frame or an overlay plane), whether the display recovers after a `kill -9` during a display run, whether the driver or the engine held the AM62P commit. See [open-questions.md](open-questions.md) Q5 to Q9.
+
 ## Planned
 
 Other items are writing these notes. They are plain text, not links, until the files exist.
