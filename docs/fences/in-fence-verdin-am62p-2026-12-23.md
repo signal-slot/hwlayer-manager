@@ -116,9 +116,9 @@ fence is **not a producer**. These are single runs (observed 2026-12-23).
 - **F1 (fence-hold).** `fence_hold hold_ms=5000 b_latched_in_hold=false a_released_in_hold=false
   b_dropped=false b_presented_after_signal=true`: with a pending `pvr-sw` fence on frame B, `tidss`
   did not latch B for 5000 ms and A's buffers were not released, then B was presented after the
-  signal. The commit itself was accepted (`commit_ok 48 of commit 48` in the trace). That the commit
-  was held by the driver, not by the harness, is what the trace's `latched`/`commit` order shows; no
-  picture was taken.
+  signal. The commit itself was accepted (`commit_err 0` in the trace). The harness log shows no latch
+  before the signal; which layer held the commit (driver or engine) is not separated by this run, and
+  no picture was taken.
 - **F2 (fence-signal).** 20 repetitions, `signal_to_presented_ms` 13.9 min, 16.4 median, 16.6 max,
   all `early=false`, `flip_from=vblank`, `order=ok`. One refresh period at `refresh_mhz=58843` is
   about 17.0 ms, so the values are within one refresh of the signal.
