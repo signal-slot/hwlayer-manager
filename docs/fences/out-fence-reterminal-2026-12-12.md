@@ -21,7 +21,7 @@ the kernel's flip timestamp (median 456 ns), observed 2026-12-12. `fence_chain`
 ran 4 frames with the out-fence of frame N as the in-fence of frame N+1 and
 latched all of them. The screen was not observed.
 
-Evidence directory: [`out-fence-reterminal-2026-12-12/`](out-fence-reterminal-2026-12-12/).
+Evidence directory: `3ec4792b:docs/fences/out-fence-reterminal-2026-12-12/`.
 
 | File | What |
 | --- | --- |

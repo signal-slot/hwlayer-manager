@@ -17,7 +17,7 @@ All of it at commit `10e1c2f4` of `main` (read from source, 2026-12-13):
 - `crates/composition-drm/src/lib.rs` (backend connector scan, line 457).
 - `scripts/drm-card-select.sh`, `scripts/board-regression.sh` (`--capture`, `picture_leg`),
   `scripts/kvm-snapshot.sh`, `scripts/picture-hook.sh`.
-- The two run pages (`docs/board-regression-armadillo-x2-2026-12-11.md`,
+- The two run pages (`3ec4792b:docs/board-regression-armadillo-x2-2026-12-11.md`,
   `docs/fences/release-producer-armadillo-x2-2026-12-13.md`), read only.
 
 The source of the `drm` crate was not available on this host and was not read.

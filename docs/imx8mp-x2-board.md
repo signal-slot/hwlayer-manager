@@ -395,7 +395,7 @@ CRTC 37 (LCDIF3) and primary plane 35 in the running 1920x1080@60 mode
 was added with plain ADDFB2, without the modifier flag. Kernel
 `6.12.105-0-at`. The raw outputs, scrubbed with `scripts/scrub-kms-dump.py`
 (0 replacements in each), the KVM frames and the verdicts are in
-[`observed/imx8mp-x2-2026-11-30/`](observed/imx8mp-x2-2026-11-30/README.md).
+`3ec4792b:docs/observed/imx8mp-x2-2026-11-30/`.
 
 Tags: **observed 2026-11-30** = printed on the board, or seen on the KVM, in
 this session. **inferred** = reasoned, not read. **not measured** = not

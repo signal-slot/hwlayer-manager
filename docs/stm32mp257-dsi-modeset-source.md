@@ -47,7 +47,7 @@ The glue is a platform driver that supplies a `dw_mipi_dsi_plat_data` (`mode_val
 
 ## Comparison with the A5 row
 
-`docs/stm32mp257-board-scenarios-2026-11-28-trace.md` records A5 modeset as a PASS from 1920x1080@60 to 1920x1080@50 and back. That is **consistent with** rows 5 and 6 not rejecting either mode, provided the HDMI connector is fed through this DSI host (not read here): 1920x1080 at 148.5 MHz and 50 Hz fit the 2.5 Gbps per lane limit over 4 lanes in 24 bpp (about 0.9 Gbps per lane before burst margin, computed from rows 5 and 7). The trace says nothing about the enable order, PLL values or lane rate, so rows 18 to 26 are **not explained by** the A5 row. That A5 restored 1920x1080@60 after the switch is **consistent with** a full PLL and PHY reprogram in each cycle (rows 22 and 25), but the trace does not show whether the DSI link was cycled. The observed result is not re-tagged here.
+`3ec4792b:docs/stm32mp257-board-scenarios-2026-11-28-trace.md` records A5 modeset as a PASS from 1920x1080@60 to 1920x1080@50 and back. That is **consistent with** rows 5 and 6 not rejecting either mode, provided the HDMI connector is fed through this DSI host (not read here): 1920x1080 at 148.5 MHz and 50 Hz fit the 2.5 Gbps per lane limit over 4 lanes in 24 bpp (about 0.9 Gbps per lane before burst margin, computed from rows 5 and 7). The trace says nothing about the enable order, PLL values or lane rate, so rows 18 to 26 are **not explained by** the A5 row. That A5 restored 1920x1080@60 after the switch is **consistent with** a full PLL and PHY reprogram in each cycle (rows 22 and 25), but the trace does not show whether the DSI link was cycled. The observed result is not re-tagged here.
 
 ## Rows not reached
 

@@ -15,7 +15,7 @@ not run (no connected output); see
 [`out-fence-armadillo-x2-2026-12-12.md`](out-fence-armadillo-x2-2026-12-12.md).
 The screen was not observed.
 
-Evidence directory: [`implicit-sync-armadillo-x2-2026-12-12/`](implicit-sync-armadillo-x2-2026-12-12/).
+Evidence directory: `3ec4792b:docs/fences/implicit-sync-armadillo-x2-2026-12-12/`.
 
 | File | What |
 | --- | --- |

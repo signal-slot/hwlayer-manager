@@ -50,7 +50,7 @@ get the same verdict, with the reason `row BLOCKED` or `row NOT-RUN`.
 
 A hook on the board cannot reach the KVM or the board camera. The
 2026-11-28 pictures were taken from the host, at markers the board wrote
-([`docs/linux-board-scenarios-2026-11-28.md`](../docs/linux-board-scenarios-2026-11-28.md)).
+(`3ec4792b:docs/linux-board-scenarios-2026-11-28.md`).
 So the wrapper does not drive the board. It judges a run directory that
 was fetched to the host after the run:
 

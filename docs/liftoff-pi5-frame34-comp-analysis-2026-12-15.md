@@ -10,7 +10,7 @@ Tags: **observed (rpi5, 2026-12-15, from the recorded output)**, **read from sou
 
 | Source | What | Tag basis |
 | --- | --- | --- |
-| `docs/liftoff-board-rpi5-2026-12-15/run-plain/`, `run-comp/` | `liftoff.out`, `result.txt`, `driver.err`, `before.txt`; `timings.md` | observed (rpi5, 2026-12-15) |
+| `3ec4792b:docs/liftoff-board-rpi5-2026-12-15/run-plain/`, `run-comp/` | `liftoff.out`, `result.txt`, `driver.err`, `before.txt`; `timings.md` | observed (rpi5, 2026-12-15) |
 | `tools/liftoff-crosscheck/frames/board/rpi5-bcm2712.xcheck` | frame 34 | read from source |
 | `tools/liftoff-crosscheck/c/real/driver_real.c` (repository tip, commit `594cd8b8`) | composition-layer path, `liftoff_output_apply` call, timeout | read from source |
 | libliftoff `alloc.c`, `device.c`, `plane.c` at pin `c4226a79b7a5`, fetched to `$TMPDIR` | allocation search | read from source |

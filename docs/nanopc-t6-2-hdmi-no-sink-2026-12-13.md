@@ -22,7 +22,7 @@ Tags: **observed 2026-12-13** = printed by the board in this session (board `dat
 
 ## Connector status (the lines asked for)
 
-From `/sys/class/drm/card0-*`, observed 2026-12-13 ([`connectors.txt`](nanopc-t6-2-hdmi-no-sink-2026-12-13/connectors.txt)):
+From `/sys/class/drm/card0-*`, observed 2026-12-13 (`connectors.txt`):
 
 | Connector | status | enabled | dpms | modes | EDID |
 | --- | --- | --- | --- | --- | --- |
@@ -32,12 +32,12 @@ From `/sys/class/drm/card0-*`, observed 2026-12-13 ([`connectors.txt`](nanopc-t6
 Quoted lines: `status: disconnected`, `edid bytes: 0` for both connectors (observed 2026-12-13).
 
 - `/dev/dri`: `card0` (`rockchip-drm`) and `card1` (`panthor`, `fb000000.gpu`), `renderD128`. No process holds any `/dev/dri/*` node (`fuser -v` printed nothing). — observed 2026-12-13.
-- `modetest` and `drm_info` are not installed; the sysfs listing above is the connector list, and no mode was set ([`modetest.txt`](nanopc-t6-2-hdmi-no-sink-2026-12-13/modetest.txt)). — observed 2026-12-13.
+- `modetest` and `drm_info` are not installed; the sysfs listing above is the connector list, and no mode was set (`modetest.txt`). — observed 2026-12-13.
 - DRM debugfs (already mounted, read only; re-read in this session): `dri/0/HDMI-A-1/force` and `HDMI-A-2/force` read `unspecified`, so nothing is forced; `dri/0/state` shows both CRTCs (81, 82) `enable=0 active=0` and both connectors with `crtc=(null)`. — observed 2026-12-13.
 
 ## HPD: no event at any time
 
-`/proc/interrupts`, observed 2026-12-13 ([`interrupts.txt`](nanopc-t6-2-hdmi-no-sink-2026-12-13/interrupts.txt)): on all 8 CPUs the counts are 0 for the HDMI TX interrupts `fde80000.hdmi` (132), `dw-hdmi-qp-hpd` (133, GIC 392), `fdea0000.hdmi` (134) and `dw-hdmi-qp-hpd` (135, GIC 393). `/proc/irq/133/spurious`: `count 0`, `unhandled 0`. The same boot is 3.4 days old.
+`/proc/interrupts`, observed 2026-12-13 (`interrupts.txt`): on all 8 CPUs the counts are 0 for the HDMI TX interrupts `fde80000.hdmi` (132), `dw-hdmi-qp-hpd` (133, GIC 392), `fdea0000.hdmi` (134) and `dw-hdmi-qp-hpd` (135, GIC 393). `/proc/irq/133/spurious`: `count 0`, `unhandled 0`. The same boot is 3.4 days old.
 
 - Read from source (upstream Linux, `drivers/gpu/drm/bridge/synopsys/dw-hdmi-qp.c` and `drivers/gpu/drm/rockchip/dw_hdmi_qp-rockchip.c`): the TX reports `connected` from its HPD input; the `hpd` interrupt fires on an HPD change and the connector is then re-probed with a DDC EDID read. Not re-read in this session; from knowledge of the driver.
 - Inferred: a count of 0 over 3.4 days means HPD never changed after bind. Together with a 0-byte EDID that means HPD has been low on both ports for the whole boot. A sink that was plugged in and later removed would have left at least one event.
@@ -46,7 +46,7 @@ HPD pin state, observed 2026-12-13 (`/sys/kernel/debug/pinctrl/*/pinmux-pins`): 
 
 ## Kernel log
 
-Filtered for hdmi, hdptx, vop2, rockchip-drm, cec, phy, hpd ([`dmesg-filtered.txt`](nanopc-t6-2-hdmi-no-sink-2026-12-13/dmesg-filtered.txt)), observed 2026-12-13:
+Filtered for hdmi, hdptx, vop2, rockchip-drm, cec, phy, hpd (`dmesg-filtered.txt`), observed 2026-12-13:
 
 ```
 [    2.392817] rockchip-drm display-subsystem: bound fdd90000.vop (ops ...)
@@ -65,7 +65,7 @@ Filtered for hdmi, hdptx, vop2, rockchip-drm, cec, phy, hpd ([`dmesg-filtered.tx
 
 ## Device tree and modules
 
-Live `/proc/device-tree`, observed 2026-12-13 ([`devicetree-debugfs-pinmux.txt`](nanopc-t6-2-hdmi-no-sink-2026-12-13/devicetree-debugfs-pinmux.txt)):
+Live `/proc/device-tree`, observed 2026-12-13 (`devicetree-debugfs-pinmux.txt`):
 
 | Node | Value |
 | --- | --- |
@@ -75,12 +75,12 @@ Live `/proc/device-tree`, observed 2026-12-13 ([`devicetree-debugfs-pinmux.txt`]
 | HPD GPIO | no `hpd-gpios` property: HPD is the TX's own pad (`hpd` interrupt), consistent with the pinmux above |
 
 - Both TXs have their VOP port (port 0) linked and are bound to `dwhdmiqp-rockchip`. — observed 2026-12-13.
-- Modules: `rockchipdrm`, `dw_hdmi_qp`, `dw_hdmi`, `phy_rockchip_samsung_hdptx` (6 users), `display_connector`, `snd_soc_hdmi_codec`, `cec` loaded ([`lsmod.txt`](nanopc-t6-2-hdmi-no-sink-2026-12-13/lsmod.txt)); config has `CONFIG_ROCKCHIP_DW_HDMI_QP=y`, `CONFIG_PHY_ROCKCHIP_SAMSUNG_HDPTX=m`, `CONFIG_ROCKCHIP_VOP2=y`, `CONFIG_DEBUG_FS=y` ([`config-cmdline.txt`](nanopc-t6-2-hdmi-no-sink-2026-12-13/config-cmdline.txt)). — observed 2026-12-13.
+- Modules: `rockchipdrm`, `dw_hdmi_qp`, `dw_hdmi`, `phy_rockchip_samsung_hdptx` (6 users), `display_connector`, `snd_soc_hdmi_codec`, `cec` loaded (`lsmod.txt`); config has `CONFIG_ROCKCHIP_DW_HDMI_QP=y`, `CONFIG_PHY_ROCKCHIP_SAMSUNG_HDPTX=m`, `CONFIG_ROCKCHIP_VOP2=y`, `CONFIG_DEBUG_FS=y` (`config-cmdline.txt`). — observed 2026-12-13.
 - The `hdmi_receiver` (`fdee0000`, HDMI **input**, `synopsys_hdmirx`) is unrelated. Its `rk_hdmirx-5v` GPIO reads `hi`; that is the input port, not either output. — observed 2026-12-13; irrelevant to the TX ports (inferred).
 
 ## Comparison with the first NanoPC-T6
 
-The first NanoPC-T6 drove `HDMI-A-1` (connector 84, CRTC 81, 1920x1080@60, 19 modes) through the NanoKVM ([`board-regression-nanopc-t6-2026-12-12.md`](board-regression-nanopc-t6-2026-12-12.md), observed 2026-12-12 on that board); its HDMI-A-2 was disconnected on 2026-11-28 and 2026-11-30 ([`liftoff-board-expect-rk3588-source.md`](liftoff-board-expect-rk3588-source.md)). This board has the same connector ids (84, 87), kernel series (6.18.x rockchip64) and driver. So the software stack is the same as on a board where HDMI works (inferred from the pages; the first board was not touched in this session).
+The first NanoPC-T6 drove `HDMI-A-1` (connector 84, CRTC 81, 1920x1080@60, 19 modes) through the NanoKVM (`3ec4792b:docs/board-regression-nanopc-t6-2026-12-12.md`, observed 2026-12-12 on that board); its HDMI-A-2 was disconnected on 2026-11-28 and 2026-11-30 ([`liftoff-board-expect-rk3588-source.md`](liftoff-board-expect-rk3588-source.md)). This board has the same connector ids (84, 87), kernel series (6.18.x rockchip64) and driver. So the software stack is the same as on a board where HDMI works (inferred from the pages; the first board was not touched in this session).
 
 ## What was not done
 
@@ -107,13 +107,13 @@ Against a software cause: a DT, probe or PHY failure would show an error or a mi
 
 ## Files
 
-Raw records in [`nanopc-t6-2-hdmi-no-sink-2026-12-13/`](nanopc-t6-2-hdmi-no-sink-2026-12-13/): host name and root/boot partition ids scrubbed (`<host>`, `<id>`); no address or serial collected (the device-tree `serial-number` was not read; the `ubootpart` id was scrubbed too).
+Raw records in `3ec4792b:docs/nanopc-t6-2-hdmi-no-sink-2026-12-13/`: host name and root/boot partition ids scrubbed (`<host>`, `<id>`); no address or serial collected (the device-tree `serial-number` was not read; the `ubootpart` id was scrubbed too).
 
 | File | Content |
 | --- | --- |
-| [`session.txt`](nanopc-t6-2-hdmi-no-sink-2026-12-13/session.txt) | `date -u`, `uname -a`, model |
-| [`connectors.txt`](nanopc-t6-2-hdmi-no-sink-2026-12-13/connectors.txt) | sysfs status, enabled, dpms, modes, EDID size, DRM nodes |
-| [`modetest.txt`](nanopc-t6-2-hdmi-no-sink-2026-12-13/modetest.txt) | modetest not present |
-| [`devicetree-debugfs-pinmux.txt`](nanopc-t6-2-hdmi-no-sink-2026-12-13/devicetree-debugfs-pinmux.txt) | DRM debugfs state, pinmux, gpio debugfs, deferred devices, DT nodes (status, phys, ports) |
-| [`dmesg-filtered.txt`](nanopc-t6-2-hdmi-no-sink-2026-12-13/dmesg-filtered.txt), [`interrupts.txt`](nanopc-t6-2-hdmi-no-sink-2026-12-13/interrupts.txt), [`lsmod.txt`](nanopc-t6-2-hdmi-no-sink-2026-12-13/lsmod.txt) | kernel log, HDMI interrupt counts, modules |
-| [`config-cmdline.txt`](nanopc-t6-2-hdmi-no-sink-2026-12-13/config-cmdline.txt) | kernel config excerpt, command line (ids scrubbed); /dev/dri holders (none) are in `connectors.txt` |
+| `session.txt` | `date -u`, `uname -a`, model |
+| `connectors.txt` | sysfs status, enabled, dpms, modes, EDID size, DRM nodes |
+| `modetest.txt` | modetest not present |
+| `devicetree-debugfs-pinmux.txt` | DRM debugfs state, pinmux, gpio debugfs, deferred devices, DT nodes (status, phys, ports) |
+| `dmesg-filtered.txt`, `interrupts.txt`, `lsmod.txt` | kernel log, HDMI interrupt counts, modules |
+| `config-cmdline.txt` | kernel config excerpt, command line (ids scrubbed); /dev/dri holders (none) are in `connectors.txt` |

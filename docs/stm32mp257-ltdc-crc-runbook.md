@@ -1,6 +1,6 @@
 # STM32MP257F-DK: CRC-based pixel check for sessions without a picture (runbook)
 
-Date of writing: 2026-11-28. **A host-written procedure. Nothing here was run and no board was touched.** It is built only from two notes of this repository: [`stm32mp257-ltdc-crc-source.md`](stm32mp257-ltdc-crc-source.md) (the "CRC note") and [`stm32mp257-session-c-runbook.md`](stm32mp257-session-c-runbook.md) (the "session C runbook"). No kernel source was read for it. Tags: **read from source** means the CRC note says so (and that note says which rows were carried over, not re-read); **inferred** is a conclusion of the CRC note or of this runbook. No statement is tagged as a measurement. These runs are portability evidence only and count toward neither M1, M2 nor M3.
+Date of writing: 2026-11-28. **A host-written procedure. Nothing here was run and no board was touched.** It is built only from two notes of this repository: [`stm32mp257-ltdc-crc-source.md`](stm32mp257-ltdc-crc-source.md) (the "CRC note") and `3ec4792b:docs/stm32mp257-session-c-runbook.md` (the "session C runbook"). No kernel source was read for it. Tags: **read from source** means the CRC note says so (and that note says which rows were carried over, not re-read); **inferred** is a conclusion of the CRC note or of this runbook. No statement is tagged as a measurement. These runs are portability evidence only and count toward neither M1, M2 nor M3.
 
 Use this runbook only when the KVM capture still fails (the picture items of session C stay "not run, no picture"). It replaces the colour and quadrant verdicts with *applied / different / unstable* verdicts. It does not replace them with colour verdicts.
 
@@ -130,6 +130,6 @@ Not settled by the existing notes; none was researched for this runbook.
 ## Related
 
 - [`stm32mp257-ltdc-crc-source.md`](stm32mp257-ltdc-crc-source.md)
-- [`stm32mp257-session-c-runbook.md`](stm32mp257-session-c-runbook.md)
+- `3ec4792b:docs/stm32mp257-session-c-runbook.md`
 - [`stm32mp257-ltdc-session-c-2026-11-28.md`](stm32mp257-ltdc-session-c-2026-11-28.md)
 - [`stm32mp257-ltdc-transform-source.md`](stm32mp257-ltdc-transform-source.md)

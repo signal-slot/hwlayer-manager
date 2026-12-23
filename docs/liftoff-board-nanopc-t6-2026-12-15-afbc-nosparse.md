@@ -1,6 +1,6 @@
 # libliftoff cross-check on a real kernel: NanoPC-T6 (RK3588 / VOP2), AFBC composition buffer without the SPARSE bit, drm.debug capture, and scaled-range on CRTC 81 (leads L-d, L-c), 2026-12-15
 
-This page reruns the AFBC composition-buffer check of [`liftoff-board-nanopc-t6-2026-12-15-afbc-comp.md`](liftoff-board-nanopc-t6-2026-12-15-afbc-comp.md) ("the afbc-comp page"). This time the modifier is **`0x0800000000000001`** (Arm AFBC, 16x16 blocks, **no SPARSE bit**) instead of `0x0800000000000041`. The page also adds a `drm.debug` capture of the five-plane refusal, following [`liftoff-board-nanopc-t6-drm-debug-runbook.md`](liftoff-board-nanopc-t6-drm-debug-runbook.md) ("the runbook"), and a run of `calibration/scaled-range` on the board's active CRTC 81, made with `scripts/liftoff-frame-variant.sh --crtc 81`. The read-from-source reading of the refusal is [`liftoff-vop2-afbc-five-plane-source.md`](liftoff-vop2-afbc-five-plane-source.md) ("the source page").
+This page reruns the AFBC composition-buffer check of [`liftoff-board-nanopc-t6-2026-12-15-afbc-comp.md`](liftoff-board-nanopc-t6-2026-12-15-afbc-comp.md) ("the afbc-comp page"). This time the modifier is **`0x0800000000000001`** (Arm AFBC, 16x16 blocks, **no SPARSE bit**) instead of `0x0800000000000041`. The page also adds a `drm.debug` capture of the five-plane refusal, following `3ec4792b:docs/liftoff-board-nanopc-t6-drm-debug-runbook.md` ("the runbook"), and a run of `calibration/scaled-range` on the board's active CRTC 81, made with `scripts/liftoff-frame-variant.sh --crtc 81`. The read-from-source reading of the refusal is [`liftoff-vop2-afbc-five-plane-source.md`](liftoff-vop2-afbc-five-plane-source.md) ("the source page").
 
 **Answer (observed (nanopc-t6, 2026-12-15)):**
 - **ADDFB2 accepts the non-SPARSE modifier.** `run-comp-afbc01/driver.err` names `composition-modifier: 0x0800000000000001` and has no error line. No frame gives `skipped:addfb-*` or `skipped:comp-layout`; the only `skipped:` line is frame 29's `unsupported-format`, as before.
@@ -21,7 +21,7 @@ drm-debug run-f14-f34: restore: ok run: ok runner exit 0
 
 The result describes one device, one kernel and one boot. **It is portability evidence only and says nothing about M1, M2 or M3. No milestone claim is made, and no hardware milestone is claimed.** The composition buffer is zero-filled and never committed, so **nothing here is about scanout or AFBC content**. No speed claim is made for either planner.
 
-Raw files are in [`liftoff-board-nanopc-t6-2026-12-15-afbc-nosparse/`](liftoff-board-nanopc-t6-2026-12-15-afbc-nosparse/):
+Raw files are in `3ec4792b:docs/liftoff-board-nanopc-t6-2026-12-15-afbc-nosparse/`:
 - `run-comp-afbc01/`, `run-comp-afbc41/`, `run-scaled-range-crtc81/` hold the runner's fetched files (`result.txt`, `liftoff.out`, `driver.err`, `crosscheck.err` (empty), `header.txt`, `summary.txt`). Each also has `script-stdout.txt`, `script-stderr.txt` (empty), `script-exit.txt`, and `before.txt` (board UTC and load just before the run).
 - `verbose-afbc01/` holds the trimmed copy (frames 14, 24 and 34), `liftoff.out`, `driver.err` (libliftoff's debug log, 1240 lines), `session.txt` and `tally.txt`. The tally comes from the afbc-comp page's `verbose-afbc/tally.py`, run unchanged.
 - `verbose-scaled-range-crtc81/`: `liftoff.out`, `driver.err` (294 lines), `session.txt`.

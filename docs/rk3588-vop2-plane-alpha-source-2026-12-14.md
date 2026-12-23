@@ -47,7 +47,7 @@ here from the session page with its date; this page adds none).
 
 | Fact | Where | Tag |
 |---|---|---|
-| Step `plane-alpha-50`, submission 3: layer 0 = buffer 1 on plane **63** (`Esmart1-win0`), `zpos` 1, `alpha=0x8000`, `blend=Opaque`, 960x540 at 240,135; layer 1 = buffer 2 on plane **57** (`Esmart0-win0`), `zpos` 0, `alpha=0xffff`, `blend=Opaque`, 960x540 at 720,405 | session page §4.3, [`q9-harness-zorder-alpha.txt`](rk3588-vop2-session-2026-12-14/q9-harness-zorder-alpha.txt) `assign` lines; window names session page §1 | observed 2026-12-14 |
+| Step `plane-alpha-50`, submission 3: layer 0 = buffer 1 on plane **63** (`Esmart1-win0`), `zpos` 1, `alpha=0x8000`, `blend=Opaque`, 960x540 at 240,135; layer 1 = buffer 2 on plane **57** (`Esmart0-win0`), `zpos` 0, `alpha=0xffff`, `blend=Opaque`, 960x540 at 720,405 | session page §4.3, `q9-harness-zorder-alpha.txt` `assign` lines; window names session page §1 | observed 2026-12-14 |
 | Result: `a at 50% over black` measured 52,0,2 against 112,8,8; `a at 50% over green` measured 66,107,15 against 120,104,16; `VERDICT: FAIL` | session page §4.3 table | observed 2026-12-14 |
 | Same run, step `pixel-alpha-premultiplied` (ARGB buffer, `Premultiplied`, plane alpha opaque): right half over black 104,0,11 against 112,8,8; over green 117,107,18 against 120,104,16; `VERDICT: PASS`. Opaque `E0,10,10` red reads 207-210 on this KVM | session page §4.2, §4.3 | observed 2026-12-14 |
 | Buffer `a` is `XRGB8888`, filled with `colour::RED` = `0xFFE0_1010`; buffer `b` is `XRGB8888` `colour::GREEN` = `0xFF10_C010` | `tools/drm-harness/src/scenarios.rs:78`, `:340-341`; `tools/drm-harness/src/draw.rs:12-14` | read from source (repo) |

@@ -11,13 +11,13 @@ Tags: **read from source** (a file and line at a pin named below) · **inferred*
 
 | Input | Pin |
 | --- | --- |
-| Pre-fix plain run | [`liftoff-board-reterminal-2026-12-14.md`](liftoff-board-reterminal-2026-12-14.md) and its `liftoff.out`: kernel `6.12.47+rpt-rpi-v8` (package `1:6.12.47-1+rpt1`), CRTC 102 active (1920x1080), libliftoff pin `c4226a7`, harness before the 2026-12-14 fixes |
+| Pre-fix plain run | `3ec4792b:docs/liftoff-board-reterminal-2026-12-14.md` and its `liftoff.out`: kernel `6.12.47+rpt-rpi-v8` (package `1:6.12.47-1+rpt1`), CRTC 102 active (1920x1080), libliftoff pin `c4226a7`, harness before the 2026-12-14 fixes |
 | Pi 4 run and prediction | [`liftoff-board-rpi4-2026-12-08.md`](liftoff-board-rpi4-2026-12-08.md), [`liftoff-board-expect-bcm2711-source.md`](liftoff-board-expect-bcm2711-source.md) |
 | Frame file, topology | `tools/liftoff-crosscheck/frames/board/reterminal-cm4.xcheck` (35 frames, `output=102`, `profile generic`), `tools/liftoff-crosscheck/topologies/bcm2711-reterminal.xcheck` |
 | Driver and protocol | `tools/liftoff-crosscheck/c/real/driver_real.c` and `PROTOCOL-real.md` at the tip of this item |
 | libliftoff | `c4226a7` (v0.5.0), `alloc.c`, `plane.c`, read from a checkout at that commit in the dependency cache |
 | vc4 source | public `raspberrypi/linux`, tag `stable_20250916`, `drivers/gpu/drm/vc4/vc4_plane.c` (the tag of the board's kernel package `1:6.12.47-1+rpt1`, 2025-09-16; read as a raw file, **inferred** that this tag is the package's source) |
-| RK3588 comp result | [`liftoff-board-nanopc-t6-2026-12-14-b.md`](liftoff-board-nanopc-t6-2026-12-14-b.md) §5.2 |
+| RK3588 comp result | `3ec4792b:docs/liftoff-board-nanopc-t6-2026-12-14-b.md` §5.2 |
 
 The reTerminal page says the board kernel is `6.12.47`; the HVS5 notes of the Pi 4 prediction were read at `rpi-6.18.y`. For this question only plane formats, modifiers, rotation and zpos matter, and they were read at the `6.12`-era tag above (§2), so the `6.18`-only checks (the TPZ overflow rule) do not enter.
 

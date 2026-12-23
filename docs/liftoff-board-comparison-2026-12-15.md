@@ -1,13 +1,13 @@
 # libliftoff cross-check, fixed-harness runs side by side: OK3572-C, NanoPC-T6, STM32MP257F-DK (with `liftoff-modeset on`), Raspberry Pi 5 and reTerminal CM4, note of 2026-12-15
 
-Status: **portability evidence only.** No M1, M2 or M3 claim and no hardware milestone is made or implied. The Verdin AM62P is not part of these runs. Nothing here was run for this note: it gathers figures of existing pages. It extends §7 of [`liftoff-board-comparison-2026-12-14.md`](liftoff-board-comparison-2026-12-14.md) (cited as "cmp-12-14"; that note is not edited) with the three runs made after it.
+Status: **portability evidence only.** No M1, M2 or M3 claim and no hardware milestone is made or implied. The Verdin AM62P is not part of these runs. Nothing here was run for this note: it gathers figures of existing pages. It extends §7 of `3ec4792b:docs/liftoff-board-comparison-2026-12-14.md` (cited as "cmp-12-14"; that note is not edited) with the three runs made after it.
 
 Tags: **observed (board, date)** = copied from that board's page; **host (date)** = a host fake-model replay, no hardware claim; **read from source** = taken from the repository; **inferred** = derived in this note or inferred on the cited page; **not measured**. Every figure carries the page it comes from. Page names used below:
 
 | Short name | Page | Board, date |
 | --- | --- | --- |
-| OK3572-C-b | [`liftoff-board-ok3572-c-2026-12-14.md`](liftoff-board-ok3572-c-2026-12-14.md) | OK3572-C (RK3572), 2026-12-14 |
-| T6-c | [`liftoff-board-nanopc-t6-2026-12-14-b.md`](liftoff-board-nanopc-t6-2026-12-14-b.md) | NanoPC-T6 (RK3588), 2026-12-14 |
+| OK3572-C-b | `3ec4792b:docs/liftoff-board-ok3572-c-2026-12-14.md` | OK3572-C (RK3572), 2026-12-14 |
+| T6-c | `3ec4792b:docs/liftoff-board-nanopc-t6-2026-12-14-b.md` | NanoPC-T6 (RK3588), 2026-12-14 |
 | DK-m | [`liftoff-board-stm32mp257f-dk-2026-12-15.md`](liftoff-board-stm32mp257f-dk-2026-12-15.md) | STM32MP257F-DK, 2026-12-15 |
 | Pi5-f | [`liftoff-board-rpi5-2026-12-15.md`](liftoff-board-rpi5-2026-12-15.md) | Raspberry Pi 5 (BCM2712), 2026-12-15 |
 | RT-f | [`liftoff-board-reterminal-2026-12-15.md`](liftoff-board-reterminal-2026-12-15.md) | reTerminal CM4 (BCM2711), 2026-12-15 |
@@ -151,7 +151,7 @@ May not be compared:
 
 ## 9. Open leads
 
-- **L-e on the RK3572.** The OK3572-C has no libliftoff figure from any fixed-harness run (OK3572-C-b §2). The leg with `liftoff-modeset on` waits for that board to be free; its prediction page is [`liftoff-board-expect-rk3572-modeset-source.md`](liftoff-board-expect-rk3572-modeset-source.md) and its runbook [`liftoff-board-ok3572-c-modeset-runbook.md`](liftoff-board-ok3572-c-modeset-runbook.md) (both exist; their contents are not repeated here). The OK3572-C was not used for this note.
+- **L-e on the RK3572.** The OK3572-C has no libliftoff figure from any fixed-harness run (OK3572-C-b §2). The leg with `liftoff-modeset on` waits for that board to be free; its prediction page is [`liftoff-board-expect-rk3572-modeset-source.md`](liftoff-board-expect-rk3572-modeset-source.md) and its runbook `3ec4792b:docs/liftoff-board-ok3572-c-modeset-runbook.md` (both exist; their contents are not repeated here). The OK3572-C was not used for this note.
 - **AFBC composition buffer on `driver_real` for the RK3588 comp comparison** (T6-c §8; cmp-12-14 §7.4). `driver_real` makes linear buffers only, so the RK3588 comp comparison is, by T6-c's own verdict, a harness/model gap. It needs a NanoPC-T6 with a sink free.
 - **The owner's decision on `edge=accept` in the committed board frame files** (replay-12-14 §6; replay-iMX95 §5 (host, 2026-12-15) says the iMX95 file would need `edge=clip`). The committed files stay `strict`.
 - **A `--verbose` comp run** (not done, 2026-12-15) of the Pi 5 frames 16 and 24 and the reTerminal frames 15, 16 and 24, or a larger `--timeout-ns`, to confirm whether the 60 s limit decides the class change (Pi5-f §6; RT-f §11). Also not done: why Pi 5 frame 34 is faster in comp (Pi5-f §6), and a `--verbose` run of the RK3588 comp file (T6-c).

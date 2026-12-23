@@ -2,8 +2,8 @@
 
 Supports the plan to give `drm-harness` a fence source for kernels without
 `CONFIG_SW_SYNC` (the Pi OS kernels of the Raspberry Pi 5 and 4, see
-[in-fence-rpi5-2026-12-12.md](in-fence-rpi5-2026-12-12.md) and
-[in-fence-rpi4-2026-12-12.md](in-fence-rpi4-2026-12-12.md)). Host reading only.
+`3ec4792b:docs/fences/in-fence-rpi5-2026-12-12.md` and
+`3ec4792b:docs/fences/in-fence-rpi4-2026-12-12.md`). Host reading only.
 No board, no ssh, no module was touched. Nothing here is a hardware claim and
 nothing here is an M1, M2 or M3 claim. The ioctl export side is in
 [dma-buf-export-sync-file-source.md](dma-buf-export-sync-file-source.md) (v6.6);

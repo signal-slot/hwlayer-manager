@@ -1,6 +1,6 @@
 # libliftoff cross-check with an AFBC composition buffer and `liftoff-modeset on`: Forlinx OK3572-C (RK3572 / VOP2), 2026-12-15
 
-This page is the first RK3572 run of lead L-d (the AFBC composition buffer). It follows [`liftoff-board-ok3572-c-modeset-runbook.md`](liftoff-board-ok3572-c-modeset-runbook.md) and repeats the `modeset-comp` run of [`liftoff-board-ok3572-c-2026-12-15.md`](liftoff-board-ok3572-c-2026-12-15.md) ("the 2026-12-15 page", not edited here). The difference is that the composition buffer is AFBC: the frame file also carries `liftoff-composition-modifier`. The same board, kernel and frame file are used. Before any DRM work, Weston's state at boot was recorded (lead L-f) with the read-only commands of [`liftoff-ok3572-c-weston-boot-notes.md`](liftoff-ok3572-c-weston-boot-notes.md) ("the Weston notes", §4). The results are checked against the read-from-source prediction [`liftoff-board-expect-rk3572-afbc-comp-source.md`](liftoff-board-expect-rk3572-afbc-comp-source.md) ("the prediction").
+This page is the first RK3572 run of lead L-d (the AFBC composition buffer). It follows `3ec4792b:docs/liftoff-board-ok3572-c-modeset-runbook.md` and repeats the `modeset-comp` run of [`liftoff-board-ok3572-c-2026-12-15.md`](liftoff-board-ok3572-c-2026-12-15.md) ("the 2026-12-15 page", not edited here). The difference is that the composition buffer is AFBC: the frame file also carries `liftoff-composition-modifier`. The same board, kernel and frame file are used. Before any DRM work, Weston's state at boot was recorded (lead L-f) with the read-only commands of `3ec4792b:docs/liftoff-ok3572-c-weston-boot-notes.md` ("the Weston notes", §4). The results are checked against the read-from-source prediction [`liftoff-board-expect-rk3572-afbc-comp-source.md`](liftoff-board-expect-rk3572-afbc-comp-source.md) ("the prediction").
 
 **Headline (observed (ok3572-c, 2026-12-15)).**
 - **Weston at boot.** Weston was started by `/etc/init.d/S49weston` under BusyBox init. Its parent is pid 1, it started about 8 s after boot, it held DRM master (`clients`: `weston ... master y`), and both CRTCs were active. This is the state of 2026-12-14 and the 2026-12-15 morning, now seen on a fourth boot. It rules out hypotheses H3, H4 and H5 for this boot (§1).
@@ -25,7 +25,7 @@ The board's clock is UTC and its local time zone is UTC+8 (weston.log `Date: 202
 
 ## 1. Weston at boot (lead L-f), observed (ok3572-c, 2026-12-15)
 
-The block of the Weston notes §4 was run unchanged over ssh, read only, at 21:56:07Z. That was before the display guard and before any DRM client of this session ran ([`weston-boot-state.sh`](liftoff-board-ok3572-c-2026-12-15-afbc-comp/weston-boot-state.sh) and its output [`weston-boot-state.txt`](liftoff-board-ok3572-c-2026-12-15-afbc-comp/weston-boot-state.txt); the redactions are listed at the top of the output file). A few extra read-only reads are in [`weston-boot-extra.txt`](liftoff-board-ok3572-c-2026-12-15-afbc-comp/weston-boot-extra.txt). No reboot was made and nothing was started or stopped by these reads.
+The block of the Weston notes §4 was run unchanged over ssh, read only, at 21:56:07Z. That was before the display guard and before any DRM client of this session ran (`weston-boot-state.sh` and its output `weston-boot-state.txt`; the redactions are listed at the top of the output file). A few extra read-only reads are in `weston-boot-extra.txt`. No reboot was made and nothing was started or stopped by these reads.
 
 | Point | Reading (observed (ok3572-c, 2026-12-15) unless tagged) |
 | --- | --- |
@@ -72,7 +72,7 @@ The weston log of this boot is only in `weston-boot-state.txt`. The guard restar
 
 ### 2.1 The AFBC modifier: what the board lists and why this one (observed (ok3572-c, 2026-12-15))
 
-The planes' `IN_FORMATS` were read with the read-only `probe --raw` example of `crates/composition-drm` while weston held master. It was copied to its own `mktemp -d` directory on the board, which was removed afterwards ([`probe-raw.txt`](liftoff-board-ok3572-c-2026-12-15-afbc-comp/probe-raw.txt)). `python3 -I scripts/afbc-modifier-pick.py probe-raw.txt` gave [`afbc-modifier-pick.txt`](liftoff-board-ok3572-c-2026-12-15-afbc-comp/afbc-modifier-pick.txt).
+The planes' `IN_FORMATS` were read with the read-only `probe --raw` example of `crates/composition-drm` while weston held master. It was copied to its own `mktemp -d` directory on the board, which was removed afterwards (`probe-raw.txt`). `python3 -I scripts/afbc-modifier-pick.py probe-raw.txt` gave `afbc-modifier-pick.txt`.
 
 | Plane | Type, CRTCs | XR24 modifiers in `IN_FORMATS` |
 | --- | --- | --- |
@@ -199,7 +199,7 @@ How to read it:
 - **`comp-split` in the AFBC runs.** On 15, 16 and 34 libliftoff has no composition plane while `advise` puts its target on 59 (`-/59`). On 24 it is `-/149`. So on RK3572 the L-d signature is "libliftoff has no plane for the AFBC target at all". On RK3588 it was libliftoff on Cluster 33 against `advise` on Esmart 57. In the linear runs, frame 24 is `comp-split` `59/149`: libliftoff on primary 59, `advise` on Cluster 149.
 - **The last row is a tool artifact, not a data change.** The morning `modeset-1` has no composition layer, so its `liftoff.out` has no `comp=` field. The tool shows that side as `n/a`, and `n/a` against `-` counts as `changed` on every frame. The field check of §4.1 gives the real figure: 31 equal, 4 changed (15, 16, 24, 34).
 
-*Note, 2026-12-16 (re-run, not a change of the record above):* `scripts/liftoff-real-compare.py` has since gained the `comp-unknown` change value. Run again on the committed directories (`docs/liftoff-board-ok3572-c-2026-12-15/modeset-1` against `afbc-comp-1`), the same comparison prints `changed` 4 (15, 16, 24, 34), `comp-unknown` 31, `same` 0, `comp-split` 0: the `n/a`-against-`-` frames are no longer counted as `changed`, and the figures now match the field check. The files under `compare/` are what was printed on 2026-12-15 and are left as they were.
+*Note, 2026-12-16 (re-run, not a change of the record above):* `scripts/liftoff-real-compare.py` has since gained the `comp-unknown` change value. Run again on the committed directories (`3ec4792b:docs/liftoff-board-ok3572-c-2026-12-15/modeset-1/` against `afbc-comp-1`), the same comparison prints `changed` 4 (15, 16, 24, 34), `comp-unknown` 31, `same` 0, `comp-split` 0: the `n/a`-against-`-` frames are no longer counted as `changed`, and the figures now match the field check. The files under `compare/` are what was printed on 2026-12-15 and are left as they were.
 
 ### 4.4 Kernel log (observed (ok3572-c, 2026-12-15), `dmesg-session.txt`)
 
@@ -295,7 +295,7 @@ ssh <board> -- 'dmesg | sed -n 1160,1300p'                                      
 python3 -I scripts/liftoff-real-compare.py --old-label … --new-label … OLD/result.txt NEW/result.txt > compare/<pair>.md
 ```
 
-Raw files are in [`liftoff-board-ok3572-c-2026-12-15-afbc-comp/`](liftoff-board-ok3572-c-2026-12-15-afbc-comp/):
+Raw files are in `3ec4792b:docs/liftoff-board-ok3572-c-2026-12-15-afbc-comp/`:
 - `weston-boot-state.sh`, `weston-boot-state.txt`, `weston-boot-extra.txt`: §1.
 - `probe-raw.txt`, `afbc-modifier-pick.txt`: §2.1.
 - `frames/`: the three variant copies.

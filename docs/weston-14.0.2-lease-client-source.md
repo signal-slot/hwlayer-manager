@@ -10,7 +10,7 @@ Tags: **read from source (2026-12-20, file, commit)**, **inferred**, **not measu
 | --- | --- | --- |
 | Upstream Weston, `gitlab.freedesktop.org/wayland/weston`, tag `14.0.2` | commit `015b3b4d4c05da44a22349ea6e651d1a8f678c59` (`git rev-parse 14.0.2^{commit}`, commit date 2025-04-25) | read from source (2026-12-20, git metadata, `015b3b4d4c05`) |
 | AGL `meta-agl` (`gerrit.automotivelinux.org/gerrit/AGL/meta-agl`), the pin of `docs/dlm-service-config-source.md` | commit `3cb893411904a7fe1ff27e9c76011c8210f012ce`, committed 2026-11-25 (`git log -1`) | read from source (2026-12-20, git metadata, `3cb893411904`) |
-| Weston version on the OK3572-C factory image | `weston 14.0.2`, libweston-14, started by `/etc/init.d/S49weston` | observed 2026-12-19 in `docs/wp5-compositor-scout-ok3572-2026-12-19.md` (copied, not re-observed) |
+| Weston version on the OK3572-C factory image | `weston 14.0.2`, libweston-14, started by `/etc/init.d/S49weston` | observed 2026-12-19 in `3ec4792b:docs/wp5-compositor-scout-ok3572-2026-12-19.md` (copied, not re-observed) |
 
 Whether the board's Weston is the unmodified upstream 14.0.2 tag, or a vendor-patched build, is **not measured** (the version string says 14.0.2 only).
 

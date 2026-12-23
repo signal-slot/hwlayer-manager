@@ -33,7 +33,7 @@ Tags used on this page:
 - **inferred**: a conclusion drawn from the above. Not seen directly.
 - **not measured**: not looked at in this session.
 
-The raw files are in [`am62p-tidss-overlay-only-2026-12-15/`](am62p-tidss-overlay-only-2026-12-15/) (§8). Every text file from the board went through `scripts/redact-board-log.sh`, which changed nothing. The boot id is written `<boot-id-1>`, the board `<board>`, and the `mktemp` directory `/tmp/tidss-oo.XXXXXX`.
+The raw files are in `3ec4792b:docs/am62p-tidss-overlay-only-2026-12-15/` (§8). Every text file from the board went through `scripts/redact-board-log.sh`, which changed nothing. The boot id is written `<boot-id-1>`, the board `<board>`, and the `mktemp` directory `/tmp/tidss-oo.XXXXXX`.
 
 ## 1. Versions and tools
 
@@ -240,7 +240,7 @@ One read-only side figure: `/proc/interrupts` showed 235204 `tidss` interrupts a
 
 ## 8. Raw files
 
-In [`am62p-tidss-overlay-only-2026-12-15/`](am62p-tidss-overlay-only-2026-12-15/):
+In `3ec4792b:docs/am62p-tidss-overlay-only-2026-12-15/`:
 
 | File | What |
 | --- | --- |

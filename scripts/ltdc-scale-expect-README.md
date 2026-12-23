@@ -1,7 +1,7 @@
 # ltdc-scale-expect
 
 Offline judge for the STM32MP257 session C question "does plane 34 really
-upscale?" (`docs/stm32mp257-session-c-runbook.md`). Python standard library
+upscale?" (`3ec4792b:docs/stm32mp257-session-c-runbook.md`). Python standard library
 only; it reads a captured frame and touches no board.
 
 ```

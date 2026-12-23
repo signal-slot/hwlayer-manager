@@ -1,7 +1,7 @@
 # Board regression run: Verdin AM62P (A53 Linux, tidss, Torizon OS), board camera, camera palette, observed 2026-12-19
 
 This is the third X-05 board regression run on the Toradex Verdin AM62P. It repeats the method of
-the 2026-12-15 run ([`board-regression-verdin-am62p-2026-12-15.md`](board-regression-verdin-am62p-2026-12-15.md))
+the 2026-12-15 run (`3ec4792b:docs/board-regression-verdin-am62p-2026-12-15.md`)
 with [`scripts/board-regression.sh`](../scripts/board-regression.sh) (method and pass rule:
 [`board-regression.md`](board-regression.md); wrapper:
 [`scripts/board-regression-README.md`](../scripts/board-regression-README.md)) on rows A1-A6 of
@@ -26,7 +26,7 @@ white (162.3,180.4,204.1) are **141.6 apart** in the judged pictures (142.3 in t
 pictures). With the harness colours on 2026-12-15 they were 21.0 apart. Red-yellow is 125.4 and
 red-white 171.0. So the camera palette keeps yellow and white apart on this camera. It does not
 make the absolute-value judge pass. — observed 2026-12-19
-([`pictures/distances.txt`](board-regression/verdin-am62p-2026-12-19/pictures/distances.txt)).
+(`pictures/distances.txt`).
 
 ## A53 Linux path only, portability evidence
 
@@ -46,20 +46,20 @@ not seen), **not measured**.
 | Item | Value | Tag |
 | --- | --- | --- |
 | Tested commit | `482cb22` (`482cb22191ee`, the tip of `main` this item started from; `tools/drm-harness`, `crates/` and `scripts/` as there, with `--palette` in the harness, `board-scenarios.sh` and `board-regression.sh`) | observed 2026-12-19 |
-| Harness | `bash scripts/cross-aarch64.sh --locked -p composition-drm-harness --bin drm-harness` at that commit, static `aarch64-unknown-linux-musl`, rustc 1.100.1, 2181880 bytes, sha256 `72b32e7aa268...` ([`build.txt`](board-regression/verdin-am62p-2026-12-19/build.txt)). The copy on the board had the same sha256 | observed 2026-12-19 |
+| Harness | `bash scripts/cross-aarch64.sh --locked -p composition-drm-harness --bin drm-harness` at that commit, static `aarch64-unknown-linux-musl`, rustc 1.100.1, 2181880 bytes, sha256 `72b32e7aa268...` (`build.txt`). The copy on the board had the same sha256 | observed 2026-12-19 |
 | Board | Toradex Verdin AM62P, Torizon OS 7.6.1+build.38 (scarthgap), variant Docker | observed 2026-12-19 |
 | Kernel | `6.6.138-7.6.1` (`uname -r`, Toradex vendor kernel) | observed 2026-12-19 |
 | Boot | boot id `91b2ed8e-1af4-4746-b1a1-c298bf20647e`, one boot throughout (a different boot from 2026-12-15; the board had been up 5 min when this item started, and this item did not restart it) | observed 2026-12-19 |
 | DRM device | `/dev/dri/card0`, driver `tidss` | observed 2026-12-19 |
 | Output | connector 40 `LVDS-1`, CRTC 38, 1024x600, one mode listed (`1024x600@59`) | observed 2026-12-19 |
 | Planes | every run used planes 31 (primary, bottom) and 41 (overlay, top); the kernel lease held `primary=31 overlays=41 objects=4` | observed 2026-12-19 |
-| Palette | `board-scenarios.sh --palette camera`; the run wrote `camera` to `OUT/palette` ([`palette`](board-regression/verdin-am62p-2026-12-19/palette)); every calibration and exposure scene also ran with `--palette camera` | observed 2026-12-19 |
+| Palette | `board-scenarios.sh --palette camera`; the run wrote `camera` to `OUT/palette` (`palette`); every calibration and exposure scene also ran with `--palette camera` | observed 2026-12-19 |
 | User | the ordinary lease user over ssh; no `sudo` for any step | observed 2026-12-19 |
 | Capture | the leased camera unit's `take_screenshot`, called from the host through the unit's MCP server (`$CAMERA_MCP_URL`). The quad was new: `[[900,600],[3800,600],[3800,2591],[900,2591]]` of the 4608x2592 frame, rectified to 1024x600, JPEG, `rotation_degrees` 180 (see "Camera view and glare") | observed 2026-12-19 |
 | Exposure | `calibrate_camera` lock E2 (focus 0.00 dpt, shutter 42.2 ms, gain 2.00, awb r2.37 b1.77, lens λ 0.0932), taken on the recovery-after scene at panel backlight 7; pictures taken at backlight 1 (see "Camera exposure") | observed 2026-12-19 |
 | Panel backlight | `/sys/class/backlight/backlight-verdin-dsi/brightness` was 7 (max 7) before. It was set to 1 for the exposure trials, the calibration pictures and the run, and put back to 7 at 15:23:05 UTC (see "Panel backlight: changed and restored") | observed 2026-12-19 |
 | Board time of the run of record | 15:16:51 (display-guard stop) to 15:22:23 UTC (restore, container started); rows 15:17:04 to 15:22:23 | observed 2026-12-19 |
-| Board files | harness, `board-scenarios.sh`, `display-guard.sh`, `am62p-state-snapshot.sh`, a marker hook and the session scripts `run.sh` and `scene.sh`, in one `mktemp -d` directory under `/tmp`, removed afterwards. `ls /tmp` before (taken just after the `mktemp`, so it lists that directory) and after differ only by that directory ([`board-tmp-before.txt`](board-regression/verdin-am62p-2026-12-19/board-tmp-before.txt), [`board-tmp-after.txt`](board-regression/verdin-am62p-2026-12-19/board-tmp-after.txt)) | observed 2026-12-19 |
+| Board files | harness, `board-scenarios.sh`, `display-guard.sh`, `am62p-state-snapshot.sh`, a marker hook and the session scripts `run.sh` and `scene.sh`, in one `mktemp -d` directory under `/tmp`, removed afterwards. `ls /tmp` before (taken just after the `mktemp`, so it lists that directory) and after differ only by that directory (`board-tmp-before.txt`, `board-tmp-after.txt`) | observed 2026-12-19 |
 
 No package was installed and no module was loaded. No DRM, udev, seat, U-Boot, ostree, device tree
 or boot configuration was changed, no driver was unbound, no remoteproc was touched, and the board
@@ -74,10 +74,10 @@ Docker container, which was running before the run. `display-guard.sh detect` pr
 and `stop` and `restore` printed `DISPLAY-GUARD none`. `run.sh` stopped the container with
 `docker stop` only because it was running, and started it again with `docker start` from its
 EXIT trap. The `tailscale` container was not touched. Verbatim, observed 2026-12-19
-([`display-stop.txt`](board-regression/verdin-am62p-2026-12-19/display-stop.txt),
+(`display-stop.txt`,
 [`display-restore.txt`](board-regression/verdin-am62p-2026-12-19/display-restore.txt),
-[`container-stop.txt`](board-regression/verdin-am62p-2026-12-19/container-stop.txt),
-[`container-after.txt`](board-regression/verdin-am62p-2026-12-19/container-after.txt)):
+`container-stop.txt`,
+`container-after.txt`):
 
 ```
 Sat Dec 19 15:16:51 UTC 2026
@@ -109,7 +109,7 @@ started it again from its EXIT trap: each `*-container-after.txt` under `camera/
 before the first exposure trial, and the one taken at 15:22:58 UTC, after the run, printed `SAME`.
 `docker inspect` then gave `Running true`, `StartedAt 15:22:24`, `RestartCount 0`, and no
 `drm-harness` process was left (`pgrep -c` 0). — observed 2026-12-19
-([`state-snapshot-compare.txt`](board-regression/verdin-am62p-2026-12-19/state-snapshot-compare.txt)):
+(`state-snapshot-compare.txt`):
 
 ```
 Sat Dec 19 15:22:58 UTC 2026
@@ -127,10 +127,10 @@ A camera picture taken after the backlight restore shows the Slint demo on the p
 
 The backlight was the only board setting changed. It is a sysfs value writable by the `video`
 group, and the lease user is in that group. Every write is in
-[`camera/exposure/backlight-trials.txt`](board-regression/verdin-am62p-2026-12-19/camera/exposure/backlight-trials.txt):
+`camera/exposure/backlight-trials.txt`:
 7 to 1 (15:02:49 UTC, after the E1 lock), 1 to 7 for the E2 lock (15:07:17 UTC), and back to 1
 (15:10:38 UTC) for the calibration pictures and the run of record. The restore, verbatim
-([`backlight-restore.txt`](board-regression/verdin-am62p-2026-12-19/backlight-restore.txt)),
+(`backlight-restore.txt`),
 observed 2026-12-19:
 
 ```
@@ -142,7 +142,7 @@ after 7 actual 7 max 7
 
 The camera was put back to automatic exposure afterwards (`calibrate_camera` with `lock=false`
 at 15:23:05 UTC, reply "camera back to automatic focus, exposure and white balance",
-[`camera/camera-unlock.txt`](board-regression/verdin-am62p-2026-12-19/camera/camera-unlock.txt)).
+`camera/camera-unlock.txt`).
 — observed 2026-12-19.
 
 ## Torizon boot chain: torizon-check before and after
@@ -152,8 +152,8 @@ at 15:23:05 UTC, reply "camera back to automatic focus, exposure and white balan
 `91b2ed8e-1af4-4746-b1a1-c298bf20647e` (`PROC_UPTIME` 304.02 s before, 2015.63 s after), the same
 ostree deployment (`* torizon ea00696984e9...` version `7.6.1+build.38-tcbuilder.20260708041001`),
 `SYSTEMD running`, and `remoteproc0 ... state offline`
-([`torizon-check-before.txt`](board-regression/verdin-am62p-2026-12-19/torizon-check-before.txt),
-[`torizon-check-after.txt`](board-regression/verdin-am62p-2026-12-19/torizon-check-after.txt)).
+(`torizon-check-before.txt`,
+`torizon-check-after.txt`).
 Last lines after the run, verbatim (observed 2026-12-19):
 
 ```
@@ -178,7 +178,7 @@ Read from source: the 2026-12-15 page and its helpers, `scripts/board-regression
 ssh destination is written as `<board>`, the camera unit's MCP endpoint as `$CAMERA_MCP_URL`
 (taken from the lease, never written to a file), and the board work directory as `$W`. The
 helpers are stored as `.txt` copies in
-[`camera/`](board-regression/verdin-am62p-2026-12-19/camera/). `mcp.py`, `scene.sh`,
+`camera/`. `mcp.py`, `scene.sh`,
 `cal-loop.sh`, `shoot-loop.sh`, `mark-hook.sh` and `boxes.py` are the 2026-12-15 helpers
 unchanged. `shot.sh` has the new quad and `rotation_degrees` 180, and `run.sh` adds
 `--palette camera`. `corners2.py`, `palette-distances.py` and `cal-colours.py` are new. The
@@ -229,7 +229,7 @@ sh scripts/board-regression.sh compare summary.txt docs/board-regression/verdin-
 - **Foreground session, marker hook, holds.** As on 2026-12-15: one ssh connection in the
   foreground with a HUP/INT/TERM trap. `mark-hook.sh` appends `MARK` lines and, at `hold-start`
   and `restart-start`, a `SHOOT` line 6 s later
-  ([`marks.log`](board-regression/verdin-am62p-2026-12-19/marks.log)). Every hold was 30 s. —
+  (`marks.log`). Every hold was 30 s. —
   observed 2026-12-19.
 - **Pictures inside their holds.** Each picture takes about 10 s. Every `pictures.log` time (the
   end of the picture) is 15-17 s after its hold's `MARK`, inside that 30 s hold. A6's first
@@ -271,7 +271,7 @@ this task's control. — observed 2026-12-19 (pictures; the unit's `/sys/class/l
 
 The unit's tools are as on 2026-12-15: `calibrate_camera` takes only `lock`, and
 `take_screenshot` has no exposure argument. Every exposure tried, with its reply
-([`camera/exposure/`](board-regression/verdin-am62p-2026-12-19/camera/exposure/)), observed
+(`camera/exposure/`), observed
 2026-12-19:
 
 | Trial | Camera | Backlight | Reply of the unit | Result |
@@ -291,7 +291,7 @@ of 0.9-2.9 px. — observed 2026-12-19.
   32/34 points (max residuals 2.4, 0.9, 2.7 and 2.5 px). The upright corners are
   `0.1512,0.1118,0.8491,0.1543,0.7783,0.9333,0.0768,0.6410`. `cal-1-2`, `cal-4-3` and `cal-4-4`
   give the same corners within 0.003
-  ([`camera/calibration/corners-*.txt`](board-regression/verdin-am62p-2026-12-19/camera/calibration/)).
+  (`camera/calibration/corners-*.txt`).
   — observed 2026-12-19.
 
 ### Calibration pictures and measured distances
@@ -300,13 +300,13 @@ Before the run of record, `scene.sh cal` showed four camera-palette scenes on th
 to 15:15:18 UTC, container stopped and started again). These were `two-planes`, `rotate`,
 `revoke` with `--source kernel-lease --pre-revoke-ms 3000`, and `recovery`. The host took ten
 pictures under the E2 lock at backlight 1. Each harness run ended with its `VERDICT ... PASS` and
-`harness exit 0` ([`camera/calibration/board/`](board-regression/verdin-am62p-2026-12-19/camera/calibration/board/)).
+`harness exit 0` (`camera/calibration/board/`).
 Each calibration picture, checked against the camera-palette EXPECT of its row, FAILs on every
 plane region, with the same distances as the run pictures (`camera/calibration/*.palette-check.txt`).
 — observed 2026-12-19.
 
 The camera-palette red, yellow and white were measured clear of the glare and of the plane edges
-([`palette-distances.py`](board-regression/verdin-am62p-2026-12-19/camera/palette-distances.py.txt)).
+(`palette-distances.py`).
 Red and yellow come from a 20x130 px box in the left part of the top plane. That box is about 20 px
 inside the yellow frame and away from the glare halo; further right, the halo raises every channel.
 White comes from the 32-pixel rotate band on the bottom plane of a revoke picture: per row, the
@@ -324,14 +324,14 @@ pixels with all three channels above 130, 2 px trimmed each side. Observed 2026-
 | red - white | 172.7 | 173.6 | 171.0 | 197.7 | yes / yes |
 | yellow - white | 132.9 | 142.3 | **141.6** | **21.0** | **yes / yes** |
 
-([`camera/calibration/distances.txt`](board-regression/verdin-am62p-2026-12-19/camera/calibration/distances.txt),
-[`pictures/distances.txt`](board-regression/verdin-am62p-2026-12-19/pictures/distances.txt).)
+(`camera/calibration/distances.txt`,
+`pictures/distances.txt`.)
 None of the three clips, and yellow and white are now 141.6 apart instead of 21.0. But each
 measured colour is about 100 from its palette value (red 103.6, yellow 106.1, white 98.5), far
 outside the EXPECT tolerances of 40 and 72. The camera's response, not clipping, is what the
 absolute judge now trips on. Blue clear of the haze measured 1.5,41.9,132.0 on `cal-1-1`, 40.2
 from the palette's 0,24,96
-([`camera/calibration/blue-clear-boxes.txt`](board-regression/verdin-am62p-2026-12-19/camera/calibration/blue-clear-boxes.txt)).
+(`camera/calibration/blue-clear-boxes.txt`).
 — observed 2026-12-19 (values); the reading is inferred from them.
 
 ## Results
@@ -339,7 +339,7 @@ from the palette's 0,24,96
 Verdicts are from the wrapper's
 [`summary.txt`](board-regression/verdin-am62p-2026-12-19/summary.txt) (camera palette, no colours
 file: the result of record). Picture distances are from the camera-check output in
-[`pictures/`](board-regression/verdin-am62p-2026-12-19/pictures/).
+`pictures/`.
 
 | Row | log | picture | trace | row |
 | --- | --- | --- | --- | --- |
@@ -351,7 +351,7 @@ file: the result of record). Picture distances are from the camera-check output 
 | A6 display-recovery | PASS: master loss reported as `error:validate:Backend(Platform(13))` after 0 ms, second attempt `error:commit:Backend(Rejected)`; `still_busy=5,6 last_shown=5,6 not_released=-`; new run `relatched=1770`, `crtc_active_end=true`, observed 2026-12-19 | FAIL: 2 pictures; before the loss blue 101.2, red 240.9; after the recovery green 116.1, yellow 203.0 (measured 229.7,226.9,171.7), tolerance 40, observed 2026-12-19 | PASS: 1 trace file, 21236 lines, commit 3539 latched 3539 released 7074, observed 2026-12-19 | FAIL, observed 2026-12-19 |
 
 The wrapper's per-row verdicts, verbatim (stdout of `judge` with `--palette camera` and no
-colours file, [`judge.txt`](board-regression/verdin-am62p-2026-12-19/judge.txt)), observed
+colours file, `judge.txt`), observed
 2026-12-19:
 
 ```
@@ -368,7 +368,7 @@ The summary carries `PALETTE camera`. Exit 1 means a row FAILs (read from source
 `scripts/board-regression-README.md`).
 
 The runner summary, verbatim
-([`runner.txt`](board-regression/verdin-am62p-2026-12-19/runner.txt)), observed 2026-12-19:
+(`runner.txt`), observed 2026-12-19:
 
 ```
 A1 startup PASS host_start=2026-12-19T15:17:04Z host_end=2026-12-19T15:18:04Z host_seconds=60
@@ -402,12 +402,12 @@ absolute judge would still fail at tolerances 40 and 72. — inferred from those
 
 For comparison with 2026-12-15 only, the same run was judged with a colours file. Its colours were
 measured on the camera-palette calibration pictures before the run, never on the judged pictures
-([`camera/calibration/colours`](board-regression/verdin-am62p-2026-12-19/camera/calibration/colours),
+(`camera/calibration/colours`,
 `cal-colours.py`). It names the four plane regions and the two A4 edge strips, with no
 tolerance line. Its output
-([`summary-measured-colours.txt`](board-regression/verdin-am62p-2026-12-19/summary-measured-colours.txt),
-[`judge-measured-colours.txt`](board-regression/verdin-am62p-2026-12-19/judge-measured-colours.txt),
-[`camera/check-measured-colours/`](board-regression/verdin-am62p-2026-12-19/camera/check-measured-colours/)),
+(`summary-measured-colours.txt`,
+`judge-measured-colours.txt`,
+`camera/check-measured-colours/`),
 observed 2026-12-19:
 
 ```
@@ -428,7 +428,7 @@ than the glare-free values do. — observed 2026-12-19 (values); the margin is i
 ## Compare
 
 `compare` of the new summary against the 2026-12-15 baseline, verbatim
-([`compare.txt`](board-regression/verdin-am62p-2026-12-19/compare.txt)), observed 2026-12-19:
+(`compare.txt`), observed 2026-12-19:
 
 ```
 $ sh scripts/board-regression.sh compare docs/board-regression/verdin-am62p-2026-12-19/summary.txt docs/board-regression/verdin-am62p-2026-12-15.baseline
@@ -497,7 +497,7 @@ is the summary of record with comment lines. `compare` of `summary.txt` against 
   `scene.sh`, `cal-loop.sh`, `shoot-loop.sh`, `run.sh`, `mark-hook.sh`, `boxes.py`, `corners2.py`,
   `palette-distances.py`, `cal-colours.py`). The camera endpoint is not in them: the host helpers
   read it from `$CAMERA_MCP_URL`;
-- [`scenarios-2026-12-19-results-am62p.txt`](board-regression/verdin-am62p-2026-12-19/scenarios-2026-12-19-results-am62p.txt):
+- `scenarios-2026-12-19-results-am62p.txt`:
   the output of `board-regression.sh results` for the run, with a `# kernel: 6.6.138-7.6.1` line.
 
 Not committed because of their size: `A2/rotate.trace`, `A6/recovery.trace` and `A6/recovery.log`
@@ -506,7 +506,7 @@ Not committed because of their size: `A2/rotate.trace`, `A6/recovery.trace` and 
 also left out: the 11 pictures of the run, 10 calibration pictures, the exposure-trial and probe
 pictures and the after-restore picture. `omitted-files.sha256.txt` gives their sha256 and sizes,
 and line counts for the text files. The first and last 40 lines of the A6 log are in
-[`A6/recovery.log.excerpt.txt`](board-regression/verdin-am62p-2026-12-19/A6/recovery.log.excerpt.txt).
+`A6/recovery.log.excerpt.txt`.
 Every file of the result directory went through `scripts/redact-board-log.sh`. Only one line
 changed, as on 2026-12-15: in `state-before.txt` and `state-after.txt` a device-tree path was
 rewritten to `<host>`, a false match of the redactor that is kept as redacted. — observed

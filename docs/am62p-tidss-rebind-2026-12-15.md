@@ -19,7 +19,7 @@ Tags used on this page:
 - **inferred**: a conclusion drawn from the above. Not seen directly.
 - **not measured**: not looked at in this session.
 
-The raw files are in [`am62p-tidss-rebind-2026-12-15/`](am62p-tidss-rebind-2026-12-15/) (§9). Every text file from the board went through the boot-id substitution and `scripts/redact-board-log.sh`. The boot ids are written `<boot-id-1>` to `<boot-id-3>`, the ssh destination `<board>`, and the `mktemp` directory `/tmp/tidss-rb.XXXXXX`. The serial console (`<console>`) was **not used**: ssh never stayed lost for long enough to need it.
+The raw files are in `3ec4792b:docs/am62p-tidss-rebind-2026-12-15/` (§9). Every text file from the board went through the boot-id substitution and `scripts/redact-board-log.sh`. The boot ids are written `<boot-id-1>` to `<boot-id-3>`, the ssh destination `<board>`, and the `mktemp` directory `/tmp/tidss-rb.XXXXXX`. The serial console (`<console>`) was **not used**: ssh never stayed lost for long enough to need it.
 
 ## 1. Versions and tools
 
@@ -167,7 +167,7 @@ VERDICT: PASS
 
 ## 9. Raw files
 
-In [`am62p-tidss-rebind-2026-12-15/`](am62p-tidss-rebind-2026-12-15/):
+In `3ec4792b:docs/am62p-tidss-rebind-2026-12-15/`:
 
 | File | What |
 | --- | --- |

@@ -17,7 +17,7 @@ within the 2 s limit. Out-fence and flip became readable in the same poll
 wakeup on 119 of 120 frames. The `fence_chain` example ran 4 frames with the
 out-fence of frame N as the in-fence of frame N+1 and latched all of them.
 
-Evidence directory: [`out-fence-rpi4-2026-12-12/`](out-fence-rpi4-2026-12-12/).
+Evidence directory: `3ec4792b:docs/fences/out-fence-rpi4-2026-12-12/`.
 
 | File | What |
 | --- | --- |
@@ -38,7 +38,7 @@ Evidence directory: [`out-fence-rpi4-2026-12-12/`](out-fence-rpi4-2026-12-12/).
 - Board: Raspberry Pi 4 Model B Rev 1.4 (`/proc/device-tree/model`), observed
   2026-12-12.
 - Kernel: `6.12.62+rpt-rpi-v8`, observed 2026-12-12; the same as on the
-  in-fence run ([`in-fence-rpi4-2026-12-12.md`](in-fence-rpi4-2026-12-12.md)),
+  in-fence run (`3ec4792b:docs/fences/in-fence-rpi4-2026-12-12.md`),
   which found no `sw_sync` in this kernel. This run needs none.
 - Card: `/dev/dri/card1`, driver `vc4-drm`; `card0` is `v3d`.
 - Connectors (sysfs): `HDMI-A-1` connected, `HDMI-A-2` disconnected,

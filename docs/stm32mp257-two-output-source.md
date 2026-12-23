@@ -134,7 +134,7 @@ read only):
   2. an atomic `TEST_ONLY` commit with both connectors on CRTC 41 (expected to fail, claim 7);
   3. each connector alone: the LVDS panel at 1024x600, the HDMI at 1920x1080;
   4. a switch from one to the other, with the host UTC time for each step and a check that `fifo_underrun_error` stays 0.
-  The harness connector names are in [`stm32mp257-board-scenarios.md`](stm32mp257-board-scenarios.md). Results would go
+  The harness connector names are in `3ec4792b:docs/stm32mp257-board-scenarios.md`. Results would go
   into a new dated session file, not into this one.
 - **Not needed:** a clone or an independent-output test without the owner change. The source does not support a clone,
   so a failing `TEST_ONLY` would be the expected result and would not change the verdict.

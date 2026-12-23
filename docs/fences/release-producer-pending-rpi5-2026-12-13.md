@@ -2,7 +2,7 @@
 
 Run of the external-producer release-fence path (X-10 item (4)) on the Raspberry Pi 5 with `--early-release`: the harness sends `Released` with its release fence right after the replacing commit returns, before the latch, so the producer has to wait on a fence that has not signalled yet. The 2026-12-13 run without that option reported 1198 of 1198 already signalled on receipt. All figures below are observed 2026-12-13 (board `date -u` 2026-12-13). This is portability evidence only: it claims nothing about M1, M2 or M3.
 
-Evidence directory: [`release-producer-pending-rpi5-2026-12-13/`](release-producer-pending-rpi5-2026-12-13/).
+Evidence directory: `3ec4792b:docs/fences/release-producer-pending-rpi5-2026-12-13/`.
 
 **Short result (observed 2026-12-13).** `RELEASE_PRODUCER_VERDICT PASS`: 1198 fences sent and received, all 1198 pending on receipt, 1198 waits on a pending fence, all signalled; the median wait was 15986 µs and the maximum 16181 µs, about one 60 Hz refresh period (16666 µs).
 
@@ -96,7 +96,7 @@ PASS, observed 2026-12-13: the producers did block on release fences that had no
 
 ## Raw files
 
-Directory [`release-producer-pending-rpi5-2026-12-13/`](release-producer-pending-rpi5-2026-12-13/). The work directory is `<work-dir>` in the text above.
+Directory `3ec4792b:docs/fences/release-producer-pending-rpi5-2026-12-13/`. The work directory is `<work-dir>` in the text above.
 
 | File | What |
 | --- | --- |

@@ -41,7 +41,8 @@ in afbc.rs when run from a checkout, so a drift of afbc.rs fails the test.
 
 ## Known listing result
 
-The RK3572 listing in `docs/rk3572-vop2-session-2026-12-14/probe-raw.txt`
+The RK3572 listing in
+`scripts/testdata/afbc-modifier-pick/rk3572-ok3572-c-probe-raw-2026-12-14.txt`
 gives a PICK for the Overlay planes (32x8 + SPARSE, `0x...42`) and NONE for
 Primary and Cursor planes (linear only). Its `0x...22` modifier is SPLIT and
 refused. This is a statement about that listing, not a board measurement.
@@ -51,4 +52,6 @@ refused. This is a statement about that listing, not a board measurement.
     bash scripts/afbc-modifier-pick.test.sh
 
 Fixtures in `scripts/afbc-modifier-pick-fixtures/` are synthetic and carry no
-address or host name.
+address or host name. The RK3572 listing above is a recorded one (see
+`scripts/testdata/afbc-modifier-pick/README.md`); the test checks the
+result given above on it.

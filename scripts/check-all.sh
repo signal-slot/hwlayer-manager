@@ -15,8 +15,9 @@
 #                 that exist: check-doc-links.sh, check-zephyr-apps.sh,
 #                 check-ffi-header.sh, check-doc-tags.sh,
 #                 check-no-board-secrets.sh, check-commit-subjects.sh and
-#                 check-feasibility-doc.sh (on docs/imx95-zephyr-feasibility.md)
-#                 and check-wp5-docs.sh,
+#                 check-feasibility-doc.sh (on docs/imx95-zephyr-feasibility.md),
+#                 check-wp5-docs.sh and check-readme-docs.sh (docs/README.md
+#                 links every entry of docs/),
 #                 then the self-tests check-arm-link.test.sh,
 #                 check-no-farm-ids.test.sh, check-feasibility-doc.test.sh and
 #                 m2-compare-report.test.sh, then imx95-m7-rproc.test.sh,
@@ -236,7 +237,7 @@ fi
 if [ "$lint" -eq 1 ]; then
     for l in check-doc-links check-zephyr-apps check-ffi-header check-doc-tags \
         check-no-board-secrets check-commit-subjects check-feasibility-doc \
-        check-wp5-docs; do
+        check-wp5-docs check-readme-docs; do
         f=scripts/$l.sh
         if [ ! -f "$f" ]; then
             echo "SKIP  lint $l: $f does not exist"

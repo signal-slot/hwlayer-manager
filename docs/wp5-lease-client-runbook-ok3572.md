@@ -5,7 +5,7 @@ this page**: no board was accessed, and every step is **not observed** until a d
 `docs/observed/ok3572-c-coexistence-<date>/` says otherwise. It is portability evidence for WP5-07 in
 `docs/open-issues.md` only. It says nothing about M1, M2 or M3 and counts toward no milestone.
 
-It follows [`wp5-coexistence-runbook-ok3572.md`](wp5-coexistence-runbook-ok3572.md) (the plan #473 runbook:
+It follows `3ec4792b:docs/wp5-coexistence-runbook-ok3572.md` (the plan #473 runbook:
 structure, tags, placeholders, rules). That runbook's section 6c ("Weston as a lease client") was blocked by the
 image; this one is the case it could not run: a Weston that **is** a lessee of `drm-lease-manager` (dlm) on
 DSI-1, while this repository's harness is the lessee on HDMI-A-1.
@@ -32,7 +32,7 @@ user, serial path, credential or farm id goes into any file, log or commit.
 
 | Fact | Tag | Source |
 |---|---|---|
-| The board's factory Weston `14.0.2` has no lease client; the AGL patches do not apply to it. The case needs a Weston 15.0.x with the AGL patches, built on the host | read from source (docs); observed 2026-12-20 for the image | [`weston-14.0.2-lease-client-source.md`](weston-14.0.2-lease-client-source.md), [`observed/ok3572-c-coexistence-2026-12-20/preflight.md`](observed/ok3572-c-coexistence-2026-12-20/preflight.md) |
+| The board's factory Weston `14.0.2` has no lease client; the AGL patches do not apply to it. The case needs a Weston 15.0.x with the AGL patches, built on the host | read from source (docs); observed 2026-12-20 for the image | [`weston-14.0.2-lease-client-source.md`](weston-14.0.2-lease-client-source.md), `3ec4792b:docs/observed/ok3572-c-coexistence-2026-12-20/preflight.md` |
 | Buildroot ships neither `libdlmclient` nor the daemon, so the lessee is "blocked by the image, not in principle": both come from the private prefix | read from source | [`buildroot-weston-lease-source.md`](buildroot-weston-lease-source.md) |
 | AGL patch 0002 adds `--drm-lease=<name>` to Weston's DRM backend loader; the name is the dlm lease name; the fd goes through `libdlmclient` into `config.device_fd` and is imported by `import_drm_device_fd()` | read from source (2026-11-29) | [`agl-drm-lease-patches-source.md`](agl-drm-lease-patches-source.md) rows 5, 8, 12 |
 | The launcher is bypassed for the imported fd (row 13). **A wrong or unobtainable lease name does not stop Weston: `device_fd` stays below 0 and Weston falls back to the normal device search, i.e. opens `card0` itself** (row 14). A NULL lease may read an uninitialised fd (row 15); **the build's `drm_fd = -1` fix makes the failed lease return -1, so with this prefix it does fall back to `card0`**; fd 0 counts as "not set" (row 16) | read from source (2026-11-29); consequence inferred | same note; fix: [`weston-lease-aarch64.md`](weston-lease-aarch64.md) section 1 |
@@ -40,11 +40,11 @@ user, serial path, credential or farm id goes into any file, log or commit.
 | The AGL patches apply to Weston 15.0.0, 15.0.1 and 15.0.2; the build pins `15.0.2` (`de09947f...`) and applies all three, plus our own `int drm_fd = -1;` fix (`WESTON_FD_FIX=1`, default) | read from source (2026-12-20); applied cleanly in the host build, observed 2026-12-20 | [`agl-weston15-lease-build-source.md`](agl-weston15-lease-build-source.md), [`weston-lease-aarch64.md`](weston-lease-aarch64.md) section 1 |
 | `agl-compositor` is a second lease client of the same shape (`--drm-lease=<name>`); it is not the compositor of this runbook | read from source (2026-11-30) | [`agl-compositor-lease-source.md`](agl-compositor-lease-source.md) |
 | dlm: `--config PATH` (not `-c`), `-u` needs an argument (`-u 1`) with the device **last**; sockets at `$DLM_RUNTIME_PATH/<lease name>` plus `.lock`; the compiled-in default dir is a build-host path, so always set `DLM_RUNTIME_PATH`; no access control (anyone who can connect gets the lease) | read from source | [`dlm-aarch64.md`](dlm-aarch64.md), [`dlm-service-config-source.md`](dlm-service-config-source.md) |
-| dlm with `-v` printed nothing in every run on this board; grants are seen from the clients | observed 2026-12-20 | [`observed/ok3572-c-coexistence-2026-12-20.md`](observed/ok3572-c-coexistence-2026-12-20.md) |
+| dlm with `-v` printed nothing in every run on this board; grants are seen from the clients | observed 2026-12-20 | `3ec4792b:docs/observed/ok3572-c-coexistence-2026-12-20.md` |
 | With dlm first and alone on `card0`: dlm master `y`; both harness lessees master `y`; HDMI-A-1 and DSI-1 leases granted; a DSI-1-only factory Weston 14.0.2 started **as a non-master that opened `card0` itself** and drove vp1 alongside the leases | observed 2026-12-20 | page above, cases b1 to b4 |
 | The board kernel has `CONFIG_DRM_IGNORE_IOTCL_PERMIT=y`; a non-master client could create a lease and modeset. So the 12-20 coexistence depends on the bypass until a run shows otherwise | observed 2026-12-20 (config); dependence of the run observed 2026-12-20 for the non-master Weston | page above (Verdict) |
 | The KVM on HDMI-A-1 works but lagged 4 to 9 minutes on 2026-12-19 and 2026-12-20; one shot is not trustworthy | observed 2026-12-19, 2026-12-20 | [`board-regression-ok3572-c-2026-12-19.md`](board-regression-ok3572-c-2026-12-19.md), page above |
-| Plane split of 2026-12-20: HDMI-A-1 (CRTC 94) planes 59, 184, 149; DSI-1 (CRTC 141, 1024x600) planes 106, 203, 167 | observed 2026-12-20 | `observed/ok3572-c-coexistence-2026-12-20/session/board/dlm.toml` |
+| Plane split of 2026-12-20: HDMI-A-1 (CRTC 94) planes 59, 184, 149; DSI-1 (CRTC 141, 1024x600) planes 106, 203, 167 | observed 2026-12-20 | `3ec4792b:docs/observed/ok3572-c-coexistence-2026-12-20/session/board/dlm.toml` |
 | Weston logs `DRM: does not support atomic modesetting` on this card; its effect on a lease fd | observed 2026-12-20 (log line); effect not observed | preflight page |
 
 Go/no-go before the board is touched (host): `<prefix-tar>` exists and `file` says `bin/weston` is aarch64

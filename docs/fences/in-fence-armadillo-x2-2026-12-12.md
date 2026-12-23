@@ -16,7 +16,7 @@ refusal was not tried. This FAIL is the harness's own line, not a finding
 about `imx-drm`. `fence-caps` shows `IN_FENCE_FD` on both planes and
 `OUT_FENCE_PTR` on both CRTCs. I did not force a mode.
 
-Evidence directory: [`in-fence-armadillo-x2-2026-12-12/`](in-fence-armadillo-x2-2026-12-12/).
+Evidence directory: `3ec4792b:docs/fences/in-fence-armadillo-x2-2026-12-12/` (the run's files were removed from the repository on 2026-12-21; only [`fence-caps.txt`](in-fence-armadillo-x2-2026-12-12/fence-caps.txt) is still here).
 It holds no address, host name, serial path or farm id.
 
 | File | What |

@@ -8,7 +8,7 @@ needs the board. Context: plan #474, item "OK3572-C session with the patched
 Weston as a drm-lease-manager lessee on DSI-1". Rows 3 to 5 and 12 to 14 of
 `docs/agl-drm-lease-patches-source.md` describe the patch path. The factory
 Weston on this board logged `DRM: does not support atomic modesetting`
-(observed 2026-12-20, `docs/observed/ok3572-c-coexistence-2026-12-20.md`).
+(observed 2026-12-20, `3ec4792b:docs/observed/ok3572-c-coexistence-2026-12-20.md`).
 
 ## Pin
 
@@ -106,7 +106,7 @@ value on the board is **not measured**.
 | 33 | `init_pixman()` (`drm.c:1347`) needs no GBM and no render node. GBM is only created for the GL path (`drm-gbm.c:113`, `:131`), so `b->gbm` is NULL with pixman. | read from source (2026-12-20) |
 | 34 | `drm_output_init_pixman()` (`drm.c:1893-1948`) makes two dumb buffers with `drm_fb_create_dumb()` (`fb.c:281`): `DRM_IOCTL_MODE_CREATE_DUMB`, `drmModeAddFB` (`drm_fb_addfb`), `DRM_IOCTL_MODE_MAP_DUMB`, `mmap` on the *DRM fd itself* (`fb.c:316-345`). These are plain ioctls and an mmap on the lessee fd. The fb format is the backend's `b->format` (XRGB8888 by default, `drm.c:4600-4603`). It must have a pixman format and a legacy depth, otherwise `format 0x... is not compatible with dumb buffers` (`fb.c:306`). | read from source (2026-12-20) |
 | 35 | Shadow framebuffer: `pixman-shadow` is true by default (`frontend/main.c` near `:4245`, `config.use_pixman_shadow`; also `config_init_to_defaults` `drm.c:4852-4856`). The log line is `DRM: output <name> uses shadow framebuffer.` (`drm.c:1932`). | read from source (2026-12-20) |
-| 36 | Dumb-buffer creation and `mmap` need a lessee to be allowed to create GEM objects. Whether this kernel (with or without the permission bypass, see `docs/observed/ok3572-c-coexistence-2026-12-20.md`) allows `CREATE_DUMB` on a lessee fd is **not read here and not measured**; in the mainline kernel it is not master-only. Its effect would be the log line `Failed to init output pixman state` (`drm.c:2811-2814`). | not measured |
+| 36 | Dumb-buffer creation and `mmap` need a lessee to be allowed to create GEM objects. Whether this kernel (with or without the permission bypass, see `3ec4792b:docs/observed/ok3572-c-coexistence-2026-12-20.md`) allows `CREATE_DUMB` on a lessee fd is **not read here and not measured**; in the mainline kernel it is not master-only. Its effect would be the log line `Failed to init output pixman state` (`drm.c:2811-2814`). | not measured |
 | 37 | With atomic off, only the primary plane is ever used, and the dumb buffer is the only fb scanned out. `drm_output_render_pixman()` (`drm.c:539`) renders into one of the two dumb buffers; `drm_output_repaint()` (`drm.c:889`) takes the legacy apply (`kms.c:1767`, `:1838`). | read from source (2026-12-20) |
 
 ## (f) Output config that keeps only DSI-1; a connector Weston does not see

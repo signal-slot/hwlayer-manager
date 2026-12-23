@@ -22,11 +22,11 @@ page adds none).
 ## 1. Kernel and source pin
 
 - Kernel of the NanoPC-T6: `6.18.55-current-rockchip64`, observed 2026-12-14
-  ([`conditions-before.txt`](liftoff-board-nanopc-t6-2026-12-14/conditions-before.txt), line 2)
-  and observed 2026-12-15 ([`board-regression-nanopc-t6-2026-12-15.md`](board-regression-nanopc-t6-2026-12-15.md), Kernel row).
+  (`conditions-before.txt`, line 2)
+  and observed 2026-12-15 (`3ec4792b:docs/board-regression-nanopc-t6-2026-12-15.md`, Kernel row).
 - Vendor kernel or not: the records name the image Armbian (observed 2026-12-19,
   [`board-regression-nanopc-t6-2026-12-19.md`](board-regression-nanopc-t6-2026-12-19.md), Board row;
-  "Armbian kernel" in [`board-regression-ok3572-c-2026-12-12.md`](board-regression-ok3572-c-2026-12-12.md), observed 2026-12-12).
+  "Armbian kernel" in `3ec4792b:docs/board-regression-ok3572-c-2026-12-12.md`, observed 2026-12-12).
   The `-current-rockchip64` suffix is Armbian's name for its kernel built from mainline
   stable plus Armbian's patch set. It is not the Rockchip BSP vendor kernel, whose VOP2
   driver is a different and much larger file (inferred from the naming; the record does not

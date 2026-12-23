@@ -32,7 +32,7 @@ Kernel strings are from the merged board pages, observed on 2026-12-12:
 | Board | SoC, display driver | Kernel | Page |
 | --- | --- | --- | --- |
 | Raspberry Pi 5 | BCM2712, `vc4` (compatible `brcm,bcm2712-vc6`, gen 6) | `6.18.50+rpt-rpi-2712` | [out-fence-rpi5-2026-12-12.md](out-fence-rpi5-2026-12-12.md) |
-| reTerminal (CM4) | BCM2711, `vc4` (compatible `brcm,bcm2711-vc5`, gen 5) | `6.12.47+rpt-rpi-v8` | [board-regression-reterminal-2026-12-12.md](../board-regression-reterminal-2026-12-12.md) |
+| reTerminal (CM4) | BCM2711, `vc4` (compatible `brcm,bcm2711-vc5`, gen 5) | `6.12.47+rpt-rpi-v8` | `board-regression-reterminal-2026-12-12.md` |
 | NanoPC-T6 | RK3588, mainline `rockchip` DRM, VOP2 | `6.18.55-current-rockchip64` (Armbian) | [out-fence-nanopc-t6-2026-12-12.md](out-fence-nanopc-t6-2026-12-12.md) |
 
 The compatible strings and gen values are read from source in the trees below

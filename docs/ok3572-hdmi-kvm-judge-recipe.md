@@ -1,7 +1,7 @@
 # OK3572-C: judging the HDMI-A-1 KVM pictures in the lease-client session (recipe, 2026-12-20)
 
 Written 2026-12-20 on a host. No board and no KVM was used. The recipe reuses the procedure of
-[`observed/ok3572-c-coexistence-2026-12-20.md`](observed/ok3572-c-coexistence-2026-12-20.md) (plan #473),
+`3ec4792b:docs/observed/ok3572-c-coexistence-2026-12-20.md` (plan #473),
 which judged HDMI-A-1 through the same `ok3572-c-kvm` with `scripts/scenario-expect.py`. This is portability
 evidence only and counts toward no M1, M2 or M3 milestone. It changes no script.
 
@@ -76,7 +76,7 @@ python3 -I scripts/camera-check.py AFTER.jpg desktop-same-as-before.expect.json 
 ```
 
 The EXPECT is the committed
-[`desktop-same-as-before.expect.json`](observed/ok3572-c-coexistence-2026-12-20/session/pictures/expect/desktop-same-as-before.expect.json);
+`desktop-same-as-before.expect.json`;
 its colours were measured from the 2026-12-20 pre-session shot of this KVM. A lessee session whose factory
 desktop looks different must measure its own `BEFORE` shot and re-take the three colours (inferred).
 
@@ -107,7 +107,7 @@ session around the judge, never by the judge.
 ## 5. Output of the judge on the committed 2026-12-20 frames
 
 Tag: **observed 2026-12-20 frames, judged on host 2026-12-20**. Frames: the four JPEGs under
-`docs/observed/ok3572-c-coexistence-2026-12-20/session/pictures/`; EXPECT files from `expect/` there. Run as
+`3ec4792b:docs/observed/ok3572-c-coexistence-2026-12-20/session/pictures/`; EXPECT files from `expect/` there. Run as
 `python3 -I scripts/scenario-expect.py --judge <frame> <expect>`.
 
 `04-a1L-t308s.jpg` against `two-planes.expect.json`, exit 0:

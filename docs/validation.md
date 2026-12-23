@@ -169,17 +169,17 @@ page repeats nothing beyond which rows ran and when.
   Raspberry Pi 5 (BCM2712, 2026-11-28), in [`linux-board-scenarios.md`](linux-board-scenarios.md).
 - observed 2026-12-01 to 2026-12-04: re-runs of A1 to A6 on a NanoPC-T6 (RK3588), a Raspberry Pi 5
   (BCM2712) and a reTerminal (CM4), in
-  [`linux-board-scenarios-2026-11-28.md`](linux-board-scenarios-2026-11-28.md) (the file name keeps
+  `3ec4792b:docs/linux-board-scenarios-2026-11-28.md` (the file name keeps
   2026-11-28, the date of the original runs that page says it replaced and does not use).
 - observed 2026-11-28: A1 to A6 with `--trace` on an STM32MP257F-DK, in
-  [`stm32mp257-board-scenarios-2026-11-28-trace.md`](stm32mp257-board-scenarios-2026-11-28-trace.md).
+  `3ec4792b:docs/stm32mp257-board-scenarios-2026-11-28-trace.md`.
   That page records A6 (display recovery) as FAIL and A5 as PASS on that run; read it for the
   reason.
 - observed 2026-12-08: A1 to A6 with `--trace` on an STM32MP257F-DK at main `eee299cb`, in
   [`stm32mp257-board-scenarios-2026-12-08.md`](stm32mp257-board-scenarios-2026-12-08.md).
   That page records A1 to A3, A5 and A6 as PASS and A4 (lease loss) as FAIL on that run; read it
   for the reason. It follows an A5/A6 re-run on that board (host UTC 2026-11-30) in
-  [`stm32mp257-board-scenarios-2026-11-29-a6.md`](stm32mp257-board-scenarios-2026-11-29-a6.md).
+  `3ec4792b:docs/stm32mp257-board-scenarios-2026-11-29-a6.md`.
 - Other dated sessions are recorded per SoC in
   [`platform-capabilities.md`](platform-capabilities.md) (for example its BCM2711 and BCM2712
   sections).
@@ -210,7 +210,7 @@ Host only: the fake-backend tests and the parser tests. Board runs with trace on
 2026-11-28, the STM32MP257F-DK session above records that every trace file parsed strictly
 (`trace-check` exit 0) and that the runner's cross-check of trace counts against the harness records
 found no mismatch (read it in
-[`stm32mp257-board-scenarios-2026-11-28-trace.md`](stm32mp257-board-scenarios-2026-11-28-trace.md)).
+`3ec4792b:docs/stm32mp257-board-scenarios-2026-11-28-trace.md`).
 Traces through the C ABI: not measured on this page; see [`testing.md`](testing.md) §4. Audit of this
 bullet: [`sow-linux-quality-audit.md`](sow-linux-quality-audit.md) rows `10-4a` to `10-4f`.
 
@@ -239,7 +239,7 @@ Host only: the self-test, `camera-check.test.sh` (synthetic pictures) and the vk
 virtual display). Dated board runs that judged pictures: observed 2026-11-28 (Raspberry Pi 5) and
 2026-11-27 (NanoPC-T6), in [`linux-board-scenarios.md`](linux-board-scenarios.md), and as re-runs
 observed 2026-12-03 (Raspberry Pi 5) and 2026-12-04 (NanoPC-T6), in
-[`linux-board-scenarios-2026-11-28.md`](linux-board-scenarios-2026-11-28.md) (the reTerminal re-run
+`3ec4792b:docs/linux-board-scenarios-2026-11-28.md` (the reTerminal re-run
 of 2026-12-01 on the same page took no pictures); the
 STM32MP257F-DK trace session of 2026-11-28 records "not observed" for its picture column. Any other
 board's physical-output verification: not measured on this page.

@@ -20,7 +20,7 @@ bash -n "$tool" && ok "bash -n" || bad "bash -n"
 
 # 1. --comp on the NanoPC-T6 frames equals the committed hand-made copy, comments aside.
 src=$root/tools/liftoff-crosscheck/frames/board/nanopc-t6-rk3588.xcheck
-hand=$root/docs/liftoff-board-nanopc-t6-2026-12-14-b/nanopc-t6-rk3588-comp.xcheck
+hand=$here/testdata/liftoff-frame-variant/nanopc-t6-rk3588-comp.xcheck
 "$tool" --comp "$src" "$work/comp.xcheck" || bad "--comp run"
 if diff <(nocomment "$work/comp.xcheck") <(nocomment "$hand") >"$work/d"; then
     ok "--comp matches hand-made copy"

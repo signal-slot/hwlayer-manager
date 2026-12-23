@@ -14,7 +14,7 @@ no board access, no scene files, no binaries executed.
 ## 0. Provenance: which version, and where it was read
 
 - **Version selected: upstream Weston 12.0.5.** The NanoPC-T6 look note
-  ([wp5-trial-nanopc-t6-look-2026-12-19.md](wp5-trial-nanopc-t6-look-2026-12-19.md))
+  (`3ec4792b:docs/wp5-trial-nanopc-t6-look-2026-12-19.md`)
   records that no Weston is installed on the T6 (`weston --version` → command not
   found, observed 2026-12-19; units not-found). Per the planner decision recorded
   there, the i.MX95 Weston (12.0.4.imx, built from the 12.0.5 source, see
@@ -448,7 +448,7 @@ scopes "log,drm-backend", `main.c:76`). Scope object created at `drm.c:3741`.
 ## 8. What the clients actually installed on the NanoPC-T6 give Weston
 
 The look note's installed list (observed 2026-12-19,
-[wp5-trial-nanopc-t6-look-2026-12-19.md](wp5-trial-nanopc-t6-look-2026-12-19.md)):
+`3ec4792b:docs/wp5-trial-nanopc-t6-look-2026-12-19.md`):
 the only Wayland-capable binaries are **`eglgears_wayland`, `egltri_wayland`,
 `es2gears_wayland`** (from mesa-utils-bin 9.0.0-2+b2), plus libwayland 1.23.1-3. No
 `weston-*` client is installed. Read below is from mesa-demos 9.0.0 source

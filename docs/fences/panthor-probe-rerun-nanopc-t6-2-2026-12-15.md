@@ -10,7 +10,7 @@ and implicit sync were not run and no connector or EDID setting was touched. Thi
 evidence only, with no M1, M2 or M3 claim. The earlier dated pages are not changed.
 
 Tags: `observed` (read from a log file in
-[`panthor-probe-rerun-nanopc-t6-2-2026-12-15/`](panthor-probe-rerun-nanopc-t6-2-2026-12-15/), board
+`3ec4792b:docs/fences/panthor-probe-rerun-nanopc-t6-2-2026-12-15/`, board
 session of 2026-12-15), `read from source` (repository commit `6033f0b8`), `inferred`.
 
 ## 1. Setup
@@ -201,7 +201,7 @@ claimed here.
 
 ## 7. Raw files
 
-In [`panthor-probe-rerun-nanopc-t6-2-2026-12-15/`](panthor-probe-rerun-nanopc-t6-2-2026-12-15/):
+In `3ec4792b:docs/fences/panthor-probe-rerun-nanopc-t6-2-2026-12-15/`:
 
 | File | Content |
 |---|---|

@@ -162,7 +162,7 @@ property being writable was not exercised by a commit.
 
 Observed 2026-11-28 (second board run, rows A1-A6 of
 `scripts/board-scenarios.sh` with `--trace` on current main; details in
-[`../stm32mp257-board-scenarios-2026-11-28-trace.md`](../stm32mp257-board-scenarios-2026-11-28-trace.md)):
+`3ec4792b:docs/stm32mp257-board-scenarios-2026-11-28-trace.md`):
 A1 to A4 PASS. A5 modeset PASS (1920x1080@60 to 1920x1080@50 and back to
 1920x1080@60; 111 commits, 111 latched, 218 released), and the connector name
 is now `HDMI-A-1`, so the earlier name bug is gone. A6 display-recovery FAIL

@@ -18,8 +18,8 @@
 //! event appears. The old pair is released exactly once, at the first latch of a
 //! successful commit after master is back. That matches the board record
 //! (`still_busy=5,6`, trace `device_lost` 0). Background:
-//! `docs/stm32mp257-a6-fail-analysis.md` (path P1, D2) and
-//! `docs/stm32mp257-a6-recovery-analysis.md` (C2).
+//! `3ec4792b:docs/stm32mp257-a6-fail-analysis.md` (path P1, D2) and
+//! `3ec4792b:docs/stm32mp257-a6-recovery-analysis.md` (C2).
 //!
 //! The tests named `..._q07` pin that contract. Changing it would need a new
 //! decision recorded in the decision doc.
@@ -182,8 +182,8 @@ fn lost_or_released(events: &[DisplayEvent]) -> bool {
 /// refused one stays `Ready`, and no `Released` / `DeviceLost` is queued. The
 /// engine promises this ("buffer states are unchanged"); the A6 check of
 /// `e4fc84a` counted it as a failure. Sources:
-/// `docs/stm32mp257-a6-fail-analysis.md` P1/D2 and
-/// `docs/stm32mp257-a6-recovery-analysis.md`.
+/// `3ec4792b:docs/stm32mp257-a6-fail-analysis.md` P1/D2 and
+/// `3ec4792b:docs/stm32mp257-a6-recovery-analysis.md`.
 /// This is the decided Q-07 contract (KEEP), not a defect.
 #[test]
 fn refused_commit_keeps_last_latched_scanning_q07() {

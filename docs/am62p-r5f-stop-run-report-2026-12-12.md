@@ -1,6 +1,6 @@
 # am62p-r5f-run.sh on the Verdin AM62P: a stop file with real entries, 2026-12-12
 
-Third board session of [`scripts/am62p-r5f-run.sh`](../scripts/am62p-r5f-run.sh) ([README](../scripts/am62p-r5f-run-README.md)) on a Toradex Verdin AM62P running Torizon OS. The earlier sessions are [2026-12-11](am62p-r5f-run-report-2026-12-11.md) and [2026-12-11 (b)](am62p-r5f-run-report-2026-12-11-b.md); both used an empty stop file. This one closes the open part of M3-02: a stop file with entries, and the script's stop path and `restore`.
+Third board session of [`scripts/am62p-r5f-run.sh`](../scripts/am62p-r5f-run.sh) ([README](../scripts/am62p-r5f-run-README.md)) on a Toradex Verdin AM62P running Torizon OS. The earlier sessions are 2026-12-11 and [2026-12-11 (b)](am62p-r5f-run-report-2026-12-11-b.md); both used an empty stop file. This one closes the open part of M3-02: a stop file with entries, and the script's stop path and `restore`.
 
 **Result: the stop path and `restore` work on the board.** Two runs, each with a stop file of two `stop` lines. The script stopped both units, started the core, captured the trace buffer, and exited 0 (observed 2026-12-12). `restore` started both units again, and both were `active` afterwards (observed 2026-12-12). The script was not edited; the copy on the board is the one in this repository.
 

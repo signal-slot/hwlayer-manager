@@ -1,9 +1,9 @@
 # Board regression rerun: Raspberry Pi 4 (BCM2711, vc4), no capture, observed 2026-12-21
 
 This is the third X-05 board regression run on the Raspberry Pi 4. It repeats
-[`board-regression-rpi4-2026-12-12.md`](board-regression-rpi4-2026-12-12.md) at the
+`3ec4792b:docs/board-regression-rpi4-2026-12-12.md` at the
 current tip of `main` and compares the result with that run's baseline,
-[`rpi4-2026-12-12.baseline`](board-regression/rpi4-2026-12-12.baseline). It was made
+`rpi4-2026-12-12.baseline`. It was made
 with [`scripts/board-regression.sh`](../scripts/board-regression.sh) (method and pass
 rule: [`board-regression.md`](board-regression.md); wrapper:
 [`scripts/board-regression-README.md`](../scripts/board-regression-README.md)) on rows
@@ -42,7 +42,7 @@ conclusion, not seen), **not measured**.
 | Capture | none. No camera or KVM is attached to the Pi 4, so no picture was taken and no `--hook` was given. **Picture leg: not observed** | observed 2026-12-21 |
 | Serial console | leased, not used | observed 2026-12-21 |
 | Board time of the run | `/tmp` listed 06:34:43; guard stop 06:35:17; rows 06:35:18 to 06:40:27; restore 06:40:31; work directory removed 06:40:41 UTC | observed 2026-12-21 |
-| Board files | harness, `board-scenarios.sh` and `display-guard.sh` were copied to one `mktemp -d` directory under `/tmp`, and `chmod +x` was run on the three (scp drops the execute bit). The directory was removed at the end. `/tmp` held the same 8 entries before and after ([`board-before.txt`](board-regression/rpi4-2026-12-21/board-before.txt), [`board-after.txt`](board-regression/rpi4-2026-12-21/board-after.txt); the lists are identical apart from the `date -u` line) | observed 2026-12-21 |
+| Board files | harness, `board-scenarios.sh` and `display-guard.sh` were copied to one `mktemp -d` directory under `/tmp`, and `chmod +x` was run on the three (scp drops the execute bit). The directory was removed at the end. `/tmp` held the same 8 entries before and after (`board-before.txt`, `board-after.txt`; the lists are identical apart from the `date -u` line) | observed 2026-12-21 |
 
 No package was installed and no module was loaded. The board was not rebooted.
 No DRM, udev, seat or boot configuration was changed, and vkms was not loaded. —
@@ -54,7 +54,7 @@ The board runs no display manager or compositor. `display-guard.sh detect` print
 nothing (exit 0). The state file was given as an absolute path under the work
 directory in `/tmp` (`display-guard.sh` needs an absolute `/tmp` path, read from
 source). `stop` found nothing to stop and `restore` had nothing to restore.
-Verbatim ([`display-stop.txt`](board-regression/rpi4-2026-12-21/display-stop.txt),
+Verbatim (`display-stop.txt`,
 [`display-restore.txt`](board-regression/rpi4-2026-12-21/display-restore.txt)),
 observed 2026-12-21:
 
@@ -159,7 +159,7 @@ Verdicts are from the wrapper's
 | A6 display-recovery | PASS: master loss reported as `error:validate:Backend(Platform(13))` after 0 ms, second attempt `error:commit:Backend(Rejected)`; `still_busy=5,6 last_shown=5,6 not_released=-`; new run `relatched=1503`, `crtc_active_end=true`, observed 2026-12-21 | not observed (NOT-RUN), observed 2026-12-21 | PASS: 1 trace file, 18038 lines, commit 3007 (ok 3006, err 1), observed 2026-12-21 | NOT-RUN (observed 2026-12-21) |
 
 The wrapper's per-row verdicts, verbatim
-([`judge.txt`](board-regression/rpi4-2026-12-21/judge.txt)), observed 2026-12-21:
+(`judge.txt`), observed 2026-12-21:
 
 ```
 ROW A1 log=PASS picture=NOT-RUN trace=PASS row=NOT-RUN
@@ -175,7 +175,7 @@ Exit 3 means "no FAIL, but a row BLOCKED or NOT-RUN" (read from source,
 `scripts/board-regression-README.md`). No row FAILed.
 
 The runner summary, verbatim
-([`runner.txt`](board-regression/rpi4-2026-12-21/runner.txt)), observed 2026-12-21:
+(`runner.txt`), observed 2026-12-21:
 
 ```
 A1 startup PASS host_start=2026-12-21T06:35:18Z host_end=2026-12-21T06:36:09Z host_seconds=51
@@ -189,7 +189,7 @@ runner exit status: 3
 
 ### Compare against the 2026-12-12 baseline
 
-Verbatim ([`compare.txt`](board-regression/rpi4-2026-12-21/compare.txt)), observed
+Verbatim (`compare.txt`), observed
 2026-12-21:
 
 ```
@@ -258,7 +258,7 @@ the `PALETTE harness` summary line and the `palette` file.
 - `display-stop.txt` and `display-restore.txt`;
 - `board-before.txt` and `board-after.txt`;
 - the bundle
-  [`scenarios-2026-12-21-regression-bcm2711.txt`](board-regression/rpi4-2026-12-21/scenarios-2026-12-21-regression-bcm2711.txt),
+  `scenarios-2026-12-21-regression-bcm2711.txt`,
   made by `board-regression.sh bundle --soc bcm2711` (exit 0).
 
 Every file was passed through `scripts/redact-board-log.sh`, which changed none of
@@ -267,9 +267,9 @@ them. `sh scripts/check-no-board-secrets.sh` printed
 files are not committed because of their size: `A2/rotate.trace` (1130688 bytes),
 `A6/recovery.trace` (1893503 bytes) and `A6/recovery.log` (278842 bytes). Their
 sha256, sizes and line counts are in
-[`omitted-files.sha256.txt`](board-regression/rpi4-2026-12-21/omitted-files.sha256.txt);
+`omitted-files.sha256.txt`;
 the first and last 40 lines of the A6 log are in
-[`A6/recovery.log.excerpt.txt`](board-regression/rpi4-2026-12-21/A6/recovery.log.excerpt.txt).
+`A6/recovery.log.excerpt.txt`.
 The `*.trace-check` counts are those of the full files; judging the committed
 folder alone would fail the A2 and A6 trace legs for the missing traces (inferred,
 not run). — observed 2026-12-21.

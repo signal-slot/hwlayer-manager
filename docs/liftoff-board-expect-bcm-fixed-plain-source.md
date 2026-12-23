@@ -6,8 +6,8 @@ Scope: the *plain* run (frame file unchanged, no `liftoff-composition-layer`, no
 
 ## 1. Sources
 
-- Pre-fix Pi 5 run: [`liftoff-board-rpi5-rerun-2026-12-03.md`](liftoff-board-rpi5-rerun-2026-12-03.md) ("Pi5-rerun"), built from `447a7918e30a`.
-- reTerminal run: [`liftoff-board-reterminal-2026-12-14.md`](liftoff-board-reterminal-2026-12-14.md) ("RT"), built from `0d7aba9f3132` plus two new xcheck files, plain mode.
+- Pre-fix Pi 5 run: `3ec4792b:docs/liftoff-board-rpi5-rerun-2026-12-03.md` ("Pi5-rerun"), built from `447a7918e30a`.
+- reTerminal run: `3ec4792b:docs/liftoff-board-reterminal-2026-12-14.md` ("RT"), built from `0d7aba9f3132` plus two new xcheck files, plain mode.
 - Fixes, read in the tree at the tip of this item's start (`d1e77ce1`): L-a `dd9a75f4`, L-b `3dcb3ceb`, L-c `6901bda9`, all in `tools/liftoff-crosscheck/`.
 - Plane properties: the recorded `probe.txt` / `probe-raw.txt` of RT (composition-drm `probe`, observed (reterminal, 2026-12-14)); the Pi 5 has no probe file in its rerun directory, so its plane properties come from the frame file and the page (observed 2026-11-28 topology lines, read through `frames/board/rpi5-bcm2712.xcheck`).
 

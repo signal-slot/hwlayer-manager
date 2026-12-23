@@ -1,6 +1,6 @@
 # RK3588 VOP2 zpos session, NanoPC-T6 (2026-11-28)
 
-Answers part of Q6 of [`rk3588-backend-design.md`](rk3588-backend-design.md) section 7 (is `zpos` global or per CRTC; what happens on equal `zpos`), using the `zpos_probe` example (`crates/composition-drm/examples/zpos_probe.rs`) and [`rk-hvs-session-checklist.md`](rk-hvs-session-checklist.md). The earlier topology session is [`rk3588-vop2-session-2026-11-28.md`](rk3588-vop2-session-2026-11-28.md).
+Answers part of Q6 of [`rk3588-backend-design.md`](rk3588-backend-design.md) section 7 (is `zpos` global or per CRTC; what happens on equal `zpos`), using the `zpos_probe` example (`crates/composition-drm/examples/zpos_probe.rs`) and `3ec4792b:docs/rk-hvs-session-checklist.md`. The earlier topology session is [`rk3588-vop2-session-2026-11-28.md`](rk3588-vop2-session-2026-11-28.md).
 
 **Portability evidence.** Never counts toward M1, M2 or M3. Every request was `TEST_ONLY | ALLOW_MODESET`; nothing was committed.
 

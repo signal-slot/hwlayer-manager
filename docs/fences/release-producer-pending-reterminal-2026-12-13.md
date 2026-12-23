@@ -2,7 +2,7 @@
 
 Run of the external-producer release-fence path (X-10 item (4)) on one board: `drm-harness --producers external` sends the `OUT_FENCE_PTR` sync_file with the Released message as `SCM_RIGHTS`, and the producer waits for it to become readable before it draws into that buffer again. All figures below are observed 2026-12-13. This is portability evidence only: it claims nothing about M1, M2 or M3.
 
-Evidence directory: [`release-producer-pending-reterminal-2026-12-13/`](release-producer-pending-reterminal-2026-12-13/).
+Evidence directory: `3ec4792b:docs/fences/release-producer-pending-reterminal-2026-12-13/`.
 
 ## What was run
 
@@ -99,7 +99,7 @@ Without the option every fence was already signalled when received, as in the 20
 
 ## Raw files
 
-Directory [`release-producer-pending-reterminal-2026-12-13/`](release-producer-pending-reterminal-2026-12-13/):
+Directory `3ec4792b:docs/fences/release-producer-pending-reterminal-2026-12-13/`:
 
 | File | What |
 | --- | --- |

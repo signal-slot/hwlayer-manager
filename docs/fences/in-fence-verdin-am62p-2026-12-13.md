@@ -19,7 +19,7 @@ lists `IN_FENCE_FD` on both tidss planes and `OUT_FENCE_PTR` on the CRTC. The
 board stayed on its Torizon boot chain (same boot id before and after), and
 `am62p-torizon-check.sh` printed `TORIZON UP` after the session.
 
-Evidence directory: [`in-fence-verdin-am62p-2026-12-13/`](in-fence-verdin-am62p-2026-12-13/).
+Evidence directory: `3ec4792b:docs/fences/in-fence-verdin-am62p-2026-12-13/` (the run's files were removed from the repository on 2026-12-21; only [`fence-caps.txt`](in-fence-verdin-am62p-2026-12-13/fence-caps.txt) is still here).
 It holds no address, host name, serial number or credential; the work
 directory's name is replaced by `<dir>`.
 

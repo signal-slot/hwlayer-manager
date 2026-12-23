@@ -17,7 +17,7 @@ failure of vc4 or of the harness. The same session also re-ran
 kernel timestamp present on all 120, median 492 ns (observed 2026-12-12).
 The screen was not observed.
 
-Evidence directory: [`implicit-sync-rpi5-2026-12-12/`](implicit-sync-rpi5-2026-12-12/).
+Evidence directory: `3ec4792b:docs/fences/implicit-sync-rpi5-2026-12-12/`.
 
 | File | What |
 | --- | --- |
@@ -32,7 +32,7 @@ Evidence directory: [`implicit-sync-rpi5-2026-12-12/`](implicit-sync-rpi5-2026-1
 | `board-tmp-before.txt`, `board-tmp-after.txt` | `ls -la /tmp` on the board before the copy and after removing the work directory |
 
 The in-fence group of the same session is on
-[`in-fence-rpi5-2026-12-12.md`](in-fence-rpi5-2026-12-12.md); the earlier
+`3ec4792b:docs/fences/in-fence-rpi5-2026-12-12.md`; the earlier
 out-fence run on this board (without the kernel timestamp) is
 [`out-fence-rpi5-2026-12-12.md`](out-fence-rpi5-2026-12-12.md), left as it was.
 

@@ -26,9 +26,9 @@ fork changes in `kms.c` (§7.6, §9).
 ## 0. Provenance: which version, and where it was read
 
 - **Version selected: Weston `14.0.2+imx-3`.** The Armadillo-X2 scout record
-  ([wp5-compositor-scout-x2-2026-12-19.md](wp5-compositor-scout-x2-2026-12-19.md),
+  (`3ec4792b:docs/wp5-compositor-scout-x2-2026-12-19.md`,
   with its raw capture
-  [look.txt](wp5-compositor-scout-x2-2026-12-19/look.txt)) records that the container
+  `look.txt`) records that the container
   image `localhost/at-debian-image:latest` (`:v2.1.0`) installs `weston` and
   `libweston-14-0` at version `14.0.2+imx-3`, and `seatd` at `0.9.1-1`; the older
   image `:v1.1.0` ships Weston `9.0.0-5` (observed 2026-12-19). The image ships

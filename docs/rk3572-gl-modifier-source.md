@@ -23,8 +23,8 @@ tagged facts), `not measured`.
 |---|---|---|
 | GPU and driver | Mali-G310, 1 core, r1p0; Arm vendor kbase kernel driver (platform driver `mali`, DDK release `g29p1-11eac0`), device `/dev/mali0`; `CONFIG_DRM_PANTHOR` and `CONFIG_DRM_PANFROST` not set; the only DRM nodes are `card0` and `renderD128` of `rockchip-drm` | observed 2026-12-19 ([fences/gpu-driver-ok3572-c-2026-12-19.md](fences/gpu-driver-ok3572-c-2026-12-19.md) §2.1-§2.3) |
 | Userspace | `/usr/lib/libmali-valhall-g310-g29p1-wayland-gbm.so` plus `libmali.so.1.9.0`, `libmali-hook.so.1.9.0`, `libEGL.so.1`, `libgbm.so.1`, `libGLESv2.so.2`; Weston's maps include `libmali-hook.so.1.9.0` and `libmali.so.1.9.0`. No Mesa file is named in any record | observed 2026-12-19 (same record §2.6) |
-| What the blob reports | `EGL version: 1.5 Valhall-"g29p1-11eac1"`, `EGL vendor: ARM`, `GL version: OpenGL ES 3.2 v1.g29p1-11eac1.…`, `GL renderer: Mali-G310` | observed 2026-12-15 ([weston-boot-state.txt](liftoff-board-ok3572-c-2026-12-15-afbc-comp/weston-boot-state.txt) lines 253-256) |
-| Image | Buildroot 2025.02.7, Forlinx OK3572-Linux build 2026-06-03, kernel 6.12.58, Weston 14.0.2 | observed 2026-12-19 ([wp5-compositor-scout-ok3572-2026-12-19.md](wp5-compositor-scout-ok3572-2026-12-19.md)) |
+| What the blob reports | `EGL version: 1.5 Valhall-"g29p1-11eac1"`, `EGL vendor: ARM`, `GL version: OpenGL ES 3.2 v1.g29p1-11eac1.…`, `GL renderer: Mali-G310` | observed 2026-12-15 (`weston-boot-state.txt` lines 253-256) |
+| Image | Buildroot 2025.02.7, Forlinx OK3572-Linux build 2026-06-03, kernel 6.12.58, Weston 14.0.2 | observed 2026-12-19 (`3ec4792b:docs/wp5-compositor-scout-ok3572-2026-12-19.md`) |
 | Version caveat | Blob release `g29p1-11eac1`; the kernel side reads `g29p1-11eac0` (a read of the pinned tree, not a board read). Not claimed to be the same build | read from source (fence record §3.1); observed 2026-12-15 (blob) |
 | Public source read | (a) Weston tag `14.0.2` (annotated tag object `e4c184c6df360aec775113c45555e9d5a7b695b`, commit `015b3b4d4c05da44a22349ea6e651d1a8f678c59`), shallow clone into `$CONNECTED_DEPS_DIR/weston-14.0.2` on 2026-12-20; the version the board reports. (b) The public libmali mirror `https://github.com/JeffyCN/mirrors.git`, branch `libmali`, commit `4d1814ebc46ddbc3345a985743cc52eb4e5f885d`: `hook/hook.c` (open source) and the committed binary `lib/aarch64-linux-gnu/libmali-valhall-g310-g29p1.so` (listed for `valhall-g310: rk3572` in its `gpu-chips.txt`). The binary's strings carry `g29p1-11eac1`, the board's string, but it is **not proven to be the board's file**: the board has the `-wayland-gbm` variant, whose hash was not recorded | read from source (a, b); the binary match inferred |
 
@@ -67,7 +67,7 @@ Path prefixes: `W` = Weston tree at `015b3b4d`, `H` = libmali mirror at `4d1814e
 
 **Conflict, unresolved:** the same board's harness probe says
 `driver cap addfb2 modifiers: 1` and `client caps: … atomic true`
-([probe-raw.txt](liftoff-board-ok3572-c-2026-12-15-afbc-comp/probe-raw.txt)),
+(`probe-raw.txt`),
 taken with Weston stopped (observed 2026-12-15). So the kernel supports both; the
 two Weston lines point to `WESTON_DISABLE_ATOMIC` and `WESTON_DISABLE_GBM_MODIFIERS`
 (or equivalents) being set for Weston. The init script sources `/etc/profile`
@@ -98,7 +98,7 @@ it decides whether any scene can end with a client on a plane.
 | The blob exports all of these | `nm -D` on the committed g310 binary lists `gbm_bo_create_with_modifiers`, `gbm_bo_create_with_modifiers2`, `gbm_bo_get_modifier`, `eglQueryDmaBufModifiersEXT` | `H`lib/aarch64-linux-gnu/libmali-valhall-g310-g29p1.so | read from the committed binary (symbol table) |
 | Consequence | The `LINEAR`-for-`INVALID` rewrite applies to the GBM surface of **Weston's own** output buffers and to GBM clients, not to the Wayland EGL window path of an app; so it gives no answer for glmark2 on Wayland. Only if a client allocates through `libgbm` does it see `0x0` for an unknown layout | inferred from `hook.c` | inferred |
 | AFBC exists in the blob | Strings: `AFBC_COMPRESSION_MODE_R8G8B8A8`, `AFBC_FORMAT_MOD_TILED`, `GLES_DISABLE_SURFACE_AFBC`, `GLES_DISABLE_TEXTURE_AFBC`, `EGL_EXT_surface_compression`, `get_window_format_drm_modifier_from_env`. Their **meaning and defaults are not documented**; `get_window_format_drm_modifier_from_env` suggests an environment override of the window modifier, but its variable name was not found | `H` binary strings | read from the committed binary (strings only); meaning inferred |
-| AFBC on the display side | The planes that could take AFBC are the Cluster planes 149 and 167: 16 Arm AFBC 32x8 variants plus three Rockchip modifiers (observed 2026-12-14, [rk3572-vop2-session-2026-12-14.md](rk3572-vop2-session-2026-12-14.md)). The harness pick for XR24 is `0x0800000000000042` (observed 2026-12-15, [afbc-modifier-pick.txt](liftoff-board-ok3572-c-2026-12-15-afbc-comp/afbc-modifier-pick.txt)). Primary 59 and 106 and overlays 184 and 203 list linear only (the same pick file) | observed 2026-12-14 and 2026-12-15 |
+| AFBC on the display side | The planes that could take AFBC are the Cluster planes 149 and 167: 16 Arm AFBC 32x8 variants plus three Rockchip modifiers (observed 2026-12-14, [rk3572-vop2-session-2026-12-14.md](rk3572-vop2-session-2026-12-14.md)). The harness pick for XR24 is `0x0800000000000042` (observed 2026-12-15, `afbc-modifier-pick.txt`). Primary 59 and 106 and overlays 184 and 203 list linear only (the same pick file) | observed 2026-12-14 and 2026-12-15 |
 
 Modifier arithmetic (Arm vendor `0x08<<56`; block 16x16 = 1, 32x8 = 2; YTR
 `1<<4`, SPLIT `1<<5`, SPARSE `1<<6`, TILED `1<<8`): `0x…42` = 32x8\|SPARSE,

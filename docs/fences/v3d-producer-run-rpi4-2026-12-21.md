@@ -4,7 +4,7 @@ One board session of `drm-harness v3d-probe` and of the fence and implicit-sync
 scenarios with `--fence-source v3d` on the Raspberry Pi 4 (V3D 4.2, vc4 display),
 built from a tree that contains commit `2048e55a` (`drm-harness: F2 order judge
 compares like with like and names the broken pair`). The previous run,
-[`v3d-producer-run-rpi4-rerun-2026-12-19.md`](v3d-producer-run-rpi4-rerun-2026-12-19.md),
+`3ec4792b:docs/fences/v3d-producer-run-rpi4-rerun-2026-12-19.md`,
 gave F2 FAIL 17 of 20 under the old judge. The Pi 5 run with the fixed judge is
 [`v3d-producer-run-rpi5-2026-12-20.md`](v3d-producer-run-rpi5-2026-12-20.md).
 Every result below was observed 2026-12-21 (board `date -u` about 07:36 UTC, the
@@ -19,7 +19,7 @@ scenarios PASS` (observed 2026-12-21). F2 is PASS with `violations=0`, against
 FAIL 17 of 20 at the 2026-12-19 rerun under the old judge. The extra GPU reset
 pair **is observed again** (see "GPU resets").
 
-Evidence directory: [`v3d-producer-run-rpi4-2026-12-21/`](v3d-producer-run-rpi4-2026-12-21/)
+Evidence directory: `3ec4792b:docs/fences/v3d-producer-run-rpi4-2026-12-21/`
 (raw outputs, no address, host name, serial, UART path or credential).
 
 | File | What |

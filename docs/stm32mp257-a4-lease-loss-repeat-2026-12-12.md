@@ -7,7 +7,7 @@ board with `VERDICT revoke FAIL buffer 2 released after the revocation but was n
 screen` (`on_screen=3,6`, `released=2,5,3,6`), reported to plan 461 — observed
 2026-12-08 ([`stm32mp257-board-scenarios-2026-12-08.md`](stm32mp257-board-scenarios-2026-12-08.md)).
 On 2026-12-11 at `73af7b2` it passed in the only A4 run of that session — observed
-2026-12-11 ([`board-regression-stm32mp257f-dk-2026-12-11.md`](board-regression-stm32mp257f-dk-2026-12-11.md),
+2026-12-11 (`3ec4792b:docs/board-regression-stm32mp257f-dk-2026-12-11.md`,
 section "A4 lease-loss: the 2026-12-08 FAIL did not recur"). This page repeats row A4
 alone, with `--trace`, 25 times at the current `main` to find out whether the FAIL is
 intermittent or gone.
@@ -90,31 +90,31 @@ and an empty `revoke.trace-check.err`.
 
 | Run | A4 | before_revoke | first_attempt_us | released | still_busy | pending | trace-check | Files |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 01 | PASS | `frames=60 releases=118 on_screen=3,6` | 7981 | 3,6 | - | not printed | commit 60 / latched 60 / released 120 / device_lost 1 | [run01](observed/stm32mp257-a4-repeat-2026-12-12/run01/) |
-| 02 | PASS | `frames=60 releases=118 on_screen=3,6` | 7866 | 3,6 | - | not printed | commit 60 / latched 60 / released 120 / device_lost 1 | [run02](observed/stm32mp257-a4-repeat-2026-12-12/run02/) |
-| 03 | PASS | `frames=60 releases=118 on_screen=3,6` | 6624 | 3,6 | - | not printed | commit 60 / latched 60 / released 120 / device_lost 1 | [run03](observed/stm32mp257-a4-repeat-2026-12-12/run03/) |
-| 04 | PASS | `frames=60 releases=118 on_screen=3,6` | 8242 | 3,6 | - | not printed | commit 60 / latched 60 / released 120 / device_lost 1 | [run04](observed/stm32mp257-a4-repeat-2026-12-12/run04/) |
-| 05 | PASS | `frames=60 releases=118 on_screen=3,6` | 7835 | 3,6 | - | not printed | commit 60 / latched 60 / released 120 / device_lost 1 | [run05](observed/stm32mp257-a4-repeat-2026-12-12/run05/) |
-| 06 | PASS | `frames=60 releases=118 on_screen=3,6` | 6414 | 3,6 | - | not printed | commit 60 / latched 60 / released 120 / device_lost 1 | [run06](observed/stm32mp257-a4-repeat-2026-12-12/run06/) |
-| 07 | PASS | `frames=60 releases=118 on_screen=3,6` | 7858 | 3,6 | - | not printed | commit 60 / latched 60 / released 120 / device_lost 1 | [run07](observed/stm32mp257-a4-repeat-2026-12-12/run07/) |
-| 08 | PASS | `frames=60 releases=118 on_screen=3,6` | 7921 | 3,6 | - | not printed | commit 60 / latched 60 / released 120 / device_lost 1 | [run08](observed/stm32mp257-a4-repeat-2026-12-12/run08/) |
-| 09 | PASS | `frames=60 releases=118 on_screen=3,6` | 7881 | 3,6 | - | not printed | commit 60 / latched 60 / released 120 / device_lost 1 | [run09](observed/stm32mp257-a4-repeat-2026-12-12/run09/) |
-| 10 | PASS | `frames=60 releases=118 on_screen=3,6` | 7903 | 3,6 | - | not printed | commit 60 / latched 60 / released 120 / device_lost 1 | [run10](observed/stm32mp257-a4-repeat-2026-12-12/run10/) |
-| 11 | PASS | `frames=60 releases=118 on_screen=3,6` | 7858 | 3,6 | - | not printed | commit 60 / latched 60 / released 120 / device_lost 1 | [run11](observed/stm32mp257-a4-repeat-2026-12-12/run11/) |
-| 12 | PASS | `frames=60 releases=118 on_screen=3,6` | 7886 | 3,6 | - | not printed | commit 60 / latched 60 / released 120 / device_lost 1 | [run12](observed/stm32mp257-a4-repeat-2026-12-12/run12/) |
-| 13 | PASS | `frames=60 releases=118 on_screen=3,6` | 6424 | 3,6 | - | not printed | commit 60 / latched 60 / released 120 / device_lost 1 | [run13](observed/stm32mp257-a4-repeat-2026-12-12/run13/) |
-| 14 | PASS | `frames=60 releases=118 on_screen=3,6` | 6351 | 3,6 | - | not printed | commit 60 / latched 60 / released 120 / device_lost 1 | [run14](observed/stm32mp257-a4-repeat-2026-12-12/run14/) |
-| 15 | PASS | `frames=60 releases=118 on_screen=3,6` | 6644 | 3,6 | - | not printed | commit 60 / latched 60 / released 120 / device_lost 1 | [run15](observed/stm32mp257-a4-repeat-2026-12-12/run15/) |
-| 16 | PASS | `frames=60 releases=118 on_screen=3,6` | 8129 | 3,6 | - | not printed | commit 60 / latched 60 / released 120 / device_lost 1 | [run16](observed/stm32mp257-a4-repeat-2026-12-12/run16/) |
-| 17 | PASS | `frames=60 releases=118 on_screen=3,6` | 6375 | 3,6 | - | not printed | commit 60 / latched 60 / released 120 / device_lost 1 | [run17](observed/stm32mp257-a4-repeat-2026-12-12/run17/) |
-| 18 | PASS | `frames=60 releases=118 on_screen=3,6` | 7858 | 3,6 | - | not printed | commit 60 / latched 60 / released 120 / device_lost 1 | [run18](observed/stm32mp257-a4-repeat-2026-12-12/run18/) |
-| 19 | PASS | `frames=60 releases=118 on_screen=3,6` | 7859 | 3,6 | - | not printed | commit 60 / latched 60 / released 120 / device_lost 1 | [run19](observed/stm32mp257-a4-repeat-2026-12-12/run19/) |
-| 20 | PASS | `frames=60 releases=118 on_screen=3,6` | 6369 | 3,6 | - | not printed | commit 60 / latched 60 / released 120 / device_lost 1 | [run20](observed/stm32mp257-a4-repeat-2026-12-12/run20/) |
-| 21 | PASS | `frames=60 releases=118 on_screen=3,6` | 6359 | 3,6 | - | not printed | commit 60 / latched 60 / released 120 / device_lost 1 | [run21](observed/stm32mp257-a4-repeat-2026-12-12/run21/) |
-| 22 | PASS | `frames=60 releases=118 on_screen=3,6` | 6507 | 3,6 | - | not printed | commit 60 / latched 60 / released 120 / device_lost 1 | [run22](observed/stm32mp257-a4-repeat-2026-12-12/run22/) |
-| 23 | PASS | `frames=60 releases=118 on_screen=3,6` | 6535 | 3,6 | - | not printed | commit 60 / latched 60 / released 120 / device_lost 1 | [run23](observed/stm32mp257-a4-repeat-2026-12-12/run23/) |
-| 24 | PASS | `frames=60 releases=118 on_screen=3,6` | 7899 | 3,6 | - | not printed | commit 60 / latched 60 / released 120 / device_lost 1 | [run24](observed/stm32mp257-a4-repeat-2026-12-12/run24/) |
-| 25 | PASS | `frames=60 releases=118 on_screen=3,6` | 6338 | 3,6 | - | not printed | commit 60 / latched 60 / released 120 / device_lost 1 | [run25](observed/stm32mp257-a4-repeat-2026-12-12/run25/) |
+| 01 | PASS | `frames=60 releases=118 on_screen=3,6` | 7981 | 3,6 | - | not printed | commit 60 / latched 60 / released 120 / device_lost 1 | run01 |
+| 02 | PASS | `frames=60 releases=118 on_screen=3,6` | 7866 | 3,6 | - | not printed | commit 60 / latched 60 / released 120 / device_lost 1 | run02 |
+| 03 | PASS | `frames=60 releases=118 on_screen=3,6` | 6624 | 3,6 | - | not printed | commit 60 / latched 60 / released 120 / device_lost 1 | run03 |
+| 04 | PASS | `frames=60 releases=118 on_screen=3,6` | 8242 | 3,6 | - | not printed | commit 60 / latched 60 / released 120 / device_lost 1 | run04 |
+| 05 | PASS | `frames=60 releases=118 on_screen=3,6` | 7835 | 3,6 | - | not printed | commit 60 / latched 60 / released 120 / device_lost 1 | run05 |
+| 06 | PASS | `frames=60 releases=118 on_screen=3,6` | 6414 | 3,6 | - | not printed | commit 60 / latched 60 / released 120 / device_lost 1 | run06 |
+| 07 | PASS | `frames=60 releases=118 on_screen=3,6` | 7858 | 3,6 | - | not printed | commit 60 / latched 60 / released 120 / device_lost 1 | run07 |
+| 08 | PASS | `frames=60 releases=118 on_screen=3,6` | 7921 | 3,6 | - | not printed | commit 60 / latched 60 / released 120 / device_lost 1 | run08 |
+| 09 | PASS | `frames=60 releases=118 on_screen=3,6` | 7881 | 3,6 | - | not printed | commit 60 / latched 60 / released 120 / device_lost 1 | run09 |
+| 10 | PASS | `frames=60 releases=118 on_screen=3,6` | 7903 | 3,6 | - | not printed | commit 60 / latched 60 / released 120 / device_lost 1 | run10 |
+| 11 | PASS | `frames=60 releases=118 on_screen=3,6` | 7858 | 3,6 | - | not printed | commit 60 / latched 60 / released 120 / device_lost 1 | run11 |
+| 12 | PASS | `frames=60 releases=118 on_screen=3,6` | 7886 | 3,6 | - | not printed | commit 60 / latched 60 / released 120 / device_lost 1 | run12 |
+| 13 | PASS | `frames=60 releases=118 on_screen=3,6` | 6424 | 3,6 | - | not printed | commit 60 / latched 60 / released 120 / device_lost 1 | run13 |
+| 14 | PASS | `frames=60 releases=118 on_screen=3,6` | 6351 | 3,6 | - | not printed | commit 60 / latched 60 / released 120 / device_lost 1 | run14 |
+| 15 | PASS | `frames=60 releases=118 on_screen=3,6` | 6644 | 3,6 | - | not printed | commit 60 / latched 60 / released 120 / device_lost 1 | run15 |
+| 16 | PASS | `frames=60 releases=118 on_screen=3,6` | 8129 | 3,6 | - | not printed | commit 60 / latched 60 / released 120 / device_lost 1 | run16 |
+| 17 | PASS | `frames=60 releases=118 on_screen=3,6` | 6375 | 3,6 | - | not printed | commit 60 / latched 60 / released 120 / device_lost 1 | run17 |
+| 18 | PASS | `frames=60 releases=118 on_screen=3,6` | 7858 | 3,6 | - | not printed | commit 60 / latched 60 / released 120 / device_lost 1 | run18 |
+| 19 | PASS | `frames=60 releases=118 on_screen=3,6` | 7859 | 3,6 | - | not printed | commit 60 / latched 60 / released 120 / device_lost 1 | run19 |
+| 20 | PASS | `frames=60 releases=118 on_screen=3,6` | 6369 | 3,6 | - | not printed | commit 60 / latched 60 / released 120 / device_lost 1 | run20 |
+| 21 | PASS | `frames=60 releases=118 on_screen=3,6` | 6359 | 3,6 | - | not printed | commit 60 / latched 60 / released 120 / device_lost 1 | run21 |
+| 22 | PASS | `frames=60 releases=118 on_screen=3,6` | 6507 | 3,6 | - | not printed | commit 60 / latched 60 / released 120 / device_lost 1 | run22 |
+| 23 | PASS | `frames=60 releases=118 on_screen=3,6` | 6535 | 3,6 | - | not printed | commit 60 / latched 60 / released 120 / device_lost 1 | run23 |
+| 24 | PASS | `frames=60 releases=118 on_screen=3,6` | 7899 | 3,6 | - | not printed | commit 60 / latched 60 / released 120 / device_lost 1 | run24 |
+| 25 | PASS | `frames=60 releases=118 on_screen=3,6` | 6338 | 3,6 | - | not printed | commit 60 / latched 60 / released 120 / device_lost 1 | run25 |
 
 Every VERDICT line, verbatim (`grep -h '^VERDICT' run*/revoke.log | sort | uniq -c`),
 observed 2026-12-12:
@@ -228,8 +228,8 @@ not run. Details: [`observed/stm32mp257-kvm.md`](observed/stm32mp257-kvm.md), se
 ## Display state before and after
 
 Verbatim, board-clock times
-([`display-stop.txt`](observed/stm32mp257-a4-repeat-2026-12-12/display-stop.txt),
-[`display-restore.txt`](observed/stm32mp257-a4-repeat-2026-12-12/display-restore.txt)),
+(`display-stop.txt`,
+`display-restore.txt`),
 observed 2026-12-12:
 
 ```
@@ -270,9 +270,9 @@ compositor processes: 3
 contains `weston`; the 2026-12-11 page's figure of 1 came from a different count, so
 the two numbers are not compared.)
 
-`/tmp` before the run ([`board-before.txt`](observed/stm32mp257-a4-repeat-2026-12-12/board-before.txt)),
-right after cleanup ([`board-after.txt`](observed/stm32mp257-a4-repeat-2026-12-12/board-after.txt))
-and 10 s later ([`board-later.txt`](observed/stm32mp257-a4-repeat-2026-12-12/board-later.txt)),
+`/tmp` before the run (`board-before.txt`),
+right after cleanup (`board-after.txt`)
+and 10 s later (`board-later.txt`),
 observed 2026-12-12:
 
 | Entry of `/tmp` | before (23:13:28) | after cleanup (23:16:30) | later (23:16:41) |
@@ -289,13 +289,13 @@ weston-graphical-session seatd-weston` printed `active` twice after cleanup, and
 
 ## Logs
 
-[`observed/stm32mp257-a4-repeat-2026-12-12/`](observed/stm32mp257-a4-repeat-2026-12-12/)
+`3ec4792b:docs/observed/stm32mp257-a4-repeat-2026-12-12/`
 holds, per run `runNN/`: `runner.txt` (the runner's stdout and exit status),
 `result.txt`, `revoke.log`, `revoke.trace-check` and the empty
 `revoke.trace-check.err`; `run01/revoke.trace` (365 lines); and the display and
 `/tmp` files named above. The traces of runs 02-25 (365 lines each, about 36.8 KB) are
 not committed; their sha256, size and line count are in
-[`omitted-files.sha256.txt`](observed/stm32mp257-a4-repeat-2026-12-12/omitted-files.sha256.txt),
+`omitted-files.sha256.txt`,
 and their counts are in each run's `revoke.trace-check`. Rows A1-A3, A5 and A6 were
 not selected (`NOT-RUN` in every `runner.txt`); their empty-result files are not kept.
 

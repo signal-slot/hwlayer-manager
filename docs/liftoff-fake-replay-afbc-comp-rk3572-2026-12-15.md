@@ -4,7 +4,7 @@ Status: **host fake replay, 2026-12-15**. Tag for every figure on this page: **o
 
 **The fake model has no VOP2 plane-count limit.** It does not know the VOP2 rule that refuses some plane combinations (for example an AFBC Cluster plus four Esmart planes with `EINVAL`), so "accepted" below never means the kernel accepts it.
 
-Raw files: `docs/liftoff-fake-replay-afbc-comp-rk3572-2026-12-15/` (`commands.sh` the exact commands; `frames/` the four input copies; `frames-nomodeset/` the driver inputs; `driver-accept-all/` the driver's output; `driver-reject/` its refusal of the modeset copies; `<variant>/run.out` the Rust `run` output; `table.md` and `make-table.py` the table below). Same method as `docs/liftoff-fake-replay-afbc-comp-2026-12-15.md` (NanoPC-T6).
+Raw files: `3ec4792b:docs/liftoff-fake-replay-afbc-comp-rk3572-2026-12-15/` (`commands.sh` the exact commands; `frames/` the four input copies; `frames-nomodeset/` the driver inputs; `driver-accept-all/` the driver's output; `driver-reject/` its refusal of the modeset copies; `<variant>/run.out` the Rust `run` output; `table.md` and `make-table.py` the table below). Same method as `docs/liftoff-fake-replay-afbc-comp-2026-12-15.md` (NanoPC-T6).
 
 ## 1. What was run
 

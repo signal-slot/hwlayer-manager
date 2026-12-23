@@ -10,10 +10,10 @@ Tags: **observed DATE (record)** = copied from that record, taken on that date; 
 | --- | --- | --- |
 | R-12-12 | [`observed/ok3572-c-2026-12-12.md`](observed/ok3572-c-2026-12-12.md) and its `probe-raw.log` | 2026-12-12 |
 | R-12-14 | [`rk3572-vop2-session-2026-12-14.md`](rk3572-vop2-session-2026-12-14.md) and its `probe-raw.txt`, `kernel-log-session.txt` | 2026-12-14 |
-| R-12-13 | [`liftoff-board-ok3572-c-2026-12-13.md`](liftoff-board-ok3572-c-2026-12-13.md) | 2026-12-13 |
+| R-12-13 | `3ec4792b:docs/liftoff-board-ok3572-c-2026-12-13.md` | 2026-12-13 |
 | R-12-15 | [`liftoff-board-ok3572-c-2026-12-15-afbc-comp.md`](liftoff-board-ok3572-c-2026-12-15-afbc-comp.md) | 2026-12-15 |
 | R-12-19 | [`board-regression-ok3572-c-2026-12-19.md`](board-regression-ok3572-c-2026-12-19.md) | 2026-12-19 |
-| R-12-20 | [`observed/ok3572-c-coexistence-2026-12-20/preflight.md`](observed/ok3572-c-coexistence-2026-12-20/preflight.md) | 2026-12-20 |
+| R-12-20 | `3ec4792b:docs/observed/ok3572-c-coexistence-2026-12-20/preflight.md` | 2026-12-20 |
 | Source | [`rk3572-display-source.md`](rk3572-display-source.md) | read from source |
 | DLM | [`dlm-service-config-source.md`](dlm-service-config-source.md) §3-5 (daemon commit `68c48758c46d`, [`dlm-aarch64.md`](dlm-aarch64.md)) | read from source, 2026-11-29 |
 

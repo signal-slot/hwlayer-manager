@@ -20,7 +20,7 @@ Both runs match, frame by frame, the read-from-source prediction written for thi
 The result describes one device, one kernel and one boot. **It is portability evidence outside milestones M1-M3. It is never claimed for M1, M2 or M3, and no hardware milestone is claimed.** It makes no picture claim: the screen was not captured or looked at, and every request was `TEST_ONLY`.
 The variant's verdicts are not comparable one to one with the committed frame file's: every layer is `premul`, so the Rust-side blend answers change too (frames 19 and 21, §4).
 
-Raw files are in [`liftoff-board-stm32mp257f-dk-premul-2026-12-15/`](liftoff-board-stm32mp257f-dk-premul-2026-12-15/):
+Raw files are in `3ec4792b:docs/liftoff-board-stm32mp257f-dk-premul-2026-12-15/`:
 - `premul/`, `premul-comp/`: the runner's fetched files `result.txt`, `liftoff.out`, `driver.err`, `crosscheck.err` (empty), `header.txt`, `summary.txt`;
 - `premul-script-stdout.txt`, `premul-comp-script-stdout.txt` (everything the runner printed on stdout) and the two `*-script-stderr.txt` (empty: on this run the four `tar ... time stamp ... in the future` lines went to the runner's `header.txt`);
 - `stm32mp257f-dk-premul-modeset.xcheck` and `stm32mp257f-dk-premul-modeset-comp.xcheck`, the two frame-file copies;

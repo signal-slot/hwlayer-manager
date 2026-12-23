@@ -143,7 +143,7 @@ has() { grep -qx "$2" "$root/$1.sum"; }
 
 ALLPASS="log=PASS picture=PASS trace=PASS row=PASS"
 
-BASELINE=$here/../docs/board-regression/ok3572-c-2026-12-12.baseline
+BASELINE=$here/testdata/board-regression-baselines/ok3572-c-2026-12-12.baseline
 [ -f "$BASELINE" ] || { echo "FAIL: baseline $BASELINE not found"; exit 2; }
 cp "$BASELINE" "$root/ok3572-c.baseline"
 

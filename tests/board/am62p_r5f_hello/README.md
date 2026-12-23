@@ -65,7 +65,7 @@ header and one trace entry), `ram_console_buf` at `0x9b910000`. From its
 ## Board runs
 
 - 2026-12-11, Verdin AM62P, Torizon OS 7.6.1 (observed 2026-12-11):
-  [docs/am62p-r5f-run-report-2026-12-11.md](../../../docs/am62p-r5f-run-report-2026-12-11.md).
+  `3ec4792b:docs/am62p-r5f-run-report-2026-12-11.md`.
   `scripts/am62p-r5f-run.sh` refused with exit 2 (`trace buffer missing`):
   it requires `trace0` before the start, but the kernel creates it only
   when it boots the core. The same steps done by hand loaded this image and

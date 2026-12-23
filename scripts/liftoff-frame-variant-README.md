@@ -1,6 +1,6 @@
 # liftoff-frame-variant.sh
 
-Writes an opt-in copy of a liftoff-crosscheck frame file (`.xcheck`), as the board runs need them (the `comp/` copies under `docs/liftoff-board-*`). Nothing else is changed: frames, topology and comments are copied as they are.
+Writes an opt-in copy of a liftoff-crosscheck frame file (`.xcheck`), as the board runs need them (the `comp` copies the board sessions used). Nothing else is changed: frames, topology and comments are copied as they are.
 
 ## Usage
 
@@ -14,7 +14,7 @@ scripts/liftoff-frame-variant.sh [--comp [--comp-modifier 0xHEX]] [--modeset] [-
 - `--apply-repeat N`: inserts `liftoff-apply-repeat N` (driver_real only: per-frame apply median and spread over N repeats, spec in `PROTOCOL-real.md`). N is decimal, 1 to 1000, no leading zero. Each frame then does 1 + N full searches, so size N with the frame count and `--timeout-ns` in mind. Line order: `liftoff-composition-layer`, `liftoff-composition-modifier`, `liftoff-modeset`, `liftoff-apply-repeat`.
 - `--edge RULE`: rewrites the `edge=` field of the `profile` line (adds it if absent).
 - `--blend premul`: rewrites `blend=` to `blend=premul` on every `layer` line that has one (`opaque`, `coverage` or `premul`; the frame grammar writes `blend=` on every layer). The rule is the same for every pixel format: the format is not looked at, so layers in formats without alpha (XR24) become `premul` too. Reason: on a plane without a `pixel blend mode` property libliftoff only accepts a layer whose blend is the plane default (premultiplied), and without an alpha channel `premul` and `opaque` draw the same. The point is to lift that mask on such planes (LTDC on the STM32MP257F-DK). The variant is a different test input: do not compare its verdicts with the original as if the blend were unchanged. Only `premul` is accepted.
-- `--crtc ID`: rewrites the CRTC/output id: the id of the single `output` line and the `output=` of every `frame` line (frame grammar in `c/PROTOCOL.md`; the `plane ... outputs=` mask is the output's order, not its id, so planes are left alone). ID is decimal, 1 to 4294967295. Use: `calibration/scaled-range.xcheck` is on CRTC 1, the NanoPC-T6 (RK3588) has no CRTC 1 (5 frames `skipped:unknown-output`); `--crtc 81` makes the copy that was made by hand on 2026-12-15 (`docs/liftoff-board-nanopc-t6-2026-12-15-leads/scaled-range-crtc81.xcheck`) apart from its comment. The source file is not changed. Combines with every other option.
+- `--crtc ID`: rewrites the CRTC/output id: the id of the single `output` line and the `output=` of every `frame` line (frame grammar in `c/PROTOCOL.md`; the `plane ... outputs=` mask is the output's order, not its id, so planes are left alone). ID is decimal, 1 to 4294967295. Use: `calibration/scaled-range.xcheck` is on CRTC 1, the NanoPC-T6 (RK3588) has no CRTC 1 (5 frames `skipped:unknown-output`); `--crtc 81` makes the copy that was made by hand on 2026-12-15 (`3ec4792b:docs/liftoff-board-nanopc-t6-2026-12-15-leads/scaled-range-crtc81.xcheck`) apart from its comment. The source file is not changed. Combines with every other option.
 - At least one of the six is required. The directive lines go right after the `origin` line, each once, followed by one comment line naming the variant (`# Variant copy (liftoff-frame-variant.sh): ...`). The comment is placed first, then `liftoff-composition-layer`, then `liftoff-modeset`.
 
 ## Refusals (exit 2, nothing written)
@@ -32,7 +32,7 @@ scripts/liftoff-frame-variant.sh [--comp [--comp-modifier 0xHEX]] [--modeset] [-
 
 ## Test
 
-`scripts/liftoff-frame-variant.test.sh` (fixtures in `$TMPDIR`): `--comp` on `frames/board/nanopc-t6-rk3588.xcheck` equals `docs/liftoff-board-nanopc-t6-2026-12-14-b/nanopc-t6-rk3588-comp.xcheck` except comment lines; all directives and refusals. The test script has no reader check: `liftoff-crosscheck` has no parse-only subcommand for frame files. Checked by hand: a premul variant of `frames/board/stm32mp257f-dk.xcheck` is read by `liftoff_crosscheck::xcheck::read` (a throwaway integration test, not committed).
+`scripts/liftoff-frame-variant.test.sh` (fixtures in `$TMPDIR`): `--comp` on `frames/board/nanopc-t6-rk3588.xcheck` equals `scripts/testdata/liftoff-frame-variant/nanopc-t6-rk3588-comp.xcheck` except comment lines; all directives and refusals. The test script has no reader check: `liftoff-crosscheck` has no parse-only subcommand for frame files. Checked by hand: a premul variant of `frames/board/stm32mp257f-dk.xcheck` is read by `liftoff_crosscheck::xcheck::read` (a throwaway integration test, not committed).
 
 `--crtc 81` on `calibration/scaled-range.xcheck`: no frame or output line still names CRTC 1, only output ids differ; bad ids are refused.
 

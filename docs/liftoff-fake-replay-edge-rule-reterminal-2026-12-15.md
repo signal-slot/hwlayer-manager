@@ -2,7 +2,7 @@
 
 Status: **host (2026-12-15)**: host fake-device results only. Portability evidence only; no hardware claim; no M1, M2 or M3 claim. Tags: **host-observed (host, 2026-12-15)** = a figure this page's replay printed; **read from source** = taken from the repository; **earlier replay / board** = a figure copied from the cited page.
 
-Raw files: `docs/liftoff-fake-replay-edge-rule-reterminal-2026-12-15/` (`commands.sh`, `control/`, `edge-accept/`, `frames-edge-accept/`). The fake driver path is replaced by `<fake-driver>` in the outputs.
+Raw files: `3ec4792b:docs/liftoff-fake-replay-edge-rule-reterminal-2026-12-15/` (`commands.sh`, `control/`, `edge-accept/`, `frames-edge-accept/`). The fake driver path is replaced by `<fake-driver>` in the outputs.
 
 ## 1. What was run
 
@@ -47,12 +47,12 @@ Pi 4 rows are from `docs/liftoff-fake-replay-edge-rule-2026-12-14.md` §2 (earli
 | liftoff-only | 3 / 0 | 3 / 0 | 3 / 0 | 3 / 0 |
 
 - The edge rule acts the same way on both: the same two frames (25, 26) leave core-only for both-accept, nothing else moves.
-- The reTerminal has one more both-reject and one fewer both-accept than the Pi 4 in every column. Frame 34 `combo-16-layers-beyond-planes` explains it: both-reject here (14 planes on CRTC 102, core refuses `NoPlane layer=14`), both-accept on the Pi 4 (core gets 16 planes; read from `docs/liftoff-fake-replay-edge-rule-2026-12-14/control/rpi4-bcm2711.out`, host-observed 2026-12-15). I did not diff the other 34 frames line by line.
+- The reTerminal has one more both-reject and one fewer both-accept than the Pi 4 in every column. Frame 34 `combo-16-layers-beyond-planes` explains it: both-reject here (14 planes on CRTC 102, core refuses `NoPlane layer=14`), both-accept on the Pi 4 (core gets 16 planes; read from `3ec4792b:docs/liftoff-fake-replay-edge-rule-2026-12-14/control/rpi4-bcm2711.out`, host-observed 2026-12-15). I did not diff the other 34 frames line by line.
 - The three liftoff-only frames are the Pi 4 ones.
 
 ## 5. Against the board result
 
-`docs/liftoff-board-reterminal-2026-12-14.md` (board, 2026-12-14; plain run before the harness fixes): libliftoff accepted every frame except frame 29 (skipped, unsupported format); frame 25 was placed 2/2 on plane 688 by the kernel, frame 26 placed 2/2 (accept / accept). Classes there: `liftoff-more-planes=5 not-compared(liftoff-skipped)=1 same-split=29`.
+`3ec4792b:docs/liftoff-board-reterminal-2026-12-14.md` (board, 2026-12-14; plain run before the harness fixes): libliftoff accepted every frame except frame 29 (skipped, unsupported format); frame 25 was placed 2/2 on plane 688 by the kernel, frame 26 placed 2/2 (accept / accept). Classes there: `liftoff-more-planes=5 not-compared(liftoff-skipped)=1 same-split=29`.
 
 - Frames 25 and 26: the strict fake replay (libliftoff reject, placed 1/2) **disagrees** with the board; the edge-accept replay (2/2 on 91,688) **agrees** with it (frame 25 on 688 as the board). Consistent with the earlier pages' reading that the strict result is a fake-model artefact, not a kernel behaviour (hardware part: the board page only).
 - Scaling frames (`combo-upscale-2x`, `combo-downscale-2x`, `combo-nv12-upscale-2x`): the fake replay has libliftoff accept and the core refuse (topology `scaling=none`). I did not look up the board verdicts of these frames; no comparison is made.

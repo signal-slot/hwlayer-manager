@@ -2,7 +2,7 @@
 
 Status: **host fake-model results only**. Tag for every figure on this page: **observed (host fake, 2026-12-15)** = a line the fake libliftoff driver printed in this replay. It is the fake model's answer, not a board prediction and not a board result. No hardware claim; nothing is claimed for M1, M2 or M3.
 
-Raw files: `docs/liftoff-fake-replay-afbc-comp-2026-12-15/` (`commands.sh` holds the exact commands; `frames/` the three input copies; `plain/`, `comp/`, `comp-afbc/` the `liftoff-crosscheck run` outputs; `driver-accept-all/` the driver's own output).
+Raw files: `3ec4792b:docs/liftoff-fake-replay-afbc-comp-2026-12-15/` (`commands.sh` holds the exact commands; `frames/` the three input copies; `plain/`, `comp/`, `comp-afbc/` the `liftoff-crosscheck run` outputs; `driver-accept-all/` the driver's own output).
 
 ## 1. What was run
 

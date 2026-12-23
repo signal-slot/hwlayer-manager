@@ -16,7 +16,7 @@ closed and a non-`sync_file` `IN_FENCE_FD` with `EINVAL` and frame A stayed.
 The screen was not observed: the KVM's tool server did not connect (see
 "Screen and console"), so every verdict comes from the log only.
 
-Evidence directory: [`in-fence-reterminal-2026-12-12/`](in-fence-reterminal-2026-12-12/).
+Evidence directory: `3ec4792b:docs/fences/in-fence-reterminal-2026-12-12/` (the run's files were removed from the repository on 2026-12-21; only [`fence-caps.txt`](in-fence-reterminal-2026-12-12/fence-caps.txt) is still here).
 
 | File | What |
 | --- | --- |
@@ -36,7 +36,7 @@ Evidence directory: [`in-fence-reterminal-2026-12-12/`](in-fence-reterminal-2026
 - Board: Raspberry Pi Compute Module 4 Rev 1.0 (`/proc/device-tree/model`), in
   a Seeed reTerminal.
 - Kernel: `6.12.47+rpt-rpi-v8`, the same as on
-  [`board-regression-reterminal-2026-12-12.md`](../board-regression-reterminal-2026-12-12.md).
+  `board-regression-reterminal-2026-12-12.md`.
 - Cards: `card0` is `vc4-drm` (harness `session ... driver=vc4`), `card1` is
   `v3d`. Connectors (sysfs) before the run: `DSI-1` connected, `HDMI-A-1`
   connected, `HDMI-A-2` disconnected, `Writeback-1` unknown. Output used:
@@ -65,7 +65,7 @@ FENCE-WRITEBACK present (not used)
 ```
 
 The writeback connector is reported and not used as a fence source. This is
-the same result as on the Raspberry Pi 4 ([`in-fence-rpi4-2026-12-12.md`](in-fence-rpi4-2026-12-12.md));
+the same result as on the Raspberry Pi 4 (`3ec4792b:docs/fences/in-fence-rpi4-2026-12-12.md`);
 a different kernel build (`6.12.47` here, `6.12.62` there) with the same
 `SW_SYNC` setting.
 

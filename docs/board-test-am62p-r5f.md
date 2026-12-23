@@ -85,9 +85,9 @@ Three board sessions of 2026-12-12 ran display-less images on the MCU R5F throug
 
 | Date | Report | Observed result (copied from the report) | Runbook |
 | --- | --- | --- | --- |
-| 2026-12-12 | [Readiness app runs](fences/am62p-r5f-readiness-2026-12-12.md) | Two-plane readiness wait on the R5F, flag set from a timer interrupt or a second thread: four runs, each on a fresh boot, all `RESULT PASS`. | [am62p-r5f-readiness-runbook.md](am62p-r5f-readiness-runbook.md) |
-| 2026-12-12 | [Exit paths of `am62p-r5f-run.sh`](am62p-r5f-exit-paths-run-report-2026-12-12.md) | Statuses 129, 130 and 143 caused by signals; a failing unbind gave status 1; status 4 only through an injected read-only bind mount; a `--timeout` expiry was not caused. One script bug found and fixed. The board ended with `TORIZON UP`. | [am62p-r5f-exit-paths-runbook.md](am62p-r5f-exit-paths-runbook.md) |
-| 2026-12-12 | [M3-03 link probe, repeat addendum](am62p-r5f-link-probe-repeat-run-report-2026-12-12.md) | Six more runs, all `RESULT PASS`; all six had a scene 10 mid-write: 14 mid-write frames in total, at offsets 15930 to 15950 us. | [am62p-r5f-linkprobe-repeat-runbook.md](am62p-r5f-linkprobe-repeat-runbook.md) |
+| 2026-12-12 | [Readiness app runs](fences/am62p-r5f-readiness-2026-12-12.md) | Two-plane readiness wait on the R5F, flag set from a timer interrupt or a second thread: four runs, each on a fresh boot, all `RESULT PASS`. | `3ec4792b:docs/am62p-r5f-readiness-runbook.md` |
+| 2026-12-12 | [Exit paths of `am62p-r5f-run.sh`](am62p-r5f-exit-paths-run-report-2026-12-12.md) | Statuses 129, 130 and 143 caused by signals; a failing unbind gave status 1; status 4 only through an injected read-only bind mount; a `--timeout` expiry was not caused. One script bug found and fixed. The board ended with `TORIZON UP`. | `3ec4792b:docs/am62p-r5f-exit-paths-runbook.md` |
+| 2026-12-12 | [M3-03 link probe, repeat addendum](am62p-r5f-link-probe-repeat-run-report-2026-12-12.md) | Six more runs, all `RESULT PASS`; all six had a scene 10 mid-write: 14 mid-write frames in total, at offsets 15930 to 15950 us. | `3ec4792b:docs/am62p-r5f-linkprobe-repeat-runbook.md` |
 
 ## The host run
 

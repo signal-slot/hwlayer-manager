@@ -11,7 +11,7 @@ Inputs:
 - Source reading and ranked hypotheses H1 to H6:
   [`panthor-cpu-release-source.md`](panthor-cpu-release-source.md) (tag `read from source`).
 - First NanoPC-T6 run, 2026-12-19, kernel `6.18.55-current-rockchip64`, with its raw logs in
-  `panthor-producer-run-nanopc-t6-2026-12-19/`:
+  `3ec4792b:docs/fences/panthor-producer-run-nanopc-t6-2026-12-19/`:
   [`panthor-producer-run-nanopc-t6-2026-12-19.md`](panthor-producer-run-nanopc-t6-2026-12-19.md).
 - NanoPC-T6-2, 2026-12-15, kernel `6.18.65-current-rockchip64`:
   [`panthor-producer-run-nanopc-t6-2-2026-12-15.md`](panthor-producer-run-nanopc-t6-2-2026-12-15.md),

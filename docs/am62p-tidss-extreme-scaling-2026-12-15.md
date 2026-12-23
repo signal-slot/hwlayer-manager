@@ -30,7 +30,7 @@ Tags used on this page:
 - **inferred**: a conclusion drawn from the above. Not seen directly.
 - **not measured**: not looked at in this session.
 
-Raw files are in [`am62p-tidss-extreme-scaling-2026-12-15/`](am62p-tidss-extreme-scaling-2026-12-15/) (§10). Every text file from the board went through `scripts/redact-board-log.sh`, which changed nothing. The boot id is written `<boot-id-1>` and the `mktemp` directory `/tmp/tidss-xs.XXXXXX`.
+Raw files are in `3ec4792b:docs/am62p-tidss-extreme-scaling-2026-12-15/` (§10). Every text file from the board went through `scripts/redact-board-log.sh`, which changed nothing. The boot id is written `<boot-id-1>` and the `mktemp` directory `/tmp/tidss-xs.XXXXXX`.
 
 ## 1. Versions and tools
 
@@ -264,7 +264,7 @@ One read-only side figure (observed 2026-12-15, `proc-interrupts-dss.txt`): `/pr
 
 ## 10. Raw files
 
-In [`am62p-tidss-extreme-scaling-2026-12-15/`](am62p-tidss-extreme-scaling-2026-12-15/):
+In `3ec4792b:docs/am62p-tidss-extreme-scaling-2026-12-15/`:
 
 | File | What |
 | --- | --- |

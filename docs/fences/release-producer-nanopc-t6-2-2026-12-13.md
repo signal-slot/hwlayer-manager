@@ -2,7 +2,7 @@
 
 Attempted board run of the external-producer release-fence path (X-10 item (4)) on the second NanoPC-T6 (RK3588, rockchip VOP2), plan #428, item `board-nanopc-t6-2-release`. The run did not get as far as a frame: both HDMI connectors were disconnected, so `drm-harness` found no output to drive and stopped before it started any producer. All figures below are observed 2026-12-13 (board `date -u` 2026-12-13). This is portability evidence only: it claims nothing about M1, M2 or M3.
 
-Evidence directory: [`release-producer-nanopc-t6-2-2026-12-13/`](release-producer-nanopc-t6-2-2026-12-13/). Addresses, host names and serial numbers are not in it.
+Evidence directory: `3ec4792b:docs/fences/release-producer-nanopc-t6-2-2026-12-13/` (the run's files were removed from the repository on 2026-12-21; only [`fence-caps.txt`](release-producer-nanopc-t6-2-2026-12-13/fence-caps.txt) is still here). Addresses, host names and serial numbers are not in it.
 
 **Short result (observed 2026-12-13).** Not run, blocked by the board having no connected output. `scripts/release-producer-summary.py` has no BLOCKED branch for a harness that failed with `no connected output` before the `producers` line, so its output is the line below (`RELEASE_PRODUCER_VERDICT FAIL`, read as "no release-fence run took place"; nothing was sent or received). No mode was forced. `fence-caps` worked; `out-fence-timing` stopped on the same missing output.
 
@@ -74,7 +74,7 @@ Same session, observed 2026-12-13, same binary.
 
 ## Raw files
 
-Directory [`release-producer-nanopc-t6-2-2026-12-13/`](release-producer-nanopc-t6-2-2026-12-13/). The work directory's name is replaced by `<work-dir>`.
+Directory `3ec4792b:docs/fences/release-producer-nanopc-t6-2-2026-12-13/` (the run's files were removed from the repository on 2026-12-21; only [`fence-caps.txt`](release-producer-nanopc-t6-2-2026-12-13/fence-caps.txt) is still here). The work directory's name is replaced by `<work-dir>`.
 
 | File | What |
 | --- | --- |

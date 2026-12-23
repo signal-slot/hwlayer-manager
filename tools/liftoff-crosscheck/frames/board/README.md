@@ -188,7 +188,7 @@ observed 2026-12-14). No fake-driver replay of this file was made.
 Topology of `topologies/bcm2711-reterminal.xcheck` (observed 2026-12-14,
 fresh read-only probe of the Seeed reTerminal, CM4 / BCM2711 / HVS5, kernel
 6.12.47+rpt-rpi-v8, driver `vc4` on `/dev/dri/card0`; raw probe text in
-`docs/liftoff-board-reterminal-2026-12-14/probe.txt` and `probe-raw.txt`;
+`3ec4792b:docs/liftoff-board-reterminal-2026-12-14/probe.txt` and `probe-raw.txt`;
 transforms and `max_source` read from source as in `bcm2711-rpi4.xcheck`).
 The board had two active CRTCs: 102 (HDMI-A-1, 1920x1080) and 90 (DSI-1
 panel, 720x1280). Both are recorded; every frame uses `output=102`. Because
@@ -209,15 +209,14 @@ rebuilt for 1920x1080 (steps 1920/17 = 112 and 1080/17 = 63, truncated;
 for layers), `combo-7-layers` is an accepted-shape case and the 16-layer frame
 is beyond the planes the Rust planners see. libliftoff sees all 18.
 
-Board run: `docs/liftoff-board-reterminal-2026-12-14.md` (TEST_ONLY only,
+Board run: `3ec4792b:docs/liftoff-board-reterminal-2026-12-14.md` (TEST_ONLY only,
 plain mode, observed 2026-12-14). No fake-driver replay of this file was
 made.
 
 ## nanopc-t6-rk3588-cluster-scaling.xcheck (11 frames) — run on a board, TEST_ONLY
 
 The Cluster 4x scaling check of leads L-c and L-d
-(`docs/liftoff-harness-leads-status.md`;
-`docs/liftoff-board-nanopc-t6-2026-12-15-leads.md` §3 and §8), written
+(`docs/liftoff-board-nanopc-t6-2026-12-15-leads.md` §3 and §8), written
 2026-12-18. Board run: a zeroed, dumb-backed AFBC frame-layer buffer passed ADDFB2 and
 `TEST_ONLY` on Cluster0, and the kernel accepted up to 8x up and down scaling
 on Cluster0 at `TEST_ONLY`, so it does not enforce the Cluster 4x figure there
@@ -236,7 +235,7 @@ side reads (Cluster 33/39/45/51 up/down `0x40000`, Esmart 57-75 `0x80000`;
 read from source), so no separate `scaling=` map is needed.
 
 Why AFBC: the Cluster planes list ARGB/XRGB only with Arm AFBC modifiers and
-the Esmart planes only linear (`docs/liftoff-board-nanopc-t6-2026-12-14.md`
+the Esmart planes only linear (`3ec4792b:docs/liftoff-board-nanopc-t6-2026-12-14.md`
 §3.3), so libliftoff offers an AFBC layer to Cluster planes only. Modifier
 `0x0800000000000041` (AFBC 16x16 + SPARSE): listed with AR24 and XR24 on the
 Cluster planes (observed 2026-12-13), picked for them by

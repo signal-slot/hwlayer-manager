@@ -2,7 +2,7 @@
 
 Read 2026-12-14 on a host. No board was used, no code was run, no device was
 touched. The page answers lead L-d of
-[`liftoff-board-comparison-2026-12-13.md`](liftoff-board-comparison-2026-12-13.md) §6
+`3ec4792b:docs/liftoff-board-comparison-2026-12-13.md` §6
 for the RK3572: what the VOP2 driver of the OK3572-C does with a request of five
 planes, linear and with AFBC. It sits next to
 [`rk3588-vop2-afbc-source-2026-12-14.md`](rk3588-vop2-afbc-source-2026-12-14.md) §5 (the

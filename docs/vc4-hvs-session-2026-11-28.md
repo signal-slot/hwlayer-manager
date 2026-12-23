@@ -151,5 +151,5 @@ or a synthetic mode; neither exists here.
 
 - No picture was taken (no KVM check): none of these questions is about what is shown.
 - The NanoPC-T6 could not be reached in this task; see
-  [`rk3588-vop2-session-2026-11-28b.md`](rk3588-vop2-session-2026-11-28b.md).
+  `3ec4792b:docs/rk3588-vop2-session-2026-11-28b.md`.
 - `scripts/vkms-vm-test.sh` for the new example: see the commit message and the report.

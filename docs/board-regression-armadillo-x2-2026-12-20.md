@@ -6,7 +6,7 @@ that [`armadillo-x2-hdmi-no-sink-2026-12-13.md`](armadillo-x2-hdmi-no-sink-2026-
 It was made with [`scripts/board-regression.sh`](../scripts/board-regression.sh) (method and pass rule:
 [`board-regression.md`](board-regression.md)) on rows A1-A6 of [`board-scenarios.md`](board-scenarios.md),
 with `scripts/board-scenarios.sh --trace` over `drm-harness` on the board, judged on the host. It compares
-with the 2026-12-11 run ([`board-regression-armadillo-x2-2026-12-11.md`](board-regression-armadillo-x2-2026-12-11.md), not edited).
+with the 2026-12-11 run (`3ec4792b:docs/board-regression-armadillo-x2-2026-12-11.md`, not edited).
 
 **HDMI-A-1 is `connected` again (1920x1080, 15 modes, EDID 256 bytes) and the NanoKVM shows the board's console.
 Every row still FAILs, now for a different reason: the LCDIFv3 CRTC has one primary plane, so the harness could not
@@ -38,7 +38,7 @@ Tags: **observed 2026-12-20** (seen in this session, board `date -u`), **observe
   (the board was rebooted by someone else or by the farm). Why HPD is back is not known: a person may have reseated the cable
   or power-cycled the NanoKVM (inferred, not measured).
 - The serial console buffer was empty, so `x2-console-filter.py` had no input; the console was read, not written. — observed 2026-12-20.
-- Raw reads: [`before.txt`](board-regression/armadillo-x2-2026-12-20/before.txt), [`kvm-before-run.jpg`](board-regression/armadillo-x2-2026-12-20/kvm-before-run.jpg).
+- Raw reads: `before.txt`, `kvm-before-run.jpg`.
 
 ## Session
 
@@ -53,7 +53,7 @@ Tags: **observed 2026-12-20** (seen in this session, board `date -u`), **observe
 | Run | board time 03:16:03 to 03:16:05 UTC; the whole run took 2 s | observed 2026-12-20 |
 | Command | `board-scenarios.sh --trace --hold 80 --seconds 80 --pause 10 --modeset-compare drawing --device /dev/dri/card1 --profile imx8mp --hook <marker hook>` (the hook only wrote marks) | observed 2026-12-20 |
 | Display client | none: no display service in OpenRC, no `/dev/dri` holder before or after; `display-guard.sh` was not needed (no `systemctl`, as on 2026-12-11) and nothing was stopped | observed 2026-12-20 |
-| Board files | one `mktemp -d` under `/tmp`; `scripts/x2-board-cleanup.sh` removed its 53 files (`removed 53, missing 0`), then the directories were removed with `rmdir`; `ls -a /tmp` afterwards: `.ICE-unix`, `.X11-unix`, `yakogl-kexec`, as before ([`tmp-after.txt`](board-regression/armadillo-x2-2026-12-20/tmp-after.txt)) | observed 2026-12-20 |
+| Board files | one `mktemp -d` under `/tmp`; `scripts/x2-board-cleanup.sh` removed its 53 files (`removed 53, missing 0`), then the directories were removed with `rmdir`; `ls -a /tmp` afterwards: `.ICE-unix`, `.X11-unix`, `yakogl-kexec`, as before (`tmp-after.txt`) | observed 2026-12-20 |
 
 No package installed, no module loaded, no reboot, no U-Boot, boot-chain or command-line change, no connector forced, no DRM,
 udev or seat configuration touched. Nothing was typed into the console. — observed 2026-12-20.
@@ -81,7 +81,7 @@ ROW A6 log=FAIL picture=NOT-RUN trace=FAIL row=FAIL
 judge exit 1
 ```
 
-Observed 2026-12-20. The runner summary ([`runner.txt`](board-regression/armadillo-x2-2026-12-20/runner.txt)) ends `runner exit status: 1`.
+Observed 2026-12-20. The runner summary (`runner.txt`) ends `runner exit status: 1`.
 
 - **Why picture is NOT-RUN, not FAIL.** `--capture kvm` with no pictures gives picture FAIL "no picture of this row"; that would
   blame the display for a picture that no hold ever asked for. The judge was run both ways; the page records the `--capture none`
@@ -106,10 +106,10 @@ compares `SAME` with the stored summary.
 
 ## State after
 
-`x2-display-state.sh compare before.txt after.txt` printed `SAME` (rc 0; [`before.txt`](board-regression/armadillo-x2-2026-12-20/before.txt),
-[`after.txt`](board-regression/armadillo-x2-2026-12-20/after.txt), [`board-after.txt`](board-regression/armadillo-x2-2026-12-20/board-after.txt)); `HDMI-A-1`
+`x2-display-state.sh compare before.txt after.txt` printed `SAME` (rc 0; `before.txt`,
+`after.txt`, `board-after.txt`); `HDMI-A-1`
 `connected enabled`, `LVDS-1` `disconnected disabled`, `dmesg` 424 lines (unchanged), no harness process, same boot id, kernel `6.12.105-0-at`. A KVM
-screenshot after the run again shows the console ([`kvm-after-run.jpg`](board-regression/armadillo-x2-2026-12-20/kvm-after-run.jpg)). The board is as found. — observed 2026-12-20.
+screenshot after the run again shows the console (`kvm-after-run.jpg`). The board is as found. — observed 2026-12-20.
 
 ## Files
 

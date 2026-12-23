@@ -114,6 +114,6 @@ What this means for the open session C questions:
 
 - [`stm32mp257-ltdc-session-c-2026-11-28.md`](stm32mp257-ltdc-session-c-2026-11-28.md): session C, the picture items left as "not run, no picture".
 - [`stm32mp257-ltdc-session-c-outputs-2026-11-28.md`](stm32mp257-ltdc-session-c-outputs-2026-11-28.md): Q8 and Q4, including the firewall rows used in section 4.
-- [`stm32mp257-session-c-runbook.md`](stm32mp257-session-c-runbook.md): the picture commands this note would stand in for.
+- `3ec4792b:docs/stm32mp257-session-c-runbook.md`: the picture commands this note would stand in for.
 - [`stm32mp257-ltdc-transform-source.md`](stm32mp257-ltdc-transform-source.md): transform programming and the changing-CRC question.
 - [`stm32mp257-ltdc-session-2026-11-28.md`](stm32mp257-ltdc-session-2026-11-28.md): sessions A and B, where the CRC path was used.

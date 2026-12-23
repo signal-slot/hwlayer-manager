@@ -1,7 +1,7 @@
 #!/bin/bash
 # Offline test: the session C Q1 picture judges on synthetic frames.
 # Run: bash scripts/ltdc-picture-q1.test.sh
-# Cases (docs/stm32mp257-session-c-runbook.md part 1): twoplane default,
+# Cases (3ec4792b:docs/stm32mp257-session-c-runbook.md part 1): twoplane default,
 # --swap-z phase 1 (normal) and phase 2 (swapped), --plane-alpha 32768.
 # Each case: PASS needs camera-check PASS on the matching frame and FAIL on a
 # deliberately wrong one. ltdc-picture-expect.py models quadrants, NV12 and flat

@@ -124,7 +124,7 @@ Whether the RK3572 lists exceed it:
 - The modifier filter `rockchip_vop2_mod_supported` (`V2C:3102-3151`) refuses `Y210` unless the
   modifier is AFBC or RFBC (`V2C:3129-3133`), so `Y210` is lost with linear and with the two
   tiled modes: 540 - 3 = **537**. That equals the 537 pairs per Cluster observed in the
-  2026-12-14 IN_FORMATS blob (`rk3572-vop2-session-2026-12-14/props-before.txt`, quoted by
+  2026-12-14 IN_FORMATS blob (`3ec4792b:docs/rk3572-vop2-session-2026-12-14/props-before.txt`, quoted by
   [`wp5-trial-scenes-ok3572.md`](wp5-trial-scenes-ok3572.md) §5). Inferred (source arithmetic matching an
   observed count); the format-by-modifier detail was not compared pair by pair.
 - 537 > 32: the Cluster lists exceed `MAX_FORMATS` by a factor of about 17. Even the

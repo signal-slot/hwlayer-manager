@@ -4,7 +4,7 @@ Date written: 2026-12-15; §3.1, §6 and §7 updated 2026-12-15 with the four ho
 
 Status: **a decision brief, not a decision.** Portability evidence only; no M1, M2 or M3 claim. Nothing was run for this page and no frame, topology or other page was changed; it only reads the repository and the cited pages. Tags: **read from source** = read in the file cited (path:line); **observed (board, date)** = copied from the cited page, which observed it; **inferred** = this page's reading.
 
-The question (from `docs/liftoff-fake-replay-edge-rule-2026-12-14.md` §6 and `docs/liftoff-board-comparison-2026-12-14.md` §7.4): should the committed board frame files carry `edge=accept` on their `profile` line?
+The question (from `docs/liftoff-fake-replay-edge-rule-2026-12-14.md` §6 and `3ec4792b:docs/liftoff-board-comparison-2026-12-14.md` §7.4): should the committed board frame files carry `edge=accept` on their `profile` line?
 
 ## 1. What the rule does in the fake model
 
@@ -69,16 +69,16 @@ Updated row for the files without a replay before 2026-12-15: all four board fil
 
 Copied from the pages cited by the topology headers, `model-rules.md` R7a, and the replay page §4 (each tagged observed on its own page):
 
-- Raspberry Pi 5 (vc4), observed 2026-11-29: accepted a wholly outside destination (plane 657), clipped a partly outside one (`docs/liftoff-board-rpi5-2026-11-29.md`).
+- Raspberry Pi 5 (vc4), observed 2026-11-29: accepted a wholly outside destination (plane 657), clipped a partly outside one (`3ec4792b:docs/liftoff-board-rpi5-2026-11-29.md`).
 - Raspberry Pi 4 (vc4, kernel 6.12.62), observed 2026-12-08: accepted wholly off-screen (plane 686), clipped partly (`docs/liftoff-board-rpi4-2026-12-08.md`, H4).
-- Raspberry Pi 4 family, reTerminal CM4, observed 2026-12-14: libliftoff placed the fully off-screen layer and the kernel accepted it; the partly off-screen one accepted (`docs/liftoff-board-reterminal-2026-12-14.md`, frames 25, 26 rows, lines 237 and 252). It cites H4 for the rule, so it is a repeat on another device, not a new rule.
-- NanoPC-T6 (RK3588, VOP2), observed 2026-12-13 (`docs/liftoff-board-nanopc-t6-2026-12-13.md`, R9; topology header).
-- OK3572-C (RK3572, VOP2), observed 2026-12-13 (`docs/liftoff-board-ok3572-c-2026-12-13.md`, §5.1, §5.2, L-b): accepted, logging `is invisible`.
+- Raspberry Pi 4 family, reTerminal CM4, observed 2026-12-14: libliftoff placed the fully off-screen layer and the kernel accepted it; the partly off-screen one accepted (`3ec4792b:docs/liftoff-board-reterminal-2026-12-14.md`, frames 25, 26 rows, lines 237 and 252). It cites H4 for the rule, so it is a repeat on another device, not a new rule.
+- NanoPC-T6 (RK3588, VOP2), observed 2026-12-13 (`3ec4792b:docs/liftoff-board-nanopc-t6-2026-12-13.md`, R9; topology header).
+- OK3572-C (RK3572, VOP2), observed 2026-12-13 (`3ec4792b:docs/liftoff-board-ok3572-c-2026-12-13.md`, §5.1, §5.2, L-b): accepted, logging `is invisible`.
 
 Not accepting, or not observed:
 
 - i.MX95 (Verdin iMX95 DPU), 2026-12-03: libliftoff composed the fully off-screen layer; the page says the DPU refused it on every plane, "inferred from libliftoff composing the layer (no errno logged)" (`docs/liftoff-board-imx95-2026-12-03.md:206`). A frame file with `edge=accept` would replay this board **against** that observation.
-- STM32MP257F-DK, 2026-12-13: libliftoff did not run on frames 25, 26 (`skipped:crtc-inactive`, `docs/liftoff-board-stm32mp257f-dk-2026-12-13.md:622-640`), so there is no observation either way. A run with the planned `liftoff-modeset` option may produce one.
+- STM32MP257F-DK, 2026-12-13: libliftoff did not run on frames 25, 26 (`skipped:crtc-inactive`, `3ec4792b:docs/liftoff-board-stm32mp257f-dk-2026-12-13.md:622-640`), so there is no observation either way. A run with the planned `liftoff-modeset` option may produce one.
 - Verdin AM62P: no observation found for this question in the pages read (not searched exhaustively).
 
 ## 5. Options

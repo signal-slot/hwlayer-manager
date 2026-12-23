@@ -48,7 +48,7 @@ conclusion, not seen), **not measured** (not done).
 ## State the board was found in
 
 At 06:44:00 UTC, before anything was copied (observed 2026-12-21,
-[`board-before.txt`](board-regression/reterminal-2026-12-21/board-before.txt)):
+`board-before.txt`):
 
 - `/proc/uptime` 172541.31 s at 06:44:00, so the board booted at about
   06:48 UTC on 2026-12-19 (inferred from the uptime; this item did not reboot
@@ -70,7 +70,7 @@ At 06:44:00 UTC, before anything was copied (observed 2026-12-21,
 `display-guard.sh detect` printed nothing (exit 0); `stop` printed
 `DISPLAY-GUARD none`, `stop exit 0`, and wrote an empty state file (0 bytes) at
 the absolute path under `/tmp` that the work directory has
-([`display-stop.txt`](board-regression/reterminal-2026-12-21/display-stop.txt),
+(`display-stop.txt`,
 written from the stdout of that ssh call). Nothing had to be stopped.
 
 ## The run
@@ -164,14 +164,14 @@ found: the X-08 run added no kernel line (observed 2026-12-21).
 
 The work directory was removed and `/tmp` listed exactly the same 11 entries
 (with `.` and `..`) as at found; `diff` of the two listings was empty
-([`board-after.txt`](board-regression/reterminal-2026-12-21/board-after.txt);
-[`board-before.txt`](board-regression/reterminal-2026-12-21/board-before.txt)).
+(`board-after.txt`;
+`board-before.txt`).
 
 A final ssh check at 06:53:02 UTC, after the cleanup and the regression run of
 the same session, confirmed all of it again: `/tmp` identical (no `/tmp/rg.*`
 directory left), the seven units `inactive`, `slint-launcher` `disabled`, no
 compositor or harness process, the four connectors as found, dmesg 722 lines
-([`final-check.txt`](board-regression/reterminal-2026-12-21/final-check.txt)).
+(`final-check.txt`).
 The board is as it was found (observed 2026-12-21).
 
 No package was installed, no module loaded, no unit enabled, disabled, started

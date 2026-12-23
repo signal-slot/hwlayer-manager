@@ -47,7 +47,7 @@ Tags used on this page:
 - **read from source**: from [`am62p-dss-source.md`](am62p-dss-source.md), [`am62p-dss-limits-source.md`](am62p-dss-limits-source.md) or the doc comment of `crates/composition-drm/examples/plane_commit.rs`. Not re-read in the kernel for this page.
 - **inferred**: a conclusion drawn from the above. Not seen directly.
 
-Raw files are in [`am62p-tidss-pictures-2026-12-14/`](am62p-tidss-pictures-2026-12-14/) (§10). Every text file from the board went through `scripts/redact-board-log.sh`, which changed nothing. The boot id is written `<boot-id-1>` and the `mktemp` directory `/tmp/tidss-pic.XXXXXX`.
+Raw files are in `3ec4792b:docs/am62p-tidss-pictures-2026-12-14/` (§10). Every text file from the board went through `scripts/redact-board-log.sh`, which changed nothing. The boot id is written `<boot-id-1>` and the `mktemp` directory `/tmp/tidss-pic.XXXXXX`.
 
 ## 1. Versions and tools
 
@@ -383,7 +383,7 @@ check-no-farm-ids: clean
 
 ## 10. Raw files
 
-In [`am62p-tidss-pictures-2026-12-14/`](am62p-tidss-pictures-2026-12-14/):
+In `3ec4792b:docs/am62p-tidss-pictures-2026-12-14/`:
 
 | File | What |
 | --- | --- |

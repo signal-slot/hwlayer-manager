@@ -18,7 +18,7 @@ timestamp (`kernel_fence_minus_flip_ns`): 120 frames, the kernel timestamp on
 all 120, median 472 ns over frames 1 to 119 (observed 2026-12-12). The screen
 was not observed.
 
-Evidence directory: [`implicit-sync-stm32mp257f-dk-2026-12-12/`](implicit-sync-stm32mp257f-dk-2026-12-12/).
+Evidence directory: `3ec4792b:docs/fences/implicit-sync-stm32mp257f-dk-2026-12-12/`.
 
 | File | What |
 | --- | --- |

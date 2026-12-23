@@ -16,7 +16,7 @@ board's VOP2 `prepare_fb` behaviour was not observed. The out-fence re-run PASSE
 fence signal time (observed 2026-12-12): `kernel_fence_minus_flip_ns` median 538 ns, min 9, max 991
 over 299 frames (observed 2026-12-12).
 
-Evidence directory: [`implicit-sync-nanopc-t6-2026-12-12/`](implicit-sync-nanopc-t6-2026-12-12/).
+Evidence directory: `3ec4792b:docs/fences/implicit-sync-nanopc-t6-2026-12-12/`.
 
 | File | What |
 | --- | --- |

@@ -34,7 +34,7 @@ FAIL (design §4). The KVM showed frame A, then frame B, in the screen run, and
 weston's desktop before and after. The board was left as found (ssh check at
 07:35:51Z).
 
-Evidence directory: [`kbase-kcpu-fences-ok3572-c-2026-12-21/`](kbase-kcpu-fences-ok3572-c-2026-12-21/).
+Evidence directory: `3ec4792b:docs/fences/kbase-kcpu-fences-ok3572-c-2026-12-21/`.
 
 | File | What |
 | --- | --- |

@@ -14,7 +14,7 @@ The runs used [`scripts/board-scenarios.sh`](../scripts/board-scenarios.sh)
 `--trace` over `tools/drm-harness` on the board, and
 [`scripts/board-regression.sh`](../scripts/board-regression.sh) `judge` on the
 host, with the method of
-[`board-regression-reterminal-2026-12-12.md`](board-regression-reterminal-2026-12-12.md)
+`3ec4792b:docs/board-regression-reterminal-2026-12-12.md`
 (how the harness was built, copied and run; display-guard stop/restore).
 
 ## Portability evidence only (SoW §5.3/§10), never counts toward M1, M2 or M3
@@ -70,13 +70,13 @@ At 12:31:25 UTC, before anything was copied (observed 2026-12-19):
 Nobody held DRM master, so nothing had to be stopped.
 `display-guard.sh detect` printed nothing (exit 0); `stop` printed
 `DISPLAY-GUARD none`, `stop exit 0`, and wrote an empty state file. — observed
-2026-12-19 ([`display-stop.txt`](board-scenarios-a4-a6-reterminal-2026-12-19/display-stop.txt),
+2026-12-19 (`display-stop.txt`,
 written from the stdout of that ssh call).
 
 ### State the board was left in
 
 Verbatim
-([`display-restore.txt`](board-scenarios-a4-a6-reterminal-2026-12-19/display-restore.txt)),
+(`display-restore.txt`),
 observed 2026-12-19:
 
 ```
@@ -98,8 +98,8 @@ harness processes: 0
 (716 is the dmesg line count; 43 lines were added by the run, see "Kernel
 WARNING".) After the work directory was removed, `/tmp` listed exactly the same 11 lines
 (with `.` and `..`) as at 12:31:25 again
-([`board-after.txt`](board-scenarios-a4-a6-reterminal-2026-12-19/board-after.txt);
-[`board-before.txt`](board-scenarios-a4-a6-reterminal-2026-12-19/board-before.txt)
+(`board-after.txt`;
+`board-before.txt`
 was taken just after `mktemp -d`, so it lists the work directory as the only
 extra entry). No package was installed, no module loaded, no unit enabled,
 disabled, started or stopped, no DRM, udev, seat or boot configuration changed,
@@ -147,7 +147,7 @@ sh scripts/board-regression.sh judge RUNDIR --board reterminal --commit 9db962f 
 
 ### Runner lines, verbatim (board-clock = host UTC), observed 2026-12-19
 
-From [`runner.txt`](board-scenarios-a4-a6-reterminal-2026-12-19/runner.txt):
+From `runner.txt`:
 
 ```
 A6 display-recovery PASS host_start=2026-12-19T12:32:15Z host_end=2026-12-19T12:33:05Z host_seconds=50
@@ -161,7 +161,7 @@ select; they are in `runner.txt`.)
 
 ### A6 display-recovery, verbatim, observed 2026-12-19
 
-[`A6/result.txt`](board-scenarios-a4-a6-reterminal-2026-12-19/A6/result.txt):
+`A6/result.txt`:
 
 ```
 SCENARIO display-recovery PASS
@@ -179,7 +179,7 @@ recovery-after: commits=1501 latched=1501
 ```
 
 The harness records around the loss
-([`A6/recovery.log.excerpt.txt`](board-scenarios-a4-a6-reterminal-2026-12-19/A6/recovery.log.excerpt.txt)):
+(`A6/recovery.log.excerpt.txt`):
 
 ```
 before_loss commits=1501 latched=1501 on_screen=5,6
@@ -206,7 +206,7 @@ Summary of the A6 values the plan asked for (observed 2026-12-19):
 
 ### A4 lease-loss, verbatim, observed 2026-12-19
 
-[`A4/result.txt`](board-scenarios-a4-a6-reterminal-2026-12-19/A4/result.txt):
+`A4/result.txt`:
 
 ```
 SCENARIO lease-loss PASS
@@ -220,7 +220,7 @@ lease_revoked=1 first_attempt=Err(Backend(DeviceLost)) device_lost_events=1 stil
 commit-like records after before_revoke=0
 ```
 
-From [`A4/revoke.log`](board-scenarios-a4-a6-reterminal-2026-12-19/A4/revoke.log):
+From `A4/revoke.log`:
 
 ```
 before_revoke frames=60 releases=118 on_screen=3,6
@@ -250,7 +250,7 @@ judge exit 3
 Exit 3 is "no FAIL, but a row BLOCKED or NOT-RUN" (read from source,
 `scripts/board-regression-README.md`). A1-A3 and A5 were not selected. The
 `WHY` lines of the two rows run, from
-[`summary.txt`](board-scenarios-a4-a6-reterminal-2026-12-19/summary.txt):
+`summary.txt`:
 
 ```
 WHY A4 log scenario PASS
@@ -299,7 +299,7 @@ this: after the refused commit (`seq=9009`) the submission ids restart at
 `sub=1` and the `at=` times restart near 0, the new run latches buffers 1 and 2,
 and no `ev=released` line names submission 1501 (buffers 5 and 6 of the first
 run's last frame): `grep -c "ev=released.* sub=1501"` gives 0
-([`A6/recovery.trace.excerpt.txt`](board-scenarios-a4-a6-reterminal-2026-12-19/A6/recovery.trace.excerpt.txt)).
+(`A6/recovery.trace.excerpt.txt`).
 The released count agrees: 6000 = 2 x 1500 per run, so neither run's last
 frame was released through a latch. — observed 2026-12-19. That the commit
 after `master_back` is refused because the loss left the CRTC off
@@ -317,7 +317,7 @@ was not changed here).
 
 ## Comparison with the reTerminal run of 2026-12-12 (same board, same holds)
 
-| Row | 2026-12-12 at `5d03f66` (observed 2026-12-12, [page](board-regression-reterminal-2026-12-12.md)) | This run at `9db962f` (observed 2026-12-19) | Difference |
+| Row | 2026-12-12 at `5d03f66` (observed 2026-12-12, page) | This run at `9db962f` (observed 2026-12-19) | Difference |
 | --- | --- | --- | --- |
 | A6 | log/trace PASS; Platform(13) then Rejected; `still_busy=5,6 last_shown=5,6 not_released=-`; commit 3003 (err 1), latched 3002, released 6000, 18014 lines; `relatched=1501` | the same values and counts | none |
 | A4 | log/trace PASS; DeviceLost after 6883 us; buffers 3,6 released; 365 lines, commit 60, latched 60, released 120, device_lost 1 | the same; DeviceLost after 6615 us | 268 us in the DeviceLost time, timing noise (inferred), not judged by any leg |
@@ -329,7 +329,7 @@ observed 2026-12-19 compared with observed 2026-12-12.
 ## Kernel WARNING during A6
 
 The run added 43 dmesg lines
-([`dmesg-new.txt`](board-scenarios-a4-a6-reterminal-2026-12-19/dmesg-new.txt)):
+(`dmesg-new.txt`):
 one `WARNING: CPU: 3 PID: 2433 at drivers/gpu/drm/vc4/vc4_hvs.c:1064
 __vc4_hvs_stop_channel+0x158/0x180 [vc4]`, `Comm: drm-harness`, at uptime
 20660.88 s. — observed 2026-12-19. That is about 12:32:40 UTC, inside A6
@@ -343,7 +343,7 @@ dmesg; the row passed.
 
 ## Result directory
 
-[`board-scenarios-a4-a6-reterminal-2026-12-19/`](board-scenarios-a4-a6-reterminal-2026-12-19/)
+`3ec4792b:docs/board-scenarios-a4-a6-reterminal-2026-12-19/`
 holds: `A4/` (all files of the row: `result.txt`, `revoke.log`, `revoke.trace`,
 `revoke.trace-check`, empty `revoke.trace-check.err`); `A6/` (`result.txt`,
 `recovery.trace-check`, empty `recovery.trace-check.err`, and excerpts of the
@@ -351,7 +351,7 @@ log and trace); `summary.txt` (judge); `runner.txt`; `display-stop.txt`,
 `display-restore.txt`; `board-before.txt`, `board-after.txt`; `dmesg-new.txt`.
 `A6/recovery.log` (280844 bytes) and `A6/recovery.trace` (1908964 bytes) are
 not committed because of their size; their sha256, sizes and line counts are
-in [`omitted-files.sha256.txt`](board-scenarios-a4-a6-reterminal-2026-12-19/omitted-files.sha256.txt).
+in `omitted-files.sha256.txt`.
 Every fetched file went through `scripts/redact-board-log.sh` (no file changed);
 `sh scripts/check-no-board-secrets.sh -- <every file of the directory>` printed
 `check-no-board-secrets: clean (files)` and `scripts/check-no-farm-ids.sh`

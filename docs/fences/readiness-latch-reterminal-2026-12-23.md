@@ -6,7 +6,7 @@ latch timeout on a commit the display holds on a real GPU in-fence). Plan #482, 
 [`readiness-latch-design.md`](readiness-latch-design.md); the scenario is
 `tools/drm-harness/src/readiness_latch.rs`. The procedure follows
 [`v3d-producer-run-reterminal-2026-12-20.md`](v3d-producer-run-reterminal-2026-12-20.md) and
-[`v3d-preflight-reterminal-2026-12-20.md`](v3d-preflight-reterminal-2026-12-20.md).
+`3ec4792b:docs/fences/v3d-preflight-reterminal-2026-12-20.md`.
 
 Every result below was observed 2026-12-23 (board `date -u`: session start
 `Wed 23 Dec 03:50:17 UTC 2026`, end `03:50:46 UTC`) unless it is tagged otherwise.

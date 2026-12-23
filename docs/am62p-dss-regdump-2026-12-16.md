@@ -25,7 +25,7 @@ Tags used on this page:
 - **inferred**: a conclusion drawn from the above. Not seen directly.
 - **not measured**: not looked at in this session.
 
-The raw files are in [`am62p-dss-regdump-2026-12-16/`](am62p-dss-regdump-2026-12-16/) (§12). Every board text file went through `scripts/redact-board-log.sh`. The only change it made was to replace the boot id with `<boot-id-1>`. The board is written `<board>`, and the `mktemp` directory `/tmp/tidss-rd.XXXXXX`.
+The raw files are in `3ec4792b:docs/am62p-dss-regdump-2026-12-16/` (§12). Every board text file went through `scripts/redact-board-log.sh`. The only change it made was to replace the boot id with `<boot-id-1>`. The board is written `<board>`, and the `mktemp` directory `/tmp/tidss-rd.XXXXXX`.
 
 Case letters on this page follow this item's list. The source map letters its cases differently: this page's A is the source map's F (two-plane), B is its A, C is its B, D is its C, E is its D and F is its E. This page's two-plane reference uses the overlay-only geometry (XR24 400x240 at 480,200), not the extreme-scaling references (AR24 at 60,330).
 
@@ -394,7 +394,7 @@ So the shader demo scans out from the lite pipe alone on overlay layer 0, and th
 
 ## 12. Raw files
 
-In [`am62p-dss-regdump-2026-12-16/`](am62p-dss-regdump-2026-12-16/):
+In `3ec4792b:docs/am62p-dss-regdump-2026-12-16/`:
 
 | File | What |
 | --- | --- |
@@ -421,7 +421,7 @@ The decoded files were made with the repository's parser unchanged. Its **Planes
 
 `scripts/am62p-dss-regs.py` now does two things it did not do on 2026-12-16: it picks a plane's overlay layer among *all* layers whose `CHANNELIN` names that pipe, preferring the layer whose ENABLE bit is set on the overlay manager of the enabled video port (instead of the first `CHANNELIN` match in `(ovr, layer)` order), and it sizes the lite pipe `VID0` from `PICTURE_SIZE` instead of from `DISPC_VID_SIZE`, which tidss writes only for a non-lite plane (read from source; the parser's own comment block and `scripts/am62p-dss-regs-README.md`).
 
-All 40 committed decode files in [`am62p-dss-regdump-2026-12-16/`](am62p-dss-regdump-2026-12-16/) (20 `.txt` and 20 `.json`, one pair per dump except the `REGDUMP SKIP` file `regdump-idle-defaultbase.txt`, which has no decode file) were regenerated from the untouched raw dumps with that parser. **No `regdump-*.txt` was changed**: the raw words are the 2026-12-16 observation and only the parser's reading of them changed. The command, run from the repository root:
+All 40 committed decode files in `3ec4792b:docs/am62p-dss-regdump-2026-12-16/` (20 `.txt` and 20 `.json`, one pair per dump except the `REGDUMP SKIP` file `regdump-idle-defaultbase.txt`, which has no decode file) were regenerated from the untouched raw dumps with that parser. **No `regdump-*.txt` was changed**: the raw words are the 2026-12-16 observation and only the parser's reading of them changed. The command, run from the repository root:
 
 ```
 for rd in docs/am62p-dss-regdump-2026-12-16/regdump-*.txt; do

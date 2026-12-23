@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Offline test: the board command lines of the STM32MP257 session C runbook
-# (docs/stm32mp257-session-c-runbook.md, parts 1 and 2) pass the refusal
+# (3ec4792b:docs/stm32mp257-session-c-runbook.md, parts 1 and 2) pass the refusal
 # filter of stm32mp257-session-run.sh, and a forbidden line is refused.
 # Uses --dry-run only: no ssh, no board, no BOARD_SSH. The runner runs each
 # command from the board's session directory, so the runbook's $DIR/ prefix

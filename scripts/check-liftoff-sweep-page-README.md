@@ -16,8 +16,8 @@ Self-test: `bash scripts/check-liftoff-sweep-page.test.sh`.
 2. A heading containing `class` with a markdown table (header and separator row) under it.
 3. A heading containing `refus` whose section covers the Rust planners (`real`), libliftoff and the planners' *final request*.
 4. A link to an existing 35-frame page of the same board: target named `liftoff-board-*.md` or `liftoff-*real*.md`, containing the board name, resolving relative to the page (sweep pages do not count).
-5. The sibling raw directory (`<page name without .md>/`) exists.
-6. A `restore: ok` line, or a `restore: <explanation>` line (three words or more), in the page or in a file of the raw directory.
+5. The sibling raw directory (`<page name without .md>/`) exists. A page dated 2026-12-21 or earlier is exempt: the raw directories of those pages were removed from the repository on 2026-12-21, and commit `3ec4792b` holds them.
+6. A `restore: ok` line, or a `restore: <explanation>` line (three words or more), in the page or in a file of the raw directory (when it exists).
 7. Claim tags: `observed (... YYYY-MM-DD ...)` and/or `read from source`; any `observed (` without a date is a finding.
 8. No M1/M2/M3 claim: a paragraph naming M1, M2 or M3 must carry a non-milestone statement (wording rule of `check-non-milestone.sh`, plus "no milestone is claimed").
 9. `scripts/liftoff-report-lint.sh` passes (its messages are passed through; it also requires the phrase "portability evidence" and an ISO date in the first heading).

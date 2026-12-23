@@ -17,7 +17,7 @@ buffer got its release fd (`release_missing=0`). The first record of this
 board for the two properties: no earlier probe of the STM32MP257 listed them
 (see [`property-presence.md`](property-presence.md)).
 
-Evidence directory: [`out-fence-stm32mp257f-dk-2026-12-12/`](out-fence-stm32mp257f-dk-2026-12-12/).
+Evidence directory: `3ec4792b:docs/fences/out-fence-stm32mp257f-dk-2026-12-12/` (the run's files were removed from the repository on 2026-12-21; only [`fence-caps.txt`](out-fence-stm32mp257f-dk-2026-12-12/fence-caps.txt) is still here).
 Addresses, host names and serial numbers are not in it.
 
 | File | What |

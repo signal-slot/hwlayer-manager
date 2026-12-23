@@ -67,7 +67,6 @@ Scope: the documents of the WP5 work on the tip (SoW §8 WP5, [`open-issues.md`]
 - [`wp5-api-stability.md`](wp5-api-stability.md): API and ABI stability statement; draft for the owner, promises no stability.
 - [`wp5-offer-packaging.md`](wp5-offer-packaging.md): packaging forms for upstream consumers; desk work.
 - [`wp5-maintenance-model.md`](wp5-maintenance-model.md): maintenance model options; decides nothing.
-- [`wp5-release-notes-draft.md`](wp5-release-notes-draft.md): release notes for the offered crates; draft, no release made.
 - [`wp5-cargo-package-dryrun.md`](wp5-cargo-package-dryrun.md): cargo package dry run of the offered crates; observed on the host.
 - [`wp5-msrv-offered.md`](wp5-msrv-offered.md): MSRV of the offered crates; host record.
 - [`libliftoff-api-mapping.md`](libliftoff-api-mapping.md): `advise` and `DriverProfile` mapped onto libliftoff's API; read from source.
@@ -87,8 +86,6 @@ Scope: the documents of the WP5 work on the tip (SoW §8 WP5, [`open-issues.md`]
 - [`bcm2712-hvs-plane-source.md`](bcm2712-hvs-plane-source.md): BCM2712 HVS plane limits the Pi 5 capability xcheck does not state; read from source, 2026-12-20.
 - [`rk3572-vop2-rotate-tiled-source.md`](rk3572-vop2-rotate-tiled-source.md): RK3572 VOP2 rotation and reflection with tiled and RFBC buffers, and the format-count limit (finding C2); read from source, 2026-12-20.
 - [`liftoff-board-model-rule-map.md`](liftoff-board-model-rule-map.md): fake-kernel rules against a real TEST_ONLY answer; read from source and inferred.
-- [`liftoff-board-pending-rows.md`](liftoff-board-pending-rows.md): draft rows for files other plans were changing; drafts, not results.
-- [`liftoff-board-rpi5-2026-11-29.md`](liftoff-board-rpi5-2026-11-29.md): cross-check on a real kernel (Raspberry Pi 5); observed 2026-11-29, read the page for scope.
 - [`wp5-09-profile-options.md`](wp5-09-profile-options.md): keep `DriverProfile::Imx95Dpu` here or offer it; owner decision brief.
 
 ## 5. Demo and reproducibility
@@ -127,40 +124,23 @@ Per-board scenes and capability data (host inputs):
 
 Runbooks (step lists for a board session; nothing run for them):
 
-- [`wp5-trial-runbook-nanopc-t6.md`](wp5-trial-runbook-nanopc-t6.md): NanoPC-T6 (RK3588, VOP2).
 - [`wp5-trial-runbook-imx95.md`](wp5-trial-runbook-imx95.md): Verdin iMX95 (§5.B), for when the board is back on the farm.
-- [`wp5-trial-runbook-x2.md`](wp5-trial-runbook-x2.md): Armadillo-X2 (i.MX 8M Plus, LCDIF).
-- [`wp5-trial-runbook-ok3572.md`](wp5-trial-runbook-ok3572.md): OK3572-C (RK3572, VOP2).
 
 Records (dated board sessions):
 
-- [`wp5-trial-nanopc-t6-look-2026-12-19.md`](wp5-trial-nanopc-t6-look-2026-12-19.md): NanoPC-T6 read-only look; observed 2026-12-19.
 - [`wp5-trial-nanopc-t6-2026-12-19.md`](wp5-trial-nanopc-t6-2026-12-19.md): NanoPC-T6 advice and kernel TEST_ONLY per scene, Weston blocked by image; observed 2026-12-19.
-- [`wp5-trial-rpi5-2026-12-19.md`](wp5-trial-rpi5-2026-12-19.md): Raspberry Pi 5 read-only look, blocked by image; observed 2026-12-19.
 - [`wp5-trial-x2-2026-12-20.md`](wp5-trial-x2-2026-12-20.md): Armadillo-X2 advice and kernel TEST_ONLY per scene, Weston blocked by image; observed 2026-12-20.
 - [`wp5-trial-ok3572-2026-12-20.md`](wp5-trial-ok3572-2026-12-20.md): OK3572-C Weston against advise, with TEST_ONLY; observed 2026-12-20.
 - [`wp5-trial-rpi5-testonly-2026-12-20.md`](wp5-trial-rpi5-testonly-2026-12-20.md): Raspberry Pi 5 advice and kernel TEST_ONLY per scene, Weston blocked by image; observed 2026-12-20.
 
-Scout records (read-only looks for an installed compositor):
-
-- [`wp5-compositor-scout-x2-2026-12-19.md`](wp5-compositor-scout-x2-2026-12-19.md): Armadillo-X2, Weston 14.0.2+imx-3 in a container image; observed 2026-12-19.
-- [`wp5-compositor-scout-ok3572-2026-12-19.md`](wp5-compositor-scout-ok3572-2026-12-19.md): OK3572-C; observed 2026-12-19.
-- [`wp5-compositor-scout-nanopc-t6-2-2026-12-20.md`](wp5-compositor-scout-nanopc-t6-2-2026-12-20.md): the second NanoPC-T6, as possible fallback; observed 2026-12-20.
-
-Summary and requests to the farm owner:
+Summary:
 
 - [`wp5-trial-summary.md`](wp5-trial-summary.md): one page over the board records; copied from them, adds no measurement.
-- [`wp5-nanopc-t6-compositor-request.md`](wp5-nanopc-t6-compositor-request.md): request for a compositor on the NanoPC-T6 image; a request, nothing changed on a board.
-- [`wp5-rpi5-compositor-request.md`](wp5-rpi5-compositor-request.md): request for a compositor on the Raspberry Pi 5 image; a request, no board touched.
 
 ## 8. Owner decisions and unsent drafts
 
 - [`wp5-owner-checklist.md`](wp5-owner-checklist.md): one checklist of the open owner decisions; index only, nothing decided.
 - [`wp5-03-decisions.md`](wp5-03-decisions.md): decision brief for the advisory planner (design §6 items); nothing decided.
-- [`wp5-agl-discussion-draft.md`](wp5-agl-discussion-draft.md): unsent draft of an AGL discussion post.
-- [`wp5-liftoff-discussion-draft.md`](wp5-liftoff-discussion-draft.md): unsent draft of a libliftoff discussion post.
-- [`wp5-weston-discussion-draft.md`](wp5-weston-discussion-draft.md): unsent draft of a Weston issue.
-- [`wp5-ai-disclosure-draft.md`](wp5-ai-disclosure-draft.md): unsent draft of an AI-assistance disclosure.
 
 ## Not yet merged
 

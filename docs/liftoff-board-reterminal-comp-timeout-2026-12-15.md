@@ -11,7 +11,7 @@ restore: ok
 run: ok
 ```
 
-Raw files are in [`liftoff-board-reterminal-comp-timeout-2026-12-15/`](liftoff-board-reterminal-comp-timeout-2026-12-15/): `run-comp/` (runner's `result.txt`, `liftoff.out`, `driver.err`, `crosscheck.err` (empty), `header.txt`, `summary.txt`, `script-stdout.txt`, `script-stderr.txt` (empty), `script-exit.txt`, `before.txt`), `display-stop.txt`, `display-restore.txt`, `conditions-before.txt`, `conditions-after.txt`, `reterminal-cm4-comp.xcheck`, `driver-wrapper-head.sh`, `session.sh`, and two `scripts/liftoff-real-compare.py` outputs, `compare-12-15-comp-vs-600s.md` (the 2026-12-15 comp run against this one) and `compare-plain-comp600.md` (the 2026-12-15 plain run against this one).
+Raw files are in `3ec4792b:docs/liftoff-board-reterminal-comp-timeout-2026-12-15/`: `run-comp/` (runner's `result.txt`, `liftoff.out`, `driver.err`, `crosscheck.err` (empty), `header.txt`, `summary.txt`, `script-stdout.txt`, `script-stderr.txt` (empty), `script-exit.txt`, `before.txt`), `display-stop.txt`, `display-restore.txt`, `conditions-before.txt`, `conditions-after.txt`, `reterminal-cm4-comp.xcheck`, `driver-wrapper-head.sh`, `session.sh`, and two `scripts/liftoff-real-compare.py` outputs, `compare-12-15-comp-vs-600s.md` (the 2026-12-15 comp run against this one) and `compare-plain-comp600.md` (the 2026-12-15 plain run against this one).
 
 ## 1. Setup (2026-12-15)
 

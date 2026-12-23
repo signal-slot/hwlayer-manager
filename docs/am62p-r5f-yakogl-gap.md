@@ -173,7 +173,7 @@ yakogl `main` at `a7e36f79ccabb90450d47326662857ab79f763c2` (committed
 2026-12-14) still has B1 to B5 (`YAKOGL R5F NOT READY (5 blockers)`), and the
 unpatched M3-03 west build does not link: it stops at configuration on B1
 (observed, 2026-12-14). Details, per-blocker table and build output:
-[am62p-r5f-yakogl-recheck-5-2026-12-14.md](am62p-r5f-yakogl-recheck-5-2026-12-14.md).
+`3ec4792b:docs/am62p-r5f-yakogl-recheck-5-2026-12-14.md`.
 
 ## Recheck 6 (2026-12-19)
 
@@ -218,7 +218,7 @@ Studies since (read from source, 2026-12-12): B5 options in
 in [am62p-r5f-mmio-barriers-source.md](am62p-r5f-mmio-barriers-source.md),
 B7 in [am62p-r5f-dss-address-source.md](am62p-r5f-dss-address-source.md).
 Draft issues for B1 to B4 (unfiled):
-[am62p-r5f-yakogl-issue-drafts.md](am62p-r5f-yakogl-issue-drafts.md).
+`3ec4792b:docs/am62p-r5f-yakogl-issue-drafts.md`.
 
 ## B1. Kconfig: `depends on ARM64`
 

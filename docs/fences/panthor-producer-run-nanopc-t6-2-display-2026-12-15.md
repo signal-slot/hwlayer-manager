@@ -25,7 +25,7 @@ was again `signalled=no` (the CPU write alone did not end the wait within
 2000 ms; a GPU release ended it).
 
 Evidence directory:
-[`panthor-producer-run-nanopc-t6-2-display-2026-12-15/`](panthor-producer-run-nanopc-t6-2-display-2026-12-15/)
+`3ec4792b:docs/fences/panthor-producer-run-nanopc-t6-2-display-2026-12-15/`
 (raw outputs; the board's work directory is shown as `<dir>`).
 
 | File | What |

@@ -10,12 +10,12 @@ Tags: every figure keeps the tag of the page and section it is copied from, writ
 
 | Short name | Page |
 | --- | --- |
-| Pi5-b | [`liftoff-board-rpi5-rerun-2026-12-03.md`](liftoff-board-rpi5-rerun-2026-12-03.md) (rerun of 2026-12-03); Pi5-a: [`liftoff-board-rpi5-2026-11-29.md`](liftoff-board-rpi5-2026-11-29.md) |
-| RT | [`liftoff-board-reterminal-2026-12-14.md`](liftoff-board-reterminal-2026-12-14.md) |
-| DK | [`liftoff-board-stm32mp257f-dk-2026-12-13.md`](liftoff-board-stm32mp257f-dk-2026-12-13.md) |
-| cmp-12-13, cmp-12-14 | [`liftoff-board-comparison-2026-12-13.md`](liftoff-board-comparison-2026-12-13.md), [`liftoff-board-comparison-2026-12-14.md`](liftoff-board-comparison-2026-12-14.md) |
-| OK3572-C-b | [`liftoff-board-ok3572-c-2026-12-14.md`](liftoff-board-ok3572-c-2026-12-14.md) |
-| T6-c | [`liftoff-board-nanopc-t6-2026-12-14-b.md`](liftoff-board-nanopc-t6-2026-12-14-b.md) |
+| Pi5-b | `3ec4792b:docs/liftoff-board-rpi5-rerun-2026-12-03.md` (rerun of 2026-12-03); Pi5-a: `3ec4792b:docs/liftoff-board-rpi5-2026-11-29.md` |
+| RT | `3ec4792b:docs/liftoff-board-reterminal-2026-12-14.md` |
+| DK | `3ec4792b:docs/liftoff-board-stm32mp257f-dk-2026-12-13.md` |
+| cmp-12-13, cmp-12-14 | `3ec4792b:docs/liftoff-board-comparison-2026-12-13.md`, `3ec4792b:docs/liftoff-board-comparison-2026-12-14.md` |
+| OK3572-C-b | `3ec4792b:docs/liftoff-board-ok3572-c-2026-12-14.md` |
+| T6-c | `3ec4792b:docs/liftoff-board-nanopc-t6-2026-12-14-b.md` |
 | X2711, X2712, XSTM | [`liftoff-board-expect-bcm2711-source.md`](liftoff-board-expect-bcm2711-source.md), [`liftoff-board-expect-bcm2712-source.md`](liftoff-board-expect-bcm2712-source.md), [`liftoff-board-expect-stm32mp257-source.md`](liftoff-board-expect-stm32mp257-source.md) |
 
 ## 0. What "pre-fix" means for each board (read before comparing)

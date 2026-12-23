@@ -37,7 +37,7 @@ matters, the row says so and is conditional. Companion pages, same structure:
   (read only; it reads mainline `v6.12`, not TDX, so it is used for the commit and fence path only),
   RM = [`liftoff-board-model-rule-map.md`](liftoff-board-model-rule-map.md), API =
   [`libliftoff-api-mapping.md`](libliftoff-api-mapping.md), CMP =
-  [`liftoff-board-comparison-2026-12-13.md`](liftoff-board-comparison-2026-12-13.md). Code read for how the three
+  `3ec4792b:docs/liftoff-board-comparison-2026-12-13.md`. Code read for how the three
   planners reach a verdict: `crates/composition-core/src/planner.rs` (the per-plane reject reasons around line 625),
   `crates/composition-drm/src/lib.rs` (capabilities from KMS properties, `:555-595`; the property writes, `:1300-1312`),
   `tools/liftoff-crosscheck/src/real.rs` and `tools/liftoff-crosscheck/c/real/driver_real.c` with

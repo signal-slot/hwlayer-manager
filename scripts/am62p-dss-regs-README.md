@@ -197,7 +197,7 @@ serial numbers.
   holds CHANNELIN 1 (vidl1 = VID0) and layer 1 CHANNELIN 0 (vid = VID1).
 - 2026-12-17, derived from a board dump: `regdump-two-plane-caseA.txt` is the
   two-plane case A of the 2026-12-16 Verdin AM62P session (register values
-  from the committed raw dump `docs/am62p-dss-regdump-2026-12-16`, file
+  from the committed raw dump `3ec4792b:docs/am62p-dss-regdump-2026-12-16/`, file
   `regdump-A-two-plane-1.txt`, board page §13). Its all-zero disabled `OVR0`
   layers naming VID1 and its `VID0 SIZE = 0x00000000` reproduce both faults
   the board session found: the layer lookup now picks the enabled `OVR1`

@@ -13,7 +13,7 @@ It ran on 2026-12-15 from 11:43:03Z to 11:46:46Z (board UTC), all in one boot, w
 
 The result describes one device, one kernel and one boot. **It is portability evidence only and says nothing about M1, M2 or M3. No milestone claim is made, and no hardware milestone is claimed.** No speed advantage of either planner is claimed; the timings compare libliftoff with itself across runs and builds.
 
-Raw files are in [`liftoff-board-nanopc-t6-2026-12-15-leads/`](liftoff-board-nanopc-t6-2026-12-15-leads/):
+Raw files are in `3ec4792b:docs/liftoff-board-nanopc-t6-2026-12-15-leads/`:
 - `run-modeset/`, `run-modeset-comp/`, `run-modeset-crtc82/`, `run-scaled-range/`, `run-scaled-range-crtc81/`, `run-plain-1/` … `run-plain-6/`, `run-plain-cd0ec411-1/` … `-3/`: the runner's fetched files (`result.txt`, `liftoff.out`, `driver.err`, `crosscheck.err` (empty), `header.txt`, `summary.txt`), plus `script-stdout.txt`, `script-stderr.txt` (empty), `script-exit.txt` and `before.txt` (board UTC, uptime, btime, boot-id prefix, load, CPU frequencies and the build commit, just before the run);
 - `verbose-plain-f14-f16/`, `verbose-scaled-range-crtc81/`: `liftoff.out`, `driver.err` (libliftoff debug log), `session.txt`, `before.txt`; the first also holds the trimmed frame file;
 - `getfb2/`: `getfb2_probe.c` (the probe source, a session artefact), `probe.out`, `probe.err` (empty), `session.txt`, `before.txt`;

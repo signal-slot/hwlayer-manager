@@ -1,5 +1,5 @@
 //! STM32MP257 question Q-07 (docs/stm32mp257-open-questions.md,
-//! docs/stm32mp257-a6-recovery-analysis.md C2), at core level.
+//! 3ec4792b:docs/stm32mp257-a6-recovery-analysis.md C2), at core level.
 //!
 //! Host test, MODELLED: `Engine` drives a stub `DisplayBackend` whose check
 //! and commit answers can be switched between `Platform(13)` (what

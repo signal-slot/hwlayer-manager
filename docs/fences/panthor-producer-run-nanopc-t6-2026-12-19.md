@@ -31,7 +31,7 @@ cpu-release gave `signalled=no` in 13 of 13 full-probe runs on this board. It ga
 cpu-release investigation item; no explanation is attempted here.
 
 Evidence directory:
-[`panthor-producer-run-nanopc-t6-2026-12-19/`](panthor-producer-run-nanopc-t6-2026-12-19/)
+`3ec4792b:docs/fences/panthor-producer-run-nanopc-t6-2026-12-19/`
 (raw outputs, redacted with `scripts/redact-board-log.sh`; the board's work directory is shown as `<dir>`).
 
 | File | What |
@@ -258,8 +258,8 @@ board did not suspend, so the two clocks agree to about 10 ms (inferred).
 | --- | --- | --- | --- |
 | Before the run | The board's own text console: kernel log lines of earlier GPU test runs on this board, and a cursor | not committed (it shows a journal machine ID) | observed 2026-12-19 |
 | During the scripted run (F1 hold 3000 ms) | The console again. The screenshot landed after the scripted fence scenarios had ended, so the hold was missed | not committed | observed 2026-12-19 |
-| **F1 held** (`fence-hold-kvm1.txt`, `--hold-ms 4000`) | **Frame A: red rectangle over green full screen** | [`kvm/f1-held-frame-a.jpg`](panthor-producer-run-nanopc-t6-2026-12-19/kvm/f1-held-frame-a.jpg) | observed 2026-12-19 |
-| **F1 after the GPU release** (`fence-hold-kvm3.txt`, `--hold-ms 2000 --hold-after-signal-ms 180000`) | **Frame B: blue rectangle over yellow full screen** | [`kvm/f1-released-frame-b.jpg`](panthor-producer-run-nanopc-t6-2026-12-19/kvm/f1-released-frame-b.jpg) | observed 2026-12-19 |
+| **F1 held** (`fence-hold-kvm1.txt`, `--hold-ms 4000`) | **Frame A: red rectangle over green full screen** | `kvm/f1-held-frame-a.jpg` | observed 2026-12-19 |
+| **F1 after the GPU release** (`fence-hold-kvm3.txt`, `--hold-ms 2000 --hold-after-signal-ms 180000`) | **Frame B: blue rectangle over yellow full screen** | `kvm/f1-released-frame-b.jpg` | observed 2026-12-19 |
 | After restore (after `fence-hold-kvm1.txt` and again after `-kvm2.txt`) | The board's text console, with the probe's new `panthor ... job timeout ... comm=drm-harness` line at the bottom | not committed (journal machine ID) | observed 2026-12-19 |
 
 **Timing of the held frame (run 1).**

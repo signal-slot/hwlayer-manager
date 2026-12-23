@@ -343,4 +343,4 @@ Findings:
   this scratch copy (not measured).
 - The B1 to B4 changes are the smallest that build; they are not a proposal
   for upstream. The upstream texts are in
-  [am62p-r5f-yakogl-issue-drafts.md](am62p-r5f-yakogl-issue-drafts.md).
+  `3ec4792b:docs/am62p-r5f-yakogl-issue-drafts.md`.

@@ -20,11 +20,11 @@ not run on any board. F1, F2 and F4 stay BLOCKED `no fence source` on all five.
 Because nothing was loaded, no `same-as-before=` line exists for any board.
 
 Raw files (read only, one directory per board, each fact dated inside):
-[`nanopc-t6/`](vgem-board-survey-2026-12-14/nanopc-t6/),
-[`nanopc-t6-2/`](vgem-board-survey-2026-12-14/nanopc-t6-2/),
-[`stm32mp257f-dk/`](vgem-board-survey-2026-12-14/stm32mp257f-dk/),
-[`reterminal/`](vgem-board-survey-2026-12-14/reterminal/),
-[`armadillo-x2/`](vgem-board-survey-2026-12-14/armadillo-x2/). Each holds
+`nanopc-t6/`,
+`nanopc-t6-2/`,
+`stm32mp257f-dk/`,
+`reterminal/`,
+`armadillo-x2/`. Each holds
 `config.txt`, `modules.txt`, `guard.txt`, `tmp-before.txt`, `tmp-after.txt`,
 `notes.txt` and, where a test verdict was written, `test-run.txt`.
 

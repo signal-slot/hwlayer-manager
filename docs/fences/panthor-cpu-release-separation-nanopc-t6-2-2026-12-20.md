@@ -27,7 +27,7 @@ read `v6.18.65`, so its statements are not checked against this board's kernel (
 | dmesg in the session | 5 `job timeout` lines, one per `cached-all` process (`timeout-hold`, as expected). Nothing else | observed 2026-12-20 |
 | Session | 2026-12-20, 19:30 to 19:33 UTC (board clock). The GPU was `suspended` before and after the session | observed 2026-12-20 |
 
-Raw outputs: [`panthor-cpu-release-separation-nanopc-t6-2-2026-12-20/`](panthor-cpu-release-separation-nanopc-t6-2-2026-12-20/).
+Raw outputs: `3ec4792b:docs/fences/panthor-cpu-release-separation-nanopc-t6-2-2026-12-20/`.
 That directory has one file per process, named `<set>-<n>.txt`, passed through
 `scripts/redact-board-log.sh`. It also holds `run-commands.sh.txt` (the exact commands, the same
 file as the 6.18.55 run), `dt-dma-coherent.txt`, `environment.txt`, `dmesg-lines-before.txt` and

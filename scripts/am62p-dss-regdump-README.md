@@ -32,7 +32,7 @@ sh scripts/am62p-dss-regdump.test.sh        # host self-test
      (`mmap.PAGESIZE`) that holds a wanted register with
      `mmap(fd, PAGESIZE, flags=MAP_SHARED, prot=PROT_READ, offset=page)`,
      and reads aligned 32-bit words through `memoryview(map).cast("I")`. This
-     is the method of `docs/m3-03-am62p/devmem-readonly.py` and
+     is the method of `3ec4792b:docs/m3-03-am62p/devmem-readonly.py` and
      `gobit-mmap-sample.py` (used read-only on the DSS register page on
      2026-12-11, `CONFIG_STRICT_DEVMEM=y`, `IO_STRICT_DEVMEM` unset), in one
      process instead of one per read. The program is inline in the script;

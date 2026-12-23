@@ -5,7 +5,7 @@ Short board session answering the "TEST_ONLY modeset of each listed mode" part t
 HVS question 10 of [`hvs-backend-design.md`](hvs-backend-design.md) section 7 ("HDMI limits on BCM2712
 (600 MHz) are unverified in the source record", read from source). Everything here is portability evidence and never
 counts toward M1, M2 or M3. The page holds no address, host name or serial. Procedure:
-[`rk-hvs-session-checklist.md`](rk-hvs-session-checklist.md).
+`3ec4792b:docs/rk-hvs-session-checklist.md`.
 
 Tags: **observed** on 2026-11-28 = measured on the board (host UTC, from the tool's own `DATE`
 line); **read from source** = from the named file; **inferred** = derived here.

@@ -32,7 +32,7 @@ Tags used on this page:
 - **read from source**: from [`am62p-dss-source.md`](am62p-dss-source.md) or [`am62p-dss-limits-source.md`](am62p-dss-limits-source.md), which cite the Toradex 6.6 `tidss` files and lines. Not re-read for this page.
 - **inferred**: a conclusion drawn from the above. Not seen directly.
 
-Raw files are in [`am62p-tidss-capabilities-2026-12-14/`](am62p-tidss-capabilities-2026-12-14/). Every text file went through `scripts/redact-board-log.sh`, which changed nothing. `scripts/check-no-board-secrets.sh -- docs/am62p-tidss-capabilities-2026-12-14/` reports `clean (files)` and `scripts/check-no-farm-ids.sh` over every file reports `clean`. In `torizon-check.txt` the boot id is written `<boot-id-1>`.
+Raw files are in `3ec4792b:docs/am62p-tidss-capabilities-2026-12-14/`. Every text file went through `scripts/redact-board-log.sh`, which changed nothing. `scripts/check-no-board-secrets.sh -- docs/am62p-tidss-capabilities-2026-12-14/` reports `clean (files)` and `scripts/check-no-farm-ids.sh` over every file reports `clean`. In `torizon-check.txt` the boot id is written `<boot-id-1>`.
 
 ## 1. Versions and tools
 

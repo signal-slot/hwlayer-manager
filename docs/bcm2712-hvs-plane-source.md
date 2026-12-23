@@ -23,7 +23,7 @@ record; this page adds none), **not measured**.
 ## 1. Kernel and source pin
 
 - Kernel the board reports: `6.18.50+rpt-rpi-2712` (observed 2026-12-19 in
-  [`wp5-trial-rpi5-2026-12-19.md`](wp5-trial-rpi5-2026-12-19.md) §Conditions, and 2026-12-20 in
+  `3ec4792b:docs/wp5-trial-rpi5-2026-12-19.md` §Conditions, and 2026-12-20 in
   [`wp5-trial-rpi5-testonly-2026-12-20.md`](wp5-trial-rpi5-testonly-2026-12-20.md) §Conditions,
   Kernel row; `uname -r` and the `# kernel:` header of every `test-only/*.result.txt`).
 - Source read: `raspberrypi/linux`, branch `rpi-6.18.y`, commit

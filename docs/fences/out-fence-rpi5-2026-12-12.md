@@ -7,7 +7,7 @@ Every figure below is observed 2026-12-12 (board `date -u` 15:07Z, taken
 before the run) unless tagged otherwise. This is portability evidence only
 and claims none of M1 to M3.
 
-Raw output directory: [`out-fence-rpi5-2026-12-12/`](out-fence-rpi5-2026-12-12/).
+Raw output directory: `3ec4792b:docs/fences/out-fence-rpi5-2026-12-12/`.
 
 VERDICT out-fence-timing PASS 120 frames: flip, out-fence and release fences seen (times reported, not judged)
 

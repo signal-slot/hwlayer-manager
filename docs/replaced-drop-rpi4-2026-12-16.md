@@ -4,7 +4,7 @@ Plan #463, item board-rpi4. `scripts/replaced-drop-run.sh` on the RPi4: the old
 `--provoke replaced two-planes` route and the new `replaced-gate` scenario, both with
 `--trace`. No code, config, kernel, module or boot-chain change. Portability evidence only;
 it counts toward none of M1, M2, M3. Raw redacted files:
-[`replaced-drop-rpi4-2026-12-16/`](replaced-drop-rpi4-2026-12-16/).
+`3ec4792b:docs/replaced-drop-rpi4-2026-12-16/`.
 
 Tags: **observed 2026-12-16**, **read from source**, **inferred**.
 

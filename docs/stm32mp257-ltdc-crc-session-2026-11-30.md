@@ -102,5 +102,5 @@ This file makes no colour or picture claim (inferred, CRC note section 5).
 - [stm32mp257-ltdc-crc-runbook.md](stm32mp257-ltdc-crc-runbook.md)
 - [stm32mp257-ltdc-crc-source.md](stm32mp257-ltdc-crc-source.md)
 - [docs/platform-capabilities.md (STM32MP257 section)](platform-capabilities.md#stm32mp257-ltdc)
-- [stm32mp257-session-c-runbook.md](stm32mp257-session-c-runbook.md)
+- `3ec4792b:docs/stm32mp257-session-c-runbook.md`
 - [stm32mp257-ltdc-session-d-2026-11-30.md](stm32mp257-ltdc-session-d-2026-11-30.md)

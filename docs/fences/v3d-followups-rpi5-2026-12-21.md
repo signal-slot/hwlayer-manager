@@ -7,7 +7,7 @@ run. The design is [`v3d-producer-design.md`](v3d-producer-design.md). Every res
 2026-12-21 (board uptime counter 69882 s to 70000 s) unless it is tagged otherwise. This page is portability
 evidence only. It makes no M1, M2 or M3 claim and counts toward none of them. No code was changed.
 
-Evidence directory: [`v3d-followups-rpi5-2026-12-21/`](v3d-followups-rpi5-2026-12-21/) (raw outputs, redacted
+Evidence directory: `3ec4792b:docs/fences/v3d-followups-rpi5-2026-12-21/` (raw outputs, redacted
 with `scripts/redact-board-log.sh`; the dmesg diff shows the v3d device as `<dev>`).
 
 | File | What |

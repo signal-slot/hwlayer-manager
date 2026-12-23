@@ -105,7 +105,7 @@ The backend is `crates/composition-drm` (`lib.rs`). These rows cite its code; th
 
 ## 7. Mapping to A5, A6 and the trace-check counts
 
-Scenarios: [`stm32mp257-board-scenarios.md`](stm32mp257-board-scenarios.md) and `scripts/board-scenarios.sh` (the header comment gives each row's PASS rule). The fake model: `crates/composition-fake/tests/stm32mp257_scenarios.rs` ("no hotplug, EDID or link-training behaviour"). The trace format and the `trace-check` counts: [`trace-format.md`](trace-format.md), `tools/drm-harness/src/trace.rs` (`Counts`), `scripts/board-scenarios.sh` (`check_trace`). `scripts/check-trace-log.sh` checks only a log's **header** (version, date and the host/not-a-hardware-result note), not counts.
+Scenarios: `3ec4792b:docs/stm32mp257-board-scenarios.md` and `scripts/board-scenarios.sh` (the header comment gives each row's PASS rule). The fake model: `crates/composition-fake/tests/stm32mp257_scenarios.rs` ("no hotplug, EDID or link-training behaviour"). The trace format and the `trace-check` counts: [`trace-format.md`](trace-format.md), `tools/drm-harness/src/trace.rs` (`Counts`), `scripts/board-scenarios.sh` (`check_trace`). `scripts/check-trace-log.sh` checks only a log's **header** (version, date and the host/not-a-hardware-result note), not counts.
 
 | Point | A5 modeset | A6 recovery | trace-check | Tag |
 | --- | --- | --- | --- | --- |

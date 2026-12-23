@@ -8,7 +8,7 @@ All three inputs were observed on 2026-12-11 under Torizon, with `tidss` as the 
 
 | Tool option | Value | Source line | Tag |
 | --- | --- | --- | --- |
-| `--frame-us` T | 16960 us | [report](m3-03-am62p-report-2026-12-11.md) line 76 (16960.23 us, 58.961 Hz, 1244 periods); [`m3-03-am62p/gobit-edges-stats.txt`](m3-03-am62p/gobit-edges-stats.txt) line 8 (`PERIOD-US 16960.23`) | observed 2026-12-11, Torizon |
+| `--frame-us` T | 16960 us | [report](m3-03-am62p-report-2026-12-11.md) line 76 (16960.23 us, 58.961 Hz, 1244 periods); `3ec4792b:docs/m3-03-am62p/gobit-edges-stats.txt` line 8 (`PERIOD-US 16960.23`) | observed 2026-12-11, Torizon |
 | `--go-set-max-us` G | 16933 us | report line 77 (upper bound on the longest set period, 16933 us); `gobit-edges-stats.txt` line 5 (`SETUS-UPPER max=16933.1`) | observed 2026-12-11, Torizon |
 | `--commit-to-latch-us` L (upper bound) | 16933 us | report line 87 (GO write to GO clear: under 7 us up to 16933 us, never more, for a producer not synchronised to the frame) | observed 2026-12-11, Torizon; the bound is for `tidss`, not the firmware |
 | `--latch-to-callback-us` D | left out | report line 93 (not measured: it needs firmware) | not measured |

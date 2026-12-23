@@ -2,7 +2,7 @@
 
 Status: **host fake-model results only**. Tag for every figure on this page: **observed (host fake driver, 2026-12-15)** = a line the fake libliftoff driver (or the host build of the layout arithmetic) printed in this replay. It is the fake model's answer, not a board prediction and not a board observation. No hardware claim; nothing is claimed for M1, M2 or M3. Portability evidence only.
 
-Raw files: `docs/liftoff-fake-replay-afbc-nosparse-rk3588-2026-12-15/` (`commands.sh` holds the exact commands; `frames/comp-nosparse.xcheck` the input copy; `comp-nosparse/` the `liftoff-crosscheck run` output; `driver-accept-all/` the driver's own output; `layout/` the layout arithmetic).
+Raw files: `3ec4792b:docs/liftoff-fake-replay-afbc-nosparse-rk3588-2026-12-15/` (`commands.sh` holds the exact commands; `frames/comp-nosparse.xcheck` the input copy; `comp-nosparse/` the `liftoff-crosscheck run` output; `driver-accept-all/` the driver's own output; `layout/` the layout arithmetic).
 
 ## 1. What was run
 
@@ -23,7 +23,7 @@ Structural and full give the same counts. Apart from the input path and the driv
 
 ## 3. Per-frame `comp=` and `placed=` (driver `--accept-all`, observed host fake driver, 2026-12-15)
 
-`placed` = placed layers / layers; `comp=` = plane of the composition layer (`-` = on no plane). Frame numbers count from 1 in file order. The 0x…41 column is from `docs/liftoff-fake-replay-afbc-comp-2026-12-15/driver-accept-all/comp-afbc.out`.
+`placed` = placed layers / layers; `comp=` = plane of the composition layer (`-` = on no plane). Frame numbers count from 1 in file order. The 0x…41 column is from `3ec4792b:docs/liftoff-fake-replay-afbc-comp-2026-12-15/driver-accept-all/comp-afbc.out`.
 
 | # | frame | placed (0x…01) | comp= (0x…01) | placed (0x…41) | comp= (0x…41) |
 |---|---|---|---|---|---|
@@ -74,7 +74,7 @@ All of this is the fake model's answer (observed host fake driver, 2026-12-15), 
 
 ## 5. Buffer size, `--composition-layout 1920x1080` (observed host, 2026-12-15)
 
-The board's first mode on HDMI-A-1 is 1920x1080 (observed on the board 2026-12-14, `docs/liftoff-board-nanopc-t6-2026-12-14-b.md`; cited, not measured here). The layout arithmetic is `liftoff-real-driver --composition-layout WxH MODIFIER` from a host build (`build-liftoff-aarch64.sh --host`, gcc; no device, no file). Output in `layout/layout-1920x1080.out`:
+The board's first mode on HDMI-A-1 is 1920x1080 (observed on the board 2026-12-14, `3ec4792b:docs/liftoff-board-nanopc-t6-2026-12-14-b.md`; cited, not measured here). The layout arithmetic is `liftoff-real-driver --composition-layout WxH MODIFIER` from a host build (`build-liftoff-aarch64.sh --host`, gcc; no device, no file). Output in `layout/layout-1920x1080.out`:
 
 | Modifier | aligned | n (blocks) | afbc_size (bytes) | pitch | dumb buffer |
 |---|---|---|---|---|---|

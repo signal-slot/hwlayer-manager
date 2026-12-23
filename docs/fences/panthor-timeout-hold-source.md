@@ -20,8 +20,8 @@ Every claim carries one of three tags:
 
 Short names used below:
 
-- `RUN1` = `docs/fences/panthor-producer-run-nanopc-t6-2-2026-12-15/` (first session).
-- `RUN2` = `docs/fences/panthor-producer-run-nanopc-t6-2-display-2026-12-15/` (second session).
+- `RUN1` = `3ec4792b:docs/fences/panthor-producer-run-nanopc-t6-2-2026-12-15/` (first session).
+- `RUN2` = `3ec4792b:docs/fences/panthor-producer-run-nanopc-t6-2-display-2026-12-15/` (second session).
 - `PT` = `drivers/gpu/drm/panthor/`.
 - `probe` = `tools/drm-harness/src/panthor_probe.rs`.
 - `dev` = `crates/composition-fd/src/panthor.rs`.

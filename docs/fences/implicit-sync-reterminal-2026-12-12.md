@@ -15,7 +15,7 @@ about vc4's treatment of a `dma_resv` write fence at commit was observed on
 this board, so the "board run pending" for vc4 stays open. The screen was
 not observed.
 
-Evidence directory: [`implicit-sync-reterminal-2026-12-12/`](implicit-sync-reterminal-2026-12-12/).
+Evidence directory: `3ec4792b:docs/fences/implicit-sync-reterminal-2026-12-12/`.
 The out-fence run with the kernel timestamp has its own page,
 [`out-fence-reterminal-2026-12-12.md`](out-fence-reterminal-2026-12-12.md).
 

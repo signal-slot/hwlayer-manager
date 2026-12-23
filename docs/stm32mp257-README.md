@@ -23,14 +23,9 @@ Each row is an observed record with its date.
 | [`stm32mp257-ltdc-session-c-outputs-2026-11-28.md`](stm32mp257-ltdc-session-c-outputs-2026-11-28.md) | observed 2026-11-28 | Session C Q8 (other outputs) and Q4 (scaler layers per variant). |
 | [`stm32mp257-ltdc-session-d-2026-11-30.md`](stm32mp257-ltdc-session-d-2026-11-30.md) | observed 2026-11-30 | Picture session D, the retry of the session C pictures: the KVM capture fails. |
 | [`stm32mp257-ltdc-crc-session-2026-11-30.md`](stm32mp257-ltdc-crc-session-2026-11-30.md) | observed 2026-11-30 | CRC session: the debugfs CRC files exist on kernel 6.6.129; every case not run because the O1 approval (one write to `crc/control`) is absent. |
-| [`stm32mp257-board-scenarios.md`](stm32mp257-board-scenarios.md) | observed 2026-11-28 | Scenario rows A1-A5 on the board. |
-| [`stm32mp257-board-scenarios-2026-11-28-trace.md`](stm32mp257-board-scenarios-2026-11-28-trace.md) | observed 2026-11-28 | Scenario rows A1-A6 with `--trace`, second run. |
-| [`stm32mp257-board-scenarios-2026-11-29-a6.md`](stm32mp257-board-scenarios-2026-11-29-a6.md) | observed 2026-11-30 (host UTC) | Scenario rows A1-A6 with `--trace`, third run, re-check of the A6 FAIL. |
 | [`stm32mp257-board-scenarios-2026-12-08.md`](stm32mp257-board-scenarios-2026-12-08.md) | observed 2026-12-08 | Scenario rows A1-A6 with `--trace`, fourth run: A5 modeset PASS (connector `HDMI-A-1`), A6 recovery PASS in the script row, `trace-check` counts per row (X-03), A4 lease-loss check FAIL reported to plan 461; no picture verdicts. |
 | [`observed/stm32mp257-kvm.md`](observed/stm32mp257-kvm.md) | observed 2026-11-28 to 2026-12-08 | The KVM capture rehearsals; every one failed (newest 2026-12-08 08:43 UTC). |
 | [`observed/stm32mp257-crc-probe-2026-11-28.md`](observed/stm32mp257-crc-probe-2026-11-28.md) | observed 2026-11-28 | Read-only probe of the debugfs CRC files. |
-| [`observed/stm32mp257-metrics-2026-11-30.md`](observed/stm32mp257-metrics-2026-11-30.md) | observed 2026-11-30 | m2scene board figures: not measured, DRM master held by seatd. |
-| [`stm32mp257-a6-recovery-analysis.md`](stm32mp257-a6-recovery-analysis.md) | read from source and inferred, 2026-11-28 | Host-only analysis of the recorded A6 FAIL (the FAIL itself is observed 2026-11-28 in the linked record; A6 PASSed in the 2026-12-08 rerun, see [`stm32mp257-board-scenarios-2026-12-08.md`](stm32mp257-board-scenarios-2026-12-08.md)). |
 | [`a6-recovery-compare.md`](a6-recovery-compare.md) | observed, read from source and inferred | A6 recovery results across the farm's boards, with the STM32MP257 A5/A6 rerun. |
 | [`stm32mp257-kvm-404-analysis.md`](stm32mp257-kvm-404-analysis.md) | inferred, 2026-11-29 | Host-only analysis of why the KVM capture failed (HTTP 404) and the options left. |
 | [`docs/platform-capabilities.md` (STM32MP257 section)](platform-capabilities.md#stm32mp257-ltdc) | observed 2026-11-28 | Read-only probe of the debugfs CRC files and the display kernel log. |
@@ -149,7 +144,6 @@ Models typed in from the observed topology on the fake backend. They show what t
 
 | File | Answers |
 | --- | --- |
-| [`stm32mp257-session-c-runbook.md`](stm32mp257-session-c-runbook.md) | The commands for the session C picture runs (Q1, Q6, NV12, plane-34 scaling). |
 | [`../scripts/board-scenarios-README.md`](../scripts/board-scenarios-README.md) | How `scripts/board-scenarios.sh` runs the A1-A6 rows and its picture hooks. |
 | [`../scripts/check-trace-log-README.md`](../scripts/check-trace-log-README.md) | What `check-trace-log.sh` counts in a `--trace` log. |
 | [`../scripts/camera-check-README.md`](../scripts/camera-check-README.md) | How `camera-check.py` reads a captured frame. |
@@ -179,7 +173,6 @@ Models typed in from the observed topology on the fake backend. They show what t
 | [`stm32mp257-profile-evidence.md`](stm32mp257-profile-evidence.md) | The evidence and test behind each `Stm32Ltdc` profile claim. |
 | [`stm32mp257-sow54-evidence.md`](stm32mp257-sow54-evidence.md) | SoW §5.4 requirements mapped to the merged evidence, 2026-11-29. |
 | [`stm32mp257-sow10-evidence.md`](stm32mp257-sow10-evidence.md) | SoW §10 scenarios and X-03 trace events mapped to evidence, 2026-11-29. |
-| [`stm32mp257-a6-fail-analysis.md`](stm32mp257-a6-fail-analysis.md) | Host-only analysis of why the A6 FAIL leaves buffers Scanning (A6 PASSed in the 2026-12-08 rerun, see [`stm32mp257-board-scenarios-2026-12-08.md`](stm32mp257-board-scenarios-2026-12-08.md)). |
 | [`stm32mp257-profile-compare.md`](stm32mp257-profile-compare.md) | `Stm32Ltdc` profile claims against the other composition-drm profiles, 2026-11-29 (inferred). |
 | [`stm32mp257-nv12-colour-props-gap.md`](stm32mp257-nv12-colour-props-gap.md) | Whether the engine sets COLOR_ENCODING and COLOR_RANGE for NV12 on the LTDC, 2026-11-29 (repository read). |
 | [`stm32mp257-offscreen-transform-defect.md`](stm32mp257-offscreen-transform-defect.md) | Defect note: an off-screen layer with an unsupported transform is accepted, 2026-11-29. |

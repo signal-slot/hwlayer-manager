@@ -28,7 +28,7 @@ has() {   # has NAME LINE: $root/out has the exact line
     if grep -qxF "$2" "$root/out"; then ok "$1"; else bad "$1: no line '$2'"; cat "$root/out"; fi
 }
 
-pi5=$repo/docs/board-regression/rpi5-2026-12-21
+pi5=$here/testdata/a2-rpi5-2026-12-21
 mkdir "$root/shots"
 cp "$pi5/pictures/A2-hold-start-1.jpg" "$root/shots/1-record.jpg"
 cp "$pi5/rerun-A2/pictures/A2-hold-start-1.jpg" "$root/shots/2-rerun-1.jpg"

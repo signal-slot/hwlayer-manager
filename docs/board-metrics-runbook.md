@@ -21,9 +21,9 @@ RK3588 (NanoPC-T6, 2026-11-29 and 2026-12-13) and RK3572 (OK3572-C,
 2026-12-13, exit 2: weston holds DRM master) have since had sessions under
 this runbook (the guarded rerun of the RK3572 with `-g`, see hard rule 1, is
 future work, not done as of 2026-12-13):
-[rk3588 2026-11-29](observed/rk3588-metrics-2026-11-29.md),
+rk3588 2026-11-29,
 [rk3588 2026-12-13](observed/rk3588-metrics-2026-12-13.md),
-[rk3572 2026-12-13](observed/rk3572-ok3572-c-metrics-2026-12-13.md).
+rk3572 2026-12-13.
 
 ## Hard rules (inferred: session rules of this plan)
 
@@ -173,8 +173,8 @@ in the session `/tmp` directory (a file there, not an install) and passed it
 with `-s`. It takes the same `-p -i -n -l` arguments, waits up to 2 s for
 the `m2scene` child, and runs `proc-sample.sh` on it every 0.1 s; copy
 the session's file rather than retyping it:
-[RK3588 adapter](observed/rk3588-metrics-2026-12-13/sampler.sh),
-[RK3572 adapter](observed/rk3572-ok3572-c-metrics-2026-12-13/sampler.sh).
+RK3588 adapter,
+RK3572 adapter.
 It also writes `VmHWM` to `runs/run-K.hwm`, which `proc-sample.sh` does not
 read.
 

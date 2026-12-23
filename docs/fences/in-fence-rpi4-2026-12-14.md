@@ -2,7 +2,7 @@
 
 One session on the Raspberry Pi 4 (BCM2711, vc4), plan #434 item `board-rpi4`,
 the same board and kernel as
-[`in-fence-rpi4-2026-12-12.md`](in-fence-rpi4-2026-12-12.md), now with
+`3ec4792b:docs/fences/in-fence-rpi4-2026-12-12.md`, now with
 `--fence-source vgem`. All results are observed 2026-12-14 (board `date -u`
 21:37Z at the start) unless tagged otherwise. This is portability evidence only:
 it never counts toward M1, M2 or M3.
@@ -18,7 +18,7 @@ board, so the screen was not observed; every verdict comes from the log only.
 The vgem fence source itself was not exercised on this board (it has no
 module to load), so its round trip against a real kernel is still untested.
 
-Evidence directory: [`in-fence-rpi4-2026-12-14/`](in-fence-rpi4-2026-12-14/).
+Evidence directory: `3ec4792b:docs/fences/in-fence-rpi4-2026-12-14/`.
 
 | File | What |
 | --- | --- |

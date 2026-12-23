@@ -1,6 +1,6 @@
 # am62p-r5f-run.sh on the Verdin AM62P: R5F hello and the M3-03 link probe, 2026-12-11 (b)
 
-Second board session of [`scripts/am62p-r5f-run.sh`](../scripts/am62p-r5f-run.sh) ([README](../scripts/am62p-r5f-run-README.md)) on a Toradex Verdin AM62P running Torizon OS, the first after the `trace0` fix (the script now waits for `trace0` after `running`). The first session, the same day, is [am62p-r5f-run-report-2026-12-11.md](am62p-r5f-run-report-2026-12-11.md); there the script stopped with exit 2 before the start.
+Second board session of [`scripts/am62p-r5f-run.sh`](../scripts/am62p-r5f-run.sh) ([README](../scripts/am62p-r5f-run-README.md)) on a Toradex Verdin AM62P running Torizon OS, the first after the `trace0` fix (the script now waits for `trace0` after `running`). The first session, the same day, is `3ec4792b:docs/am62p-r5f-run-report-2026-12-11.md`; there the script stopped with exit 2 before the start.
 
 **Result: the script works on the board.** Both images were loaded, started and captured through the trace buffer by `am62p-r5f-run.sh` itself, exit status **0** for both runs (observed 2026-12-11). This closes the "run script on a board" part of M3-02 as far as the start flow, the trace capture, the firmware_class restore and `restore STATEFILE` with an empty stop file go (inferred from the runs below).
 

@@ -4,7 +4,7 @@ This page follows up the lead in section 9 of [`liftoff-board-comparison-2026-12
 
 **The result describes one device, one kernel and one boot. It is portability evidence only. It makes no M1, M2 or M3 claim, and no hardware milestone is claimed. No speed advantage of either planner is claimed.**
 
-Raw files are in [`liftoff-board-rpi5-comp-timeout-2026-12-15/`](liftoff-board-rpi5-comp-timeout-2026-12-15/).
+Raw files are in `3ec4792b:docs/liftoff-board-rpi5-comp-timeout-2026-12-15/`.
 
 ## 1. Result in short
 

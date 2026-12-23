@@ -13,7 +13,7 @@ Sources read:
 - `tools/liftoff-crosscheck/frames/board/nanopc-t6-rk3588.xcheck` (35 frames, topology and buffers), `tools/liftoff-crosscheck/fixtures/rk3588-nanopc-t6-2026-12-13.probe.txt` (the 2026-12-13 probe, lines 9-10 for plane 33).
 - `tools/liftoff-crosscheck/c/real/driver_real.c` at this tip (the opt-in has landed: lines 1056-1145 make the composition buffer and layer; 936-946 print a skipped frame; 1165-1215 apply, final commit and print `comp=`).
 - `tools/liftoff-crosscheck/src/real.rs:1070-1100` (`classify`).
-- Board pages: [`liftoff-board-nanopc-t6-2026-12-14-b.md`](liftoff-board-nanopc-t6-2026-12-14-b.md) (plain and linear-comp runs, observed 2026-12-14) with its `run-plain/` and `run-comp/` files.
+- Board pages: `3ec4792b:docs/liftoff-board-nanopc-t6-2026-12-14-b.md` (plain and linear-comp runs, observed 2026-12-14) with its `run-plain/` and `run-comp/` files.
 - The kernel side (ADDFB2 and `TEST_ONLY` checks of AFBC on rockchip, `v6.18.55`) is **not re-read**: it is taken from design §3, with the design's own tags.
 
 ## 1. Result in one paragraph

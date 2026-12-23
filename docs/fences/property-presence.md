@@ -16,7 +16,7 @@ the object; the recorded value is the default (`-1` for `IN_FENCE_FD`, `0` for
 or signalled, so they say nothing about whether the driver honours a fence.
 The two rows dated 2026-12-12 come from the `fence-caps` output of the first
 in-fence board runs ([`in-fence-nanopc-t6-2-2026-12-12.md`](in-fence-nanopc-t6-2-2026-12-12.md),
-[`in-fence-rpi4-2026-12-12.md`](in-fence-rpi4-2026-12-12.md)). Those runs also
+`3ec4792b:docs/fences/in-fence-rpi4-2026-12-12.md`). Those runs also
 took no fence in an atomic commit: both kernels lack `sw_sync`
 (`# CONFIG_SW_SYNC is not set`), so F1, F2, F3a and F4 were BLOCKED
 `no fence source`. The only `IN_FENCE_FD` use is the Pi 4 F3b run, where a

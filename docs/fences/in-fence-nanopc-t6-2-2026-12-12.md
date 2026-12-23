@@ -15,7 +15,7 @@ both HDMI connectors of this board were disconnected (`no connected
 output`). The KVM shows the other NanoPC-T6, not this board, so the screen was
 not observed.
 
-Evidence directory: [`in-fence-nanopc-t6-2-2026-12-12/`](in-fence-nanopc-t6-2-2026-12-12/).
+Evidence directory: `3ec4792b:docs/fences/in-fence-nanopc-t6-2-2026-12-12/` (the run's files were removed from the repository on 2026-12-21; only [`fence-caps.txt`](in-fence-nanopc-t6-2-2026-12-12/fence-caps.txt) is still here).
 
 | File | What |
 | --- | --- |

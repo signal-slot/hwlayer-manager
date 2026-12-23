@@ -4,7 +4,7 @@ Written 2026-12-20 for `docs/wp5-compositor-trial-plan.md` §4/§5.A.4. Host onl
 
 Tags: **observed (date)**, **read from source**, **inferred**, **not measured**.
 
-Files (all in `crates/composition-fake/tests/data/trial-scenes/`): the topology `stm32mp257-dk.xcheck`, six scenes `stm32mp257-dk-<name>.scene` and their `stm32mp257-dk-<name>.frames.xcheck`. The test `crates/composition-fake/tests/trial_advise_stm32mp257.rs` pins §2 and §3. The runbook is a separate file (`wp5-trial-runbook-stm32mp257f-dk.md`); this page does not write it.
+Files (all in `crates/composition-fake/tests/data/trial-scenes/`): the topology `stm32mp257-dk.xcheck`, six scenes `stm32mp257-dk-<name>.scene` and their `stm32mp257-dk-<name>.frames.xcheck`. The test `crates/composition-fake/tests/trial_advise_stm32mp257.rs` pins §2 and §3. The runbook is a separate file (`3ec4792b:docs/wp5-trial-runbook-stm32mp257f-dk.md`); this page does not write it.
 
 ## 1. What the buffers are, and what Weston is
 

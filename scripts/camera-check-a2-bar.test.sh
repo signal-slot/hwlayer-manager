@@ -62,7 +62,7 @@ se = load("scenario_expect", sys.argv[2])
 PAL = se.PALETTES["harness"]
 BAND = se.BAND
 # Camera-like response: what the Pi 5's KVM capture shows for the harness
-# palette (docs/board-regression/rpi5-2026-12-21, A2 pictures, sampled off
+# palette (testdata/a2-rpi5-2026-12-21, A2 pictures, sampled off
 # the bar). The clean blue alone is 21.1 off the expected colour, so a bar
 # on one or two sample columns pushes the mean across the tolerance.
 PI5 = {PAL["BLUE"]: (19, 41, 126), PAL["RED"]: (196, 7, 29),
@@ -202,7 +202,7 @@ PYEOF
 then ok "synthetic bar sweep"; else bad "synthetic bar sweep"; fi
 
 # ---------------------------------------------------------------- (b) Pi 5
-run=$repo/docs/board-regression/rpi5-2026-12-21
+run=$here/testdata/a2-rpi5-2026-12-21
 if ! sh "$here/board-regression.sh" expect "$root/exp" --capture kvm --width 1920 --height 1080 \
         >"$root/expect.log" 2>&1; then
     bad "board-regression.sh expect"; cat "$root/expect.log"

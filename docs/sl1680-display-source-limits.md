@@ -5,7 +5,7 @@ claim is made**; anything about board behaviour is **not measured**.
 
 **Scope.** SL1680 is **not listed in SoW §5.4**. This page counts toward
 **none of M1, M2 or M3**. It makes **no backend decision**. It closes source
-gaps 1-2 of `docs/sl1680-sow54-readiness.md` §3 as far as the public source
+gaps 1-2 of `3ec4792b:docs/sl1680-sow54-readiness.md` §3 as far as the public source
 allows.
 
 ## 1. Pins and how this was read

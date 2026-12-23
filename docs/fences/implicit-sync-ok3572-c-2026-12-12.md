@@ -21,7 +21,7 @@ commit path treats a `dma_resv` write fence imported with
 screen was not observed (the KVM tool server did not connect, see "Screen and
 console"); every verdict comes from the log and trace.
 
-Evidence directory: [`implicit-sync-ok3572-c-2026-12-12/`](implicit-sync-ok3572-c-2026-12-12/).
+Evidence directory: `3ec4792b:docs/fences/implicit-sync-ok3572-c-2026-12-12/`.
 
 | File | What |
 | --- | --- |

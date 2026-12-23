@@ -36,7 +36,7 @@ Whether a DRM lease of one connector can be taken from vc4-drm or rockchip-drm w
 
 ## Addendum 2026-12-20: Forlinx OK3572-C (RK3572, VOP2)
 
-The 2026-11-28 survey above is kept as the historical record; this board was not in it. Full record: [`observed/ok3572-c-coexistence-2026-12-20.md`](observed/ok3572-c-coexistence-2026-12-20.md).
+The 2026-11-28 survey above is kept as the historical record; this board was not in it. Full record: `3ec4792b:docs/observed/ok3572-c-coexistence-2026-12-20.md`.
 
 | Item | Value | Tag |
 | --- | --- | --- |

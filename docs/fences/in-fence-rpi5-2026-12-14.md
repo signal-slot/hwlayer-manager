@@ -2,7 +2,7 @@
 
 One session on the Raspberry Pi 5 (BCM2712, vc4), plan #434 item `board-rpi5`,
 the same board and kernel as
-[`in-fence-rpi5-2026-12-12.md`](in-fence-rpi5-2026-12-12.md) and
+`3ec4792b:docs/fences/in-fence-rpi5-2026-12-12.md` and
 [`implicit-sync-rpi5-2026-12-12.md`](implicit-sync-rpi5-2026-12-12.md), now
 with `--fence-source vgem` and with the board's KVM and serial console
 watched. All results are observed 2026-12-14 (board `date -u` 22:53Z at the
@@ -22,25 +22,25 @@ and after the runs. The vgem source's round trip against a real kernel is
 still untested on this board, as on the Raspberry Pi 4
 ([`in-fence-rpi4-2026-12-14.md`](in-fence-rpi4-2026-12-14.md)).
 
-Evidence directory: [`in-fence-rpi5-2026-12-14/`](in-fence-rpi5-2026-12-14/).
+Evidence directory: `3ec4792b:docs/fences/in-fence-rpi5-2026-12-14/`.
 
 | File | What |
 | --- | --- |
-| [`build.txt`](in-fence-rpi5-2026-12-14/build.txt) | commit, build command, size and sha256 of the binary |
-| [`source-facts.txt`](in-fence-rpi5-2026-12-14/source-facts.txt) | model, kernel, config lines, DRM module tree, vgem lookups, cards, connectors |
-| [`vgem-guard.txt`](in-fence-rpi5-2026-12-14/vgem-guard.txt) | `vgem-module-guard.sh detect`, `load`, `restore` output and exit codes |
-| [`run-output.txt`](in-fence-rpi5-2026-12-14/run-output.txt) | the on-board session output: facts, guards, fence-caps, both harness runs (summary lines), trace-check, restore, comparisons |
-| [`caps.txt`](in-fence-rpi5-2026-12-14/caps.txt) | `drm-harness fence-caps --device /dev/dri/card1` output |
-| [`harness.log`](in-fence-rpi5-2026-12-14/harness.log), [`trace.log`](in-fence-rpi5-2026-12-14/trace.log) | the `fences` run and its `--trace` file |
-| [`harness-implicit.log`](in-fence-rpi5-2026-12-14/harness-implicit.log), [`trace2.log`](in-fence-rpi5-2026-12-14/trace2.log) | the `implicit-hold` run and its trace file |
-| [`snaps-fences.log`](in-fence-rpi5-2026-12-14/snaps-fences.log), [`snaps-implicit.log`](in-fence-rpi5-2026-12-14/snaps-implicit.log) | `scripts/fence-step-snap.sh` logs of the two runs |
-| [`000-baseline.jpg`](in-fence-rpi5-2026-12-14/000-baseline.jpg), [`010-after-fences.jpg`](in-fence-rpi5-2026-12-14/010-after-fences.jpg), [`020-after-implicit-hold.jpg`](in-fence-rpi5-2026-12-14/020-after-implicit-hold.jpg) | KVM stills (the address lines of the tty1 banner blacked out) |
-| [`screen-frame.txt`](in-fence-rpi5-2026-12-14/screen-frame.txt), [`frame-judge.txt`](in-fence-rpi5-2026-12-14/frame-judge.txt) | `scripts/fence-frame-colour.py` output and the judge file made from it |
-| [`skeleton-output.txt`](in-fence-rpi5-2026-12-14/skeleton-output.txt) | `scripts/fence-screen-page-skeleton.py` output for this run (its links point at a scratch directory) |
-| [`lsmod-before.txt`](in-fence-rpi5-2026-12-14/lsmod-before.txt), [`lsmod-after.txt`](in-fence-rpi5-2026-12-14/lsmod-after.txt) | sorted `lsmod` before and after (identical) |
-| [`dmesg-diff.txt`](in-fence-rpi5-2026-12-14/dmesg-diff.txt) | `dmesg` line counts before and after and their diff (no difference) |
-| [`serial-console.txt`](in-fence-rpi5-2026-12-14/serial-console.txt) | what the serial console carried during the session |
-| [`board-tmp.txt`](in-fence-rpi5-2026-12-14/board-tmp.txt) | `/tmp` comparison on the board |
+| `build.txt` | commit, build command, size and sha256 of the binary |
+| `source-facts.txt` | model, kernel, config lines, DRM module tree, vgem lookups, cards, connectors |
+| `vgem-guard.txt` | `vgem-module-guard.sh detect`, `load`, `restore` output and exit codes |
+| `run-output.txt` | the on-board session output: facts, guards, fence-caps, both harness runs (summary lines), trace-check, restore, comparisons |
+| `caps.txt` | `drm-harness fence-caps --device /dev/dri/card1` output |
+| `harness.log`, `trace.log` | the `fences` run and its `--trace` file |
+| `harness-implicit.log`, `trace2.log` | the `implicit-hold` run and its trace file |
+| `snaps-fences.log`, `snaps-implicit.log` | `scripts/fence-step-snap.sh` logs of the two runs |
+| `000-baseline.jpg`, `010-after-fences.jpg`, `020-after-implicit-hold.jpg` | KVM stills (the address lines of the tty1 banner blacked out) |
+| `screen-frame.txt`, `frame-judge.txt` | `scripts/fence-frame-colour.py` output and the judge file made from it |
+| `skeleton-output.txt` | `scripts/fence-screen-page-skeleton.py` output for this run (its links point at a scratch directory) |
+| `lsmod-before.txt`, `lsmod-after.txt` | sorted `lsmod` before and after (identical) |
+| `dmesg-diff.txt` | `dmesg` line counts before and after and their diff (no difference) |
+| `serial-console.txt` | what the serial console carried during the session |
+| `board-tmp.txt` | `/tmp` comparison on the board |
 
 ## Build and board
 
@@ -177,9 +177,9 @@ harness `t_ns`), too short to catch with a still.
 
 | Still | Taken | Judged (`fence-frame-colour.py`) | Screen content |
 | --- | --- | --- | --- |
-| [`000-baseline.jpg`](in-fence-rpi5-2026-12-14/000-baseline.jpg) | before the session | `none` (judge file: no-picture) | tty1 login console |
-| [`010-after-fences.jpg`](in-fence-rpi5-2026-12-14/010-after-fences.jpg) | after the `fences` run | `none` (judge file: no-picture) | tty1 login console, unchanged |
-| [`020-after-implicit-hold.jpg`](in-fence-rpi5-2026-12-14/020-after-implicit-hold.jpg) | after the `implicit-hold` run | `none` (judge file: no-picture) | tty1 login console, unchanged |
+| `000-baseline.jpg` | before the session | `none` (judge file: no-picture) | tty1 login console |
+| `010-after-fences.jpg` | after the `fences` run | `none` (judge file: no-picture) | tty1 login console, unchanged |
+| `020-after-implicit-hold.jpg` | after the `implicit-hold` run | `none` (judge file: no-picture) | tty1 login console, unchanged |
 
 `fence-frame-colour.py` reports `none` for a dark, near-uniform picture. That
 is the text console here: a signal was present, but neither test frame was

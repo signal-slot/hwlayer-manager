@@ -1,7 +1,7 @@
 # libliftoff cross-check on a real kernel: NanoPC-T6 (RK3588 / VOP2), repeated fixed-harness runs, 2026-12-15
 
-This page follows up the leads of [`liftoff-board-nanopc-t6-2026-12-14-b.md`](liftoff-board-nanopc-t6-2026-12-14-b.md) §11 ("the T6-c page"):
-- **apply times of frames 14-16**: the T6-c plain run took 6.05 / 6.29 / 10.94 ms in libliftoff's `apply` (single samples), outside the range of the 21 runner runs of [`liftoff-board-nanopc-t6-2026-12-14.md`](liftoff-board-nanopc-t6-2026-12-14.md) ("the 2026-12-14 page"). This session repeats the plain run **8 times in one boot** to tell a slow boot from noise (§4);
+This page follows up the leads of `3ec4792b:docs/liftoff-board-nanopc-t6-2026-12-14-b.md` §11 ("the T6-c page"):
+- **apply times of frames 14-16**: the T6-c plain run took 6.05 / 6.29 / 10.94 ms in libliftoff's `apply` (single samples), outside the range of the 21 runner runs of `3ec4792b:docs/liftoff-board-nanopc-t6-2026-12-14.md` ("the 2026-12-14 page"). This session repeats the plain run **8 times in one boot** to tell a slow boot from noise (§4);
 - **composition layer**: one comp run as on the T6-c page (§3), plus one `driver_real --verbose` run of the comp copy restricted to frames 14 and 34, to check T6-c §5.2 against libliftoff's own debug log (§5).
 
 It ran on the same FriendlyElec NanoPC-T6, kernel and frame file, on 2026-12-15 from 06:31:07Z to 06:32:51Z (board UTC), all in one boot. Ten DRM sessions ran, all `TEST_ONLY` only: eight runner runs of the unchanged frame file `tools/liftoff-crosscheck/frames/board/nanopc-t6-rk3588.xcheck` (`run-plain-1` … `run-plain-8`), one runner run of its composition-layer copy (`run-comp`) and one direct `--verbose` run of `driver_real` (`verbose-comp`). Nothing was committed to the display.
@@ -10,7 +10,7 @@ It ran on the same FriendlyElec NanoPC-T6, kernel and frame file, on 2026-12-15 
 
 The result describes one device, one kernel and one boot. **It is portability evidence only and says nothing about M1, M2 or M3. No milestone claim is made, and no hardware milestone is claimed.** No speed advantage of either planner is claimed; the timings below compare libliftoff with itself across boots and runs.
 
-Raw files are in [`liftoff-board-nanopc-t6-2026-12-15/`](liftoff-board-nanopc-t6-2026-12-15/):
+Raw files are in `3ec4792b:docs/liftoff-board-nanopc-t6-2026-12-15/`:
 - `run-plain-1/` … `run-plain-8/`, `run-comp/`: the runner's fetched files (`result.txt`, `liftoff.out`, `driver.err`, `crosscheck.err` (empty), `header.txt`, `summary.txt`), plus `script-stdout.txt`, `script-stderr.txt` (empty), `script-exit.txt` and `before.txt` (board UTC time, load and CPU frequencies just before the run);
 - `verbose-comp/`: `nanopc-t6-rk3588-comp-f14-f34.xcheck` (the trimmed comp file), `liftoff.out`, `driver.err` (the libliftoff debug log, 2543 lines) and `session.txt`;
 - `conditions-before.txt`, `conditions-after.txt`: read-only board state around the session; `display-stop.txt`, `display-restore.txt`: `scripts/display-guard.sh` around the session;
@@ -172,7 +172,7 @@ CPU frequencies just before each run (`run-*/before.txt`, observed (nanopc-t6, 2
 - **Comp run:** 2.33 / 6.04 / 13.82 ms, n=1, close to the T6-c comp samples (2.41 / 6.31 / 14.16 ms). No cost of the composition layer is derived from it.
 - **Why the 2026-12-14 boot was fast and this one is slow is not checked.** The frames that differ are the ones where libliftoff searches for a partial allocation over more layers than usable planes; whether the number of `TEST_ONLY` commits per search or the time per commit differs between boots was not measured (the plain runs do not log the search; see Leads). The driver binary differs between the 2026-12-14 page (commit `a5dd97cf72c1`) and this page (`cd0ec411a73d`), but T6-c §1 states that its plain path did not change, and the 2026-12-13 page with yet another build shows this boot's level; that does not exclude a build effect (not checked).
 
-The full per-frame table (advise, engine, apply and test medians over the 8 plain runs against the 2026-12-14 medians) is `liftoff-board-nanopc-t6-2026-12-15/timings.md` table 3 (`timings.py`).
+The full per-frame table (advise, engine, apply and test medians over the 8 plain runs against the 2026-12-14 medians) is `3ec4792b:docs/liftoff-board-nanopc-t6-2026-12-15/timings.md` table 3 (`timings.py`).
 
 ## 5. Composition layer: the `--verbose` run of frames 14 and 34 (2026-12-15)
 

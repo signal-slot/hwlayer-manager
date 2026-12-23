@@ -16,7 +16,7 @@ needs no fence source, PASSED: negative, closed and not-sync_file
 `IN_FENCE_FD` values were all refused with errno 22 and frame A stayed. The
 board is the one with a connected `HDMI-A-1` (1920x1080 at 60 Hz).
 
-Evidence directory: [`in-fence-nanopc-t6-2026-12-12/`](in-fence-nanopc-t6-2026-12-12/).
+Evidence directory: `3ec4792b:docs/fences/in-fence-nanopc-t6-2026-12-12/`.
 
 | File | What |
 | --- | --- |

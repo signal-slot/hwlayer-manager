@@ -8,7 +8,7 @@ Sources, short names (all in `docs/` unless noted):
 | --- | --- |
 | M1 | [`m1-imx95-report.md`](m1-imx95-report.md) (read at the integration tip, 2026-11-28 verdict; plan 453 owns it, so re-read it before deciding) |
 | OI | [`open-issues.md`](open-issues.md) |
-| RM | [`m3-roadmap.md`](m3-roadmap.md) |
+| RM | `3ec4792b:docs/m3-roadmap.md` |
 | OPT | [`m3-06-third-target-options.md`](m3-06-third-target-options.md) |
 | RT | [`rt1170-lcdifv2-source.md`](rt1170-lcdifv2-source.md) |
 | RA | [`ra8p1-glcdc-source.md`](ra8p1-glcdc-source.md) |
@@ -31,13 +31,13 @@ Sources, short names (all in `docs/` unless noted):
 
 ### Not done or limited
 
-- The board is a Toradex Verdin iMX95 on a Mallow carrier, not an NXP EVK; whether it counts as "equivalent" is the requester's call [M1 intro].
+- The board is a Toradex Verdin iMX95 on a Mallow carrier, not an NXP EVK; whether it counts as "equivalent" is the project owner's decision [M1 intro].
 - Condition 4: no kernel `TEST_ONLY` refusal was obtained, so planner and kernel were never seen to disagree [M1 condition 4, "Open items"].
 - Condition 5: 2-buffer case, content read-back and kernel vblank timestamp not done [M1 "Open items"].
 - Condition 3: no `--flatten` control run [M1 "Open items"]. Condition 6: Weston coexistence and daemon-side revocation not covered [M1 condition 6].
 - Condition 7: module and carrier revisions, CPU and memory of drm-lease-manager, CMA during a run, input-to-photon latency not measured [M1 condition 7].
 - M2 (i.MX95 Zephyr) is not started [M1 "M2"]. Open rows M2-01 to M2-12 remain: display ownership between A55 and M7 is open, the stock Zephyr `socionext,dpu` driver is single-framebuffer, no latch signal under Zephyr is verified, and no firmware fills the twoplane hooks for the DPU on a board [OI M2-01, M2-03, M2-04, M2-05]. The M7 run was skipped, not failed, at the remoteproc gate [OI M2-08].
-- The AM62P board run (M3, issue #12) is "queued, not done" in M1; M3-01 to M3-05 are all "not verified on hardware" [M1 "M3"; OI M3 state]. Later plan items may change this; check [`m3-roadmap.md`](m3-roadmap.md).
+- The AM62P board run (M3, issue #12) is "queued, not done" in M1; M3-01 to M3-05 are all "not verified on hardware" [M1 "M3"; OI M3 state]. Later plan items may change this; check `3ec4792b:docs/m3-roadmap.md`.
 - `open-issues.md` has no M1 rows: it states M1 itself is not covered and points to the M1 report [OI intro]. The M1 open items are therefore only in the M1 report.
 
 ### What this means for the SoW condition (stated by the sources, not concluded here)

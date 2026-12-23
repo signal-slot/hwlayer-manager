@@ -34,7 +34,7 @@ observed, with a stub hardware layer, not run. The image itself is still
 blocked by yakogl's display drivers, as detailed in
 [docs/am62p-r5f-yakogl-gap.md](../../../docs/am62p-r5f-yakogl-gap.md).
 `scripts/am62p-r5f-run.sh` had a trace0 bug, recorded in
-[docs/am62p-r5f-run-report-2026-12-11.md](../../../docs/am62p-r5f-run-report-2026-12-11.md).
+`3ec4792b:docs/am62p-r5f-run-report-2026-12-11.md`.
 
 Status (2026-12-12): the image stays unbuildable from yakogl main (observed;
 recheck section of
@@ -52,8 +52,9 @@ blockers, in short:
   [docs/am62p-r5f-yakogl-patch-trial.md](../../../docs/am62p-r5f-yakogl-patch-trial.md).
 - B6 (MMIO barriers) and B7 (the buffer address against the DSS bus address)
   do not stop the build, but each needs an answer before a run means
-  anything; they are described in
-  [docs/am62p-r5f-yakogl-issue-drafts.md](../../../docs/am62p-r5f-yakogl-issue-drafts.md).
+  anything; the table of
+  [docs/am62p-r5f-yakogl-gap.md](../../../docs/am62p-r5f-yakogl-gap.md)
+  describes them.
 
 Candidate parameters for the first board run are in
 [docs/m3-03-param-candidates-2026-12-12.md](../../../docs/m3-03-param-candidates-2026-12-12.md)

@@ -37,7 +37,7 @@ Two probe results changed between runs. This is a finding for the planner:
 See "Observed vs expected" below.
 
 Evidence directory:
-[`panthor-producer-run-nanopc-t6-2-2026-12-15/`](panthor-producer-run-nanopc-t6-2-2026-12-15/)
+`3ec4792b:docs/fences/panthor-producer-run-nanopc-t6-2-2026-12-15/`
 (raw outputs; the board's work directory is shown as `<dir>`).
 
 | File | What |

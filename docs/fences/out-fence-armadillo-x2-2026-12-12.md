@@ -19,7 +19,7 @@ VERDICT out-fence-timing BLOCKED no connected output (harness exit 1, "no output
 
 VERDICT fence-chain BLOCKED no connected output (exit 1, "no output")
 
-Evidence directory: [`out-fence-armadillo-x2-2026-12-12/`](out-fence-armadillo-x2-2026-12-12/).
+Evidence directory: `3ec4792b:docs/fences/out-fence-armadillo-x2-2026-12-12/`.
 
 | File | What |
 | --- | --- |

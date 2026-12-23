@@ -2,7 +2,7 @@
 
 Status: **host fake-device results only**. Portability evidence only; no M1, M2 or M3 claim, no hardware claim. Tags: **host-observed (host, 2026-12-14)** = a figure this page's replay printed; **read from source** = taken from the repository; **earlier replay** = a figure copied from the cited earlier report.
 
-Raw files: `docs/liftoff-fake-replay-edge-rule-2026-12-14/` (`commands.sh` holds the exact commands; `control/`, `edge-accept/`, `calibration/`, `frames-edge-accept/`).
+Raw files: `3ec4792b:docs/liftoff-fake-replay-edge-rule-2026-12-14/` (`commands.sh` holds the exact commands; `control/`, `edge-accept/`, `calibration/`, `frames-edge-accept/`).
 
 ## 1. What was run
 
@@ -11,7 +11,7 @@ Raw files: `docs/liftoff-fake-replay-edge-rule-2026-12-14/` (`commands.sh` holds
   - **control**: the committed file, unchanged. Its `profile generic` line has no `edge=` field, so the rule is `strict` (read from source: `notes/model-rules.md` R7a).
   - **edge-accept**: a copy in `frames-edge-accept/` whose only change is `profile generic` -> `profile generic edge=accept` (`sed`, see `commands.sh`). `frames/board/` was not edited, because the real board runs read the same files (the field does nothing there). Frame lines, topology and origin lines are identical to the control.
 - The 35 frames and 70 result lines per board were produced in every run (host-observed, 2026-12-14).
-- A caveat for reading the results: the `run` class compares the planner's `plan` (all layers placed, or a refusal) against libliftoff's all-layers reading on the fake model. These classes are not a board's classes (same caveat as §8 of `docs/liftoff-board-ok3572-c-2026-12-13.md`).
+- A caveat for reading the results: the `run` class compares the planner's `plan` (all layers placed, or a refusal) against libliftoff's all-layers reading on the fake model. These classes are not a board's classes (same caveat as §8 of `3ec4792b:docs/liftoff-board-ok3572-c-2026-12-13.md`).
 
 ## 2. Class counts, control against edge-accept
 
@@ -47,10 +47,10 @@ Reading: before, libliftoff's request had the off-screen destination refused by 
 
 | Board | Earlier replay cited | Control of today against it | Edge-accept against it |
 | --- | --- | --- | --- |
-| RK3572 | `docs/liftoff-board-ok3572-c-2026-12-13/fake-replay.txt` (§5.2 and §8 of `docs/liftoff-board-ok3572-c-2026-12-13.md`): 28 / 5 / 2, core-only = frames 25, 26 (earlier replay, 2026-12-13) | **Identical**: every result line equal; the only textual difference is the `file=` path (`diff` of the frame lines, host-observed 2026-12-14) | frames 25, 26 move from core-only to both-accept; the 33 others unchanged |
-| RK3588 | NanoPC-T6 replay of 2026-12-13, 27 / 6 / 2 (earlier replay, quoted in §8 of the OK3572-C report; raw output not kept in `docs/liftoff-board-nanopc-t6-2026-12-13/`, its page says the replay was not rerun there) | Same counts 27 / 6 / 2 and the same two core-only frames (25, 26); no line-level comparison possible | 29 / 6 / 0 |
+| RK3572 | `3ec4792b:docs/liftoff-board-ok3572-c-2026-12-13/fake-replay.txt` (§5.2 and §8 of `3ec4792b:docs/liftoff-board-ok3572-c-2026-12-13.md`): 28 / 5 / 2, core-only = frames 25, 26 (earlier replay, 2026-12-13) | **Identical**: every result line equal; the only textual difference is the `file=` path (`diff` of the frame lines, host-observed 2026-12-14) | frames 25, 26 move from core-only to both-accept; the 33 others unchanged |
+| RK3588 | NanoPC-T6 replay of 2026-12-13, 27 / 6 / 2 (earlier replay, quoted in §8 of the OK3572-C report; raw output not kept in `3ec4792b:docs/liftoff-board-nanopc-t6-2026-12-13/`, its page says the replay was not rerun there) | Same counts 27 / 6 / 2 and the same two core-only frames (25, 26); no line-level comparison possible | 29 / 6 / 0 |
 | BCM2711 | `frames/board/README.md`, fake-driver replay of 2026-12-08 (35 frames, 70 result lines, **7 divergences**; cited by §2 of `docs/liftoff-board-rpi4-2026-12-08.md`; no raw output kept) | Divergences today: structural 2 core-only + 3 liftoff-only, full 2 core-only = **7** (host-observed). Same total; per-frame comparison not possible | divergences 3 (the three liftoff-only, structural only) |
-| BCM2712 | `docs/liftoff-board-rpi5-2026-11-29/host-fake-run.txt` (§5.2 of `docs/liftoff-board-rpi5-2026-11-29.md`): structural 27 / 3 / 2 core-only / 3 liftoff-only; full 27 / 6 / 2 (earlier replay, 2026-11-29) | **Identical**: every result line equal (`diff` after dropping the origin text, host-observed 2026-12-14) | frames 25, 26 move to both-accept (29 / 3 / 0 / 3 and 29 / 6 / 0); the three structural liftoff-only frames are unchanged |
+| BCM2712 | `3ec4792b:docs/liftoff-board-rpi5-2026-11-29/host-fake-run.txt` (§5.2 of `3ec4792b:docs/liftoff-board-rpi5-2026-11-29.md`): structural 27 / 3 / 2 core-only / 3 liftoff-only; full 27 / 6 / 2 (earlier replay, 2026-11-29) | **Identical**: every result line equal (`diff` after dropping the origin text, host-observed 2026-12-14) | frames 25, 26 move to both-accept (29 / 3 / 0 / 3 and 29 / 6 / 0); the three structural liftoff-only frames are unchanged |
 
 The 2026-11-29 and 2026-12-13 reports said that the core-only frames 25 and 26 were fake-device artefacts of the missing edge rule (RPi5 §5.2 row 26, RPi4 §4 row 26, OK3572-C L-b). The replay confirms that the rule is sufficient for them on the host: setting `edge=accept` removes exactly those frames and nothing else. It confirms nothing about hardware beyond what those reports observed (RPi4 H4 2026-12-08, RPi5 2026-11-29, RK3588 R9 and RK3572 2026-12-13, each tagged observed in its own report).
 

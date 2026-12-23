@@ -3,7 +3,7 @@
 Read 2026-12-20 on a host. No board was used and no device was touched. This page
 is a source-read note for the WP5 compositor trial of the OK3572-C
 ([`wp5-compositor-trial-plan.md`](wp5-compositor-trial-plan.md), [`wp5-trial-advise.md`](wp5-trial-advise.md),
-[`wp5-trial-runbook-ok3572.md`](wp5-trial-runbook-ok3572.md)). In that trial a plane that
+`3ec4792b:docs/wp5-trial-runbook-ok3572.md`). In that trial a plane that
 `composition_core::advise` assigns and the kernel refuses with `TEST_ONLY` counts as a
 finding for the engine's capability data. This page is the RK3572 counterpart of
 [`rk3588-vop2-atomic-check-source.md`](rk3588-vop2-atomic-check-source.md): it lists every path
@@ -24,7 +24,7 @@ existing record; this page adds none), **not measured**.
 - Kernel the board reports: `6.12.58`, the Forlinx vendor kernel (observed 2026-12-19,
   [`board-regression-ok3572-c-2026-12-19.md`](board-regression-ok3572-c-2026-12-19.md), Kernel row;
   the same on 2026-12-12 and 2026-12-13). The scout of the same day found nothing
-  that contradicts it ([`wp5-compositor-scout-ok3572-2026-12-19.md`](wp5-compositor-scout-ok3572-2026-12-19.md)).
+  that contradicts it (`3ec4792b:docs/wp5-compositor-scout-ok3572-2026-12-19.md`).
 - Which tree: the SoC has no mainline VOP2 table (`rk3572` has zero hits in mainline
   `rockchip_vop2_reg.c`, read from source in [`rk3572-display-source.md`](rk3572-display-source.md) Q1), so
   the board's display path is the Rockchip BSP driver, not mainline (inferred from that page).

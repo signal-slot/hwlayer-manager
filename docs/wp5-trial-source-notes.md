@@ -6,9 +6,9 @@ How a session uses it: when the kernel refuses a plane set that `composition_cor
 
 Differences between Weston and advise are expected and are reported, not graded. A plane that advise assigns and the kernel refuses is a finding for the capability data (plan §1).
 
-Trial records (committed): [NanoPC-T6](wp5-trial-nanopc-t6-2026-12-19.md), [OK3572-C](wp5-trial-ok3572-2026-12-20.md), [Armadillo-X2](wp5-trial-x2-2026-12-20.md), [Raspberry Pi 5](wp5-trial-rpi5-2026-12-19.md) and its [TEST_ONLY record](wp5-trial-rpi5-testonly-2026-12-20.md); the cross-board table is [wp5-trial-summary.md](wp5-trial-summary.md). A "Status" line at the top of each board section quotes only what its record says, with the record's tag.
+Trial records (committed): [NanoPC-T6](wp5-trial-nanopc-t6-2026-12-19.md), [OK3572-C](wp5-trial-ok3572-2026-12-20.md), [Armadillo-X2](wp5-trial-x2-2026-12-20.md), Raspberry Pi 5 and its [TEST_ONLY record](wp5-trial-rpi5-testonly-2026-12-20.md); the cross-board table is [wp5-trial-summary.md](wp5-trial-summary.md). A "Status" line at the top of each board section quotes only what its record says, with the record's tag.
 
-Runbooks: [NanoPC-T6](wp5-trial-runbook-nanopc-t6.md), [OK3572-C](wp5-trial-runbook-ok3572.md), [Armadillo-X2](wp5-trial-runbook-x2.md), [Verdin iMX95](wp5-trial-runbook-imx95.md). The Raspberry Pi 5 has no runbook yet; its scenes are in [wp5-trial-scenes-rpi5.md](wp5-trial-scenes-rpi5.md) and its trial is blocked by image ([wp5-rpi5-compositor-request.md](wp5-rpi5-compositor-request.md)). Scene pages for the other boards: [rk3588](wp5-trial-scenes-rk3588.md), [ok3572](wp5-trial-scenes-ok3572.md), [x2](wp5-trial-scenes-imx8mp-x2.md), [imx95](wp5-trial-scenes-imx95.md).
+Runbooks: NanoPC-T6, OK3572-C, Armadillo-X2, [Verdin iMX95](wp5-trial-runbook-imx95.md). The Raspberry Pi 5 has no runbook yet; its scenes are in [wp5-trial-scenes-rpi5.md](wp5-trial-scenes-rpi5.md) and its trial is blocked by image (`3ec4792b:docs/wp5-rpi5-compositor-request.md`). Scene pages for the other boards: [rk3588](wp5-trial-scenes-rk3588.md), [ok3572](wp5-trial-scenes-ok3572.md), [x2](wp5-trial-scenes-imx8mp-x2.md), [imx95](wp5-trial-scenes-imx95.md).
 
 The notes use their own tags; the "tag" column below is the tag the note gives the quoted section.
 
@@ -87,12 +87,12 @@ The board has been switched off since 2026-12-10 (runbook), and there is no tria
 
 ## 5. Raspberry Pi 5 (BCM2712, HVS6)
 
-Weston is blocked by image: no compositor is installed (observed 2026-12-19, [wp5-trial-rpi5-2026-12-19.md](wp5-trial-rpi5-2026-12-19.md)). The `TEST_ONLY` record is [wp5-trial-rpi5-testonly-2026-12-20.md](wp5-trial-rpi5-testonly-2026-12-20.md): the kernel accepted the advice at its first check in 6 of 6 scenes, with no capability finding (observed 2026-12-20, record §1).
+Weston is blocked by image: no compositor is installed (observed 2026-12-19, `3ec4792b:docs/wp5-trial-rpi5-2026-12-19.md`). The `TEST_ONLY` record is [wp5-trial-rpi5-testonly-2026-12-20.md](wp5-trial-rpi5-testonly-2026-12-20.md): the kernel accepted the advice at its first check in 6 of 6 scenes, with no capability finding (observed 2026-12-20, record §1).
 
 | Kind | Note | Section to read | What it settles (one line) | Tag |
 |---|---|---|---|---|
 | Weston | none yet | no compositor on the image, so no Weston version to read | none yet | none yet |
-| Atomic check | [bcm2712-session-b-predictions.md](bcm2712-session-b-predictions.md) | §4 Planes that one frame can enable before something refuses it | D1 to D9: full-screen XR24 planes are refused at the 17th (UPM pool, expected `-ENOSPC`), not by dlist or load; a refusal below 16 planes means the arithmetic is wrong, not the scene | read from source; counts inferred |
+| Atomic check | `3ec4792b:docs/bcm2712-session-b-predictions.md` | §4 Planes that one frame can enable before something refuses it | D1 to D9: full-screen XR24 planes are refused at the 17th (UPM pool, expected `-ENOSPC`), not by dlist or load; a refusal below 16 planes means the arithmetic is wrong, not the scene | read from source; counts inferred |
 | Atomic check | [bcm2712-dlist-limits-source.md](bcm2712-dlist-limits-source.md) | §4 Errno when dlist space runs out | dlist exhaustion comes back as the allocator's errno from `vc4_hvs_atomic_check`; open at the 6.18 pin | read from source (6.12); still open at the pin |
 | Atomic check | [bcm2712-plane-count-source.md](bcm2712-plane-count-source.md) | §2 Derived plane arithmetic | Which planes exist per CRTC, so a plane id in the advice that the kernel does not list is a data finding | inferred |
 | Atomic check | [bcm2712-hvs-plane-source.md](bcm2712-hvs-plane-source.md) | §8 Which gaps could make `TEST_ONLY` refuse advice built from the current xcheck | The HVS plane limits the xcheck does not state (G1 to G8): G3 and G4 (LBM and UPM budgets) are the two that could be a capability finding; none bit in the 6 of 6 accepted run | read from source (pinned `rpi-6.18.y`); directions inferred |

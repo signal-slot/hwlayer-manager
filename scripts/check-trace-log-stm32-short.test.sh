@@ -1,6 +1,6 @@
 #!/bin/bash
 # Short fixture test: check-trace-log.sh on a log shaped like the STM32MP257
-# A1-A6 --trace output (docs/stm32mp257-board-scenarios-2026-11-28-trace.md).
+# A1-A6 --trace output (3ec4792b:docs/stm32mp257-board-scenarios-2026-11-28-trace.md).
 # Run: bash scripts/check-trace-log-stm32-short.test.sh
 #
 # Behaviour pinned: check-trace-log.sh checks only the header shape (v=1 on

@@ -70,7 +70,7 @@ scope for this preflight.
 ## Why no run
 
 A liftoff run would skip every frame as `crtc-inactive`, as on the
-STM32MP257F-DK ([`liftoff-board-stm32mp257f-dk-2026-12-13.md`](liftoff-board-stm32mp257f-dk-2026-12-13.md),
+STM32MP257F-DK (`3ec4792b:docs/liftoff-board-stm32mp257f-dk-2026-12-13.md`,
 34 frames `skipped:crtc-inactive`), so none was made. `driver_real` reads the
 output's CRTC with `drmModeGetCrtc()` and, when `mode_valid` is 0, prints
 `skipped:crtc-inactive` for the frame without asking libliftoff

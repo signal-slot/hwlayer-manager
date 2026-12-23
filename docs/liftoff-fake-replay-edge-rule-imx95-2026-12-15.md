@@ -2,7 +2,7 @@
 
 Status: **host (2026-12-15)**: fake-device replay only. Portability evidence only; no hardware claim, no M1, M2 or M3 claim. Tags: **host-observed (host, 2026-12-15)** = a figure this page's replay printed; **earlier report** = a figure copied from the cited page; **read from source** = taken from the repository. Host paths in the raw files are replaced by `<tmp>` and `<repo>`.
 
-Closes the gap named in §7.2 of `docs/liftoff-board-comparison-2026-12-14.md` (the iMX95 file was not replayed with the edge rule). Method: `docs/liftoff-fake-replay-edge-rule-2026-12-14.md`. Raw files: `docs/liftoff-fake-replay-edge-rule-imx95-2026-12-15/` (`commands.sh`, `control/`, `edge-accept/`, `frames-edge-accept/`).
+Closes the gap named in §7.2 of `3ec4792b:docs/liftoff-board-comparison-2026-12-14.md` (the iMX95 file was not replayed with the edge rule). Method: `docs/liftoff-fake-replay-edge-rule-2026-12-14.md`. Raw files: `3ec4792b:docs/liftoff-fake-replay-edge-rule-imx95-2026-12-15/` (`commands.sh`, `control/`, `edge-accept/`, `frames-edge-accept/`).
 
 ## 1. What was run
 
@@ -34,7 +34,7 @@ Total 34 frames per cell. The "findings" list at the foot of the output shrinks 
 
 ## 4. Against earlier results
 
-- **Control against the earlier host run.** `docs/liftoff-board-imx95-2026-12-03/host-fake-run.txt` (earlier report, 2026-12-03) has structural 19 / 3 / 9 / 3 and full 21 / 4 / 9. Today's control prints the same counts, and `diff` against that file shows only the `input:` path and the driver path line (host-observed, 2026-12-15). The strict replay is therefore unchanged since 2026-12-03.
+- **Control against the earlier host run.** `3ec4792b:docs/liftoff-board-imx95-2026-12-03/host-fake-run.txt` (earlier report, 2026-12-03) has structural 19 / 3 / 9 / 3 and full 21 / 4 / 9. Today's control prints the same counts, and `diff` against that file shows only the `input:` path and the driver path line (host-observed, 2026-12-15). The strict replay is therefore unchanged since 2026-12-03.
 - **Against the board page** `docs/liftoff-board-imx95-2026-12-03.md`, §6.1 and §6.2 (earlier report, observed there on the board; **not** re-observed here):
   - Frame 26 (partly off-screen): the board accepted libliftoff's unclipped request on plane 59 (`placed=2/2`). The strict fake refused it (`destination outside the output`). `edge=accept` gives libliftoff 2/2 on the fake as well, so the rule **removes** this frame's divergence and moves the fake to the board's answer. The board page marked it as contradicting R7 geometry; the replay confirms that the edge rule is the whole difference on the host.
   - Frame 25 (wholly off-screen): the board composed the layer, i.e. libliftoff was refused on every plane (the page marks this as inferred from the composing, no errno logged), and the strict fake agreed ("None. R7 ... agrees with the kernel"). `edge=accept` makes the fake accept it as a plane, so with the rule this frame **moves away** from the board's answer. Accepting wholly-outside destinations is what vc4 did on the Pi 5 (earlier report, RPi5 2026-11-29), not what the DPU did.

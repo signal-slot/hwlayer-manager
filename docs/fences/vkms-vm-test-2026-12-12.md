@@ -45,7 +45,7 @@ The four `composition-drm` test groups that the script runs reported
 - Nothing here says anything about any SoC's planes, scanout or timing. The
   board results are on their own pages:
   [NanoPC-T6-2](in-fence-nanopc-t6-2-2026-12-12.md) and
-  [Raspberry Pi 4](in-fence-rpi4-2026-12-12.md).
+  Raspberry Pi 4.
 
 Earlier run, for comparison: commit b969bde3, 2026-12-12, exit 0, the same
 PASS lines for not-a-sync-file and the chained in-fence case.

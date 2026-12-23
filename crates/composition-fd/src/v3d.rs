@@ -51,7 +51,7 @@
 //! one level deeper than any list Mesa or IGT builds (their deepest render
 //! list is the generic tile list calling the implicit tile list, two
 //! levels; the released EXIT made that three). On the Pi 5 (2026-12-19,
-//! `docs/fences/v3d-producer-run-rpi5-2026-12-19.md`) the next hold job of
+//! `3ec4792b:docs/fences/v3d-producer-run-rpi5-2026-12-19.md`) the next hold job of
 //! the same process then ended by itself with status 1 about 3 ms after its
 //! submit; a job after a run-out (no release) or after a GPU reset held.
 //! On the Pi 4 (`v3d-producer-run-rpi4-2026-12-19.md`) every calibration

@@ -3,7 +3,7 @@
 Written 2026-12-08 (host UTC) on the host from the merged session docs. **No board was used for
 this page and it records no new measurement.** It collects, per board and question, what those
 docs hold for [`hvs-backend-design.md`](hvs-backend-design.md) section 7. It replaces nothing: the
-earlier draft [`vc4-hvs-session-summary-2026-11-29.md`](vc4-hvs-session-summary-2026-11-29.md) was
+earlier draft `3ec4792b:docs/vc4-hvs-session-summary-2026-11-29.md` was
 written before the downscale, pending and modes sessions and is out of date on Q1, Q5 and Q6. All
 runs are portability evidence and never count toward M1, M2 or M3.
 

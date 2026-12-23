@@ -19,9 +19,9 @@ The lease route (condition 6) is not part of this run.
 
 ## Weston before and after
 
-- **Before** (19:34:23 UTC): `weston.service` active, the demo client full screen on the panel ([picture](pictures/20261127T193355Z-weston-before-raw.jpg)); `/dev/dri/card0` held by `weston`, `systemd`, `systemd-logind`.
+- **Before** (19:34:23 UTC): `weston.service` active, the demo client full screen on the panel (picture); `/dev/dri/card0` held by `weston`, `systemd`, `systemd-logind`.
 - **Stopped** at 19:34:43 UTC with `systemctl stop weston.service`, the prior state recorded in the board's `/tmp` (the `display-owner` record format of `scripts/imx95-session.sh`). systemd also stopped `wayland-app-launch.service` (it `Requires=` Weston). `weston.socket` stayed listening (systemd warned that it could re-activate Weston); it did not: Weston was inactive before every run.
-- **Restored**: `systemctl start weston.service` at 19:47:04 UTC → `active` (new main PID); then `systemctl start wayland-app-launch.service` → `active` at 19:47:35 UTC, the demo back on the panel ([picture](pictures/20261127T194740Z-weston-after-2-raw.jpg)). Last check 19:50:37 UTC: both `active`, same boot (no reboot during the session), board `/tmp` as before the session (every copied file and output removed).
+- **Restored**: `systemctl start weston.service` at 19:47:04 UTC → `active` (new main PID); then `systemctl start wayland-app-launch.service` → `active` at 19:47:35 UTC, the demo back on the panel (picture). Last check 19:50:37 UTC: both `active`, same boot (no reboot during the session), board `/tmp` as before the session (every copied file and output removed).
 
 ## VERDICT lines (observed 2026-11-27, kernel 6.6.157-7.8.0)
 
@@ -29,14 +29,14 @@ The lease route (condition 6) is not part of this run.
 | --- | --- | --- |
 | 2026-11-27 19:34:50 | [combos.log](logs/combos.log) | `VERDICT combos PASS 16 accepted, 4 refused by the planner, 0 refused by TEST_ONLY, nothing committed` |
 | 2026-11-27 19:35:02–19:36:02 | [two-planes.log](logs/two-planes.log) | `VERDICT two-planes PASS 2 buffers on planes 31,51 (bottom,top)` |
-| 2026-11-27 19:36:14–19:36:44 | [calib-two-planes.log](logs/calib-two-planes.log) | `VERDICT two-planes PASS 2 buffers on planes 31,51 (bottom,top)` (pattern shown while the camera was locked) |
-| 2026-11-27 19:38:40–19:40:10 | [two-planes-cam.log](logs/two-planes-cam.log) | `VERDICT two-planes PASS 2 buffers on planes 31,51 (bottom,top)` (the camera run) |
-| 2026-11-27 19:39:51 | [zorder-alpha-attempt0-busy.log](logs/zorder-alpha-attempt0-busy.log) | `VERDICT zorder-alpha FAIL not DRM master (Resource busy (os error 16)); ...` — operator error, see below |
+| 2026-11-27 19:36:14–19:36:44 | `calib-two-planes.log` | `VERDICT two-planes PASS 2 buffers on planes 31,51 (bottom,top)` (pattern shown while the camera was locked) |
+| 2026-11-27 19:38:40–19:40:10 | `two-planes-cam.log` | `VERDICT two-planes PASS 2 buffers on planes 31,51 (bottom,top)` (the camera run) |
+| 2026-11-27 19:39:51 | `zorder-alpha-attempt0-busy.log` | `VERDICT zorder-alpha FAIL not DRM master (Resource busy (os error 16)); ...` — operator error, see below |
 | 2026-11-27 19:40:11–19:42:51 | [zorder-alpha.log](logs/zorder-alpha.log) | `VERDICT zorder-alpha PASS steps a-over-b,b-over-a,plane-alpha-50,pixel-alpha-premultiplied` |
 | 2026-11-27 19:42:52–19:43:53 | [move.log](logs/move.log) | `VERDICT move PASS 3600 frames, bottom buffer 1 unchanged on plane 31, top on its own plane` |
 | 2026-11-27 19:44:22–19:45:12 | [rotate-b3.log](logs/rotate-b3.log) | `VERDICT rotate PASS 3000 frames, 3 buffers per plane, 5998 releases in order, 0 dropped, 0 missed vblanks` |
 | 2026-11-27 19:45:16 | [rotate-b2.log](logs/rotate-b2.log) | none: `drm-harness: --buffers: must be between 3 and 16`, exit status 2 — the 2-buffer run of the plan is not possible with this harness |
-| 2026-11-27 19:45:25–19:46:31 | [all.log](logs/all.log) | `VERDICT combos PASS ...`, `VERDICT two-planes PASS 2 buffers on planes 31,51 (bottom,top)`, `VERDICT zorder-alpha PASS steps a-over-b,b-over-a,plane-alpha-50,pixel-alpha-premultiplied`, `VERDICT move PASS 240 frames, bottom buffer 1 unchanged on plane 31, top on its own plane`, `VERDICT rotate PASS 600 frames, 3 buffers per plane, 1198 releases in order, 0 dropped, 0 missed vblanks`, `SUMMARY passed=5 failed=0` |
+| 2026-11-27 19:45:25–19:46:31 | `all.log` | `VERDICT combos PASS ...`, `VERDICT two-planes PASS 2 buffers on planes 31,51 (bottom,top)`, `VERDICT zorder-alpha PASS steps a-over-b,b-over-a,plane-alpha-50,pixel-alpha-premultiplied`, `VERDICT move PASS 240 frames, bottom buffer 1 unchanged on plane 31, top on its own plane`, `VERDICT rotate PASS 600 frames, 3 buffers per plane, 1198 releases in order, 0 dropped, 0 missed vblanks`, `SUMMARY passed=5 failed=0` |
 
 Each log starts with `# start_utc=... uname_r=6.6.157-7.8.0` and `# command=...` and ends with `# end_utc=... exit_status=N`, written by a wrapper on the board around the harness's own output; the harness lines are unedited.
 
@@ -81,14 +81,14 @@ Colours: the expected colours are the hue classes as this camera renders them (r
 
 | State | Pictures (raw / rectified) | What the check shows |
 | --- | --- | --- |
-| two-planes | [1](pictures/20261127T193910Z-two-planes-1-raw.jpg) / [rect](pictures/20261127T193910Z-two-planes-1-rect.jpg), [2](pictures/20261127T193916Z-two-planes-2-rect.jpg), [3](pictures/20261127T193920Z-two-planes-3-rect.jpg) | both planes at once: blue primary (0,81,216) around, red overlay (252,88,0) on top in the middle with no blue in it (B ≤ 1); 3/3 PASS |
-| a-over-b | [1](pictures/20261127T194022Z-a-over-b-1-raw.jpg) / [rect](pictures/20261127T194022Z-a-over-b-1-rect.jpg), [2](pictures/20261127T194027Z-a-over-b-2-rect.jpg), [3](pictures/20261127T194032Z-a-over-b-3-rect.jpg) | overlap red (253,93,1) = top plane 51; 3/3 PASS |
-| b-over-a | [1](pictures/20261127T194102Z-b-over-a-1-raw.jpg) / [rect](pictures/20261127T194102Z-b-over-a-1-rect.jpg), [2](pictures/20261127T194106Z-b-over-a-2-rect.jpg), [3](pictures/20261127T194112Z-b-over-a-3-rect.jpg) | overlap green (118,245,0) after the swap; 3/3 PASS |
-| plane-alpha-50 | [1](pictures/20261127T194141Z-plane-alpha-50-1-raw.jpg) / [rect](pictures/20261127T194141Z-plane-alpha-50-1-rect.jpg), [2](pictures/20261127T194147Z-plane-alpha-50-2-rect.jpg), [3](pictures/20261127T194153Z-plane-alpha-50-3-rect.jpg) | overlap (201,169,1), 16 from the expected blend, ~100 from either opaque colour; red over black at half brightness (124,27,3) against (228,56,1) opaque; 3/3 PASS |
-| pixel-alpha-premultiplied | [1](pictures/20261127T194225Z-pixel-alpha-1-raw.jpg) / [rect](pictures/20261127T194225Z-pixel-alpha-1-rect.jpg), [2](pictures/20261127T194230Z-pixel-alpha-2-rect.jpg), [3](pictures/20261127T194236Z-pixel-alpha-3-rect.jpg) | left half opaque red (254,99,1), right half at 50 % over black (123,26,3) and over green (201,169,1), same as plane alpha 50 %; 3/3 PASS |
-| move | [1](pictures/20261127T194303Z-move-1-rect.jpg) (top at x ≈ 110), [2](pictures/20261127T194339Z-move-2-rect.jpg) (x ≈ 690), [3](pictures/20261127T194357Z-move-3-rect.jpg) (x ≈ 960); raw: [1](pictures/20261127T194303Z-move-1-raw.jpg), [2](pictures/20261127T194339Z-move-2-raw.jpg), [3](pictures/20261127T194357Z-move-3-raw.jpg) | the checkerboard on primary 31 is identical between pictures (distances 0.3–1.3 against threshold 30), the yellow overlay is at three positions (changed regions 204–254); 2/2 comparisons PASS |
-| rotate | [raw](pictures/20261127T194433Z-rotate-b3-1-raw.jpg) / [rect](pictures/20261127T194433Z-rotate-b3-1-rect.jpg) | judged by eye only: each plane shows its own moving bar (blurred by the 60 ms exposure), no pattern of one layer in the other, no tear line; no `camera-check` expectation |
-| after exit | [raw](pictures/20261127T194641Z-after-exit-1-raw.jpg) / [rect](pictures/20261127T194641Z-after-exit-1-rect.jpg) | panel black once the harness (DRM master) has exited |
+| two-planes | [1](pictures/20261127T193910Z-two-planes-1-raw.jpg) / [rect](pictures/20261127T193910Z-two-planes-1-rect.jpg), 2, 3 | both planes at once: blue primary (0,81,216) around, red overlay (252,88,0) on top in the middle with no blue in it (B ≤ 1); 3/3 PASS |
+| a-over-b | [1](pictures/20261127T194022Z-a-over-b-1-raw.jpg) / rect, 2, 3 | overlap red (253,93,1) = top plane 51; 3/3 PASS |
+| b-over-a | [1](pictures/20261127T194102Z-b-over-a-1-raw.jpg) / rect, 2, 3 | overlap green (118,245,0) after the swap; 3/3 PASS |
+| plane-alpha-50 | [1](pictures/20261127T194141Z-plane-alpha-50-1-raw.jpg) / rect, 2, 3 | overlap (201,169,1), 16 from the expected blend, ~100 from either opaque colour; red over black at half brightness (124,27,3) against (228,56,1) opaque; 3/3 PASS |
+| pixel-alpha-premultiplied | [1](pictures/20261127T194225Z-pixel-alpha-1-raw.jpg) / rect, 2, 3 | left half opaque red (254,99,1), right half at 50 % over black (123,26,3) and over green (201,169,1), same as plane alpha 50 %; 3/3 PASS |
+| move | 1 (top at x ≈ 110), 2 (x ≈ 690), 3 (x ≈ 960); raw: [1](pictures/20261127T194303Z-move-1-raw.jpg), [2](pictures/20261127T194339Z-move-2-raw.jpg), [3](pictures/20261127T194357Z-move-3-raw.jpg) | the checkerboard on primary 31 is identical between pictures (distances 0.3–1.3 against threshold 30), the yellow overlay is at three positions (changed regions 204–254); 2/2 comparisons PASS |
+| rotate | [raw](pictures/20261127T194433Z-rotate-b3-1-raw.jpg) / rect | judged by eye only: each plane shows its own moving bar (blurred by the 60 ms exposure), no pattern of one layer in the other, no tear line; no `camera-check` expectation |
+| after exit | raw / rect | panel black once the harness (DRM master) has exited |
 
 **Anti-flattening evidence** (test plan §1): (1) every commit puts the two layers on two distinct planes from the probe's list, 31 (primary) and 51 (overlay), with separately allocated buffers (distinct buffer ids; dumb buffers allocated one by one); (2) in `move`, primary 31 kept buffer 1 for all 3600 commits, buffer 1 was never released, and its checksum was `ad2ffa4dee576f25` before and after, while only the overlay's destination changed; the pictures show the overlay sliding over an unchanged checkerboard; (3) `combos` shows planner refusals that match the probe's plane list (7 layers on 6 planes). A refusal by `TEST_ONLY` itself was not obtained (see `combos` above).
 

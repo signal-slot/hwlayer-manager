@@ -24,6 +24,9 @@ for f in "$@"; do
 done
 
 rc=0
+# The raw directories of the pages dated 2026-12-21 and earlier were removed
+# from the repository on that day (commit 3ec4792b holds them).
+raw_removed_until=20261221
 res() { # rule page status [detail]
     if [ "$3" = ok ]; then echo "CHECK $1 $2: ok"
     else echo "CHECK $1 $2: FAIL $4"; rc=1; fi
@@ -41,8 +44,13 @@ for page in "$@"; do
     *) res name "$base" FAIL "file name is not rk35{88,72}-vop2-afbc-cursor-YYYY-MM-DD.md" ;;
     esac
 
-    # raw directory
-    if [ -d "$raw" ]; then res raw-dir "$base" ok; else res raw-dir "$base" FAIL "missing directory $stem/"; fi
+    # raw directory, unless the page is old enough for it to have been
+    # removed (2026-12-21 and earlier)
+    removed=
+    pdate=$(printf '%s\n' "$stem" | grep -oE '[0-9]{4}-[0-9]{2}-[0-9]{2}$' | tr -d -)
+    if [ -d "$raw" ]; then res raw-dir "$base" ok
+    elif [ -n "$pdate" ] && [ "$pdate" -le "$raw_removed_until" ]; then removed=1; res raw-dir "$base" ok
+    else res raw-dir "$base" FAIL "missing directory $stem/"; fi
 
     # images: ](path.jpg|png) links, relative to the page
     imgs=$(sed -e 's/\r$//' "$page" | grep -o '](\([^)]*\)\.\(jpg\|jpeg\|png\|JPG\|PNG\))' | sed -e 's/^](//' -e 's/)$//')
@@ -166,7 +174,9 @@ for page in "$@"; do
             *dmesg*after* | *after*dmesg* | *dmesg*new* | *new*dmesg*) na=$((na + 1)) ;;
         esac
     done
-    if [ $((nb + na)) -gt 0 ]; then
+    if [ -n "$removed" ]; then
+        :
+    elif [ $((nb + na)) -gt 0 ]; then
         [ "$nb" -gt 0 ] || bad="$bad no-dmesg-before"
         [ "$na" -gt 0 ] || bad="$bad no-dmesg-after"
     elif [ "$ndm" -eq 0 ]; then

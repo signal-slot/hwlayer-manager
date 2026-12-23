@@ -2,7 +2,7 @@
 
 This is the final report of the plan that audited `SoW.md` §6 (items 1 to 7) and §7 (the eight bullets and the safety paragraph) requirement by requirement. The requirement-by-requirement audit is `docs/sow-6-7-coverage.md`; this file adds the rows that `docs/sow-traceability.md` and `docs/open-issues.md` should gain, and the commit audit of the plan's history. **A later plan is to fold sections A and B into those two files**, once the plans that hold them have merged; neither file is edited here.
 
-Nothing below is measured on hardware. Every status is a host reading or a host test result. Where `docs/sow-6-7-coverage.md` and `docs/sow-6-7-rows-draft.md` disagree, the coverage document is followed. No board address, host or credential appears in this file. Test paths are relative to `crates/`: `fake/` is `composition-fake/tests/`, `core/` is `composition-core/tests/`, `ffi-static/` is `composition-ffi-staticlib/tests/`, `ffi/` is `composition-ffi/tests/`, `trace/` is `composition-trace/tests/`. Code paths such as `planner.rs` are under `crates/composition-core/src/`.
+Nothing below is measured on hardware. Every status is a host reading or a host test result. Where `docs/sow-6-7-coverage.md` and `3ec4792b:docs/sow-6-7-rows-draft.md` disagree, the coverage document is followed. No board address, host or credential appears in this file. Test paths are relative to `crates/`: `fake/` is `composition-fake/tests/`, `core/` is `composition-core/tests/`, `ffi-static/` is `composition-ffi-staticlib/tests/`, `ffi/` is `composition-ffi/tests/`, `trace/` is `composition-trace/tests/`. Code paths such as `planner.rs` are under `crates/composition-core/src/`.
 
 ## A. Rows for `docs/sow-traceability.md`
 
@@ -29,7 +29,7 @@ Proposed new section "Planning, validation, buffer, synchronization and failure 
 
 ## B. Rows for `docs/open-issues.md`
 
-Proposed new section "Cross-cutting: SoW §6 and §7 gaps (S67)", in that file's shape (`ID | Issue | Evidence | What would close it`), next to the §10 cross-cutting table. The ids S67-01 to S67-14 do not collide with X-01 to X-09. Intro line to add: "Nothing below was verified on hardware." Rows S67-01 to S67-13 follow the draft in `docs/sow-6-7-rows-draft.md`, reconciled with the coverage document; S67-14 is added for the one row marked *needs hardware* (7.7).
+Proposed new section "Cross-cutting: SoW §6 and §7 gaps (S67)", in that file's shape (`ID | Issue | Evidence | What would close it`), next to the §10 cross-cutting table. The ids S67-01 to S67-14 do not collide with X-01 to X-09. Intro line to add: "Nothing below was verified on hardware." Rows S67-01 to S67-13 follow the draft in `3ec4792b:docs/sow-6-7-rows-draft.md`, reconciled with the coverage document; S67-14 is added for the one row marked *needs hardware* (7.7).
 
 | ID | Issue | Evidence | What would close it |
 | --- | --- | --- | --- |
