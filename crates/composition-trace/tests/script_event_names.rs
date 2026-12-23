@@ -21,6 +21,7 @@ const SAMPLES: &[&str] = &[
     "CETRACE v=1 ev=latch_timeout seq=7 t=1 at=1 out=0 sub=4",
     "CETRACE v=1 ev=device_lost seq=8 t=1 at=1",
     "CETRACE v=1 ev=caps_changed seq=9 t=1 at=1",
+    "CETRACE v=1 ev=blend seq=10 t=1 at=1 out=0 from=3 buf=7 result=ok pixels=4096",
 ];
 
 /// Name the variant the parser produced; exhaustive on purpose.
@@ -30,6 +31,7 @@ fn variant_name(r: &Record<'_>) -> &'static str {
         Record::Event { event, .. } => match event {
             Event::Check { .. } => "check",
             Event::Validate { .. } => "validate",
+            Event::Blend { .. } => "blend",
             Event::Commit { .. } => "commit",
             Event::Latched { .. } => "latched",
             Event::Released { .. } => "released",

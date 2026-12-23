@@ -117,8 +117,9 @@ resource assignments".
 | `LatchTimeout` | 93 | `output: OutputId`; `submission: SubmissionId` (the submission stays pending) |
 | `DeviceLost` | 100 | none |
 | `CapabilitiesChanged` | 102 | none |
+| `Blend` | after `Validate` | `output: OutputId`; `source: BufferId`; `target: BufferId`; `result: Result<u32, BlendError>` (pixels written; one entry per blended layer, during the commit) |
 
-Nine variants. `DropReason` (`trace.rs:26`): `Replaced` (`:28`),
+Ten variants. `DropReason` (`trace.rs:26`): `Replaced` (`:28`),
 `DeviceLost` (`:30`).
 
 ### 2.2 Types the fields carry
@@ -132,9 +133,9 @@ Nine variants. `DropReason` (`trace.rs:26`): `Replaced` (`:28`),
 | `Rect` | `types.rs:40` | `x: i32, y: i32, width: u32, height: u32` |
 | `Assignment` | `planner.rs:212` | `layer: usize`, `plane: PlaneId`, `plane_index: usize`, `zpos: i32`, `source: Rect`, `destination: Rect` |
 | `BackendError` | `backend.rs:17` | `Rejected`, `Busy`, `UnknownBuffer(BufferId)`, `DeviceLost`, `Platform(i32)` |
-| `Error` | `engine.rs:17` | `Plan(PlanError)`, `Present(PresentError)`, `Backend(BackendError)`, `StalePlan`, `PlanMismatch` |
-| `PlanError` | `planner.rs:131` | `UnknownOutput(OutputId)`, `TooManyLayers{count}`, `UnknownBuffer{layer,buffer}`, `InvalidSource{layer}`, `InvalidDestination{layer}`, `CannotClip{layer}`, `NoPlane{layer,reasons: RejectReasons}`, `BackendRejected{candidates: u32}`, `LimitExceeded`, `Aborted` |
-| `PresentError` | `presentation.rs:83` | `UnknownBuffer(b)`, `DuplicateBuffer(b)`, `BufferTableFull`, `BufferInUse(b)`, `BufferNotReady(b)`, `BufferNotWritable(b)`, `Busy(output)`, `TooManyOutputs`, `TooManyBuffers`, `EventQueueFull`, `UnexpectedLatch{output,submission}` |
+| `Error` | `engine.rs:17` | `Plan(PlanError)`, `Present(PresentError)`, `Backend(BackendError)`, `Blend(BlendError)`, `StalePlan`, `PlanMismatch` |
+| `PlanError` | `planner.rs:131` | `UnknownOutput(OutputId)`, `TooManyLayers{count}`, `UnknownBuffer{layer,buffer}`, `InvalidSource{layer}`, `InvalidDestination{layer}`, `CannotClip{layer}`, `NoPlane{layer,reasons: RejectReasons}`, `NoComposition{layer,blocker}`, `BackendRejected{candidates: u32}`, `LimitExceeded`, `Aborted` |
+| `PresentError` | `presentation.rs:83` | `UnknownBuffer(b)`, `DuplicateBuffer(b)`, `BufferTableFull`, `BufferInUse(b)`, `BufferNotReady(b)`, `BufferNotWritable(b)`, `AlreadyBlended(b)`, `Busy(output)`, `TooManyOutputs`, `TooManyBuffers`, `EventQueueFull`, `UnexpectedLatch{output,submission}` |
 | `RejectReasons(u32)` | `planner.rs:34` | bit set of why planes refused a layer |
 
 ### 2.3 What the core trace does not carry (read from source)
@@ -204,7 +205,7 @@ defines but not on this kind of line (or not with this `result=`) is
 
 ```
 line      = "CETRACE" SP "v=" uint SP "ev=" name { SP field } [ CR LF | LF ] ;
-name      = "hdr" | "check" | "validate" | "commit" | "latched" | "released"
+name      = "hdr" | "check" | "validate" | "blend" | "commit" | "latched" | "released"
           | "dropped" | "latch_timeout" | "device_lost" | "caps_changed" ;
 field     = key "=" value ;
 key       = lower { lower | digit | "_" } ;
@@ -246,7 +247,7 @@ fields below, never `-0`. A value past the range of its type is refused
 
 ### 3.3 Fields and their types
 
-These are all 29 keys of version 1. A line may carry only the keys 3.4
+These are all 33 keys of version 1. A line may carry only the keys 3.4
 allows for its `ev=`.
 
 | Key | Type (range) | Meaning |
@@ -273,6 +274,10 @@ allows for its `ev=`.
 | `errno` | i32 | Platform error number of `platform` (3.7). The only signed key outside `assign=`. |
 | `err_out` | u32 | Output named by an error code (3.7). |
 | `err_sub` | u64 | Submission named by `present.unexpected_latch`. |
+| `from` | u32 | `BufferId` of the buffer a `blend` read; `buf` is the one written. |
+| `pixels` | u32 | Pixels a `blend` wrote. |
+| `blocker` | word | Why a layer cannot be blended, in `plan.no_composition` (3.7). |
+| `err_buf` | u32 | Buffer named by a blend error (3.7). |
 | `src`, `clock`, `freq_hz`, `t0`, `at_unit`, `build`, `board` | | `hdr` only, see 3.5. |
 
 `usize` is the target's pointer width. `u32` ranges to 4294967295 and
@@ -280,7 +285,7 @@ allows for its `ev=`.
 
 ### 3.4 Events
 
-Event names are exactly the ten of the grammar, lower case; any other name
+Event names are exactly the eleven of the grammar, lower case; any other name
 is `UnknownEvent`, and it is refused before the line's other fields are
 read. Every event except `hdr` carries `seq`, `t` and `at`. Fields after
 `ev=NAME seq= t= at=`:
@@ -290,6 +295,7 @@ read. Every event except `hdr` carries `seq`, `t` and `at`. Fields after
 | `hdr` | not a `TraceEvent`; written once at start by the platform | see 3.5; carries `seq`, but not `t`, `at`, `tev` or `dur` (the parser refuses them) |
 | `check` | `Check` | `out`, `n`, `assign=` (3.6), `result=ok` or `result=<code>` with a code of `BackendError` (3.7); no `dur` |
 | `validate` | `Validate` | `out`, `layers`, then `n` and `assign=` followed by `result=ok`, or `result=<code>` and the code's extra fields (no `n` or `assign` then); optional `dur` |
+| `blend` | `Blend` | `out`, `from`, `buf`, then `result=ok` with `pixels=`, or `result=<code>` with a code of `BlendError` (3.7); no `dur`. One line per blended layer, before the `commit` line of the frame |
 | `commit` | `Commit` | `out`, then `result=ok` with `sub=<id>`, or `result=<code>` and extras (no `sub` then); optional `dur` |
 | `latched` | `Latched` | `out`, `sub`; optional `tev` |
 | `released` | `Released` | `buf`, `sub` (`-` for device loss) |
@@ -359,9 +365,16 @@ code.
 | `Error::StalePlan` | `stale_plan` | |
 | `Error::PlanMismatch` | `plan_mismatch` | |
 | `Error::Backend(e)` | `backend.<e>` | for `unknown_buffer` `buf=`; for `platform` `errno=<i32>`; `rejected`, `busy`, `device_lost` none |
-| `Error::Plan(e)` | `plan.<e>` | `unknown_output` `err_out=`; `too_many_layers` `count=`; `unknown_buffer` `layer=` `buf=`; `invalid_source`, `invalid_destination`, `cannot_clip` `layer=`; `no_plane` `layer=` `reasons=0x<hex>`; `backend_rejected` `candidates=`; `limit_exceeded`; `aborted` |
-| `Error::Present(e)` | `present.<e>` | `unknown_buffer`, `duplicate_buffer`, `buffer_in_use`, `buffer_not_ready`, `buffer_not_writable` `buf=`; `busy` `err_out=`; `unexpected_latch` `err_out=` `err_sub=`; `buffer_table_full`, `too_many_outputs`, `too_many_buffers`, `event_queue_full` none |
+| `Error::Blend(e)` | `blend.<e>` | for `unknown_buffer` `err_buf=`; for `platform` `errno=<i32>`; `unsupported` none |
+| `Error::Plan(e)` | `plan.<e>` | `unknown_output` `err_out=`; `too_many_layers` `count=`; `unknown_buffer` `layer=` `buf=`; `invalid_source`, `invalid_destination`, `cannot_clip` `layer=`; `no_plane` `layer=` `reasons=0x<hex>`; `backend_rejected` `candidates=`; `no_composition` `layer=` `blocker=`; `limit_exceeded`; `aborted` |
+| `Error::Present(e)` | `present.<e>` | `unknown_buffer`, `duplicate_buffer`, `buffer_in_use`, `buffer_not_ready`, `buffer_not_writable`, `already_blended` `buf=`; `busy` `err_out=`; `unexpected_latch` `err_out=` `err_sub=`; `buffer_table_full`, `too_many_outputs`, `too_many_buffers`, `event_queue_full` none |
 | `BackendError` (in `check`) | `rejected`, `busy`, `unknown_buffer`, `device_lost`, `platform` | as above |
+| `BlendError` (in `blend`) | `unsupported`, `unknown_buffer`, `platform` | as above |
+
+`blocker=` is the snake form of the `ComposeBlocker` variant:
+`not_allowed`, `target_not_writable`, `target_not_opaque`, `scaled`,
+`transformed`, `outside_target`, `target_shared` or `backend`; anything else
+is `BadValue`.
 
 `reasons=` is the raw `RejectReasons` bit set, written `0x` and lower-case
 hex digits with no leading zero (`0x0` for none), at most eight digits.

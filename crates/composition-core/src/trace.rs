@@ -19,6 +19,7 @@
 use crate::backend::BackendError;
 use crate::engine::Error;
 use crate::planner::Assignment;
+use crate::precompose::BlendError;
 use crate::types::{BufferId, OutputId, SubmissionId};
 
 /// Why a submission never reached the screen.
@@ -56,6 +57,18 @@ pub enum TraceEvent<'a> {
         /// The resource assignment, layer to plane, or why there is none.
         result: Result<&'a [Assignment], Error>,
     },
+    /// A layer was blended into the buffer of the layer beneath it, during
+    /// the commit whose entry follows. Not a hardware plane.
+    Blend {
+        /// Output of the frame.
+        output: OutputId,
+        /// The buffer read.
+        source: BufferId,
+        /// The buffer written.
+        target: BufferId,
+        /// The number of pixels written, or why the blend failed.
+        result: Result<u32, BlendError>,
+    },
     /// A frame was committed.
     Commit {
         /// Output of the frame.
@@ -76,7 +89,8 @@ pub enum TraceEvent<'a> {
         buffer: BufferId,
         /// The submission whose end released it: the one taken off screen
         /// by a latch, or the one replaced. `None` when the device was lost,
-        /// which releases every buffer at once.
+        /// which releases every buffer at once. For a buffer that was only
+        /// blended into another one, the submission it was blended for.
         submission: Option<SubmissionId>,
     },
     /// A submission was accepted but never reached the screen.

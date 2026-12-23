@@ -110,7 +110,7 @@ has "$tmp/noev.err" 'unknown event ""' "missing ev: message"
 	echo "# date: 2026-01-02"
 	echo 'CETRACE v=1 ev=hdr seq=0 src=linux clock=monotonic_ns freq_hz=1000000000 t0=1000000000 at_unit=same build="synthetic"'
 	n=1
-	for e in check validate commit latched released dropped latch_timeout device_lost caps_changed; do
+	for e in check validate blend commit latched released dropped latch_timeout device_lost caps_changed; do
 		echo "CETRACE v=1 ev=$e seq=$n t=$((1000000000 + n)) at=0"
 		n=$((n + 1))
 	done
@@ -119,7 +119,7 @@ $T "$tmp/all.log" >"$tmp/all.out" 2>"$tmp/all.err"
 [ $? -eq 0 ] && ok "every known ev: exit 0" || bad "every known ev: exit 0"
 [ ! -s "$tmp/all.err" ] && ok "every known ev: no stderr" || bad "every known ev: no stderr"
 sed -n 's/^EVENTS="\(.*\)"$/\1/p' trace-events.sh >"$tmp/te.txt"
-echo "hdr check validate commit latched released dropped latch_timeout device_lost caps_changed" | cmp -s - "$tmp/te.txt" \
+echo "hdr check validate blend commit latched released dropped latch_timeout device_lost caps_changed" | cmp -s - "$tmp/te.txt" \
 	&& ok "known ev list matches trace-events.sh" || bad "known ev list matches trace-events.sh"
 
 # usage error: no LOG argument

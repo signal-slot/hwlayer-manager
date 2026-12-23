@@ -445,6 +445,7 @@ fn error_code(error: Error) -> String {
         Error::StalePlan => "stale_plan".into(),
         Error::PlanMismatch => "plan_mismatch".into(),
         Error::Backend(e) => format!("backend.{}", backend_code(e)),
+        Error::Blend(_) => unreachable!("this scene allows no blending"),
         Error::Plan(e) => format!(
             "plan.{}",
             match e {
@@ -464,6 +465,9 @@ fn error_code(error: Error) -> String {
                 PlanError::BackendRejected { candidates } => {
                     format!("backend_rejected candidates={candidates}")
                 }
+                PlanError::NoComposition { .. } => {
+                    unreachable!("this scene allows no blending")
+                }
                 PlanError::LimitExceeded => "limit_exceeded".into(),
                 PlanError::Aborted => "aborted".into(),
             }
@@ -476,6 +480,9 @@ fn error_code(error: Error) -> String {
                 PresentError::BufferInUse(b) => format!("buffer_in_use buf={}", b.0),
                 PresentError::BufferNotReady(b) => format!("buffer_not_ready buf={}", b.0),
                 PresentError::BufferNotWritable(b) => format!("buffer_not_writable buf={}", b.0),
+                PresentError::AlreadyBlended(_) => {
+                    unreachable!("this scene allows no blending")
+                }
                 PresentError::Busy(o) => format!("busy out={}", o.0),
                 PresentError::UnexpectedLatch { output, submission } => {
                     format!("unexpected_latch out={} sub={}", output.0, submission.0)
@@ -518,6 +525,7 @@ impl Trace for Sink {
                     dur(self.op_start)
                 ),
             },
+            TraceEvent::Blend { .. } => unreachable!("this scene allows no blending"),
             TraceEvent::Commit { output, result } => match result {
                 Ok(sub) => {
                     self.committed += 1;

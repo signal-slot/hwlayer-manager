@@ -223,6 +223,16 @@ fn lines() -> Vec<(&'static str, String)> {
         ),
         ("device_lost", stamp(8), TraceEvent::DeviceLost),
         ("caps_changed", stamp(9), TraceEvent::CapabilitiesChanged),
+        (
+            "blend",
+            stamp(10),
+            TraceEvent::Blend {
+                output: out,
+                source: BufferId(3),
+                target: BufferId(7),
+                result: Ok(4096),
+            },
+        ),
     ];
     cases
         .into_iter()
@@ -256,6 +266,7 @@ fn every_variant_is_in_the_sweep() {
         TraceEvent::LatchTimeout { .. } => "ev=latch_timeout",
         TraceEvent::DeviceLost => "ev=device_lost",
         TraceEvent::CapabilitiesChanged => "ev=caps_changed",
+        TraceEvent::Blend { .. } => "ev=blend",
     };
     let _ = all;
     let expected: std::collections::BTreeSet<String> = [
@@ -268,6 +279,7 @@ fn every_variant_is_in_the_sweep() {
         "latch_timeout",
         "device_lost",
         "caps_changed",
+        "blend",
     ]
     .iter()
     .map(|n| format!("ev={n}"))

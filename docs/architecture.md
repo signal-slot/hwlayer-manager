@@ -4,7 +4,7 @@ This is an overview of the engine as the repository has it at the commit that ad
 
 ## 1. What the engine is
 
-A display composition engine: a caller describes what should be on an output as layers backed by registered buffers, and the engine either maps every layer onto a hardware plane or rejects the frame. There is no fallback composition (`crates/composition-core/src/planner.rs:3-5`). The SoW's picture (§3) is a hardware-independent core, a `DisplayBackend` boundary, and one backend per platform. The repository holds the core, a fake backend, a Linux DRM/KMS backend, a C ABI, and one C backend for a two-plane display driver.
+A display composition engine: a caller describes what should be on an output as layers backed by registered buffers, and the engine either maps every layer onto a hardware plane or rejects the frame. Nothing is composed in software unless the client asks for it: a frame may name layers that may be blended into the layer beneath them when the planes do not suffice, which the plan reports apart from the plane assignments ([`precomposition-design.md`](precomposition-design.md)). The SoW's picture (§3) is a hardware-independent core, a `DisplayBackend` boundary, and one backend per platform. The repository holds the core, a fake backend, a Linux DRM/KMS backend, a C ABI, and one C backend for a two-plane display driver.
 
 ## 2. Crate map
 
@@ -13,7 +13,9 @@ A display composition engine: a caller describes what should be on an output as 
 | `crates/composition-core` | Scene and capability model, planner, buffer/submission lifecycle, backend trait, engine. `no_std`, no allocation, no dependencies, `#![forbid(unsafe_code)]` (`src/lib.rs:17-18`). |
 | `crates/composition-fake` | A scriptable `DisplayBackend` for host tests. |
 | `crates/composition-drm` | Linux DRM/KMS backend using atomic modesetting. |
-| `crates/composition-ffi` | The C ABI over `Engine`; the only crate that allows `unsafe` (`src/lib.rs:13`). Header: `crates/composition-ffi/include/composition_engine.h`. |
+| `crates/composition-blend` | The software blend for that case, on pixels a backend has mapped. `no_std`, `#![forbid(unsafe_code)]`; used by `composition-drm`. |
+| `crates/composition-dmabuf` | Maps DMA-BUFs so that `composition-drm` can blend imported buffers; gives access by copies only. Allows `unsafe`. |
+| `crates/composition-ffi` | The C ABI over `Engine`; allows `unsafe` (`src/lib.rs:13`). Header: `crates/composition-ffi/include/composition_engine.h`. |
 | `crates/composition-ffi-staticlib` | `composition-ffi` as `libcomposition_engine.a` for `no_std` targets such as `thumbv7em-none-eabihf`; adds only the optional panic handler (`src/lib.rs:9-19`). |
 | `backends/twoplane` | A backend written in C (`ce_twoplane.c`, `ce_twoplane.h`) for a display driver with two planes; the Rust package only carries its host tests. |
 

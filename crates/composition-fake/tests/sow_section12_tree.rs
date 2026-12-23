@@ -75,7 +75,9 @@ fn crates_extra_beyond_proposal() {
     assert_eq!(
         subdirs("crates"),
         [
+            "composition-blend",
             "composition-core",
+            "composition-dmabuf",
             "composition-drm",
             "composition-fake",
             "composition-fd",

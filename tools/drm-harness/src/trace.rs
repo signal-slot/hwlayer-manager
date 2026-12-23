@@ -125,6 +125,7 @@ pub struct Counts {
     pub hdr: u64,
     pub check: u64,
     pub validate: u64,
+    pub blend: u64,
     pub commit_ok: u64,
     pub commit_err: u64,
     pub latched: u64,
@@ -139,11 +140,12 @@ pub struct Counts {
 impl Counts {
     /// The `TRACE <type> <count>` lines, in a fixed order, zeros included.
     pub fn lines_text(&self) -> String {
-        let rows: [(&str, u64); 15] = [
+        let rows: [(&str, u64); 16] = [
             ("lines", self.lines),
             ("hdr", self.hdr),
             ("check", self.check),
             ("validate", self.validate),
+            ("blend", self.blend),
             ("commit", self.commit_ok + self.commit_err),
             ("commit_ok", self.commit_ok),
             ("commit_err", self.commit_err),
@@ -221,6 +223,7 @@ pub fn count_bytes(bytes: &[u8]) -> Result<Counts, String> {
             Record::Event { event, .. } => match event {
                 Event::Check { .. } => c.check += 1,
                 Event::Validate { .. } => c.validate += 1,
+                Event::Blend { .. } => c.blend += 1,
                 Event::Commit { result, .. } => {
                     if result.is_ok() {
                         c.commit_ok += 1;
@@ -439,6 +442,12 @@ mod tests {
                 layers: 1,
                 result: Ok(&assigned),
             },
+            TraceEvent::Blend {
+                output: out,
+                source: BufferId(5),
+                target: BufferId(4),
+                result: Ok(2048),
+            },
             TraceEvent::Commit {
                 output: out,
                 result: Ok(sub),
@@ -505,6 +514,7 @@ mod tests {
         assert_eq!(c.lines as usize, events.len() + 1);
         assert_eq!(c.hdr, 1);
         assert_eq!(c.check, 2);
+        assert_eq!(c.blend, 1);
         assert_eq!(c.released, 2);
         assert_eq!(c.dropped_replaced, 1);
         assert_eq!(c.dropped_device_lost, 1);

@@ -26,10 +26,12 @@ change (see `CONTRIBUTING.md`).
 
 In scope:
 
-- **`composition-ffi`** (`crates/composition-ffi`): one of the two crates
+- **`composition-ffi`** (`crates/composition-ffi`): one of the three crates
   allowed to contain `unsafe` code. Its C ABI is declared in
   `crates/composition-ffi/include/composition_engine.h`.
-- **`composition-fd`** (`crates/composition-fd`): the other one; a single
+- **`composition-dmabuf`** (`crates/composition-dmabuf`): the second; it maps
+  DMA-BUFs handed to the DRM backend and copies pixels from and to them.
+- **`composition-fd`** (`crates/composition-fd`): the third; a single
   `unsafe` call that takes ownership of the `sync_file` descriptor the kernel
   installs for the DRM backend's `OUT_FENCE_PTR` request.
 - **`composition-ffi-staticlib`** (`crates/composition-ffi-staticlib`): the
@@ -99,6 +101,16 @@ and the cell is reset in the same atomic swap, so one number is never
 adopted twice. The DRM backend takes it only after an atomic commit returned
 success, never puts the property in a `TEST_ONLY` check, and discards the
 cell after a failed commit (the kernel installs nothing then).
+
+`composition-dmabuf` opts out as well. A producer of a DMA-BUF is another
+process or device and may write to the memory at any time, so the crate gives
+out no reference to it; it copies bytes after checking the range. It maps only
+descriptors the kernel says are DMA-BUFs, whose size cannot change: shrinking
+another kind of file under a mapping would end the process with `SIGBUS`. It
+waits a limited time for the work other devices have queued on the buffer, so
+that a producer that never finishes cannot stop the engine there; one that
+queues new work between that wait and the access still can. What a producer
+writes is displayed, not interpreted.
 
 No claim is made that the unsafe code has been formally verified or audited.
 Reports that find a path where valid inputs, as documented in the `# Safety`

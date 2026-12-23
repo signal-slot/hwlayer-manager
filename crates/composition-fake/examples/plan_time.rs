@@ -211,6 +211,7 @@ fn plan_error_name(error: PlanError) -> &'static str {
         PlanError::CannotClip { .. } => "CannotClip",
         PlanError::NoPlane { .. } => "NoPlane",
         PlanError::BackendRejected { .. } => "BackendRejected",
+        PlanError::NoComposition { .. } => "NoComposition",
         PlanError::LimitExceeded => "LimitExceeded",
         PlanError::Aborted => "Aborted",
     }

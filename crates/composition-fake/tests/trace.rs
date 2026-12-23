@@ -76,6 +76,7 @@ impl Trace for Recorder {
                 assert_eq!(output, OUT);
                 Entry::Validate(layers, result.map(placed))
             }
+            TraceEvent::Blend { .. } => unreachable!("no layer may be blended here"),
             TraceEvent::Commit { output, result } => {
                 assert_eq!(output, OUT);
                 Entry::Commit(result)

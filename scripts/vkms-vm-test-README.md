@@ -23,8 +23,9 @@ The two must belong to the same kernel build.
    (release), the `vkms` test binary of `composition-drm` (`--no-run`) and
    the `twoplane` example.
 2. Builds an initramfs under `target/vkms-vm/`: the `vm-init` binary as
-   `/init`, the two test programs, a `commands.list`, and the vkms module
-   with its dependencies from `modules.dep` (dependencies first). Only
+   `/init`, the test programs, a `commands.list`, and the vkms and vgem
+   modules with their dependencies from `modules.dep` (dependencies first).
+   vgem makes the buffers of another driver for `vkms_dmabuf`. Only
    uncompressed `.ko` modules are supported. The vkms module gets
    `enable_overlay=1 enable_cursor=1`, set inside the VM only.
 3. Starts `qemu-system-x86_64` (512 MB, no graphics, 300 s timeout;
@@ -38,7 +39,11 @@ The two must belong to the same kernel build.
      `BLOCKED` when `sw_sync` (debugfs) or the ioctl is missing, and
      `NOT HELD` when vkms does not hold the flip; neither fails the run;
    - `/opt/twoplane /dev/dri/card0 --frames 60 --unsupported`: the
-     `twoplane` example for 60 frames with its unsupported-combination list.
+     `twoplane` example for 60 frames with its unsupported-combination list;
+   - `/opt/blend_bench_dmabuf /dev/dri/card0 --frames 60 --dmabuf`: the
+     software blend between imported DMA-BUFs, judged by its pixels;
+   - `/opt/vkms_dmabuf --ignored --test-threads=1`: the same blend with
+     buffers of vgem, some with unfinished work on them.
 4. Prints the test section of the console log (`--- command:` to
    `VM_TEST_RESULT=`) and a closing line saying none of it is a hardware
    result. The full console is kept in `target/vkms-vm/console.log`.

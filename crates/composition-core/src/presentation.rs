@@ -116,6 +116,11 @@ pub enum PresentError {
     BufferNotReady(BufferId),
     /// The buffer is not being drawn, so there is nothing to finish.
     BufferNotWritable(BufferId),
+    /// Layers were blended into the buffer ([`crate::precompose`]), and the
+    /// frame wants it with other content: without them, with different ones,
+    /// or again after a source was redrawn or a blend failed. Its producer
+    /// must draw it again first.
+    AlreadyBlended(BufferId),
     /// A submission is still waiting to be latched on this output.
     Busy(OutputId),
     /// More outputs in use than the core can track.
@@ -138,6 +143,24 @@ struct Entry {
     id: BufferId,
     info: BufferInfo,
     writable: bool,
+    /// The producer allows the engine to blend into the buffer.
+    engine_writable: bool,
+    /// What the engine did to the content since the producer finished it.
+    blended: Blended,
+    /// Distinguishes one content of the buffer from the next.
+    content: u32,
+}
+
+/// What pre-composition did to a buffer's content.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) enum Blended {
+    /// The content is the producer's.
+    #[default]
+    No,
+    /// The blends with this key were done.
+    Done(u64),
+    /// A blend failed part way.
+    Spoiled,
 }
 
 #[derive(Clone, Copy, Debug, Default)]
@@ -171,6 +194,7 @@ pub struct Presentation {
     events: FixedQueue<DisplayEvent, MAX_EVENTS>,
     readiness: Readiness,
     next_id: u64,
+    next_content: u32,
     now: u64,
 }
 
@@ -197,6 +221,9 @@ impl Presentation {
                 modifier: Modifier(0),
             },
             writable: false,
+            engine_writable: false,
+            blended: Blended::No,
+            content: 0,
         }),
         slots: FixedVec::empty_filled(OutputSlot {
             output: OutputId(0),
@@ -206,6 +233,7 @@ impl Presentation {
         events: FixedQueue::empty_filled(DisplayEvent::DeviceLost),
         readiness: Readiness::EMPTY,
         next_id: 1,
+        next_content: 0,
         now: 0,
     };
 
@@ -235,6 +263,17 @@ impl Presentation {
 
     /// Registers a buffer. It starts out [`BufferState::Writable`].
     pub fn register(&mut self, buffer: BufferId, info: BufferInfo) -> Result<(), PresentError> {
+        self.register_with(buffer, info, false)
+    }
+
+    /// [`Presentation::register`], saying whether the engine may blend into
+    /// the buffer once it is finished ([`crate::precompose`]).
+    pub fn register_with(
+        &mut self,
+        buffer: BufferId,
+        info: BufferInfo,
+        engine_writable: bool,
+    ) -> Result<(), PresentError> {
         if self.entry_index(buffer).is_some() {
             return Err(PresentError::DuplicateBuffer(buffer));
         }
@@ -243,6 +282,9 @@ impl Presentation {
                 id: buffer,
                 info,
                 writable: true,
+                engine_writable,
+                blended: Blended::No,
+                content: 0,
             })
             .map_err(|_| PresentError::BufferTableFull)
     }
@@ -299,6 +341,47 @@ impl Presentation {
             return Err(PresentError::BufferNotWritable(buffer));
         }
         entry.writable = false;
+        entry.blended = Blended::No;
+        self.next_content = self.next_content.wrapping_add(1);
+        entry.content = self.next_content;
+        Ok(())
+    }
+
+    /// What the engine blended into `buffer`; `No` if it is not registered.
+    pub(crate) fn blended(&self, buffer: BufferId) -> Blended {
+        self.entry_index(buffer)
+            .map_or(Blended::No, |i| self.buffers[i].blended)
+    }
+
+    pub(crate) fn set_blended(&mut self, buffer: BufferId, blended: Blended) {
+        if let Some(index) = self.entry_index(buffer) {
+            self.buffers.as_mut_slice()[index].blended = blended;
+        }
+    }
+
+    /// A number that differs for each content the producer gave `buffer`.
+    pub(crate) fn content(&self, buffer: BufferId) -> u32 {
+        self.entry_index(buffer)
+            .map_or(0, |i| self.buffers[i].content)
+    }
+
+    /// Checks that the content of `buffer` is complete, so that the engine
+    /// may read it now.
+    pub(crate) fn check_complete(&self, buffer: BufferId) -> Result<(), PresentError> {
+        let index = self
+            .entry_index(buffer)
+            .ok_or(PresentError::UnknownBuffer(buffer))?;
+        if self.buffers[index].writable || self.readiness.get(buffer).is_some() {
+            return Err(PresentError::BufferNotReady(buffer));
+        }
+        Ok(())
+    }
+
+    /// Checks that `buffer` is neither submitted nor on screen.
+    pub(crate) fn check_idle(&self, buffer: BufferId) -> Result<(), PresentError> {
+        if self.in_use(buffer) {
+            return Err(PresentError::BufferInUse(buffer));
+        }
         Ok(())
     }
 
@@ -467,6 +550,15 @@ impl Presentation {
         self.check_submit_with(output, buffers, replace_pending, false)
     }
 
+    /// Checks that the events of a submission on top of `extra` ones fit.
+    pub(crate) fn check_events(&self, extra: usize) -> Result<(), PresentError> {
+        let pending = self.slots.iter().filter(|s| s.pending.is_some()).count();
+        if self.events.remaining() < (pending + 1) * (MAX_LAYERS + 1) + 1 + extra {
+            return Err(PresentError::EventQueueFull);
+        }
+        Ok(())
+    }
+
     /// [`Presentation::check_submit`] that, with `await_readiness`, accepts
     /// a buffer whose readiness is pending: for a backend that waits for the
     /// token itself. A buffer whose readiness failed or timed out is refused
@@ -509,11 +601,7 @@ impl Presentation {
         // frame it replaces on screen; with a pending submission, either it
         // latches or it is dropped, so one share covers both. One more for a
         // DeviceLost or CapabilitiesChanged collected then.
-        let pending = self.slots.iter().filter(|s| s.pending.is_some()).count();
-        if self.events.remaining() < (pending + 1) * (MAX_LAYERS + 1) + 1 {
-            return Err(PresentError::EventQueueFull);
-        }
-        Ok(())
+        self.check_events(0)
     }
 
     /// Records that the backend accepted a submission showing `buffers` on
@@ -802,6 +890,11 @@ impl Presentation {
 impl BufferLookup for Presentation {
     fn buffer_info(&self, buffer: BufferId) -> Option<BufferInfo> {
         self.entry_index(buffer).map(|i| self.buffers[i].info)
+    }
+
+    fn engine_writable(&self, buffer: BufferId) -> bool {
+        self.entry_index(buffer)
+            .is_some_and(|i| self.buffers[i].engine_writable)
     }
 }
 

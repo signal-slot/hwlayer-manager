@@ -629,6 +629,7 @@ impl<'p, 'f, L: BufferLookup> Prepared<'p, 'f, L> {
                     self.caps,
                     target,
                     limits,
+                    None,
                     |p: &Plan| {
                         let at = p.assignments().iter().position(|a| a.layer == target_layer);
                         check(p, at)
@@ -641,6 +642,7 @@ impl<'p, 'f, L: BufferLookup> Prepared<'p, 'f, L> {
                 self.caps,
                 self.buffers,
                 limits,
+                None,
                 |p: &Plan| check(p, None),
                 plan,
             ),

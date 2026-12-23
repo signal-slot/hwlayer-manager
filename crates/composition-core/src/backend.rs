@@ -10,6 +10,7 @@
 
 use crate::caps::Capabilities;
 use crate::planner::Plan;
+use crate::precompose::{BlendError, BlendOp};
 use crate::readiness::ReadyToken;
 use crate::types::{BufferId, Frame, OutputId, SubmissionId};
 
@@ -86,6 +87,32 @@ pub trait DisplayBackend {
         frame: &Frame<'_>,
         plan: &Plan,
     ) -> Result<(), BackendError>;
+
+    /// Whether the backend can blend as `op` says into `target`
+    /// ([`DisplayBackend::blend`]). It answers for the buffers' formats,
+    /// layouts and mappings; the core has checked the geometry.
+    ///
+    /// The default is `false`: the engine then never composes on this
+    /// backend.
+    fn can_blend(&self, target: BufferId, op: &BlendOp) -> bool {
+        let _ = (target, op);
+        false
+    }
+
+    /// Blends a region of one buffer into `target`, in place, before
+    /// `target` is committed ([`crate::precompose`]). Returns the number of
+    /// pixels written.
+    ///
+    /// The engine calls it only for operations [`DisplayBackend::can_blend`]
+    /// accepted, on a target that is neither being scanned out nor waiting
+    /// to be. When it returns, the pixels must be visible to the display and
+    /// the source is no longer read; mapping and cache maintenance are the
+    /// backend's. After an error the engine treats the target's content as
+    /// lost until its producer draws it again.
+    fn blend(&mut self, target: BufferId, op: &BlendOp) -> Result<u32, BlendError> {
+        let _ = (target, op);
+        Err(BlendError::Unsupported)
+    }
 
     /// Takes the next pending event, if any. Must not block.
     fn poll_event(&mut self) -> Option<BackendEvent>;

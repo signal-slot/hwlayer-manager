@@ -29,6 +29,13 @@ release, rename **Unreleased** to the version and date and open a new empty one.
 
 - composition-ffi: `ce_buffer_release_fd` with the size-checked `ce_release_fence_ops` / `ce_set_release_fence_ops` and `CE_ERR_NO_RELEASE_FENCE` (-40), implemented (host), no struct layout changed; docs in `docs/sync-fences.md` §3.4 and `docs/fences/ffi-abi-design.md`; no board run, no C producer on Linux measured (2026-12-13).
 - composition-core: `no_std` portable core (planner, presentation state machine, capability description) with no dependencies (2026-11-21).
+- composition-core: pre-composition: layers the client allows are blended in place into the layer beneath them when the planes do not suffice (`validate_with`, `present_with`, `register_engine_writable`, `DisplayBackend::blend`); host tests with `composition-fake` (`docs/precomposition-design.md`).
+- composition-ffi: `ce_present_blending`, `ce_register_engine_writable` and the size-checked `ce_blend_ops` / `ce_set_blend_ops`, with `CE_ERR_NO_COMPOSITION` (-20), `CE_ERR_ALREADY_BLENDED` (-41) and `CE_ERR_BLEND` (-54); no existing structure changed; host tests in Rust and C.
+- composition-blend: new `no_std` crate with the software blend for it (XRGB8888 and ARGB8888) and a map of the transparent parts of a source.
+- composition-drm: blends between dumb buffers and imported DMA-BUFs when the client allows it; checked against vkms and vgem, timed with dumb buffers and with DMA-BUFs of the display driver on the Armadillo-X2 (`docs/blend-bench-armadillo-x2-2026-12-22.md`), and not hardware composition. `draw_dumb_buffer_in` and `report_damage` name the redrawn parts of a source.
+- composition-dmabuf: new crate that maps a DMA-BUF for it and gives access by copies.
+- composition-drm: importing a DMA-BUF exported from the same backend no longer closes the handle of the buffer it came from.
+- composition-trace: the `blend` line and the codes `plan.no_composition`, `present.already_blended` and `blend.*`.
 - composition-core: structured traces of engine events (2026-11-28).
 - composition-core: a plan made stale by events queued before the commit is refused (2026-11-28).
 - composition-core: a commit the backend accepted is no longer failed by a spurious latch (2026-11-28).

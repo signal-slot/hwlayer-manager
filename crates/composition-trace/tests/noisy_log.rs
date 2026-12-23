@@ -129,6 +129,15 @@ fn events() -> Vec<(&'static str, TraceEvent<'static>)> {
         ),
         ("device_lost", TraceEvent::DeviceLost),
         ("caps_changed", TraceEvent::CapabilitiesChanged),
+        (
+            "blend",
+            TraceEvent::Blend {
+                output: OUT,
+                source: BufferId(3),
+                target: BufferId(7),
+                result: Ok(4096),
+            },
+        ),
     ]
 }
 
@@ -146,6 +155,7 @@ fn event_name(event: &Event) -> &'static str {
     match event {
         Event::Check { .. } => "check",
         Event::Validate { .. } => "validate",
+        Event::Blend { .. } => "blend",
         Event::Commit { .. } => "commit",
         Event::Latched { .. } => "latched",
         Event::Released { .. } => "released",
@@ -291,7 +301,7 @@ fn noisy_log_per_type_counts_match() {
         }
     }
     // Every event type of the format is present, with the planted counts.
-    assert_eq!(expected.len(), 9);
+    assert_eq!(expected.len(), 10);
     counts.sort();
     expected.sort();
     assert_eq!(counts, expected);
