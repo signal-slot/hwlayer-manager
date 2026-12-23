@@ -388,4 +388,50 @@ for f in "$here"/../docs/fences/panthor-cpu-release-separation-*-[0-9][0-9][0-9]
     run "$f"; check "repo page ${f##*/}" 0 '^ok$'
 done
 
+# readiness-latch pages
+mkrl() {
+    {
+        echo '# readiness-latch, test board'
+        echo 'Run observed 2026-12-24; portability evidence only.'
+        echo "FENCE-SOURCE ${2:-panthor} reason=opened"
+        echo 'A software timeline is not a producer.'
+        for s in below-latch above-latch above-hold; do
+            echo "VERDICT readiness-latch-$s PASS ok"
+        done
+    } >"$1"
+}
+RL=$work/readiness-latch-b1-2026-12-24.md
+mkrl "$RL"; run "$RL"; check "readiness-latch good page" 0 '^ok$'
+mkrl "$RL" kbase-kcpu; sed -i '/not a producer/d' "$RL"
+run "$RL"; check "readiness-latch kbase-kcpu PASS needs no sentence" 0 '^ok$'
+mkrl "$RL"; sed -i '/above-hold/d' "$RL"
+run "$RL"; check "readiness-latch missing above-hold" 1 'readiness-latch-b1-2026-12-24.md:1: no VERDICT readiness-latch-above-hold'
+mkrl "$RL"; echo 'VERDICT readiness-latch-below-latch FAIL again' >>"$RL"
+run "$RL"; check "readiness-latch duplicate" 1 'duplicate VERDICT readiness-latch-below-latch'
+mkrl "$RL"; sed -i 's/above-latch PASS/above-latch MAYBE/' "$RL"
+run "$RL"; check "readiness-latch bad status" 1 'no PASS, FAIL or BLOCKED'
+mkrl "$RL"; sed -i 's/above-latch PASS ok/above-latch PASS/' "$RL"
+run "$RL"; check "readiness-latch empty reason" 1 'empty reason'
+mkrl "$RL"; echo 'VERDICT readiness-latch-bogus PASS x' >>"$RL"
+run "$RL"; check "readiness-latch unknown case" 1 'unknown case'
+mkrl "$RL"; sed -i '/FENCE-SOURCE/d' "$RL"
+run "$RL"; check "readiness-latch no FENCE-SOURCE" 1 'no FENCE-SOURCE'
+mkrl "$RL"; sed -i 's/portability evidence only/evidence/' "$RL"
+run "$RL"; check "readiness-latch no portability phrase" 1 'portability evidence only'
+mkrl "$RL"; sed -i 's/observed 2026-12-24/observed 2026-12-23/' "$RL"
+run "$RL"; check "readiness-latch wrong date" 1 'does not appear as "observed 2026-12-24"'
+mkrl "$RL"; echo 'M3 reached on this board.' >>"$RL"
+run "$RL"; check "readiness-latch milestone claim" 1 'milestone claimed as reached'
+mkrl "$RL" sw_sync; sed -i '/not a producer/d' "$RL"
+run "$RL"; check "readiness-latch sw_sync PASS without sentence" 1 'not a producer'
+mkrl "$RL" galcore; sed -i '/not a producer/d;s/ PASS / BLOCKED /' "$RL"
+run "$RL"; check "readiness-latch harness source without PASS ok" 0 '^ok$'
+# default set picks up the page (run in a copy of the tree layout)
+mkdir -p "$work/tree/scripts" "$work/tree/docs/fences"
+cp "$chk" "$work/tree/scripts/"
+mkrl "$work/tree/docs/fences/readiness-latch-b1-2026-12-24.md"
+sed -i '/above-hold/d' "$work/tree/docs/fences/readiness-latch-b1-2026-12-24.md"
+run_tree() { out=$(sh "$work/tree/scripts/check-fence-board-page.sh" 2>&1); rc=$?; }
+run_tree; check "readiness-latch in default set" 1 'readiness-latch-b1-2026-12-24.md:1: no VERDICT readiness-latch-above-hold'
+
 [ "$fails" -eq 0 ] && echo "all passed" || { echo "$fails failed"; exit 1; }

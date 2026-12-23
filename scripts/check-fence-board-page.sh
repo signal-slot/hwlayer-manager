@@ -1,7 +1,7 @@
 #!/bin/sh
-# Check dated board pages docs/fences/{in-fence,out-fence,implicit-sync,release-producer,v3d-producer-run}-<board>-YYYY-MM-DD.md
+# Check dated board pages docs/fences/{readiness-latch,in-fence,out-fence,implicit-sync,release-producer,v3d-producer-run}-<board>-YYYY-MM-DD.md
 # and docs/fences/panthor-cpu-release-separation-<board>-YYYY-MM-DD.md;
-# the file name selects one of five separate rule sets.
+# the file name selects one of seven separate rule sets.
 # Usage: sh scripts/check-fence-board-page.sh [--cpu-release] [PAGE...]
 #   --cpu-release: apply the non-in-fence (cpu-release) rule set to every named PAGE.
 # Output: 'file:line: reason' per problem, else 'ok'. Exit 0 ok, 1 fail, 2 usage.
@@ -24,7 +24,8 @@ if [ $# -eq 0 ]; then
         "$here"/../docs/fences/implicit-sync-*-[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9].md \
         "$here"/../docs/fences/release-producer-*-[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9].md \
         "$here"/../docs/fences/v3d-producer-run-*-[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9].md \
-        "$here"/../docs/fences/panthor-cpu-release-separation-*-[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9].md; do
+        "$here"/../docs/fences/panthor-cpu-release-separation-*-[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9].md \
+        "$here"/../docs/fences/readiness-latch-*-[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9].md; do
         [ -f "$f" ] && set -- "$@" "$f"
     done
     if [ $# -eq 0 ]; then
@@ -347,6 +348,57 @@ v3d_page() {
     }' "$1"
 }
 
+# Readiness-latch rule set (drm-harness scenario F5): readiness_page FILE DATE.
+# Exactly one VERDICT readiness-latch-<case> line per case below-latch,
+# above-latch, above-hold; plus FENCE-SOURCE, phrase, date, milestone rules and
+# the "not a producer" rule for PASS on a harness-controlled source.
+readiness_page() {
+    awk -v F="$1" -v D="$2" '
+    function fail(n, why) { printf "%s:%d: %s\n", F, n, why }
+    { sub(/\r$/, "") }
+    /^[ \t]*VERDICT[ \t]+readiness-latch-/ {
+        line = $0; sub(/^[ \t]*/, "", line)
+        split(line, w, /[ \t]+/)
+        s = w[2]; sub(/^readiness-latch-/, "", s)
+        if (s != "below-latch" && s != "above-latch" && s != "above-hold") { fail(NR, "unknown case in VERDICT line: " w[2]); next }
+        if (w[3] !~ /^(PASS|FAIL|BLOCKED)$/) { fail(NR, "VERDICT readiness-latch-" s " has no PASS, FAIL or BLOCKED"); next }
+        r = line; sub(/^VERDICT[ \t]+[^ \t]+[ \t]+[^ \t]+[ \t]*/, "", r)
+        if (r == "") { fail(NR, "VERDICT readiness-latch-" s " has an empty reason"); next }
+        cnt[s]++
+        if (cnt[s] > 1) fail(NR, "duplicate VERDICT readiness-latch-" s)
+        if (w[3] == "PASS") pass[s] = NR
+        next
+    }
+    /^[ \t]*FENCE-SOURCE/ {
+        if (!fs) fs = NR
+        l = tolower($0)
+        if (l ~ /sw_sync/) hsrc = hsrc ? hsrc : "sw_sync"
+        if (l ~ /vgem/) hsrc = hsrc ? hsrc : "vgem"
+        if (l ~ /pvr-sw/) hsrc = hsrc ? hsrc : "pvr-sw"
+        if (l ~ /galcore/) hsrc = hsrc ? hsrc : "galcore"
+    }
+    /portability evidence only/ { port = 1 }
+    index($0, "observed " D) && D != "" { obs = 1 }
+    /not a producer/ { notprod = 1 }
+    {
+        l = tolower($0)
+        if (l ~ /(^|[^a-z0-9])m[123][^a-z0-9]+(passed|met|reached|done|verified)([^a-z0-9]|$)/ ||
+            l ~ /milestone[^a-z0-9]+(met|reached)([^a-z0-9]|$)/)
+            fail(NR, "milestone claimed as reached")
+    }
+    END {
+        if (!cnt["below-latch"]) fail(1, "no VERDICT readiness-latch-below-latch <PASS|FAIL|BLOCKED> <reason> line")
+        if (!cnt["above-latch"]) fail(1, "no VERDICT readiness-latch-above-latch <PASS|FAIL|BLOCKED> <reason> line")
+        if (!cnt["above-hold"]) fail(1, "no VERDICT readiness-latch-above-hold <PASS|FAIL|BLOCKED> <reason> line")
+        if (!fs) fail(1, "no FENCE-SOURCE line")
+        if (!port) fail(1, "missing the phrase \"portability evidence only\"")
+        if (D == "") fail(1, "file name does not end in -YYYY-MM-DD.md")
+        else if (!obs) fail(1, "date " D " does not appear as \"observed " D "\"")
+        if (hsrc && !notprod)
+            for (k in pass) fail(pass[k], "PASS on readiness-latch-" k " with FENCE-SOURCE " hsrc " but no sentence \"not a producer\"")
+    }' "$1"
+}
+
 rc=0
 for f in "$@"; do
     base=${f##*/}
@@ -366,6 +418,13 @@ for f in "$@"; do
         stem=${base%.md}
         date=${stem#"${stem%??????????}"}
         out=$(outfence_page "$f" "$date")
+        if [ -n "$out" ]; then printf '%s\n' "$out"; rc=1; fi
+        continue
+        ;;
+    readiness-latch-*-[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9].md)
+        stem=${base%.md}
+        date=${stem#"${stem%??????????}"}
+        out=$(readiness_page "$f" "$date")
         if [ -n "$out" ]; then printf '%s\n' "$out"; rc=1; fi
         continue
         ;;
