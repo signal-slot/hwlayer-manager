@@ -1,0 +1,185 @@
+DISPLAY-GUARD no-systemd: units not managed
+harness version=0.1.0 scenario=fences args="--device /dev/dri/card1 --connector HDMI-A-1 --profile generic --fence-source galcore --frame-layers 1 --hold-ms 5000 --trace <dir>/trace-fences.log fences"
+FENCE-SOURCE galcore reason=opened
+GALCORE-SOURCE abi=nxp-6.4.11 version=6.4.11 build=1190909 hw_type=2 release_ms=0.027
+FENCE-WRITEBACK absent (not used)
+plane 32: IN_FENCE_FD yes
+plane 35: IN_FENCE_FD yes
+crtc 34: OUT_FENCE_PTR yes
+crtc 37: OUT_FENCE_PTR yes
+fence_frame_layers scenario=fence-hold layers=1
+session scenario=fences source=master device=/dev/dri/card1 driver=imx-drm master=yes profile=generic producers=local
+output index=0 id=37 connector=HDMI-A-1 width=1920 height=1080 refresh_mhz=60000 mode=1920x1080 vrefresh=60 clock_khz=148500 selected=yes
+plane id=35 kind=primary zpos=fixed:0 on_output=yes alpha=false blend_mask=2 scaling=false formats=XR24,AR24,RG16,XB24,AB24,AR15,XR15
+plane id=32 kind=primary zpos=fixed:0 on_output=no alpha=false blend_mask=2 scaling=false formats=XR24,AR24,RG16,XB24,AB24,AR15,XR15
+step label=fence-hold-a expect="frame A: red rectangle over green full screen" t_ns=1698683104346
+assign step=fence-hold-a layer=0 buffer=1 plane=35 kind=primary zpos=0 alpha=0xffff blend=Opaque src=0,0,1920x1080 dst=0,0,1920x1080
+plan step=fence-hold-a layers=1 assigned=1 planes=35
+galcore_fence point=1 signal_id=101
+assign step=fence-hold-b layer=0 buffer=2 plane=35 kind=primary zpos=0 alpha=0xffff blend=Opaque src=0,0,1920x1080 dst=0,0,1920x1080
+plan step=fence-hold-b layers=1 assigned=1 planes=35
+commit step=fence-hold-b submission=2 fenced=yes planes=35
+step label=fence-hold-start expect="frame A: red rectangle over green full screen" t_ns=1698700047648
+step label=fence-hold-end expect="frame A: red rectangle over green full screen" t_ns=1703700496577
+FENCE-SIGNAL scenario=fence-hold rep=1 submission=2 t_ns=1703700521827
+step label=fence-hold-signalled expect="frame B: blue rectangle over yellow full screen" t_ns=1703700565703
+fence_hold hold_ms=5000 b_latched_in_hold=false a_released_in_hold=false b_dropped=false b_presented_after_signal=true
+VERDICT fence-hold PASS no latch for 5000 ms, frame A kept on its planes
+fence_frame_layers scenario=fence-signal layers=1
+step label=fence-signal-a expect="frame A: red rectangle over green full screen" t_ns=1703732245784
+assign step=fence-signal-a layer=0 buffer=3 plane=35 kind=primary zpos=0 alpha=0xffff blend=Opaque src=0,0,1920x1080 dst=0,0,1920x1080
+plan step=fence-signal-a layers=1 assigned=1 planes=35
+galcore_fence point=2 signal_id=102
+assign step=fence-signal-b layer=0 buffer=4 plane=35 kind=primary zpos=0 alpha=0xffff blend=Opaque src=0,0,1920x1080 dst=0,0,1920x1080
+plan step=fence-signal-b layers=1 assigned=1 planes=35
+commit step=fence-signal-b submission=4 fenced=yes planes=35
+FENCE-SIGNAL scenario=fence-signal rep=1 submission=4 t_ns=1703850370266
+fence_signal rep=1 submission=4 early=false signal_to_presented_ms=15.604 flip_from=vblank order=ok
+galcore_fence point=3 signal_id=103
+assign step=fence-signal-b layer=0 buffer=4 plane=35 kind=primary zpos=0 alpha=0xffff blend=Opaque src=0,0,1920x1080 dst=0,0,1920x1080
+plan step=fence-signal-b layers=1 assigned=1 planes=35
+commit step=fence-signal-b submission=6 fenced=yes planes=35
+FENCE-SIGNAL scenario=fence-signal rep=2 submission=6 t_ns=1703983778533
+fence_signal rep=2 submission=6 early=false signal_to_presented_ms=15.528 flip_from=vblank order=ok
+galcore_fence point=4 signal_id=104
+assign step=fence-signal-b layer=0 buffer=4 plane=35 kind=primary zpos=0 alpha=0xffff blend=Opaque src=0,0,1920x1080 dst=0,0,1920x1080
+plan step=fence-signal-b layers=1 assigned=1 planes=35
+commit step=fence-signal-b submission=8 fenced=yes planes=35
+FENCE-SIGNAL scenario=fence-signal rep=3 submission=8 t_ns=1704117051549
+fence_signal rep=3 submission=8 early=false signal_to_presented_ms=15.621 flip_from=vblank order=ok
+galcore_fence point=5 signal_id=105
+assign step=fence-signal-b layer=0 buffer=4 plane=35 kind=primary zpos=0 alpha=0xffff blend=Opaque src=0,0,1920x1080 dst=0,0,1920x1080
+plan step=fence-signal-b layers=1 assigned=1 planes=35
+commit step=fence-signal-b submission=10 fenced=yes planes=35
+FENCE-SIGNAL scenario=fence-signal rep=4 submission=10 t_ns=1704250429816
+fence_signal rep=4 submission=10 early=false signal_to_presented_ms=15.572 flip_from=vblank order=ok
+galcore_fence point=6 signal_id=106
+assign step=fence-signal-b layer=0 buffer=4 plane=35 kind=primary zpos=0 alpha=0xffff blend=Opaque src=0,0,1920x1080 dst=0,0,1920x1080
+plan step=fence-signal-b layers=1 assigned=1 planes=35
+commit step=fence-signal-b submission=12 fenced=yes planes=35
+FENCE-SIGNAL scenario=fence-signal rep=5 submission=12 t_ns=1704383669331
+fence_signal rep=5 submission=12 early=false signal_to_presented_ms=15.666 flip_from=vblank order=ok
+galcore_fence point=7 signal_id=107
+assign step=fence-signal-b layer=0 buffer=4 plane=35 kind=primary zpos=0 alpha=0xffff blend=Opaque src=0,0,1920x1080 dst=0,0,1920x1080
+plan step=fence-signal-b layers=1 assigned=1 planes=35
+commit step=fence-signal-b submission=14 fenced=yes planes=35
+FENCE-SIGNAL scenario=fence-signal rep=6 submission=14 t_ns=1704516743720
+fence_signal rep=6 submission=14 early=false signal_to_presented_ms=15.925 flip_from=vblank order=ok
+galcore_fence point=8 signal_id=108
+assign step=fence-signal-b layer=0 buffer=4 plane=35 kind=primary zpos=0 alpha=0xffff blend=Opaque src=0,0,1920x1080 dst=0,0,1920x1080
+plan step=fence-signal-b layers=1 assigned=1 planes=35
+commit step=fence-signal-b submission=16 fenced=yes planes=35
+FENCE-SIGNAL scenario=fence-signal rep=7 submission=16 t_ns=1704650348114
+fence_signal rep=7 submission=16 early=false signal_to_presented_ms=15.651 flip_from=vblank order=ok
+galcore_fence point=9 signal_id=109
+assign step=fence-signal-b layer=0 buffer=4 plane=35 kind=primary zpos=0 alpha=0xffff blend=Opaque src=0,0,1920x1080 dst=0,0,1920x1080
+plan step=fence-signal-b layers=1 assigned=1 planes=35
+commit step=fence-signal-b submission=18 fenced=yes planes=35
+FENCE-SIGNAL scenario=fence-signal rep=8 submission=18 t_ns=1704783808131
+fence_signal rep=8 submission=18 early=false signal_to_presented_ms=15.228 flip_from=vblank order=ok
+galcore_fence point=10 signal_id=110
+assign step=fence-signal-b layer=0 buffer=4 plane=35 kind=primary zpos=0 alpha=0xffff blend=Opaque src=0,0,1920x1080 dst=0,0,1920x1080
+plan step=fence-signal-b layers=1 assigned=1 planes=35
+commit step=fence-signal-b submission=20 fenced=yes planes=35
+FENCE-SIGNAL scenario=fence-signal rep=9 submission=20 t_ns=1704916906645
+fence_signal rep=9 submission=20 early=false signal_to_presented_ms=15.462 flip_from=vblank order=ok
+galcore_fence point=11 signal_id=111
+assign step=fence-signal-b layer=0 buffer=4 plane=35 kind=primary zpos=0 alpha=0xffff blend=Opaque src=0,0,1920x1080 dst=0,0,1920x1080
+plan step=fence-signal-b layers=1 assigned=1 planes=35
+commit step=fence-signal-b submission=22 fenced=yes planes=35
+FENCE-SIGNAL scenario=fence-signal rep=10 submission=22 t_ns=1705050058285
+fence_signal rep=10 submission=22 early=false signal_to_presented_ms=15.940 flip_from=vblank order=ok
+galcore_fence point=12 signal_id=112
+assign step=fence-signal-b layer=0 buffer=4 plane=35 kind=primary zpos=0 alpha=0xffff blend=Opaque src=0,0,1920x1080 dst=0,0,1920x1080
+plan step=fence-signal-b layers=1 assigned=1 planes=35
+commit step=fence-signal-b submission=24 fenced=yes planes=35
+FENCE-SIGNAL scenario=fence-signal rep=11 submission=24 t_ns=1705183635054
+fence_signal rep=11 submission=24 early=false signal_to_presented_ms=15.696 flip_from=vblank order=ok
+galcore_fence point=13 signal_id=113
+assign step=fence-signal-b layer=0 buffer=4 plane=35 kind=primary zpos=0 alpha=0xffff blend=Opaque src=0,0,1920x1080 dst=0,0,1920x1080
+plan step=fence-signal-b layers=1 assigned=1 planes=35
+commit step=fence-signal-b submission=26 fenced=yes planes=35
+FENCE-SIGNAL scenario=fence-signal rep=12 submission=26 t_ns=1705317057821
+fence_signal rep=12 submission=26 early=false signal_to_presented_ms=15.605 flip_from=vblank order=ok
+galcore_fence point=14 signal_id=114
+assign step=fence-signal-b layer=0 buffer=4 plane=35 kind=primary zpos=0 alpha=0xffff blend=Opaque src=0,0,1920x1080 dst=0,0,1920x1080
+plan step=fence-signal-b layers=1 assigned=1 planes=35
+commit step=fence-signal-b submission=28 fenced=yes planes=35
+FENCE-SIGNAL scenario=fence-signal rep=13 submission=28 t_ns=1705450334712
+fence_signal rep=13 submission=28 early=false signal_to_presented_ms=15.372 flip_from=vblank order=ok
+galcore_fence point=15 signal_id=115
+assign step=fence-signal-b layer=0 buffer=4 plane=35 kind=primary zpos=0 alpha=0xffff blend=Opaque src=0,0,1920x1080 dst=0,0,1920x1080
+plan step=fence-signal-b layers=1 assigned=1 planes=35
+commit step=fence-signal-b submission=30 fenced=yes planes=35
+FENCE-SIGNAL scenario=fence-signal rep=14 submission=30 t_ns=1705583691478
+fence_signal rep=14 submission=30 early=false signal_to_presented_ms=15.353 flip_from=vblank order=ok
+galcore_fence point=16 signal_id=116
+assign step=fence-signal-b layer=0 buffer=4 plane=35 kind=primary zpos=0 alpha=0xffff blend=Opaque src=0,0,1920x1080 dst=0,0,1920x1080
+plan step=fence-signal-b layers=1 assigned=1 planes=35
+commit step=fence-signal-b submission=32 fenced=yes planes=35
+FENCE-SIGNAL scenario=fence-signal rep=15 submission=32 t_ns=1705716993119
+fence_signal rep=15 submission=32 early=false signal_to_presented_ms=15.666 flip_from=vblank order=ok
+galcore_fence point=17 signal_id=117
+assign step=fence-signal-b layer=0 buffer=4 plane=35 kind=primary zpos=0 alpha=0xffff blend=Opaque src=0,0,1920x1080 dst=0,0,1920x1080
+plan step=fence-signal-b layers=1 assigned=1 planes=35
+commit step=fence-signal-b submission=34 fenced=yes planes=35
+FENCE-SIGNAL scenario=fence-signal rep=16 submission=34 t_ns=1705850492762
+fence_signal rep=16 submission=34 early=false signal_to_presented_ms=15.531 flip_from=vblank order=ok
+galcore_fence point=18 signal_id=118
+assign step=fence-signal-b layer=0 buffer=4 plane=35 kind=primary zpos=0 alpha=0xffff blend=Opaque src=0,0,1920x1080 dst=0,0,1920x1080
+plan step=fence-signal-b layers=1 assigned=1 planes=35
+commit step=fence-signal-b submission=36 fenced=yes planes=35
+FENCE-SIGNAL scenario=fence-signal rep=17 submission=36 t_ns=1705983153772
+fence_signal rep=17 submission=36 early=false signal_to_presented_ms=16.200 flip_from=vblank order=ok
+galcore_fence point=19 signal_id=119
+assign step=fence-signal-b layer=0 buffer=4 plane=35 kind=primary zpos=0 alpha=0xffff blend=Opaque src=0,0,1920x1080 dst=0,0,1920x1080
+plan step=fence-signal-b layers=1 assigned=1 planes=35
+commit step=fence-signal-b submission=38 fenced=yes planes=35
+FENCE-SIGNAL scenario=fence-signal rep=18 submission=38 t_ns=1706117022543
+fence_signal rep=18 submission=38 early=false signal_to_presented_ms=15.666 flip_from=vblank order=ok
+galcore_fence point=20 signal_id=120
+assign step=fence-signal-b layer=0 buffer=4 plane=35 kind=primary zpos=0 alpha=0xffff blend=Opaque src=0,0,1920x1080 dst=0,0,1920x1080
+plan step=fence-signal-b layers=1 assigned=1 planes=35
+commit step=fence-signal-b submission=40 fenced=yes planes=35
+FENCE-SIGNAL scenario=fence-signal rep=19 submission=40 t_ns=1706250355935
+fence_signal rep=19 submission=40 early=false signal_to_presented_ms=15.666 flip_from=vblank order=ok
+galcore_fence point=21 signal_id=121
+assign step=fence-signal-b layer=0 buffer=4 plane=35 kind=primary zpos=0 alpha=0xffff blend=Opaque src=0,0,1920x1080 dst=0,0,1920x1080
+plan step=fence-signal-b layers=1 assigned=1 planes=35
+commit step=fence-signal-b submission=42 fenced=yes planes=35
+FENCE-SIGNAL scenario=fence-signal rep=20 submission=42 t_ns=1706383766202
+fence_signal rep=20 submission=42 early=false signal_to_presented_ms=15.586 flip_from=vblank order=ok
+fence-signal n=20 min_ms=15.2 median_ms=15.6 max_ms=16.2
+VERDICT fence-signal PASS presented after signal n=20 median_ms=15.6 max_ms=16.2 violations=0
+fence_frame_layers scenario=fence-error layers=2
+galcore_fence point=22 signal_id=122
+VERDICT fence-error BLOCKED no fence source that can signal an error
+fence_frame_layers scenario=fence-badfd layers=2
+step label=fence-badfd-a expect="frame A: red rectangle over green full screen" t_ns=1706419340948
+error scenario=fence-badfd message="validate: Plan(NoPlane { layer: 1, reasons: OUTPUT | IN_USE })"
+VERDICT fence-badfd FAIL validate: Plan(NoPlane { layer: 1, reasons: OUTPUT | IN_USE })
+fence_frame_layers scenario=fence-timeout layers=1
+step label=fence-timeout-a expect="frame A: red rectangle over green full screen" t_ns=1706431674577
+assign step=fence-timeout-a layer=0 buffer=9 plane=35 kind=primary zpos=0 alpha=0xffff blend=Opaque src=0,0,1920x1080 dst=0,0,1920x1080
+plan step=fence-timeout-a layers=1 assigned=1 planes=35
+galcore_fence point=23 signal_id=123
+assign step=fence-timeout-b layer=0 buffer=10 plane=35 kind=primary zpos=0 alpha=0xffff blend=Opaque src=0,0,1920x1080 dst=0,0,1920x1080
+plan step=fence-timeout-b layers=1 assigned=1 planes=35
+commit step=fence-timeout-b submission=44 fenced=yes planes=35
+step label=fence-timeout-1-start expect="frame A: red rectangle over green full screen" t_ns=1706432929590
+step label=fence-timeout-1-end expect="frame A: red rectangle over green full screen" t_ns=1711433029141
+FENCE-SIGNAL scenario=fence-timeout rep=1 submission=44 t_ns=1711433054391
+fence_timeout rep=1 latch_timeout_ms=2500 hold_ms=5000 timeout_reported=true stayed_pending=true b_latched_in_hold=false latched_after_signal=true second_timeout=false
+galcore_fence point=24 signal_id=124
+assign step=fence-timeout-b layer=0 buffer=10 plane=35 kind=primary zpos=0 alpha=0xffff blend=Opaque src=0,0,1920x1080 dst=0,0,1920x1080
+plan step=fence-timeout-b layers=1 assigned=1 planes=35
+commit step=fence-timeout-b submission=46 fenced=yes planes=35
+step label=fence-timeout-2-start expect="frame A: red rectangle over green full screen" t_ns=1711466434864
+step label=fence-timeout-2-end expect="frame A: red rectangle over green full screen" t_ns=1716466856418
+FENCE-SIGNAL scenario=fence-timeout rep=2 submission=46 t_ns=1716466881918
+fence_timeout rep=2 latch_timeout_ms=10000 hold_ms=5000 timeout_reported=false stayed_pending=true b_latched_in_hold=false latched_after_signal=true second_timeout=false
+VERDICT fence-timeout PASS below L=2500ms: timeout_reported=yes latched_after_signal=yes second_timeout=no; above L=10000ms: timeout_reported=no latched_after_signal=yes second_timeout=no
+fence_cleanup signalled_to=24 result=ok
+SUMMARY passed=3 failed=1 blocked=1
+trace lines=232 failed=0
+DISPLAY-GUARD no-systemd: units not managed
