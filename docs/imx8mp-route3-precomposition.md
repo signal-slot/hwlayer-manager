@@ -4,6 +4,8 @@ Desk design, SoW.md §5.3. **Nothing here was run or observed on a board, nothin
 
 ## 0. Status, stated plainly
 
+- **Superseded in part (2026-12-22):** [`precomposition-design.md`](precomposition-design.md) is the design of the generic pre-composition fallback. It blends in place into the producer's buffer, which reverses rule 2 of §4.2 below ("`O` is a different buffer from `A`"); its §2 gives the reason.
+
 - Route 3 is **not a hardware overlay**. The Cortex-M7 draws into pixels with software; LCDIF then scans out one plane. The SoW says so (§5.3: "This **is not** equivalent to an additional hardware overlay plane").
 - Route 3 is **not an M1 deliverable**, and must not be counted as a hardware-overlay implementation (SoW §5.3). This note does not change that. Its only use is to inform a *future* pre-composition interface and buffer ownership model.
 - This note proposes an interface and does not implement it. No file under `crates/` changes.
