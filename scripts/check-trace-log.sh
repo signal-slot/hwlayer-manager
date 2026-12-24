@@ -4,6 +4,8 @@
 # comment). Usage: sh scripts/check-trace-log.sh <log>...
 # Output per log: 'ok' or 'fail <file>:<line>: <reason>'; warnings go to
 # stderr. Exit 0 all pass, 1 any failure, 2 usage error.
+# A compose line (3.4) has its fields checked: out sub dst blended pixels,
+# optional blend_dur, nothing else.
 # Every CETRACE line's ev= must be a type of section 3.4.
 # Only the shape is checked, as the doc does; no date is validated as real.
 
@@ -17,6 +19,36 @@ rc=0
 for f in "$@"; do
     out=$(awk -v F="$f" '
     function fail(n, why) { if (!bad) { printf "fail %s:%d: %s\n", F, n, why; bad = 1 } }
+function uint(v) { return v ~ /^(0|[1-9][0-9]*)$/ }
+# A compose line (docs/trace-format.md 3.4): returns "" or the reason.
+function compose_bad(line,    a, n, i, kv, k, v, seen, nb, b, j, prev) {
+    n = split(line, a, " ")
+    for (i = 4; i <= n; i++) {
+        if (a[i] == "") continue
+        j = index(a[i], "=")
+        if (j < 2) return "compose field \"" a[i] "\" is not key=value"
+        k = substr(a[i], 1, j - 1); v = substr(a[i], j + 1)
+        if (k in seen) return "compose repeats " k "="
+        seen[k] = 1
+        if (k == "seq" || k == "t" || k == "at" || k == "out" || k == "sub" || k == "dst" || k == "pixels" || k == "blend_dur") {
+            if (!uint(v)) return "compose " k "= is not an unsigned number"
+        } else if (k == "blended") {
+            if (v == "") return "compose blended= is empty (use -)"
+            if (v != "-") {
+                nb = split(v, b, ";"); prev = -1
+                for (j = 1; j <= nb; j++) {
+                    if (!uint(b[j]) || length(b[j]) > 2 || b[j] + 0 > 15) return "compose blended= entry \"" b[j] "\" is not a layer index below 16"
+                    if (b[j] + 0 <= prev) return "compose blended= is not strictly ascending"
+                    prev = b[j] + 0
+                }
+            }
+        } else return "compose has the unexpected field " k "="
+    }
+    if (a[3] != "ev=compose") return "compose is not the third field"
+    if (!("seq" in seen) || !("t" in seen) || !("at" in seen)) return "compose lacks seq=, t= or at="
+    if (!("out" in seen) || !("sub" in seen) || !("dst" in seen) || !("blended" in seen) || !("pixels" in seen)) return "compose lacks one of out=, sub=, dst=, blended=, pixels="
+    return ""
+}
     BEGIN {
         # Event types of docs/trace-format.md section 3.4.
         n = split("hdr check validate commit compose latched released dropped latch_timeout device_lost caps_changed", names, " ")
@@ -30,6 +62,11 @@ for f in "$@"; do
         ev = ""
         if (substr($3, 1, 3) == "ev=") ev = substr($3, 4)
         if (!(ev in known)) fail(NR, "unknown event type \"" ev "\" (docs/trace-format.md 3.4)")
+        if (ev == "compose") {
+            ncompose++
+            why = compose_bad($0)
+            if (why != "") fail(NR, why)
+        }
         ncet++
         next
     }

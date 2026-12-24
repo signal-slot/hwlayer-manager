@@ -11,10 +11,17 @@ Checks that one raw `m2scene` log is complete enough to feed
 - a `# date: YYYY-MM-DD` line is present (repeats must agree);
 - there are `CETRACE` lines and every one starts with `CETRACE v=1 `;
 - at least `MIN_FRAMES` `ev=latched` events;
+- every `ev=compose` line is well formed (`docs/trace-format.md` 3.4):
+  `seq`, `t`, `at`, `out`, `sub`, `dst`, `pixels` unsigned decimals,
+  `blended` either `-` or ascending layer indices below 16 joined by `;`,
+  optional `blend_dur`, no other field (`dur`, `tev`, `result` fail);
+  compose lines are not counted as frames, and the checker ties no events
+  together, so blended layers released at blend time (design section 7)
+  need no special case;
 - exactly one `RESULT` line carrying `committed=`, `latched=`, `dropped=`
   and `timeouts=`.
 
-Output is `OK <log> frames=<n>` (exit 0), or one `FAIL <log>: <reason>`
+Output is `OK <log> frames=<n> compose=<m>` (`m` counts `compose` lines) (exit 0), or one `FAIL <log>: <reason>`
 line per problem (exit 1). Usage errors exit 2. POSIX sh with `tr` and
 `awk` only.
 

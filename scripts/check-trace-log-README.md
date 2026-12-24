@@ -27,6 +27,13 @@ A log passes when all of these hold. Carriage returns at line end are ignored.
   `no CETRACE line` (reported at line 1, so an empty file fails).
 - **Version.** Every `CETRACE` line has `v=1` as its first field. Another
   or missing version fails with `unsupported or missing version`.
+- **Compose line.** An `ev=compose` line has its fields checked as in
+  `docs/trace-format.md` 3.4: `seq`, `t`, `at`, `out`, `sub`, `dst` and
+  `pixels` unsigned decimals without leading zeros; `blended` is `-` or
+  strictly ascending layer indices below 16 joined by `;`; `blend_dur` is
+  optional; any other field (`dur`, `tev`, `result`, a repeat) or a missing
+  one fails at that line. No rule ties events together here, so a blended
+  layer's `released` at blend time (design section 7) is not an issue.
 - **Date.** A comment line `# date: YYYY-MM-DD` (`:` or `=`, white space
   optional, nothing after the date but white space). Missing, or a line
   that is not of this shape, fails with `no "# date: YYYY-MM-DD" comment
