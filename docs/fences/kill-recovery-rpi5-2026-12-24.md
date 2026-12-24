@@ -18,6 +18,7 @@ the steps are board uptime in seconds (`/proc/uptime`).
 
 This page is portability evidence only. Nothing here is M1, M2 or M3 evidence and it counts toward
 none of them.
+This is a non-milestone result: it is portability evidence only and says nothing about M1, M2 or M3.
 
 FENCE-SOURCE v3d reason=opened
 

@@ -22,6 +22,7 @@ machine, session about 12:36Z to 12:39Z) unless tagged otherwise. Times in the s
 
 This page is portability evidence only. Nothing here is M1, M2 or M3 evidence and it counts toward
 none of them.
+This is a non-milestone result: it is portability evidence only and says nothing about M1, M2 or M3.
 
 **No screen observation.** This board has no KVM or camera. Every display statement comes from the
 vc4 debugfs plane state (`/sys/kernel/debug/dri/1/state`, read under `timeout 2`) and from a second
