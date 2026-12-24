@@ -21,6 +21,7 @@ mod lessor;
 mod modeset;
 mod outfence_timing;
 mod panthor_probe;
+mod precompose;
 mod producer;
 mod provoke;
 mod provoked_backend;
@@ -201,6 +202,14 @@ fn usage() -> String {
          \x20                       ... early_releases=N early_release=on`, `release_fence_wait ...\n\
          \x20                       was_pending=yes|no`. A buffer without a fence then is passed\n\
          \x20                       back at the engine's release, as without the option\n\
+         \x20 --precompose          two-planes, rotate, revoke, modeset and recovery only, with\n\
+         \x20                       --producers local and no --provoke: the bottom layer's buffers\n\
+         \x20                       are engine-writable and the layer above may be blended into\n\
+         \x20                       them by the CPU when the output has too few planes\n\
+         \x20                       (docs/precomposition-design.md, docs/board-scenarios.md §6); a\n\
+         \x20                       `compose` record per composed commit, and the VERDICT reason\n\
+         \x20                       ends with `composed N (...)` or `precompose: no composition`.\n\
+         \x20                       A composed frame is not hardware composition\n\
          \x20 --profile <PROFILE>   driver profile: generic, imx95 or imx8mp [default: generic]\n\
          \x20 --palette <NAME>      scene colours: harness or camera (below full scale, for a\n\
          \x20                       camera that clips) [default: harness]\n\
@@ -349,8 +358,11 @@ fn usage() -> String {
          Trace check: drm-harness trace-check <FILE>\n\
          \x20 Parses FILE (a trace, or a log holding trace lines) strictly; prints\n\
          \x20 `TRACE <type> <count>` lines (lines hdr check validate commit commit_ok commit_err\n\
-         \x20 latched released dropped dropped_replaced dropped_device_lost latch_timeout\n\
+         \x20 compose latched released dropped dropped_replaced dropped_device_lost latch_timeout\n\
          \x20 device_lost caps_changed). Exit 1 on a malformed line or no trace line, 2 if unreadable.\n\
+         \n\
+         Pre-composition bench: drm-harness precompose-bench [OPTIONS]; see\n\
+         \x20 drm-harness precompose-bench --help (PRECOMPOSE-BENCH v1 lines only)\n\
          \n\
          Fence caps: drm-harness fence-caps [--device <PATH>]\n\
          \x20 Prints `plane <id>: IN_FENCE_FD yes|no` and `crtc <id>: OUT_FENCE_PTR yes|no` for\n\
@@ -490,6 +502,7 @@ fn parse(args: &[String]) -> Result<Command, String> {
     let mut pre_revoke_ms = 0;
     let mut once = false;
     let mut early_release = false;
+    let mut precompose = false;
     let mut palette = Palette::HARNESS;
     let mut trace = None;
     let mut check_file = None;
@@ -535,6 +548,12 @@ fn parse(args: &[String]) -> Result<Command, String> {
                     return Err("--early-release takes no value".into());
                 }
                 early_release = true;
+            }
+            "--precompose" if mode == "run" => {
+                if inline.is_some() {
+                    return Err("--precompose takes no value".into());
+                }
+                precompose = true;
             }
             "--layer" if mode == "producer" => {
                 let n = number(key, value(key)?)?;
@@ -764,6 +783,9 @@ fn parse(args: &[String]) -> Result<Command, String> {
             "--provoke {name} is for the two-planes scenario, not {scenario}"
         ));
     }
+    if precompose {
+        precompose::check_options(&scenario, &producers, provoke)?;
+    }
     let options = Box::new(Options {
         source,
         connector,
@@ -777,6 +799,7 @@ fn parse(args: &[String]) -> Result<Command, String> {
         pre_revoke_ms,
         early_release,
         palette,
+        precompose,
     });
     if fenced {
         let fence_options = fences::FenceOptions::new(
@@ -881,6 +904,9 @@ fn run(options: &Options, scenario: &str, args: &[String]) -> ExitCode {
         trace::flush();
         let problems_before = producer::PROBLEMS.load(Ordering::Relaxed);
         let usage = Usage::now();
+        if options.precompose {
+            precompose::reset();
+        }
         let mut stopped = false;
         let mut was_blocked = false;
         let (mut pass, mut reason) = match end_of(run(options)) {
@@ -911,6 +937,9 @@ fn run(options: &Options, scenario: &str, args: &[String]) -> ExitCode {
                 (false, CUT_OFF_REASON.to_string())
             }
         };
+        if options.precompose {
+            reason = format!("{reason}; {}", precompose::verdict_note());
+        }
         // The session, and with it the producers, ended with the scenario.
         let problems = producer::PROBLEMS.load(Ordering::Relaxed) - problems_before;
         if problems > 0 {
@@ -1142,6 +1171,9 @@ fn main() -> ExitCode {
     }
     if args.first().map(String::as_str) == Some("fence-source-check") {
         return fence_source_check_main(&args[1..]);
+    }
+    if args.first().map(String::as_str) == Some("precompose-bench") {
+        return precompose::bench_main(&args[1..]);
     }
     let command = match parse(&args) {
         Ok(command) => command,
@@ -1406,6 +1438,31 @@ mod tests {
     fn absurd_seconds_are_refused_not_a_panic() {
         assert!(parse(&args("--seconds 18446744073709551615 revoke")).is_err());
         assert!(parse(&args("--seconds 86400 revoke")).is_ok());
+    }
+
+    #[test]
+    fn precompose_parses_for_the_a_rows_only() {
+        for scenario in precompose::SCENARIOS {
+            let (o, _) = options(scenario);
+            assert!(!o.precompose, "{scenario}");
+            let (o, _) = options(&format!("--precompose {scenario}"));
+            assert!(o.precompose, "{scenario}");
+        }
+        let (o, _) = options("--source kernel-lease --precompose --frames 60 revoke");
+        assert!(o.precompose);
+        for bad in [
+            "--precompose combos",
+            "--precompose all",
+            "--precompose move",
+            "--precompose fence-hold",
+            "--precompose=yes two-planes",
+            "--precompose --producers external rotate",
+            "--precompose --provoke latch-timeout rotate",
+            "--precompose --provoke pending-loss recovery",
+            "trace-check --precompose f",
+        ] {
+            assert!(parse(&args(bad)).is_err(), "{bad}");
+        }
     }
 
     #[test]

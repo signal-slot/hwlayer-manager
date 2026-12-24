@@ -1819,6 +1819,7 @@ mod tests {
             pre_revoke_ms: 0,
             early_release: false,
             palette: Palette::HARNESS,
+            precompose: false,
         }
     }
 

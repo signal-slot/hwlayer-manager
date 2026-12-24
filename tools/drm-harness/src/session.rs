@@ -18,6 +18,7 @@ use drm::control::{connector, crtc, Device as ControlDevice, Mode};
 use drm::Device as BasicDevice;
 
 use crate::draw::{self, Op, Palette};
+use crate::precompose::Precompose;
 use crate::producer::Producers;
 use crate::provoke::{self, Provoke};
 use crate::provoked_backend::Provoked;
@@ -61,6 +62,9 @@ pub struct Options {
     pub early_release: bool,
     /// Colours the scenes are drawn with (`--palette`).
     pub palette: Palette,
+    /// `--precompose`: the bottom layer's buffers are engine-writable, the
+    /// layers above it may be blended into them (see `precompose.rs`).
+    pub precompose: bool,
 }
 
 /// Who allocates and draws the buffers.
@@ -122,6 +126,10 @@ pub type HarnessBackend = Provoked<Gated<DrmBackend>>;
 pub struct Session {
     /// The engine.
     pub engine: Box<Engine<HarnessBackend, SharedTrace>>,
+    /// `--precompose`: the blender and its bookkeeping. Declared right
+    /// after `engine`, so its duplicate of the descriptor goes before the
+    /// lease is released.
+    precompose: Option<Precompose>,
     /// The output driven.
     pub output: OutputId,
     /// Its resolution.
@@ -451,6 +459,7 @@ impl Session {
         }
         Ok(Self {
             engine,
+            precompose: options.precompose.then(Precompose::new),
             output: out.id,
             size: out.size,
             refresh_mhz: out.refresh_mhz,
@@ -522,6 +531,10 @@ impl Session {
             .find(|o| o.id == self.output)
             .copied()
             .ok_or("the reopened backend does not report the output")?;
+        // The old engine's buffers are forgotten: so are their bindings.
+        if self.precompose.is_some() {
+            self.precompose = Some(Precompose::new());
+        }
         self.engine = engine;
         self.size = out.size;
         self.refresh_mhz = out.refresh_mhz;
@@ -658,9 +671,13 @@ impl Session {
             .backend_mut()
             .create_dumb_buffer(id, info)
             .map_err(|e| os("create dumb buffer", e))?;
-        self.engine
-            .register_buffer(id, info)
-            .map_err(|e| describe(&e))?;
+        match self.precompose.as_mut() {
+            Some(precompose) => precompose.register(&mut self.engine, layer, id, info)?,
+            None => self
+                .engine
+                .register_buffer(id, info)
+                .map_err(|e| describe(&e))?,
+        }
         self.infos.0.insert(id, info);
         self.engine
             .backend_mut()
@@ -826,14 +843,12 @@ impl Session {
         let frame = self.frame(layers);
         let start = Instant::now();
         let plan = self
-            .engine
-            .validate(&frame)
+            .validate_frame(&frame)
             .map_err(|e| format!("validate: {}", describe(&e)))?;
         let validate_us = micros(start.elapsed());
         let submitted = Instant::now();
         let submission = self
-            .engine
-            .commit(&frame, &plan)
+            .commit_frame(&frame, &plan)
             .map_err(|e| format!("commit: {}", describe(&e)))?;
         let commit_us = micros(submitted.elapsed());
         self.release_early(layers)?;
@@ -860,6 +875,30 @@ impl Session {
             latency_us: micros(latched - submitted),
             events,
         })
+    }
+
+    /// Whether `--precompose` is on.
+    pub fn precomposes(&self) -> bool {
+        self.precompose.is_some()
+    }
+
+    /// `Engine::validate`, or with `--precompose` `Engine::validate_with`
+    /// with the layers above the bottom one in the compose mask.
+    pub fn validate_frame(&mut self, frame: &Frame<'_>) -> Result<Plan, Error> {
+        match &self.precompose {
+            Some(_) => crate::precompose::validate(&mut self.engine, frame),
+            None => self.engine.validate(frame),
+        }
+    }
+
+    /// `Engine::commit`, or with `--precompose` `Engine::commit_with_blender`
+    /// with the session's blender (prints a `compose` record for a plan
+    /// with a composition).
+    pub fn commit_frame(&mut self, frame: &Frame<'_>, plan: &Plan) -> Result<SubmissionId, Error> {
+        match self.precompose.as_mut() {
+            Some(precompose) => precompose.commit(&mut self.engine, frame, plan),
+            None => self.engine.commit(frame, plan),
+        }
     }
 
     /// `--early-release`: call right after `Engine::commit` returned for a

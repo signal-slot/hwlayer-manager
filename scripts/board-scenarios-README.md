@@ -39,6 +39,7 @@ It runs where the board's DRM device is, so it is copied there and run there.
 | `--provoke` | Opt-in, off by default. After the rows, one extra run per selected row A4 and A6 with `--trace --provoke`: A4 `revoke --provoke pending-loss` must trace a `dropped` line with reason `device_lost`; A6 `recovery --provoke latch-timeout` must trace a `latch_timeout` line. Each must exit 0 with `VERDICT PASS` and a trace that `trace-check` parses. Prints `PROVOKE NAME RESULT host_start=.. host_end=.. host_seconds=..`, writes `OUT/PROVOKE-NAME/`, and a FAIL makes the exit status 1. With `--hook` the provoked runs also call it, with ROW `provoke-pending-loss` or `provoke-latch-timeout` (see Hook phases). |
 | `--provoke-only` | Skips every row A1-A6 (no `ROW` lines, `--rows` ignored) and runs only the provoked runs asked for with `--provoke`, `--provoke-replaced` and `--provoke-caps-changed`, each as if its row were selected. Results, trace checks and `--hook` calls are as for those flags; a FAIL still makes the exit status 1. Exit 2 with a message if none of the three is given. |
 | `--provoke-replaced`, `--provoke-caps-changed` | Opt-in, off by default, independent of `--provoke`. With row A1 selected, one extra `--source master --trace F --provoke replaced two-planes` or `--provoke caps-changed two-planes` run each (the harness's wrapper-injected triggers). `replaced` follows the harness's `provoke trigger=replaced outcome=` record: `dropped_replaced` needs a `dropped` line with reason `replaced`; `commit_err_busy` (a board refusing the second commit) is PASS, noted as observed (`note: observed: ...` in `result.txt`), and needs a `commit_err`; any other outcome without a `dropped_replaced` line FAILs. `caps-changed` needs at least one `caps_changed` line. Reporting is as for `--provoke` (`PROVOKE replaced|caps-changed ...`, `VERDICT provoke-replaced|provoke-caps-changed`, `OUT/PROVOKE-NAME/`). With `--hook` the ROW is `provoke-replaced` or `provoke-caps-changed`; phases `hold-start` (first `commit` record) and `hold-end`, no `after`. A picture verdict needs `ROW.json` EXPECT files with those names. |
+| `--precompose` | Opt-in, off by default: the one-plane pre-composition variants of rows A1-A6 ([`docs/board-scenarios.md`](../docs/board-scenarios.md) §6). Every harness run of rows A1-A6 (the A3 restarts included) gets `--precompose`; the provoked runs do not (the harness refuses `--precompose` with `--provoke`). The rows are judged as without it, plus the log and trace evidence of §6.5: see [Pre-composition](#pre-composition---precompose). Without the option the harness is called as before. |
 | `--device PATH` | Passed to the harness unchanged. |
 | `--connector NAME` | Passed to the harness unchanged. |
 | `--profile NAME` | Passed to the harness unchanged (`generic`, `imx95`, `imx8mp`). |
@@ -73,6 +74,36 @@ Every row records `host_start=` and `host_end=` (UTC, ISO-8601) and
 whatever the result, and prints
 `ROW name RESULT host_start=.. host_end=.. host_seconds=..` on standard
 output. Use these for the host time of a run.
+
+### Pre-composition (`--precompose`)
+
+With `--precompose` the harness registers the bottom layer's buffers
+engine-writable, puts the layer above in the compose mask and commits with
+the CPU blender when the output has too few planes; its `VERDICT` reason then
+ends with `composed N (layer 1 into layer 0, P pixels)`, or with
+`precompose: no composition, the frames fit the planes` when every frame got
+planes (`tools/drm-harness/src/precompose.rs`). On top of each row's own
+checks:
+
+- Every run that prints a `VERDICT` (all but the SIGKILLed A3 run and a 143
+  without one) must say `composed N` with N >= 1, else the row FAILs with
+  `NAME: not composed` (§6.5, check 2). Evidence: `precompose: composed=N`.
+  A5 `BLOCKED` stays `BLOCKED`.
+- A2: `rotate_result` carries `composed=` and `blend_releases=`. composed
+  must equal presented + dropped (every committed frame was composed),
+  blend_releases must equal composed, and releases must be
+  `(presented-1) + dropped + blend_releases`: one plane per frame, and the
+  blended buffer is released when the blend returns, not at a latch (§6.2,
+  Releases). Evidence: `composed=N blend_releases=M`.
+- With `--trace`: `trace-check`'s `compose` count must equal the `VERDICT`'s
+  N for every run that prints one (§6.5, check 3, as one `compose` line per
+  composed commit). Evidence: `trace: compose=N`.
+
+A composed frame is a CPU-flattened framebuffer, not hardware composition: a
+row that passes this way is portability evidence only and never counts toward
+M1, M2 or M3. The picture leg of `board-regression.sh` cannot tell a
+flattened frame from a two-plane one; these log and trace checks can. A host
+(vkms) run is never a hardware result.
 
 ### Trace check (`--trace`)
 

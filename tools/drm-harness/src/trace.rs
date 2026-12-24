@@ -127,6 +127,7 @@ pub struct Counts {
     pub validate: u64,
     pub commit_ok: u64,
     pub commit_err: u64,
+    pub compose: u64,
     pub latched: u64,
     pub released: u64,
     pub dropped_replaced: u64,
@@ -139,7 +140,7 @@ pub struct Counts {
 impl Counts {
     /// The `TRACE <type> <count>` lines, in a fixed order, zeros included.
     pub fn lines_text(&self) -> String {
-        let rows: [(&str, u64); 15] = [
+        let rows: [(&str, u64); 16] = [
             ("lines", self.lines),
             ("hdr", self.hdr),
             ("check", self.check),
@@ -147,6 +148,7 @@ impl Counts {
             ("commit", self.commit_ok + self.commit_err),
             ("commit_ok", self.commit_ok),
             ("commit_err", self.commit_err),
+            ("compose", self.compose),
             ("latched", self.latched),
             ("released", self.released),
             ("dropped", self.dropped_replaced + self.dropped_device_lost),
@@ -228,8 +230,9 @@ pub fn count_bytes(bytes: &[u8]) -> Result<Counts, String> {
                         c.commit_err += 1;
                     }
                 }
-                // Not counted: the harness does not pre-compose yet.
-                Event::Compose { .. } => {}
+                // One per commit of a plan with a composition
+                // (`--precompose`).
+                Event::Compose { .. } => c.compose += 1,
                 Event::Latched { .. } => c.latched += 1,
                 Event::Released { .. } => c.released += 1,
                 Event::Dropped { reason, .. } => match reason {
@@ -445,6 +448,22 @@ mod tests {
                 output: out,
                 result: Ok(sub),
             },
+            TraceEvent::Compose {
+                output: out,
+                submission: sub,
+                destination: 0,
+                blended: 0b10,
+                pixels: 2048,
+                blend_time: Some(3),
+            },
+            TraceEvent::Compose {
+                output: out,
+                submission: sub,
+                destination: 0,
+                blended: 0b110,
+                pixels: 0,
+                blend_time: None,
+            },
             TraceEvent::Latched {
                 output: out,
                 submission: sub,
@@ -507,6 +526,7 @@ mod tests {
         assert_eq!(c.lines as usize, events.len() + 1);
         assert_eq!(c.hdr, 1);
         assert_eq!(c.check, 2);
+        assert_eq!(c.compose, 2);
         assert_eq!(c.released, 2);
         assert_eq!(c.dropped_replaced, 1);
         assert_eq!(c.dropped_device_lost, 1);

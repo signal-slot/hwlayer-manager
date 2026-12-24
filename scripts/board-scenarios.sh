@@ -101,6 +101,23 @@
 #                   With --hook the ROW is provoke-replaced or
 #                   provoke-caps-changed: hold-start at the first commit,
 #                   hold-end at the exit.
+#   --precompose    opt in, off by default: every harness run of rows A1-A6
+#                   gets `--precompose` (the one-plane pre-composition
+#                   variants of docs/board-scenarios.md §6); the provoked
+#                   runs do not (the harness refuses the two together).
+#                   Each row is judged as without it, plus (§6.5): the
+#                   VERDICT line of every run that prints one must say
+#                   `composed N` with N >= 1, else the row FAILs with "not
+#                   composed"; A2 needs composed == presented+dropped (every
+#                   frame committed is composed) and counts
+#                   releases as presented-1+dropped (one plane) plus the
+#                   rotate_result blend_releases (one per composed commit,
+#                   at the blend), which must equal composed; with --trace,
+#                   trace-check's `compose` count must equal the VERDICT's
+#                   N (not for the SIGKILLed A3 run). Evidence:
+#                   `precompose: composed=N` and `trace: compose=N`. A
+#                   composed frame is a CPU-flattened framebuffer, never
+#                   hardware composition and never M1-M3 evidence.
 #   --device PATH, --connector NAME, --profile NAME
 #                   passed to the harness unchanged when given
 #   --palette NAME  scene colours, passed unchanged to every harness run of
@@ -221,6 +238,7 @@ prov_replaced=
 prov_caps=
 prov_only=
 palette=
+precompose=
 while [ $# -gt 0 ]; do
 	case $1 in
 	--out) shift; out=${1:-} ;;
@@ -240,6 +258,7 @@ while [ $# -gt 0 ]; do
 	--provoke-replaced) prov_replaced=1 ;;
 	--provoke-caps-changed) prov_caps=1 ;;
 	--provoke-only) prov_only=1 ;;
+	--precompose) precompose=1 ;;
 	--device) shift; common="$common --device ${1:-}" ;;
 	--connector) shift; common="$common --connector ${1:-}" ;;
 	--profile) shift; common="$common --profile ${1:-}" ;;
@@ -302,6 +321,27 @@ fail() { bad="$bad$*
 # targ LOG: the harness arguments of --trace for the run that writes LOG.
 targ() { [ -z "$trace" ] || printf '%s\n' --trace "${1%.log}.trace"; }
 
+# pcarg: the harness argument of --precompose (rows A1-A6 only).
+pcarg() { [ -z "$precompose" ] || printf '%s\n' --precompose; }
+
+# composed_of LOG NAME: N of `composed N` in LOG's last `VERDICT NAME`
+# line; empty if there is none.
+composed_of() {
+	grep "^VERDICT $2 " "$1" | tail -n 1 |
+		sed -n 's/.*[ ;(]composed \([0-9][0-9]*\).*/\1/p' | head -n 1
+}
+
+# check_composed LOG NAME: with --precompose, the VERDICT line must say
+# `composed N`, N >= 1 (docs/board-scenarios.md §6.5, check 2).
+check_composed() {
+	[ -n "$precompose" ] || return 0
+	cn=$(composed_of "$1" "$2")
+	note "precompose: composed=${cn:-none}"
+	if ! is_num "$cn" || [ "$cn" -lt 1 ]; then
+		fail "$2: not composed (no \`composed N\` with N >= 1 in the VERDICT line)"
+	fi
+}
+
 # tget NAME: the count of `TRACE NAME N` in the trace-check output.
 tget() { awk -v n="$1" '$1 == "TRACE" && $2 == n { print $3 }' "$tcout"; }
 
@@ -329,6 +369,20 @@ check_trace() {
 	tc=$(tget commit_ok) tla=$(tget latched) tre=$(tget released)
 	tdr=$(tget dropped) tdl=$(tget device_lost)
 	note "trace: commit=$tc latched=$tla released=$tre dropped=$tdr device_lost=$tdl lines=$(tget lines)"
+	if [ -n "$precompose" ]; then
+		# One `compose` line per composed commit; the VERDICT counts the
+		# same commits. A SIGKILLed run has no VERDICT to compare with.
+		tco=$(tget compose)
+		note "trace: compose=${tco:-none}"
+		case $tk in
+		two-planes | stop-term) tvn=two-planes ;;
+		modeset | recovery | rotate | revoke) tvn=$tk ;;
+		*) tvn= ;;
+		esac
+		if [ -n "$tvn" ] && grep -q "^VERDICT $tvn " "$tl"; then
+			texpect compose "${tco:-none}" "$(composed_of "$tl" "$tvn")"
+		fi
+	fi
 	rl=$(fld "$tl" trace lines)
 	if [ -n "$rl" ]; then
 		# SIGKILL: the sink flushes each line and the harness writes the
@@ -457,6 +511,7 @@ check_verdict() {
 	if [ -z "$v" ]; then fail "$2: no VERDICT line"; else
 		note "$v"
 		case $v in "VERDICT $2 PASS"*) ;; *) fail "$2: $v" ;; esac
+		check_composed "$1" "$2"
 	fi
 }
 
@@ -475,7 +530,7 @@ check_commits() {
 run_two_planes() {
 	# shellcheck disable=SC2086
 	run_held "${3:-A1}" "${4:-$2}" "${5:-hold-start}" "${6:-hold-end}" "$1" \
-		"$harness" $common --source "$2" --seconds "$seconds" $(targ "$1") two-planes
+		"$harness" $common --source "$2" --seconds "$seconds" $(pcarg) $(targ "$1") two-planes
 	note "-- two-planes --source $2"
 	check_verdict "$1" two-planes "$rc"
 	check_commits "$1"
@@ -523,7 +578,7 @@ row_a2() {
 	# shellcheck disable=SC2086
 	run_held A2 "" hold-start hold-end "$d/rotate.log" \
 		"$harness" $common --source master --frames "$frames" --buffers 3 \
-		$(targ "$d/rotate.log") rotate
+		$(pcarg) $(targ "$d/rotate.log") rotate
 	check_verdict "$d/rotate.log" rotate "$rc"
 	f=$d/rotate.log
 	check_trace "$f" rotate
@@ -542,6 +597,21 @@ row_a2() {
 	pm=$p
 	[ "$pm" -eq 0 ] || pm=$((pm - 1))
 	want=$((2 * pm + 2 * dr))
+	co=$(fld "$f" rotate_result composed)
+	if [ -n "$precompose" ] && is_num "$co" && [ "$co" -gt 0 ]; then
+		# One plane per composed frame, and one release of the blended
+		# buffer per composed commit, at the blend (docs/board-scenarios.md
+		# §6.2, Releases).
+		br=$(fld "$f" rotate_result blend_releases)
+		note "composed=$co blend_releases=$br"
+		if ! is_num "$br"; then
+			fail "rotate_result has composed= but no blend_releases="
+			br=0
+		fi
+		[ "$co" -eq $((p + dr)) ] || fail "composed=$co, expected presented+dropped=$((p + dr))"
+		[ "$br" -eq "$co" ] || fail "blend_releases=$br, expected composed=$co"
+		want=$((pm + dr + br))
+	fi
 	[ "$rel" -gt 0 ] || fail "no releases"
 	[ "$rel" -eq "$want" ] || fail "releases=$rel, expected $want"
 	[ "$(count "$f" violation)" -eq 0 ] || fail "violation records present"
@@ -555,7 +625,7 @@ stop_run() {
 	# races with the first `count`, which would read a missing file.
 	: > "$log"
 	# shellcheck disable=SC2086
-	"$harness" $common --source master --seconds 600 $ta two-planes > "$log" 2>&1 &
+	"$harness" $common --source master --seconds 600 $(pcarg) $ta two-planes > "$log" 2>&1 &
 	pid=$!
 	t=0
 	while [ "$(count "$log" commit)" -eq 0 ] && kill -0 "$pid" 2>/dev/null \
@@ -630,7 +700,7 @@ row_a4() {
 	# shellcheck disable=SC2086
 	run_held A4 "" hold-start hold-end "$f" \
 		"$harness" $common --source kernel-lease --frames 60 --buffers 3 \
-		--seconds "$seconds" $pre $(targ "$f") revoke
+		--seconds "$seconds" $pre $(pcarg) $(targ "$f") revoke
 	check_verdict "$f" revoke "$rc"
 	check_trace "$f" revoke
 	fa=$(fld "$f" revoke_result first_attempt)
@@ -659,7 +729,7 @@ row_a5() {
 	[ -z "$seconds_given" ] || s=$seconds
 	# shellcheck disable=SC2086
 	run_held A5 "" hold-start hold-end "$f" \
-		"$harness" $common --source master --seconds "$s" $(targ "$f") modeset
+		"$harness" $common --source master --seconds "$s" $(pcarg) $(targ "$f") modeset
 	note "exit=$rc"
 	mc=$(fld "$f" connector_modes count)
 	if [ -n "$mc" ]; then
@@ -683,6 +753,7 @@ row_a5() {
 		;;
 	"VERDICT modeset PASS"*)
 		[ "$rc" -eq 0 ] || fail "modeset: exit status $rc"
+		check_composed "$f" modeset
 		;;
 	*)
 		fail "modeset: $v"
@@ -728,7 +799,7 @@ row_a6() {
 	: > "$f"
 	# shellcheck disable=SC2086
 	"$harness" $common --source master --seconds "$seconds" ${loss:+--loss "$loss"} \
-		$ta recovery > "$f" 2>&1 &
+		$(pcarg) $ta recovery > "$f" 2>&1 &
 	pid=$!
 	limit=$((seconds + stop_wait))
 	wait_line "$f" "$pid" '^commit .*step=recovery-before' "$start_wait"
