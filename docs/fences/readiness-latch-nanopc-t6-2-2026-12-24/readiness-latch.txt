@@ -1,0 +1,27 @@
+DISPLAY-GUARD none
+harness version=0.1.0 scenario=readiness-latch args="readiness-latch --fence-source panthor --hold-ms 3000 --latch-timeout-ms 1500 --readiness-timeout-ms 1000,2000,4500 --trace <dir>/out/readiness-latch-trace.txt"
+FENCE-SOURCE panthor reason=opened
+fence_source source=panthor hold_limit_ms=4000
+plane 33: IN_FENCE_FD yes
+plane 39: IN_FENCE_FD yes
+plane 45: IN_FENCE_FD yes
+plane 51: IN_FENCE_FD yes
+plane 57: IN_FENCE_FD yes
+plane 63: IN_FENCE_FD yes
+plane 69: IN_FENCE_FD yes
+plane 75: IN_FENCE_FD yes
+crtc 81: OUT_FENCE_PTR yes
+crtc 82: OUT_FENCE_PTR yes
+readiness_latch_params source=panthor hold_ms=3000 latch_timeout_ms=1500 readiness_timeout_ms=1000,2000,4500 above_hold_default=false hold_limit_ms=4000 margin_ms=500 drop_tolerance_ms=100 report_tolerance_ms=100
+session scenario=readiness-latch source=master device=/dev/dri/card0 driver=rockchip master=yes profile=generic producers=local
+error scenario=readiness-latch-below-latch message="no connected output"
+VERDICT readiness-latch-below-latch FAIL no connected output
+session scenario=readiness-latch source=master device=/dev/dri/card0 driver=rockchip master=yes profile=generic producers=local
+error scenario=readiness-latch-above-latch message="no connected output"
+VERDICT readiness-latch-above-latch FAIL no connected output
+session scenario=readiness-latch source=master device=/dev/dri/card0 driver=rockchip master=yes profile=generic producers=local
+error scenario=readiness-latch-above-hold message="no connected output"
+VERDICT readiness-latch-above-hold FAIL no connected output
+fence_cleanup signalled_to=0 result=ok
+trace lines=1 failed=0
+DISPLAY-GUARD none

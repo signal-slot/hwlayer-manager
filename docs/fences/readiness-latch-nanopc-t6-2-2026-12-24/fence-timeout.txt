@@ -1,0 +1,21 @@
+DISPLAY-GUARD none
+harness version=0.1.0 scenario=fence-timeout args="fence-timeout --fence-source panthor --hold-ms 3000 --latch-timeout-ms 1500"
+FENCE-SOURCE panthor reason=opened
+fence_source source=panthor hold_limit_ms=4000
+FENCE-WRITEBACK absent (not used)
+plane 33: IN_FENCE_FD yes
+plane 39: IN_FENCE_FD yes
+plane 45: IN_FENCE_FD yes
+plane 51: IN_FENCE_FD yes
+plane 57: IN_FENCE_FD yes
+plane 63: IN_FENCE_FD yes
+plane 69: IN_FENCE_FD yes
+plane 75: IN_FENCE_FD yes
+crtc 81: OUT_FENCE_PTR yes
+crtc 82: OUT_FENCE_PTR yes
+session scenario=fence-timeout source=master device=/dev/dri/card0 driver=rockchip master=yes profile=generic producers=local
+error scenario=fence-timeout message="no connected output"
+VERDICT fence-timeout FAIL no connected output
+fence_cleanup signalled_to=0 result=ok
+DISPLAY-GUARD none
+exit=1
