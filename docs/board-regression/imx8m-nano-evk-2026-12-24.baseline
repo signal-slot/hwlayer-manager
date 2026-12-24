@@ -1,0 +1,45 @@
+# board-regression summary v1
+# Baseline of the first i.MX 8M Nano EVK (imx-drm, imx8mm-lcdif + imx_sec_dsim + ADV7535) board
+# regression run, observed 2026-12-24 at commit 916a19b6b5ce, kernel 6.18.20-2.0.0-gb096ce610e95,
+# CAPTURE none. Page: docs/board-regression-imx8m-nano-evk-2026-12-24.md. Copied from the summary
+# of that run (docs/board-regression/imx8m-nano-evk-2026-12-24/summary.txt).
+# Known not-PASS legs, kept on purpose (never edit them away; a changed run needs a new dated
+# baseline):
+# - A1-A6 log FAIL and trace FAIL: the card has one plane in total (primary 33 on CRTC 35, zpos
+#   immutable 0, no overlay, no cursor plane), so the harness could not plan the second layer of
+#   its two-layer scenes ("NoPlane { layer: 1, reasons: IN_USE }"; the kernel lease held connector
+#   37, CRTC 35, primary 33, objects=3). Every row stopped before its first commit. This is the
+#   board's one-plane limit, not a sink or engine defect; the rows cannot run as written here.
+# - A5: 14 modes were listed, but its scene also uses two layers, so it FAILs the same way.
+# - A1-A6 picture NOT-RUN: no commit, so no hold and no picture moment; judged with --capture none.
+#   The NanoKVM was live (Weston desktop before and after, black while Weston was stopped).
+DATE 2026-12-24
+COMMIT 916a19b6b5ce
+BOARD imx8m-nano-evk
+CAPTURE none
+SOURCE board
+PALETTE harness
+ROW A1 log=FAIL picture=NOT-RUN trace=FAIL row=FAIL
+ROW A2 log=FAIL picture=NOT-RUN trace=FAIL row=FAIL
+ROW A3 log=FAIL picture=NOT-RUN trace=FAIL row=FAIL
+ROW A4 log=FAIL picture=NOT-RUN trace=FAIL row=FAIL
+ROW A5 log=FAIL picture=NOT-RUN trace=FAIL row=FAIL
+ROW A6 log=FAIL picture=NOT-RUN trace=FAIL row=FAIL
+WHY A1 log two-planes: exit status 1
+WHY A1 picture no capture path on this board
+WHY A1 trace master.trace has no commit,latched event
+WHY A2 log rotate: exit status 1
+WHY A2 picture no capture path on this board
+WHY A2 trace rotate.trace has no commit,latched,released event
+WHY A3 log TERM: no commit before the signal (polled 10s)
+WHY A3 picture no capture path on this board
+WHY A3 trace TERM.trace has no commit,latched event
+WHY A4 log revoke: exit status 1
+WHY A4 picture no capture path on this board
+WHY A4 trace board-scenarios trace: device_lost=0 but the harness's records say 
+WHY A5 log modeset: VERDICT modeset FAIL modeset-before: frame 0: validate: Plan(NoPlane { layer: 1, reasons: IN_USE })
+WHY A5 picture no capture path on this board
+WHY A5 trace modeset.trace has no commit,latched event
+WHY A6 log recovery: exit status 1
+WHY A6 picture no capture path on this board
+WHY A6 trace recovery.trace has no commit,latched event
