@@ -1,4 +1,5 @@
 #!/bin/sh
+# SPDX-License-Identifier: Apache-2.0
 # Self-test of check-kill-recovery-page.sh. Run: sh scripts/check-kill-recovery-page.test.sh
 here=$(cd "$(dirname "$0")" && pwd)
 chk=$here/check-kill-recovery-page.sh

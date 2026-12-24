@@ -1,4 +1,5 @@
 #!/bin/sh
+# SPDX-License-Identifier: Apache-2.0
 # Check dated Q7 kill-recovery pages docs/fences/kill-recovery-<board>-YYYY-MM-DD.md
 # and their evidence directory of the same stem.
 # Usage: sh scripts/check-kill-recovery-page.sh PAGE [PAGE...]
