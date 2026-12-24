@@ -507,6 +507,7 @@ and [`sow-traceability.md`](sow-traceability.md).
 - [`a2-passrate/`](a2-passrate/README.md): pass rates of the A2 (rotate) picture judged by the median, per board, and the re-judge of the committed pictures, observed 2026-12-22.
 - [`board-regression/`](board-regression/): output and baseline of the latest board-regression run per board, read by `scripts/check-board-regression-all.sh`.
 - [`board-regression-armadillo-x2-2026-12-20.md`](board-regression-armadillo-x2-2026-12-20.md): Board regression run: Armadillo-X2 (i.MX8M Plus, LCDIFv3), HDMI sink back, rows FAIL on the plane limit, observed 2026-12-20
+- [`board-regression-armadillo-x2-precompose-2026-12-24.md`](board-regression-armadillo-x2-precompose-2026-12-24.md): Board regression run: Armadillo-X2 with CPU pre-composition (`--precompose`), rows A1-A6 all PASS, and the first §9 blend timing on the A53 (about 237 ns per covered pixel), observed 2026-12-24; portability evidence only, never M1-M3
 - [`board-regression-imx95-2026-12-03.md`](board-regression-imx95-2026-12-03.md): Verdin iMX95 Linux DRM path regression run, observed 2026-12-03.
 - [`board-regression-nanopc-t6-2026-12-19.md`](board-regression-nanopc-t6-2026-12-19.md): Board regression run: NanoPC-T6 (RK3588, rockchip VOP2), KVM capture, observed 2026-12-19
 - [`board-regression-ok3572-c-2026-12-19.md`](board-regression-ok3572-c-2026-12-19.md): Board regression run: OK3572-C (RK3572, VOP2), HDMI-A-1, KVM capture, observed 2026-12-19
