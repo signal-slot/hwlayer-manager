@@ -21,12 +21,13 @@ use composition_core::limits::{
     MAX_BUFFERS, MAX_FORMATS, MAX_LAYERS, MAX_OUTPUTS, MAX_PLANES, MAX_RESOURCE_GROUPS,
 };
 use composition_core::{
-    AdviceError, AdviseOptions, Assignment, BackendError, BackendEvent, BlendMode, Blocker,
-    BufferId, BufferInfo, BufferLookup, BufferState, Capabilities, ComposeTarget, DisplayBackend,
-    DisplayEvent, Engine, Error, FormatModifier, Frame, Layer, LayerTraits, Modifier, OutputCaps,
-    OutputId, PixelFormat, Placement, Plan, PlanError, PlaneCaps, PlaneId, PlaneKind, PresentError,
+    AdviceError, AdviseOptions, Assignment, BackendError, BackendEvent, BlendError, BlendMode,
+    BlendOp, Blender, Blocker, BufferFlags, BufferId, BufferInfo, BufferLookup, BufferState,
+    Capabilities, ComposeTarget, Composition, DisplayBackend, DisplayEvent, Engine, Error,
+    FormatModifier, Frame, Layer, LayerMask, LayerTraits, Modifier, OutputCaps, OutputId,
+    PixelFormat, Placement, Plan, PlanError, PlaneCaps, PlaneId, PlaneKind, PresentError,
     ReadinessState, ReadyToken, Rect, RejectReasons, ResourceGroup, ScaleLimits, SearchLimits,
-    Size, SubmissionId, Transform, Verdict, Zpos, MAX_CANDIDATES,
+    Size, SubmissionId, Transform, Verdict, Zpos, MAX_BLEND_SOURCES, MAX_CANDIDATES,
 };
 
 /// Status code: zero for success, negative otherwise.
@@ -79,6 +80,10 @@ pub const CE_ERR_UNEXPECTED_LATCH: ce_status = -39;
 /// `ce_buffer_release_fd`: no release fence to hand over (no hooks, no
 /// `CE_EVENT_RELEASED` since the last take, or the backend has none).
 pub const CE_ERR_NO_RELEASE_FENCE: ce_status = -40;
+/// The destination buffer of a pre-composition was already blended into
+/// for another frame and not redrawn since (`ce_begin_write`); the buffer
+/// is in `ce_error_info.buffer`.
+pub const CE_ERR_ALREADY_BLENDED: ce_status = -41;
 /// The backend cannot take a commit yet.
 pub const CE_ERR_BACKEND_BUSY: ce_status = -50;
 /// The display resources are gone.
@@ -87,6 +92,16 @@ pub const CE_ERR_DEVICE_LOST: ce_status = -51;
 pub const CE_ERR_BACKEND_PLATFORM: ce_status = -52;
 /// The backend does not know the buffer.
 pub const CE_ERR_BACKEND_UNKNOWN_BUFFER: ce_status = -53;
+/// The plan has a pre-composition and no blender is set
+/// (`ce_set_blender`); nothing was written.
+pub const CE_ERR_NO_BLENDER: ce_status = -60;
+/// The blender cannot access a buffer of the blend; `ce_error_info.buffer`
+/// is the destination.
+pub const CE_ERR_BLEND_UNKNOWN_BUFFER: ce_status = -61;
+/// The blender does not implement a format or blend mode of the blend.
+pub const CE_ERR_BLEND_UNSUPPORTED: ce_status = -62;
+/// Another blender failure; its code is in `ce_error_info.platform`.
+pub const CE_ERR_BLEND_PLATFORM: ce_status = -63;
 
 /// Bytes of storage the header reserves for one engine.
 pub const CE_ENGINE_SIZE: usize = 28672;
@@ -177,6 +192,30 @@ pub const CE_REJECT_Z_ORDER: u32 = 1 << 8;
 pub const CE_REJECT_RESOURCE: u32 = 1 << 9;
 /// `ce_error_info.reasons` bit 10.
 pub const CE_REJECT_IN_USE: u32 = 1 << 10;
+/// `ce_error_info.reasons` bit 11: the buffer beneath a run is not
+/// engine-writable.
+pub const CE_REJECT_COMPOSE_WRITABLE: u32 = 1 << 11;
+/// `ce_error_info.reasons` bit 12: a layer of a run is not in the mask.
+pub const CE_REJECT_COMPOSE_MASK: u32 = 1 << 12;
+/// `ce_error_info.reasons` bit 13: a layer of a run, or the one beneath it,
+/// is scaled or transformed.
+pub const CE_REJECT_COMPOSE_GEOMETRY: u32 = 1 << 13;
+/// `ce_error_info.reasons` bit 14: a layer of a run reaches beyond the one
+/// beneath it.
+pub const CE_REJECT_COMPOSE_BOUNDS: u32 = 1 << 14;
+/// `ce_error_info.reasons` bit 15: a format, modifier or blend mode the
+/// blender does not implement.
+pub const CE_REJECT_COMPOSE_FORMAT: u32 = 1 << 15;
+/// `ce_error_info.reasons` bit 16: the buffer beneath a run is shown by
+/// another layer too.
+pub const CE_REJECT_COMPOSE_ALIAS: u32 = 1 << 16;
+/// `ce_register_buffer_flags` flag: the engine may blend layers into the
+/// buffer (`docs/precomposition-design.md`, §3.1).
+pub const CE_BUFFER_FLAG_ENGINE_WRITABLE: u32 = 1 << 0;
+/// Compose mask of every layer a frame can have.
+pub const CE_COMPOSE_MASK_ALL: u32 = 0xFFFF;
+/// Header `CE_MAX_BLEND_SOURCES`: blended layers of one composition.
+pub const CE_MAX_BLEND_SOURCES: usize = 15;
 /// `ce_layer.blend` value.
 pub const CE_BLEND_OPAQUE: u8 = 0;
 /// `ce_layer.blend` value.
@@ -262,6 +301,15 @@ const _: () = {
     assert!(CE_REJECT_Z_ORDER == RejectReasons::Z_ORDER.bits());
     assert!(CE_REJECT_RESOURCE == RejectReasons::RESOURCE.bits());
     assert!(CE_REJECT_IN_USE == RejectReasons::IN_USE.bits());
+    assert!(CE_REJECT_COMPOSE_WRITABLE == RejectReasons::COMPOSE_WRITABLE.bits());
+    assert!(CE_REJECT_COMPOSE_MASK == RejectReasons::COMPOSE_MASK.bits());
+    assert!(CE_REJECT_COMPOSE_GEOMETRY == RejectReasons::COMPOSE_GEOMETRY.bits());
+    assert!(CE_REJECT_COMPOSE_BOUNDS == RejectReasons::COMPOSE_BOUNDS.bits());
+    assert!(CE_REJECT_COMPOSE_FORMAT == RejectReasons::COMPOSE_FORMAT.bits());
+    assert!(CE_REJECT_COMPOSE_ALIAS == RejectReasons::COMPOSE_ALIAS.bits());
+    assert!(CE_BUFFER_FLAG_ENGINE_WRITABLE == BufferFlags::ENGINE_WRITABLE.bits());
+    assert!(CE_COMPOSE_MASK_ALL == LayerMask::ALL.bits());
+    assert!(CE_MAX_BLEND_SOURCES == MAX_BLEND_SOURCES);
     assert!(CE_TRAIT_ANY == LayerTraits::ANY.0 as u32);
     assert!(CE_TRAIT_SCALED_H == LayerTraits::SCALED_H.0 as u32);
     assert!(CE_TRAIT_SCALED_V == LayerTraits::SCALED_V.0 as u32);
@@ -518,6 +566,50 @@ pub struct ce_buffer_entry {
     info: ce_buffer_info,
 }
 
+/// See `ce_blend_source` in the header.
+#[repr(C)]
+#[derive(Clone, Copy, Default)]
+pub struct ce_blend_source {
+    layer: u32,
+    source: ce_rect,
+    destination: ce_rect,
+}
+
+/// See `ce_composition` in the header. Written in full by
+/// `ce_validate_mask` and `ce_present_mask` on `CE_OK`.
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct ce_composition {
+    sources: [ce_blend_source; MAX_BLEND_SOURCES],
+    destination_layer: u32,
+    source_count: u32,
+    blended: u32,
+    has_composition: u8,
+}
+
+/// See `ce_blend_op` in the header.
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct ce_blend_op {
+    src: u32,
+    src_rect: ce_rect,
+    dst_rect: ce_rect,
+    alpha: u16,
+    blend: u8,
+}
+
+/// The blend callback of [`ce_blender`].
+type BlendFn = unsafe extern "C" fn(*mut c_void, u32, *const ce_blend_op, usize) -> i64;
+
+/// See `ce_blender` in the header. Registered by [`ce_set_blender`],
+/// separately from [`ce_backend_ops`], whose layout stays as it was.
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct ce_blender {
+    user: *mut c_void,
+    blend: Option<BlendFn>,
+}
+
 /// The check callback of `ce_backend_ops` and `ce_advise`.
 type CheckFn =
     unsafe extern "C" fn(*mut c_void, *const ce_frame, *const ce_assignment, usize) -> i32;
@@ -539,6 +631,50 @@ pub struct CBackend {
     /// Buffers for which `ce_poll_event` delivered a `CE_EVENT_RELEASED`
     /// that `ce_buffer_release_fd` has not consumed yet.
     released: ReleaseMarks,
+    /// The blender of pre-compositions, if registered with
+    /// `ce_set_blender`.
+    blender: Option<ce_blender>,
+}
+
+/// A blender implemented by a C function table, for one commit.
+struct CBlender(ce_blender);
+
+impl Blender for CBlender {
+    fn blend(&mut self, dst: BufferId, ops: &[BlendOp]) -> Result<u32, BlendError> {
+        // `ce_set_blender` refuses a table without a function.
+        let Some(blend) = self.0.blend else {
+            return Err(BlendError::NoBlender);
+        };
+        let mut raw = [MaybeUninit::<ce_blend_op>::uninit(); MAX_BLEND_SOURCES];
+        let count = ops.len().min(MAX_BLEND_SOURCES);
+        for (slot, op) in raw.iter_mut().zip(ops) {
+            slot.write(ce_blend_op {
+                src: op.src.0,
+                src_rect: rect_to(op.src_rect),
+                dst_rect: rect_to(op.dst_rect),
+                alpha: op.alpha,
+                blend: op.mode as u8,
+            });
+        }
+        // SAFETY: the first `count` entries of `raw` are initialised and
+        // live for the call; the function and `user` were supplied together
+        // through `ce_set_blender`, whose caller vouches for them.
+        let result = unsafe { blend(self.0.user, dst.0, raw.as_ptr().cast(), count) };
+        blend_result(result, dst)
+    }
+}
+
+/// What a C blend callback returned, as the core's result.
+fn blend_result(result: i64, dst: BufferId) -> Result<u32, BlendError> {
+    if result >= 0 {
+        // More pixels than a u32 holds is no count this blender can mean.
+        return u32::try_from(result).map_err(|_| BlendError::Platform(0));
+    }
+    Err(match result {
+        r if r == i64::from(CE_ERR_BLEND_UNKNOWN_BUFFER) => BlendError::UnknownBuffer(dst),
+        r if r == i64::from(CE_ERR_BLEND_UNSUPPORTED) => BlendError::Unsupported,
+        r => BlendError::Platform(i32::try_from(r).unwrap_or(i32::MIN)),
+    })
 }
 
 /// A set of buffer ids, at most one entry per registered buffer: an entry is
@@ -988,12 +1124,9 @@ fn describe(error: Error) -> ce_error_info {
             PresentError::TooManyBuffers => CE_ERR_TOO_MANY_BUFFERS,
             PresentError::EventQueueFull => CE_ERR_EVENT_QUEUE_FULL,
             PresentError::UnexpectedLatch { .. } => CE_ERR_UNEXPECTED_LATCH,
-            // `ce_present` plans with an empty compose mask, so it never
-            // composes and this cannot occur yet; the closest code until
-            // the C ABI gets its own.
             PresentError::AlreadyBlended(buffer) => {
                 info.buffer = buffer.0;
-                CE_ERR_BUFFER_IN_USE
+                CE_ERR_ALREADY_BLENDED
             }
         },
         Error::Backend(backend) => match backend {
@@ -1009,10 +1142,21 @@ fn describe(error: Error) -> ce_error_info {
                 CE_ERR_BACKEND_PLATFORM
             }
         },
-        // `ce_present` plans and commits in one step, so these cannot occur.
+        // `ce_present` and `ce_present_mask` plan and commit in one step,
+        // so these cannot occur.
         Error::StalePlan | Error::PlanMismatch => CE_ERR_INVALID_ARGUMENT,
-        // Nor does it compose (an empty compose mask), so nothing blends.
-        Error::Blend(_) => CE_ERR_INVALID_ARGUMENT,
+        Error::Blend(blend) => match blend {
+            BlendError::NoBlender => CE_ERR_NO_BLENDER,
+            BlendError::UnknownBuffer(buffer) => {
+                info.buffer = buffer.0;
+                CE_ERR_BLEND_UNKNOWN_BUFFER
+            }
+            BlendError::Unsupported => CE_ERR_BLEND_UNSUPPORTED,
+            BlendError::Platform(code) => {
+                info.platform = code;
+                CE_ERR_BLEND_PLATFORM
+            }
+        },
     };
     info
 }
@@ -1062,6 +1206,22 @@ pub extern "C" fn ce_abi_check_advise(
         && buffer_entry == size_of::<ce_buffer_entry>()
 }
 
+/// Returns true if the caller's sizes of the pre-composition structures
+/// match this library. A third function, so that `ce_abi_check` and
+/// `ce_abi_check_advise` keep their signatures and their callers.
+#[no_mangle]
+pub extern "C" fn ce_abi_check_precompose(
+    blend_source: usize,
+    composition: usize,
+    blend_op: usize,
+    blender: usize,
+) -> bool {
+    blend_source == size_of::<ce_blend_source>()
+        && composition == size_of::<ce_composition>()
+        && blend_op == size_of::<ce_blend_op>()
+        && blender == size_of::<ce_blender>()
+}
+
 /// Creates an engine in caller-provided storage.
 ///
 /// Returns null, writing nothing, if `storage`, `ops` or `ctx` is null,
@@ -1105,6 +1265,7 @@ pub unsafe extern "C" fn ce_engine_init(
             readiness: None,
             release_fence: None,
             released: ReleaseMarks::new(),
+            blender: None,
         };
         let placed = &raw mut (*engine).0;
         placed.write(Engine::new_unprobed(backend));
@@ -1230,38 +1391,20 @@ pub unsafe extern "C" fn ce_present(
         }
         details.status
     };
-    let invalid = ce_error_info {
-        status: CE_ERR_INVALID_ARGUMENT,
-        ..ce_error_info::default()
-    };
     // SAFETY: per the contract both are valid when not null.
     let (Some(engine), Some(frame)) = (unsafe { engine.as_mut() }, unsafe { frame.as_ref() })
     else {
-        return report(invalid);
+        return report(INVALID);
     };
-    if frame.layer_count > MAX_LAYERS {
-        return report(ce_error_info {
-            status: CE_ERR_TOO_MANY_LAYERS,
-            ..ce_error_info::default()
-        });
-    }
-    if frame.layer_count > 0 && frame.layers.is_null() {
-        return report(invalid);
-    }
     let mut layers = [Layer::new(BufferId(0), Rect::default(), Rect::default(), 0); MAX_LAYERS];
-    for (index, slot) in layers.iter_mut().enumerate().take(frame.layer_count) {
-        // SAFETY: `layers` points to `layer_count` layers per the contract.
-        let Some(layer) = layer_from(unsafe { *frame.layers.add(index) }) else {
-            return report(ce_error_info {
-                layer: index as u32,
-                ..invalid
-            });
-        };
-        *slot = layer;
-    }
+    // SAFETY: `layers` points to `layer_count` layers per the contract.
+    let count = match unsafe { read_layers(frame, &mut layers) } {
+        Ok(count) => count,
+        Err(details) => return report(details),
+    };
     let frame = Frame {
         output: OutputId(frame.output),
-        layers: &layers[..frame.layer_count],
+        layers: &layers[..count],
     };
     match engine.0.present(&frame) {
         Ok(id) => {
@@ -1594,6 +1737,298 @@ pub unsafe extern "C" fn ce_buffer_release_fd(
         }
         Err(code) => code,
     }
+}
+
+/// The details of `CE_ERR_INVALID_ARGUMENT` with no layer named.
+const INVALID: ce_error_info = ce_error_info {
+    status: CE_ERR_INVALID_ARGUMENT,
+    layer: 0,
+    reasons: 0,
+    buffer: 0,
+    platform: 0,
+};
+
+/// Reads the layers of a C frame into `layers` and returns their count, or
+/// the details of the error to report: `CE_ERR_TOO_MANY_LAYERS` (checked
+/// first, nothing read), `CE_ERR_INVALID_ARGUMENT` for null layers with a
+/// non-zero count, or for a layer with an unknown blend or transform (its
+/// index in `layer`).
+///
+/// # Safety
+///
+/// `frame.layers` must point to `frame.layer_count` layers unless it is null.
+unsafe fn read_layers(
+    frame: &ce_frame,
+    layers: &mut [Layer; MAX_LAYERS],
+) -> Result<usize, ce_error_info> {
+    if frame.layer_count > MAX_LAYERS {
+        return Err(ce_error_info {
+            status: CE_ERR_TOO_MANY_LAYERS,
+            ..ce_error_info::default()
+        });
+    }
+    if frame.layer_count > 0 && frame.layers.is_null() {
+        return Err(INVALID);
+    }
+    for (index, slot) in layers.iter_mut().enumerate().take(frame.layer_count) {
+        // SAFETY: `layers` points to `layer_count` layers per the contract.
+        let Some(layer) = layer_from(unsafe { *frame.layers.add(index) }) else {
+            return Err(ce_error_info {
+                layer: index as u32,
+                ..INVALID
+            });
+        };
+        *slot = layer;
+    }
+    Ok(frame.layer_count)
+}
+
+/// The C form of a plan's composition; `has_composition` 0 and everything
+/// else zero without one.
+fn composition_to(composition: Option<&Composition>) -> ce_composition {
+    let mut out = ce_composition {
+        sources: [ce_blend_source::default(); MAX_BLEND_SOURCES],
+        destination_layer: 0,
+        source_count: 0,
+        blended: 0,
+        has_composition: 0,
+    };
+    let Some(composition) = composition else {
+        return out;
+    };
+    for (slot, source) in out.sources.iter_mut().zip(composition.sources()) {
+        *slot = ce_blend_source {
+            layer: source.layer as u32,
+            source: rect_to(source.source),
+            destination: rect_to(source.destination),
+        };
+        out.blended |= 1 << source.layer;
+    }
+    out.destination_layer = composition.destination_layer() as u32;
+    out.source_count = composition.sources().len().min(MAX_BLEND_SOURCES) as u32;
+    out.has_composition = 1;
+    out
+}
+
+/// Registers a buffer with `flags`, a set of `CE_BUFFER_FLAG_*` bits. Flags
+/// this library does not know are refused with `CE_ERR_INVALID_ARGUMENT`,
+/// and nothing is registered. `ce_register_buffer` is this with no flags.
+///
+/// # Safety
+///
+/// `engine` must come from `ce_engine_init`; `info` must be valid or null.
+#[no_mangle]
+pub unsafe extern "C" fn ce_register_buffer_flags(
+    engine: *mut ce_engine,
+    buffer: u32,
+    info: *const ce_buffer_info,
+    flags: u32,
+) -> ce_status {
+    // SAFETY: per the contract both are valid when not null.
+    let (Some(engine), Some(info)) = (unsafe { engine.as_mut() }, unsafe { info.as_ref() }) else {
+        return CE_ERR_INVALID_ARGUMENT;
+    };
+    let Some(flags) = BufferFlags::from_bits(flags) else {
+        return CE_ERR_INVALID_ARGUMENT;
+    };
+    status(
+        engine
+            .0
+            .register_buffer_with_flags(BufferId(buffer), buffer_info_from(info), flags),
+    )
+}
+
+/// Reads the arguments common to `ce_validate_mask` and `ce_present_mask`:
+/// the engine, the layers (into `layers`, returning their count) and the
+/// compose mask, which may name layers `0 .. CE_MAX_LAYERS` only.
+///
+/// # Safety
+///
+/// As for `ce_present`.
+unsafe fn masked_frame<'e>(
+    engine: *mut ce_engine,
+    frame: *const ce_frame,
+    compose_mask: u32,
+    layers: &mut [Layer; MAX_LAYERS],
+) -> Result<(&'e mut ce_engine, OutputId, usize, LayerMask), ce_error_info> {
+    // SAFETY: per the contract both are valid when not null.
+    let (Some(engine), Some(frame)) = (unsafe { engine.as_mut() }, unsafe { frame.as_ref() })
+    else {
+        return Err(INVALID);
+    };
+    // SAFETY: as for `ce_present`.
+    let count = unsafe { read_layers(frame, layers) }?;
+    if compose_mask & !CE_COMPOSE_MASK_ALL != 0 {
+        return Err(INVALID);
+    }
+    Ok((
+        engine,
+        OutputId(frame.output),
+        count,
+        LayerMask::from_bits(compose_mask),
+    ))
+}
+
+/// Plans a frame without submitting it, allowing the layers in
+/// `compose_mask` (bit `i` for layer `i`) to be pre-composed: blended into
+/// the buffer of the layer beneath them, if that buffer was registered with
+/// `CE_BUFFER_FLAG_ENGINE_WRITABLE`, when the frame does not fit the planes
+/// as it is. With a mask of 0 this plans as `ce_present` does.
+///
+/// On `CE_OK` `*composition` (if not null) is written in full: whether the
+/// plan has a composition, and which layers it blends into which. On
+/// failure it is not written, and `*info` (if not null) says why. Nothing on
+/// the display changes; a backend with readiness hooks may be given the
+/// frame's pending tokens, as by `ce_present`.
+///
+/// # Safety
+///
+/// As for `ce_present`; `composition` must be valid for writes or null.
+#[no_mangle]
+pub unsafe extern "C" fn ce_validate_mask(
+    engine: *mut ce_engine,
+    frame: *const ce_frame,
+    compose_mask: u32,
+    composition: *mut ce_composition,
+    info: *mut ce_error_info,
+) -> ce_status {
+    let report = |details: ce_error_info| {
+        // SAFETY: `info` is valid for writes or null per the contract.
+        if let Some(info) = unsafe { info.as_mut() } {
+            *info = details;
+        }
+        details.status
+    };
+    let mut layers = [Layer::new(BufferId(0), Rect::default(), Rect::default(), 0); MAX_LAYERS];
+    // SAFETY: per the contract.
+    let (engine, output, count, mask) =
+        match unsafe { masked_frame(engine, frame, compose_mask, &mut layers) } {
+            Ok(read) => read,
+            Err(details) => return report(details),
+        };
+    let frame = Frame {
+        output,
+        layers: &layers[..count],
+    };
+    match engine.0.validate_with(&frame, mask) {
+        Ok(plan) => {
+            // SAFETY: valid for writes or null per the contract.
+            if let Some(out) = unsafe { composition.as_mut() } {
+                *out = composition_to(plan.composition());
+            }
+            report(ce_error_info::default())
+        }
+        Err(error) => report(describe(error)),
+    }
+}
+
+/// `ce_present` allowing the layers in `compose_mask` to be pre-composed,
+/// as `ce_validate_mask` plans them. A plan with a composition is blended
+/// by the blender of `ce_set_blender` before the backend commits:
+/// `CE_ERR_NO_BLENDER` without one (nothing written). The blended layers'
+/// buffers are reported `CE_EVENT_RELEASED` when the blend returns; the
+/// destination is refused with `CE_ERR_ALREADY_BLENDED` in another frame
+/// until its producer redraws it (`ce_begin_write`). A failed blend fails
+/// the call with `CE_ERR_BLEND_*`, and the destination counts as blended
+/// all the same.
+///
+/// On `CE_OK` `*submission` and `*composition` (each if not null) are
+/// written; on failure neither is, and `*info` (if not null) says why.
+///
+/// # Safety
+///
+/// As for `ce_validate_mask`; `submission` must be valid for writes or null.
+#[no_mangle]
+pub unsafe extern "C" fn ce_present_mask(
+    engine: *mut ce_engine,
+    frame: *const ce_frame,
+    compose_mask: u32,
+    submission: *mut u64,
+    composition: *mut ce_composition,
+    info: *mut ce_error_info,
+) -> ce_status {
+    let report = |details: ce_error_info| {
+        // SAFETY: `info` is valid for writes or null per the contract.
+        if let Some(info) = unsafe { info.as_mut() } {
+            *info = details;
+        }
+        details.status
+    };
+    let mut layers = [Layer::new(BufferId(0), Rect::default(), Rect::default(), 0); MAX_LAYERS];
+    // SAFETY: per the contract.
+    let (engine, output, count, mask) =
+        match unsafe { masked_frame(engine, frame, compose_mask, &mut layers) } {
+            Ok(read) => read,
+            Err(details) => return report(details),
+        };
+    let frame = Frame {
+        output,
+        layers: &layers[..count],
+    };
+    let mut blender = engine.0.backend().blender.map(CBlender);
+    // The commit takes the backend's queued events first; if they changed
+    // the capabilities the plan is stale, nothing has changed, and the
+    // frame is planned once more against the new ones, as `ce_present`
+    // would have planned it after taking them.
+    let mut attempts = 2;
+    loop {
+        attempts -= 1;
+        let plan = match engine.0.validate_with(&frame, mask) {
+            Ok(plan) => plan,
+            Err(error) => return report(describe(error)),
+        };
+        let used = blender.as_mut().map(|b| b as &mut dyn Blender);
+        match engine.0.commit_with_blender(&frame, &plan, used) {
+            Ok(id) => {
+                // SAFETY: each is valid for writes or null per the contract.
+                if let Some(out) = unsafe { submission.as_mut() } {
+                    *out = id.0;
+                }
+                // SAFETY: as above.
+                if let Some(out) = unsafe { composition.as_mut() } {
+                    *out = composition_to(plan.composition());
+                }
+                return report(ce_error_info::default());
+            }
+            Err(Error::StalePlan) if attempts > 0 => continue,
+            Err(error) => return report(describe(error)),
+        }
+    }
+}
+
+/// Registers the blender of pre-compositions (`*blender` is copied), or
+/// removes it when `blender` is null. `blender_size` must be
+/// `sizeof(ce_blender)` of the caller; `blend` must not be null; `user` may
+/// be anything. A refused call changes nothing.
+///
+/// # Safety
+///
+/// `engine` must come from `ce_engine_init`. `blender` must be valid or
+/// null, and its function safe to call with its `user` for as long as the
+/// engine is used.
+#[no_mangle]
+pub unsafe extern "C" fn ce_set_blender(
+    engine: *mut ce_engine,
+    blender: *const ce_blender,
+    blender_size: usize,
+) -> ce_status {
+    // SAFETY: per the contract.
+    let Some(engine) = (unsafe { engine.as_mut() }) else {
+        return CE_ERR_INVALID_ARGUMENT;
+    };
+    // The size first: a caller with a different layout must not be read.
+    if !blender.is_null() && blender_size != size_of::<ce_blender>() {
+        return CE_ERR_INVALID_ARGUMENT;
+    }
+    // SAFETY: per the contract `blender` is valid when not null, and the
+    // caller's structure has this library's size.
+    let table = match unsafe { blender.as_ref() } {
+        None => None,
+        Some(table) if table.blend.is_some() => Some(*table),
+        Some(_) => return CE_ERR_INVALID_ARGUMENT,
+    };
+    engine.0.backend_mut().blender = table;
+    CE_OK
 }
 
 /// The caller's buffer table of `ce_advise`; the first entry of an id wins.
