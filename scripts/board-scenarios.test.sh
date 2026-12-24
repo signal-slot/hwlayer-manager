@@ -19,6 +19,12 @@
 #                 the real harness prints e.g. HDMIA-1, DisplayPort-2)
 #   MOCK_REC      recovery: ok | fail | noverdict | stall | passbusy |
 #                 norelatch | late | crtcoff
+#   MOCK_PC       a run given --precompose: ok (VERDICT says `composed N`,
+#                 rotate_result has composed= and blend_releases=, the trace
+#                 a compose line per composed commit) | none (nothing
+#                 composed: `precompose: no composition`) | tracemiss (no
+#                 compose line in the trace) | blendrel (one blend release
+#                 short)
 
 here=$(cd "$(dirname "$0")" && pwd)
 script=$here/board-scenarios.sh
@@ -41,20 +47,21 @@ if [ "$1" = trace-check ]; then
 		/ ev=latched / { la++ } / ev=released / { r++ } / ev=dropped / { d++ }
 		/ ev=dropped / && / reason=replaced/ { drp++ } / ev=commit / && !/ result=ok/ { ce++ }
 		/ ev=caps_changed/ { cc++ }
-		/ ev=device_lost/ { dl++ } / ev=latch_timeout/ { lt++ }
+		/ ev=device_lost/ { dl++ } / ev=latch_timeout/ { lt++ } / ev=compose / { co++ }
 		/ ev=dropped / && / reason=device_lost/ { ddl++ }
 		END { print "TRACE lines " l + 0; print "TRACE commit_ok " c + 0
 			print "TRACE latched " la + 0; print "TRACE released " r + 0
 			print "TRACE dropped " d + 0; print "TRACE device_lost " dl + 0
 			print "TRACE dropped_device_lost " ddl + 0; print "TRACE latch_timeout " lt + 0
 			print "TRACE dropped_replaced " drp + 0; print "TRACE commit_err " ce + 0
-			print "TRACE caps_changed " cc + 0 }' "$2"
+			print "TRACE caps_changed " cc + 0; print "TRACE compose " co + 0 }' "$2"
 	exit 0
 fi
 for a; do scen=$a; done
-src=master; secs=5; tf=; prov=
+src=master; secs=5; tf=; prov=; pc=
 prev=
 for a; do
+	[ "$a" = --precompose ] && pc=${MOCK_PC:-ok}
 	[ "$prev" = --provoke ] && prov=$a
 	[ "$prev" = --source ] && src=$a
 	[ "$prev" = --seconds ] && secs=$a
@@ -67,7 +74,16 @@ echo "harness version=0.1.0 scenario=$scen args=\"$*\""
 echo "session scenario=$scen source=$src device=/dev/dri/card0 driver=mockdrm master=yes"
 echo "output index=0 id=31 connector=${MOCK_CONN:-HDMI-A-1} width=1920 height=1080 refresh_mhz=60000 mode=1920x1080 vrefresh=60 clock_khz=148500 selected=yes"
 [ "$src" = kernel-lease ] && echo "lease route=kernel device=/dev/dri/card0 lessee=1 connector=31 connector_name=HDMI-A-1 crtc=40 primary=50 overlays=51,52 objects=5"
-verdict() { echo "VERDICT $1 $2 $3"; }
+# With --precompose the real harness ends the reason with what it composed;
+# pcn is the number of composed commits of the scenario.
+pcn=0
+verdict() {
+	case $pc in
+	'') echo "VERDICT $1 $2 $3" ;;
+	none) echo "VERDICT $1 $2 $3; precompose: no composition, the frames fit the planes" ;;
+	*) echo "VERDICT $1 $2 $3; composed $pcn (layer 1 into layer 0, $((pcn * 518400)) pixels)" ;;
+	esac
+}
 # linger: stay alive after the `step` record. With MOCK_ORDER, poll for the
 # hook's line instead of sleeping a fixed time, so a slow host cannot let the
 # mock end before an on-time hook; a hook that fires only after the harness
@@ -90,6 +106,8 @@ two-planes)
 		# Complete before the commit marker, and written atomically.
 		wtrace() {
 			[ -z "$tf" ] || { printf '%s\nCETRACE v=1 ev=commit seq=1 t=2 at=0 out=0 result=ok sub=1\nCETRACE v=1 ev=latched seq=2 t=3 at=0 out=0 sub=1\n' "$hdrline" > "$tf.tmp" && mv "$tf.tmp" "$tf"; }
+			# --precompose: the commit was composed.
+			case $pc in ok | blendrel) [ -z "$tf" ] || echo "CETRACE v=1 ev=compose seq=3 t=2 at=0 out=0 sub=1 dst=0 blended=1 pixels=518400" >> "$tf" ;; esac
 		}
 		case ${MOCK_HOLD:-ok} in
 		termok|termfailverdict)
@@ -103,7 +121,8 @@ two-planes)
 			# before that record as elsewhere: a SIGKILL leg of the same row
 			# then still leaves a trace file to parse.
 			case $MOCK_HOLD in
-			termok) rv='PASS 2 buffers on planes 50,51; stopped by SIGTERM or SIGINT during the hold, buffers released' ;;
+			termok) rv='PASS 2 buffers on planes 50,51; stopped by SIGTERM or SIGINT during the hold, buffers released'
+				[ -z "$pc" ] || rv="$rv; composed 1 (layer 1 into layer 0, 518400 pixels)" ;;
 			*) rv='FAIL stopped by SIGTERM or SIGINT before the checks were made' ;;
 			esac
 			sleep 600 & spid=$!
@@ -162,6 +181,7 @@ two-planes)
 		esac ;;
 	caps-changed) echo "provoke trigger=caps-changed outcome=caps_changed_seen origin=harness-injected sent=yes seen=1 relatched=yes present_error=-" ;;
 	esac
+	pcn=1
 	verdict two-planes PASS "2 buffers on planes 50,51 (bottom,top)"
 	;;
 rotate)
@@ -173,7 +193,20 @@ rotate)
 	pres=$frames; drop=0; rel=$((2 * (frames - 1)))
 	[ "$mode" = drop ] && { drop=2; pres=$frames; rel=$((rel + 4)); }
 	[ "$mode" = norelease ] && rel=0
-	[ "$mode" = noresult ] || echo "rotate_result frames=$frames buffers_per_plane=3 presented=$pres dropped=$drop missed_vblanks=0 latch_timeouts=0 releases=$rel order_violations=0 refresh_mhz=60000"
+	pcf=
+	case $pc in
+	'' | none) ;;
+	*)
+		# One plane per frame; the blended buffer is released at each
+		# composed commit (presented or dropped).
+		pcn=$((pres + drop)); br=$pcn
+		[ "$pc" = blendrel ] && br=$((br - 1))
+		rel=$((pres - 1 + drop + br))
+		[ "$mode" = norelease ] && rel=0
+		pcf=" composed=$pcn blend_releases=$br" ;;
+	esac
+	[ "$pc" = none ] && pcf=" composed=0 blend_releases=0"
+	[ "$mode" = noresult ] || echo "rotate_result frames=$frames buffers_per_plane=3 presented=$pres dropped=$drop missed_vblanks=0 latch_timeouts=0 releases=$rel order_violations=0 refresh_mhz=60000$pcf"
 	[ "$mode" = exit1 ] && { verdict rotate FAIL "late"; exit 1; }
 	verdict rotate PASS "$frames frames"
 	;;
@@ -192,6 +225,7 @@ revoke)
 	[ "$mode" = exit1 ] && { verdict revoke FAIL "x"; exit 1; }
 	echo "hold step=revoke seconds=1"
 	linger
+	case ${MOCK_HOLD:-0} in *[!0-9]*) pcn=60 ;; *) pcn=$((60 + ${MOCK_HOLD:-0})) ;; esac
 	verdict revoke PASS "60 frames, then revoked"
 	;;
 modeset)
@@ -243,6 +277,7 @@ modeset)
 	echo "resources scenario=modeset wall_ms=3000 cpu_user_ms=10 cpu_sys_ms=20 cpu_pct=1.0 rss_kib=1000 peak_rss_kib=1000"
 	[ "$mode" = noverdict ] && exit 1
 	[ "$mode" = exit1 ] && { verdict modeset FAIL "no latch after the switch to 1920x1080@50"; exit 1; }
+	pcn=$((2 + ac))
 	verdict modeset PASS "1920x1080@60 -> 1920x1080@50: 2 commits latched before, $al after the switch; 1920x1080@60 restored"
 	;;
 recovery)
@@ -281,6 +316,7 @@ recovery)
 	fail) verdict recovery FAIL "buffers 7,8 still submitted or scanning after the loss was reported: the engine did not release them"; exit 1 ;;
 	stall) verdict recovery FAIL "no error, DeviceLost or LatchTimeout within 2000 ms of the loss: the engine stalled silently"; exit 1 ;;
 	esac
+	pcn=$((2 + rl))
 	verdict recovery PASS "$lossm loss reported as $first after 0 ms; no buffer held; a new run latched $rl commits"
 	;;
 esac
@@ -298,19 +334,22 @@ tm=${MOCK_TRACE:-ok}
 if [ "$tm" != nofile ]; then
 	{
 		echo "$hdrline"
-		awk -v prov="$prov" '
+		pct=
+		case $pc in ok | blendrel) pct=1 ;; esac
+		awk -v prov="$prov" -v pc="$pct" '
 		function ev(s) { n++; print "CETRACE v=1 ev=" s }
+		function co() { if (pc) ev("compose seq=" n " t=1 at=0 out=0 sub=1 dst=0 blended=1 pixels=518400") }
 		function kv(s, k,   i, v) { for (i = 2; i <= NF; i++) if (index($i, k "=") == 1) v = substr($i, length(k) + 2); return v }
-		$1 == "commit" { ev("commit seq=" n " t=1 at=0 out=0 result=ok sub=" kv($0, "submission"))
+		$1 == "commit" { co(); ev("commit seq=" n " t=1 at=0 out=0 result=ok sub=" kv($0, "submission"))
 			if ($0 ~ /latency_us=/) ev("latched seq=" n " t=1 at=0 out=0 sub=" kv($0, "submission")) }
 		$1 == "rotate_result" { p = kv($0, "presented") + 0; dr = kv($0, "dropped") + 0; rel = kv($0, "releases") + 0
-			for (i = 0; i < p; i++) { ev("commit seq=" n " t=1 at=0 out=0 result=ok sub=1"); ev("latched seq=" n " t=1 at=0 out=0 sub=1") }
-			for (i = 0; i < dr; i++) ev("dropped seq=" n " t=1 at=0 out=0 sub=1 reason=replaced")
+			for (i = 0; i < p; i++) { co(); ev("commit seq=" n " t=1 at=0 out=0 result=ok sub=1"); ev("latched seq=" n " t=1 at=0 out=0 sub=1") }
+			for (i = 0; i < dr; i++) { co(); ev("dropped seq=" n " t=1 at=0 out=0 sub=1 reason=replaced") }
 			for (i = 0; i < rel; i++) ev("released seq=" n " t=1 at=0 buf=1 sub=1") }
 		$1 == "before_revoke" { f = kv($0, "frames") + 0
-			for (i = 0; i < f; i++) { ev("commit seq=" n " t=1 at=0 out=0 result=ok sub=1"); ev("latched seq=" n " t=1 at=0 out=0 sub=1") } }
+			for (i = 0; i < f; i++) { co(); ev("commit seq=" n " t=1 at=0 out=0 result=ok sub=1"); ev("latched seq=" n " t=1 at=0 out=0 sub=1") } }
 		$1 == "pre_revoke_hold" { f = kv($0, "frames") + ENVIRON["MOCK_HOLD_SKEW"]
-			for (i = 0; i < f; i++) { ev("commit seq=" n " t=1 at=0 out=0 result=ok sub=1"); ev("latched seq=" n " t=1 at=0 out=0 sub=1") } }
+			for (i = 0; i < f; i++) { co(); ev("commit seq=" n " t=1 at=0 out=0 result=ok sub=1"); ev("latched seq=" n " t=1 at=0 out=0 sub=1") } }
 		$1 == "before_revoke" && prov == "pending-loss" && ENVIRON["MOCK_PROV"] != "none" { ev("dropped seq=" n " t=1 at=0 out=0 sub=1 reason=device_lost") }
 		$1 == "before_loss" && prov == "latch-timeout" && ENVIRON["MOCK_PROV"] != "none" { ev("latch_timeout seq=" n " t=1 at=0 out=0 sub=1") }
 		$1 == "provoke" && kv($0, "trigger") == "replaced" && ENVIRON["MOCK_REPL"] != "none" {
@@ -1001,6 +1040,68 @@ grep -q -- '--palette' "$T/args.log" && bad "palette: passed without being asked
 rm -f "$T/args.log"; rm -rf "$T/out"
 MOCK_ARGLOG=$T/args.log sh "$script" --out "$T/out" --palette 'a b' "$T/harness" > /dev/null 2>&1
 [ $? -eq 2 ] && [ ! -s "$T/args.log" ] && ok || bad "palette: odd name accepted"
+
+# ---- --precompose: the one-plane variants (docs/board-scenarios.md §6)
+# Every row passes with composed VERDICTs, with and without --trace.
+for r in A1 A2 A3 A4 A5 A6; do
+	case $r in
+	A1) nm=startup ;; A2) nm=steady-state ;; A3) nm=stop-restart ;;
+	A4) nm=lease-loss ;; A5) nm=modeset ;; A6) nm=display-recovery ;;
+	esac
+	t "precompose $r" $r "SCENARIO $nm PASS" 0 --frames 12 --precompose
+	has $r "precompose: composed="
+	t "precompose $r trace" $r "SCENARIO $nm PASS" 0 --frames 12 --precompose --trace
+	has $r "trace: compose="
+done
+t "precompose A1 evidence" A1 "SCENARIO startup PASS" 0 --precompose
+has A1 "precompose: composed=1"
+has A1 "VERDICT two-planes PASS 2 buffers on planes 50,51 (bottom,top); composed 1 (layer 1 into layer 0"
+# A2: one plane, the blended buffer released at each composed commit.
+t "precompose A2 releases" A2 "SCENARIO steady-state PASS" 0 --frames 12 --precompose --trace
+has A2 "composed=12 blend_releases=12"
+has A2 "releases=23"
+has A2 "trace: compose=12"
+E="MOCK_PC=blendrel"; t "precompose A2 blend release short" A2 "SCENARIO steady-state FAIL" 1 --frames 12 --precompose
+has A2 "blend_releases=11, expected composed=12"
+E="MOCK_ROT=drop"; t "precompose A2 drops allowed" A2 "SCENARIO steady-state PASS" 0 --frames 12 --allow-drops 2 --precompose
+has A2 "composed=14 blend_releases=14"
+# Nothing composed (an output with enough planes): FAIL "not composed".
+E="MOCK_PC=none"; t "precompose A1 not composed" A1 "SCENARIO startup FAIL" 1 --precompose
+has A1 "two-planes: not composed"
+has A1 "precompose: composed=none"
+E="MOCK_PC=none"; t "precompose A2 not composed" A2 "SCENARIO steady-state FAIL" 1 --frames 12 --precompose
+has A2 "rotate: not composed"
+E="MOCK_PC=none"; t "precompose A5 not composed" A5 "SCENARIO modeset FAIL" 1 --precompose
+has A5 "modeset: not composed"
+# The trace must hold one compose line per composed commit.
+E="MOCK_PC=tracemiss"; t "precompose A1 trace without compose" A1 "SCENARIO startup FAIL" 1 --precompose --trace
+has A1 "trace: compose=0 but the harness's records say 1"
+E="MOCK_PC=tracemiss"; t "precompose A2 trace without compose" A2 "SCENARIO steady-state FAIL" 1 --frames 12 --precompose --trace
+# A3: the TERM run that prints a VERDICT is judged for composed too; the
+# 143 run without one and the SIGKILL run are not.
+E="MOCK_HOLD=termok"; t "precompose A3 TERM verdict" A3 "SCENARIO stop-restart PASS" 0 --precompose --trace
+has A3 "trace: compose=1"
+E="MOCK_HOLD=termok MOCK_PC=none"; t "precompose A3 TERM not composed" A3 "SCENARIO stop-restart FAIL" 1 --precompose
+# A5 BLOCKED stays BLOCKED (no composed check on a run that did not run).
+E="MOCK_MS=blocked"; t "precompose A5 blocked" A5 "SCENARIO modeset BLOCKED" 3 --precompose
+# --precompose reaches every row's harness call, and no provoked run.
+rm -f "$T/args.log"; rm -rf "$T/out"
+MOCK_ARGLOG=$T/args.log sh "$script" --out "$T/out" --seconds 0 --stop-wait "${SW:-30}" --frames 12 --precompose --provoke --provoke-replaced --provoke-caps-changed "$T/harness" > "$T/stdout" 2>&1
+rc=$?
+[ "$rc" -eq 0 ] && ok || { bad "precompose all rows and provoked runs: rc=$rc"; cat "$T/stdout" >&2; }
+for sc in two-planes rotate modeset recovery revoke; do
+	grep -q -- "--precompose .*$sc\$" "$T/args.log" && ok || bad "precompose: no $sc call with --precompose"
+done
+[ "$(grep -c -- '--precompose' "$T/args.log")" -eq 10 ] && ok || {
+	bad "precompose: $(grep -c -- '--precompose' "$T/args.log") calls with --precompose, want 10 (A1 2, A2 1, A3 4, A4 1, A5 1, A6 1)"
+	cat "$T/args.log" >&2
+}
+grep -- '--provoke' "$T/args.log" | grep -q -- '--precompose' && bad "precompose: passed to a provoked run" || ok
+# Not given: no harness call has it (the default run above, line by line).
+rm -f "$T/args.log"; rm -rf "$T/out"
+MOCK_ARGLOG=$T/args.log sh "$script" --out "$T/out" --seconds 0 --stop-wait "${SW:-30}" --frames 12 "$T/harness" > "$T/stdout" 2>&1
+grep -q -- '--precompose' "$T/args.log" && bad "precompose: passed without being asked" || ok
+grep -q 'precompose' "$T/out"/A*/result.txt && bad "precompose: evidence without the option" || ok
 
 if [ "$fails" -eq 0 ]; then
 	echo "board-scenarios.test.sh: $n checks passed"

@@ -100,19 +100,7 @@ fn framed(
     fill_colour: u32,
     edge: u32,
 ) -> Result<BufferId, String> {
-    s.dumb(
-        layer,
-        size,
-        format,
-        &[
-            fill(whole(size), fill_colour),
-            Op::Border {
-                rect: whole(size),
-                thickness: 8,
-                colour: edge,
-            },
-        ],
-    )
+    s.dumb(layer, size, format, &framed_ops(size, fill_colour, edge))
 }
 
 fn print_commit(step: &str, shown: &Shown) {
@@ -163,6 +151,29 @@ fn check_distinct_and_order(step: &str, layers: &[Layer], shown: &Shown) -> Vec<
     failures
 }
 
+/// [`check_distinct_and_order`], or with `--precompose` for a plan with a
+/// composition the composition's own checks (`precompose.rs`).
+fn check_frame_plan(s: &Session, step: &str, layers: &[Layer], shown: &Shown) -> Vec<String> {
+    if s.precomposes() && shown.plan.composition().is_some() {
+        crate::precompose::check_composition(step, layers, &shown.plan)
+    } else {
+        check_distinct_and_order(step, layers, shown)
+    }
+}
+
+/// The ops that draw a whole framed buffer of `size`, as [`framed`] does:
+/// `--precompose` redraws the bottom layer whole before each present.
+fn framed_ops(size: Size, fill_colour: u32, edge: u32) -> Vec<Op> {
+    vec![
+        fill(whole(size), fill_colour),
+        Op::Border {
+            rect: whole(size),
+            thickness: 8,
+            colour: edge,
+        },
+    ]
+}
+
 /// `two-planes`: two separately allocated buffers on two planes, held.
 pub fn two_planes(o: &Options) -> Result<Outcome, String> {
     let mut s = Session::open(o, "two-planes")?;
@@ -187,7 +198,7 @@ pub fn two_planes(o: &Options) -> Result<Outcome, String> {
     let shown = s.present(&layers)?;
     s.print_plan("two-planes", &layers, &shown.plan);
     print_commit("two-planes", &shown);
-    let mut failures = check_distinct_and_order("two-planes", &layers, &shown);
+    let mut failures = check_frame_plan(&s, "two-planes", &layers, &shown);
     s.hold("two-planes", o.seconds)?;
     // `--provoke replaced` / `caps-changed`: after the hold, so that the
     // held picture is the one the checks and a camera look at.
@@ -1002,6 +1013,11 @@ struct RotateState {
     violations: u32,
     latch_timeouts: u32,
     lost: bool,
+    /// `--precompose`: buffers blended by a commit whose release (at the
+    /// blend's return, not at a latch) has not been seen yet.
+    blending: Vec<BufferId>,
+    /// `--precompose`: releases of blended buffers, counted in `releases`.
+    blend_releases: u32,
 }
 
 impl RotateState {
@@ -1071,6 +1087,14 @@ impl RotateState {
             }
             DisplayEvent::Released { buffer } => {
                 self.releases += 1;
+                if let Some(at) = self.blending.iter().position(|b| *b == buffer) {
+                    self.blending.swap_remove(at);
+                    self.blend_releases += 1;
+                    if let Some(&(c, i)) = self.where_is.get(&buffer) {
+                        chains[c][i].life = Life::Idle;
+                    }
+                    return;
+                }
                 let Some(&(c, i)) = self.where_is.get(&buffer) else {
                     self.violation(format!("released unknown buffer {}", buffer.0));
                     return;
@@ -1140,6 +1164,10 @@ pub fn rotate(o: &Options) -> Result<Outcome, String> {
     let mut assignment_changes = 0u32;
     let mut first_planes: Option<Vec<u32>> = None;
     let mut error: Option<String> = None;
+    // `--precompose`: commits of a plan with a composition, and the plan
+    // checks of the first one.
+    let mut composed = 0u32;
+    let mut composition_failures: Vec<String> = Vec::new();
 
     'frames: for n in 0..frames as usize {
         let mut current = [BufferId(0); 2];
@@ -1173,7 +1201,10 @@ pub fn rotate(o: &Options) -> Result<Outcome, String> {
             let x = ((n as u32 * 8) % (sz.width - band_w + 1)) as i32;
             let band = Rect::new(x, 0, band_w, sz.height);
             let mut ops = Vec::new();
-            if let Some(old) = chains[c][i].band {
+            if s.precomposes() && c == crate::precompose::DESTINATION_LAYER {
+                // The engine blends into this buffer: redraw it whole.
+                ops.push(fill(whole(sz), base));
+            } else if let Some(old) = chains[c][i].band {
                 ops.push(fill(old, base));
             }
             ops.push(fill(band, p.white));
@@ -1188,7 +1219,7 @@ pub fn rotate(o: &Options) -> Result<Outcome, String> {
         s.tick();
         let frame = s.frame(&layers);
         let start = Instant::now();
-        let plan = match s.engine.validate(&frame) {
+        let plan = match s.validate_frame(&frame) {
             Ok(plan) => plan,
             Err(e) => {
                 error = Some(format!("frame {n}: validate: {}", describe(&e)));
@@ -1201,12 +1232,16 @@ pub fn rotate(o: &Options) -> Result<Outcome, String> {
             None => {
                 s.print_plan("rotate", &layers, &plan);
                 first_planes = Some(planes.clone());
+                if plan.composition().is_some() {
+                    composition_failures =
+                        crate::precompose::check_composition("rotate", &layers, &plan);
+                }
             }
             Some(first) if *first != planes => assignment_changes += 1,
             _ => {}
         }
         let submitted = Instant::now();
-        let submission = match s.engine.commit(&frame, &plan) {
+        let submission = match s.commit_frame(&frame, &plan) {
             Ok(id) => id,
             Err(e) => {
                 error = Some(format!("frame {n}: commit: {}", describe(&e)));
@@ -1220,11 +1255,29 @@ pub fn rotate(o: &Options) -> Result<Outcome, String> {
             error = Some(format!("frame {n}: early release: {e}"));
             break;
         }
+        // A blended layer's buffer is not shown: it is released when the
+        // blend returns, and only the planes' buffers latch.
+        let blended: Vec<usize> = plan
+            .composition()
+            .map(|c| c.sources().iter().map(|s| s.layer).collect())
+            .unwrap_or_default();
+        if !blended.is_empty() {
+            composed += 1;
+        }
+        let shown: Vec<BufferId> = current
+            .iter()
+            .enumerate()
+            .filter(|(c, _)| !blended.contains(c))
+            .map(|(_, id)| *id)
+            .collect();
         state
             .submissions
-            .insert(submission.0, (submitted, n, current.to_vec()));
+            .insert(submission.0, (submitted, n, shown));
         for (c, id) in current.iter().enumerate() {
             chains[c][n % k].life = Life::Submitted(submission.0);
+            if blended.contains(&c) {
+                state.blending.push(*id);
+            }
             debug_assert_eq!(chains[c][n % k].id, *id);
         }
         // Wait for this frame's latch before preparing the next one.
@@ -1283,6 +1336,11 @@ pub fn rotate(o: &Options) -> Result<Outcome, String> {
         .field("refresh_mhz", s.refresh_mhz)
         .field("period_us", period)
         .field("warmup_frames", 1);
+    if s.precomposes() {
+        record = record
+            .field("composed", composed)
+            .field("blend_releases", state.blend_releases);
+    }
     record = summary_fields(record, "latency", &state.latencies);
     record = summary_fields(record, "interval", &state.intervals);
     record = summary_fields(record, "validate", &validate_us);
@@ -1301,14 +1359,37 @@ pub fn rotate(o: &Options) -> Result<Outcome, String> {
         failures.push(format!("{} lifecycle order violations", state.violations));
     }
     // Every latch after the first releases the two buffers it replaced.
-    let expected_releases = 2 * state.presented.saturating_sub(1) + 2 * state.dropped;
+    // With `--precompose` a composed frame has one plane, and its blended
+    // buffer is released once per commit, at the blend.
+    let precomposed = s.precomposes() && composed > 0;
+    let expected_releases = if precomposed {
+        let per_frame = first_planes.as_ref().map_or(1, |p| p.len() as u32);
+        per_frame * (state.presented.saturating_sub(1) + state.dropped) + composed
+    } else {
+        2 * state.presented.saturating_sub(1) + 2 * state.dropped
+    };
     if state.releases != expected_releases {
         failures.push(format!(
             "{} releases, expected {expected_releases}",
             state.releases
         ));
     }
-    if first_planes
+    if precomposed {
+        failures.extend(composition_failures);
+        if state.blend_releases != composed {
+            failures.push(format!(
+                "{} releases of blended buffers, expected one per composed commit ({composed})",
+                state.blend_releases
+            ));
+        }
+        // Every frame committed was composed: presented or dropped.
+        if composed != state.presented + state.dropped {
+            failures.push(format!(
+                "{composed} composed commits, {} frames presented and {} dropped",
+                state.presented, state.dropped
+            ));
+        }
+    } else if first_planes
         .as_ref()
         .is_some_and(|p| p.len() != 2 || p[0] == p[1])
     {
@@ -1448,7 +1529,7 @@ pub fn revoke(o: &Options) -> Result<Outcome, String> {
             .count() as u32;
         if first_plan.is_none() {
             s.print_plan("revoke", &layers, &shown.plan);
-            failures.extend(check_distinct_and_order("revoke", &layers, &shown));
+            failures.extend(check_frame_plan(&s, "revoke", &layers, &shown));
             first_plan = Some(planes_of(&shown.plan));
         }
     }
@@ -1471,9 +1552,14 @@ pub fn revoke(o: &Options) -> Result<Outcome, String> {
             .field("releases", releases_before)
             .field("on_screen", list(on_screen.iter().map(|b| b.0)))
             .emit();
-        if on_screen.len() != 2 {
+        // With `--precompose` a composed frame shows its bottom buffer only.
+        let expected = match (&first_plan, s.precomposes()) {
+            (Some(planes), true) => planes.len(),
+            _ => 2,
+        };
+        if on_screen.len() != expected {
             failures.push(format!(
-                "{} buffers on screen before the revocation, expected 2",
+                "{} buffers on screen before the revocation, expected {expected}",
                 on_screen.len()
             ));
         }
@@ -1519,7 +1605,8 @@ pub fn revoke(o: &Options) -> Result<Outcome, String> {
     prepare(&mut s, next_frame, &mut releases_before)?;
     let layers = layers_for(next_frame);
     s.tick();
-    let first = s.engine.validate(&s.frame(&layers)).map(|_| ());
+    let frame = s.frame(&layers);
+    let first = s.validate_frame(&frame).map(|_| ());
     let first_us = micros(revoked_at.elapsed());
     let mut events = Vec::new();
     let deadline = Instant::now() + LATCH_TIMEOUT;
@@ -1533,7 +1620,7 @@ pub fn revoke(o: &Options) -> Result<Outcome, String> {
     // Nothing more may come. Once the loss is applied the backend reports
     // no outputs, so a further frame stops at the planner: the output it
     // names is unknown.
-    let second = s.engine.validate(&s.frame(&layers)).map(|_| ());
+    let second = s.validate_frame(&frame).map(|_| ());
     events.extend(s.drain()?);
     let lost = events
         .iter()
@@ -1737,8 +1824,15 @@ fn commit_for(
             // Back to writable and ready, as a producer reuses a buffer
             // (its producer expects a draw between two releases); the
             // content stays as drawn.
-            for id in current {
-                if let Err(e) = s.redraw(id, &[]) {
+            // With `--precompose` the bottom buffer is redrawn whole: the
+            // engine blended the top layer into it (design §3.1).
+            for (layer, id) in current.into_iter().enumerate() {
+                let ops = if s.precomposes() && layer == crate::precompose::DESTINATION_LAYER {
+                    framed_ops(size, bottom, bottom_edge)
+                } else {
+                    Vec::new()
+                };
+                if let Err(e) = s.redraw(id, &ops) {
                     phase.error = Some(format!("{step}: frame {n}: {e}"));
                     return Ok(phase);
                 }
@@ -1753,7 +1847,7 @@ fn commit_for(
                 phase.commits += 1;
                 if n == 0 {
                     s.print_plan(step, &layers, &shown.plan);
-                    phase.plan_failures = check_distinct_and_order(step, &layers, &shown);
+                    phase.plan_failures = check_frame_plan(s, step, &layers, &shown);
                 }
                 print_commit(step, &shown);
                 phase.latched += 1;
@@ -2003,11 +2097,9 @@ fn offer(
     s.tick();
     let frame = s.frame(&layers);
     let plan = s
-        .engine
-        .validate(&frame)
+        .validate_frame(&frame)
         .map_err(|e| format!("validate: {}", describe(&e)))?;
-    s.engine
-        .commit(&frame, &plan)
+    s.commit_frame(&frame, &plan)
         .map_err(|e| format!("commit: {}", describe(&e)))
 }
 
@@ -2408,6 +2500,92 @@ mod tests {
     }
 
     use super::*;
+
+    /// Two chains of one buffer each: buffer 1 (layer 0), buffer 2
+    /// (layer 1), as `rotate` builds them.
+    fn rotated_pair() -> (RotateState, [Vec<Rotated>; 2]) {
+        let mut state = RotateState::default();
+        let mut chains: [Vec<Rotated>; 2] = [Vec::new(), Vec::new()];
+        for (c, id) in [(0, BufferId(1)), (1, BufferId(2))] {
+            state.where_is.insert(id, (c, 0));
+            chains[c].push(Rotated {
+                id,
+                life: Life::Idle,
+                band: None,
+            });
+        }
+        (state, chains)
+    }
+
+    #[test]
+    fn a_blended_buffer_released_at_the_blend_is_no_violation() {
+        // `--precompose`: submission 1 shows buffer 1 only; buffer 2 was
+        // blended into it and is released when the blend returns, before
+        // the latch.
+        let (mut state, mut chains) = rotated_pair();
+        state
+            .submissions
+            .insert(1, (Instant::now(), 0, vec![BufferId(1)]));
+        chains[0][0].life = Life::Submitted(1);
+        chains[1][0].life = Life::Submitted(1);
+        state.blending.push(BufferId(2));
+        state.on_event(
+            &mut chains,
+            DisplayEvent::Released {
+                buffer: BufferId(2),
+            },
+            0,
+        );
+        assert_eq!(chains[1][0].life, Life::Idle);
+        assert_eq!((state.releases, state.blend_releases), (1, 1));
+        assert!(state.blending.is_empty());
+        state.on_event(
+            &mut chains,
+            DisplayEvent::Presented {
+                output: composition_core::OutputId(1),
+                submission: composition_core::SubmissionId(1),
+            },
+            0,
+        );
+        assert_eq!(chains[0][0].life, Life::Latched(1));
+        assert_eq!(state.violations, 0);
+        // A second release of the blended buffer is a violation again.
+        state.on_event(
+            &mut chains,
+            DisplayEvent::Released {
+                buffer: BufferId(2),
+            },
+            0,
+        );
+        assert_eq!(state.violations, 1);
+    }
+
+    #[test]
+    fn without_blending_an_early_release_stays_a_violation() {
+        let (mut state, mut chains) = rotated_pair();
+        chains[1][0].life = Life::Submitted(1);
+        state.on_event(
+            &mut chains,
+            DisplayEvent::Released {
+                buffer: BufferId(2),
+            },
+            0,
+        );
+        assert_eq!(state.violations, 1);
+        assert_eq!(state.blend_releases, 0);
+    }
+
+    #[test]
+    fn framed_ops_draw_what_framed_draws() {
+        let size = Size::new(64, 32);
+        let ops = framed_ops(size, 1, 2);
+        assert_eq!(ops.len(), 2);
+        assert!(matches!(ops[0], Op::Fill { rect, colour: 1 } if rect == whole(size)));
+        assert!(matches!(
+            ops[1],
+            Op::Border { rect, thickness: 8, colour: 2 } if rect == whole(size)
+        ));
+    }
 
     #[test]
     fn revoke_holds_the_screen_for_seconds() {
