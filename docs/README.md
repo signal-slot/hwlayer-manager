@@ -721,6 +721,7 @@ and [`sow-traceability.md`](sow-traceability.md).
 - [`ra8p1-glcdc-source.md`](ra8p1-glcdc-source.md): Renesas RA8P1 / RA8D1 GLCDC display path, read from source.
 - [`cortex-m7-dwt-timing-source.md`](cortex-m7-dwt-timing-source.md): Cortex-M7 DWT cycle counter on the i.MX RT1170 in Zephyr v4.5.0 (enable sequence, wrap, core clock), read from source.
 - [`rt1170-lcdifv2-source.md`](rt1170-lcdifv2-source.md): i.MX RT1170 display path (eLCDIF, LCDIFv2, PXP), read from source.
+- [`rt1170-rk055-frame-period-source.md`](rt1170-rk055-frame-period-source.md): RT1170 EVK RK055 panel timings, refresh rate and frame period, formats and latch, read from the Zephyr v4.5.0 shield (host-only; no blend figure, no fit verdict).
 - [`sl1680-display-source-limits.md`](sl1680-display-source-limits.md): SL1680 (Synaptics Astra) VPP plane, CPCB and scaler limits, read from source.
 - [`sl1680-display-source.md`](sl1680-display-source.md): SL1680 (Synaptics Astra) display stack: desk source evaluation
 - [`sl1680-sow54-readiness-r2.md`](sl1680-sow54-readiness-r2.md): SL1680 readiness against SoW §5.4, revision 2 (host only).
