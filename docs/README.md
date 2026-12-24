@@ -531,6 +531,7 @@ and [`sow-traceability.md`](sow-traceability.md).
 - [`replaced-drop-rpi4-2026-12-16.md`](replaced-drop-rpi4-2026-12-16.md): `dropped reason=replaced` on the Raspberry Pi 4 (vc4, HDMI-A-1), observed 2026-12-16
 - [`replaced-drop-rpi5-2026-12-16.md`](replaced-drop-rpi5-2026-12-16.md): `dropped reason=replaced` on the Raspberry Pi 5 (vc4, HDMI-A-1), observed 2026-12-16
 - [`replaced-drop-stm32mp257f-dk-2026-12-16.md`](replaced-drop-stm32mp257f-dk-2026-12-16.md): `dropped reason=replaced` on the STM32MP257F-DK (LTDC, HDMI-A-1), observed 2026-12-16
+- [`vkms-one-plane-compose-source.md`](vkms-one-plane-compose-source.md): source read of vkms (v6.8/v6.12/v6.17) for the one-plane pre-composition CRC test: how to get one plane (lease vs module parameter), what the CRC depends on, which pixel values agree with the integer blend (2026-12-24; nothing run)
 - [`vkms-afbc-cursor-smoke-2026-12-14.md`](vkms-afbc-cursor-smoke-2026-12-14.md): vkms smoke run of `plane_commit --allow-cursor` and `afbc_probe` (2026-12-14)
 - [`vkms-cursor-smoke-2026-12-14.md`](vkms-cursor-smoke-2026-12-14.md): vkms smoke run of the plane_commit cursor flag, 2026-12-14
 
