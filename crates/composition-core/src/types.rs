@@ -256,3 +256,113 @@ pub struct Frame<'a> {
     /// Layers in any order; stacking is given by [`Layer::z_order`].
     pub layers: &'a [Layer],
 }
+
+/// Flags a producer gives a buffer when registering it
+/// ([`crate::Engine::register_buffer_with_flags`]).
+///
+/// [`crate::Engine::register_buffer`] registers a buffer with
+/// [`BufferFlags::NONE`].
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub struct BufferFlags(u32);
+
+impl BufferFlags {
+    /// No flag.
+    pub const NONE: Self = Self(0);
+    /// The engine may write the buffer: it may be the destination of a
+    /// pre-composition, which blends the layers directly above it into it
+    /// (`docs/precomposition-design.md`, §3.1).
+    ///
+    /// The producer allows the engine to write any pixel of the buffer
+    /// between its `finish_write` and the buffer's release, and promises to
+    /// redraw the whole buffer before presenting it again. Without the flag
+    /// the planner never chooses the buffer as a destination.
+    pub const ENGINE_WRITABLE: Self = Self(1 << 0);
+    /// Every flag this version knows.
+    pub const ALL: Self = Self::ENGINE_WRITABLE;
+
+    /// The flags of `bits`, or `None` if `bits` has a bit this version does
+    /// not know.
+    pub const fn from_bits(bits: u32) -> Option<Self> {
+        if bits & !Self::ALL.0 == 0 {
+            Some(Self(bits))
+        } else {
+            None
+        }
+    }
+
+    /// Raw bits.
+    pub const fn bits(self) -> u32 {
+        self.0
+    }
+
+    /// Returns `true` if every flag in `other` is set.
+    pub const fn contains(self, other: Self) -> bool {
+        self.0 & other.0 == other.0
+    }
+
+    /// Union of two sets.
+    pub const fn union(self, other: Self) -> Self {
+        Self(self.0 | other.0)
+    }
+}
+
+impl core::ops::BitOr for BufferFlags {
+    type Output = Self;
+    fn bitor(self, rhs: Self) -> Self {
+        self.union(rhs)
+    }
+}
+
+/// A set of layers of a frame, by index in [`Frame::layers`].
+///
+/// Used as the mask of layers the client allows to be pre-composed
+/// ([`crate::Engine::validate_with`]): a layer in the mask may be blended
+/// into the buffer of the layer beneath it instead of getting a plane
+/// (`docs/precomposition-design.md`, §3.2). Indices from
+/// [`crate::limits::MAX_LAYERS`] up cannot be in a mask.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub struct LayerMask(u32);
+
+const _: () = assert!(crate::limits::MAX_LAYERS <= 32);
+
+impl LayerMask {
+    /// No layer.
+    pub const EMPTY: Self = Self(0);
+    /// Every layer index below [`crate::limits::MAX_LAYERS`].
+    pub const ALL: Self = Self(if crate::limits::MAX_LAYERS == 32 {
+        u32::MAX
+    } else {
+        (1u32 << crate::limits::MAX_LAYERS) - 1
+    });
+
+    /// The mask of `bits`, bit `i` standing for layer `i`. Bits from
+    /// [`crate::limits::MAX_LAYERS`] up are dropped.
+    pub const fn from_bits(bits: u32) -> Self {
+        Self(bits & Self::ALL.0)
+    }
+
+    /// Raw bits, bit `i` standing for layer `i`.
+    pub const fn bits(self) -> u32 {
+        self.0
+    }
+
+    /// This mask with layer `layer` added; unchanged if `layer` is not
+    /// below [`crate::limits::MAX_LAYERS`].
+    pub const fn with(self, layer: usize) -> Self {
+        if layer < crate::limits::MAX_LAYERS {
+            Self(self.0 | 1 << layer)
+        } else {
+            self
+        }
+    }
+
+    /// Returns `true` if layer `layer` is in the mask.
+    pub const fn contains(self, layer: usize) -> bool {
+        layer < crate::limits::MAX_LAYERS && self.0 & (1 << layer) != 0
+    }
+
+    /// Returns `true` if no layer is in the mask.
+    pub const fn is_empty(self) -> bool {
+        self.0 == 0
+    }
+}

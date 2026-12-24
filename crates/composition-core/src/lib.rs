@@ -6,7 +6,9 @@
 //! Layering:
 //!
 //! - [`types`] and [`caps`]: the scene model and the capability model.
-//! - [`planner`]: assigns layers to hardware planes, or reports why it cannot.
+//! - [`planner`]: assigns layers to hardware planes, or reports why it cannot;
+//!   with the client's consent, plans a pre-composition of the layers the
+//!   planes cannot take into the buffer beneath them.
 //! - [`advise`]: advisory planning for a compositor that composes what the
 //!   planes cannot take; never commits.
 //! - [`presentation`]: buffer and submission lifecycle
@@ -49,12 +51,13 @@ pub use caps::{
 };
 pub use engine::{Engine, Error};
 pub use planner::{
-    Assignment, BufferLookup, Plan, PlanError, RejectReasons, SearchLimits, Verdict,
+    Assignment, BlendSource, BufferLookup, Composition, Plan, PlanError, RejectReasons,
+    SearchLimits, Verdict, MAX_BLEND_SOURCES,
 };
 pub use presentation::{BufferState, DisplayEvent, PresentError, Presentation};
 pub use readiness::{ReadinessState, ReadyToken};
 pub use trace::{DropReason, NoTrace, Trace, TraceEvent};
 pub use types::{
-    BlendMode, BufferId, BufferInfo, Frame, Layer, Modifier, OutputId, PixelFormat, PlaneId, Rect,
-    Size, SubmissionId, Transform, ALPHA_OPAQUE,
+    BlendMode, BufferFlags, BufferId, BufferInfo, Frame, Layer, LayerMask, Modifier, OutputId,
+    PixelFormat, PlaneId, Rect, Size, SubmissionId, Transform, ALPHA_OPAQUE,
 };

@@ -1,9 +1,11 @@
 //! Plane assignment.
 //!
 //! Given a frame and the backend's capabilities, find a hardware plane for
-//! every layer, or report which constraint stands in the way. There is no
-//! fallback composition: a frame either maps completely onto hardware planes
-//! or is rejected.
+//! every layer, or report which constraint stands in the way. A frame either
+//! maps completely onto hardware planes or is rejected, unless the client
+//! allows pre-composition ([`plan_with_mask`]): then a contiguous run of
+//! layers may be blended into the buffer of the layer beneath it, which
+//! alone takes a plane (see "Pre-composition" below).
 //!
 //! A layer that reaches beyond the output is clipped first: the plan carries
 //! the visible part of its destination and the matching part of its source,
@@ -14,19 +16,59 @@
 //! to top. It is exhaustive within its step limit, which is adequate for the
 //! small plane counts of real display controllers. It finds *a* legal
 //! assignment, deterministically, and does not rank assignments by cost.
+//!
+//! # Pre-composition
+//!
+//! `docs/precomposition-design.md`, §4. A *composition* is one destination
+//! layer *D* and the run of visible layers *U1 … Un* directly above it in
+//! stacking order, blended in that order into *D*'s buffer; *D* is shown on
+//! a plane, *U1 … Un* are not. The planner considers one only when the
+//! frame does not fit the planes as it is, and only for a non-empty mask:
+//!
+//! 1. The frame on planes only. If that succeeds there is no composition,
+//!    even if one is allowed.
+//! 2. Otherwise runs of increasing length `n = 1, 2, …`, and for each
+//!    length the lowest *D* first. The first run that meets the conditions
+//!    below and whose remaining layers the plane search and the backend's
+//!    check accept wins, so as few layers as possible are blended. There is
+//!    no cost model.
+//!
+//! A run qualifies if, checked in this order (the first that fails is
+//! recorded): *D*'s buffer was registered
+//! [`crate::types::BufferFlags::ENGINE_WRITABLE`]
+//! ([`RejectReasons::COMPOSE_WRITABLE`]); every *Ui* is in the mask
+//! ([`RejectReasons::COMPOSE_MASK`]); *D* and every *Ui* are untransformed
+//! and unscaled ([`RejectReasons::COMPOSE_GEOMETRY`]); every *Ui*, clipped to
+//! the output, lies inside *D*'s clipped destination
+//! ([`RejectReasons::COMPOSE_BOUNDS`]); the formats are ones a blender
+//! implements ([`RejectReasons::COMPOSE_FORMAT`]); *D*'s buffer is shown by no
+//! other visible layer of the frame ([`RejectReasons::COMPOSE_ALIAS`]).
+//!
+//! One composition per frame: a frame that needs two separated runs is
+//! refused with [`PlanError::NoPlane`]. The search budget of
+//! [`SearchLimits`] is shared by every plane search of one call.
 
 use crate::caps::{Capabilities, LayerTraits, PlaneCaps, Zpos};
 use crate::fixed::FixedVec;
 use crate::limits::{MAX_LAYERS, MAX_PLANES, MAX_RESOURCE_GROUPS};
 use crate::types::Rect;
 use crate::types::{
-    BlendMode, BufferId, BufferInfo, Frame, Layer, OutputId, PlaneId, Size, Transform, ALPHA_OPAQUE,
+    BlendMode, BufferFlags, BufferId, BufferInfo, Frame, Layer, LayerMask, Modifier, OutputId,
+    PixelFormat, PlaneId, Size, Transform, ALPHA_OPAQUE,
 };
 
 /// Looks up the metadata of registered buffers.
 pub trait BufferLookup {
     /// Returns the metadata of `buffer`, or `None` if it is not registered.
     fn buffer_info(&self, buffer: BufferId) -> Option<BufferInfo>;
+
+    /// Returns the flags `buffer` was registered with. The default, for
+    /// lookups that know no flags, is [`BufferFlags::NONE`]: no buffer is
+    /// engine-writable, so no composition is ever planned.
+    fn buffer_flags(&self, buffer: BufferId) -> BufferFlags {
+        let _ = buffer;
+        BufferFlags::NONE
+    }
 }
 
 /// Reasons why planes could not take a layer, as a bit set.
@@ -58,8 +100,25 @@ impl RejectReasons {
     pub const RESOURCE: Self = Self(1 << 9);
     /// The plane is already taken by a lower layer.
     pub const IN_USE: Self = Self(1 << 10);
+    /// Pre-composition: the buffer of the layer beneath a run was not
+    /// registered engine-writable.
+    pub const COMPOSE_WRITABLE: Self = Self(1 << 11);
+    /// Pre-composition: a layer of the run is not in the compose mask.
+    pub const COMPOSE_MASK: Self = Self(1 << 12);
+    /// Pre-composition: the layer beneath the run or a layer of the run is
+    /// transformed or scaled.
+    pub const COMPOSE_GEOMETRY: Self = Self(1 << 13);
+    /// Pre-composition: a layer of the run reaches beyond the destination of
+    /// the layer beneath it.
+    pub const COMPOSE_BOUNDS: Self = Self(1 << 14);
+    /// Pre-composition: a pixel format, modifier or blend mode the blender
+    /// does not implement.
+    pub const COMPOSE_FORMAT: Self = Self(1 << 15);
+    /// Pre-composition: the buffer of the layer beneath the run is also
+    /// shown by another layer of the frame.
+    pub const COMPOSE_ALIAS: Self = Self(1 << 16);
 
-    const NAMES: [(Self, &'static str); 11] = [
+    const NAMES: [(Self, &'static str); 17] = [
         (Self::OUTPUT, "OUTPUT"),
         (Self::FORMAT, "FORMAT"),
         (Self::SCALING, "SCALING"),
@@ -71,6 +130,12 @@ impl RejectReasons {
         (Self::Z_ORDER, "Z_ORDER"),
         (Self::RESOURCE, "RESOURCE"),
         (Self::IN_USE, "IN_USE"),
+        (Self::COMPOSE_WRITABLE, "COMPOSE_WRITABLE"),
+        (Self::COMPOSE_MASK, "COMPOSE_MASK"),
+        (Self::COMPOSE_GEOMETRY, "COMPOSE_GEOMETRY"),
+        (Self::COMPOSE_BOUNDS, "COMPOSE_BOUNDS"),
+        (Self::COMPOSE_FORMAT, "COMPOSE_FORMAT"),
+        (Self::COMPOSE_ALIAS, "COMPOSE_ALIAS"),
     ];
 
     /// Returns `true` if no reason is set.
@@ -226,7 +291,54 @@ pub struct Assignment {
     pub destination: Rect,
 }
 
-/// A validated assignment of a frame's layers to hardware planes.
+/// One layer of a composition, blended into the destination layer's buffer.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct BlendSource {
+    /// Index of the layer in the frame.
+    pub layer: usize,
+    /// Region of the layer's buffer to blend, in that buffer's pixels: the
+    /// layer's source, reduced if the layer was clipped to the output.
+    pub source: Rect,
+    /// Where it is blended, in the pixels of the destination layer's
+    /// buffer. Same size as `source`: blended layers are unscaled.
+    pub destination: Rect,
+}
+
+/// Most layers one composition can blend: all but its destination.
+pub const MAX_BLEND_SOURCES: usize = MAX_LAYERS - 1;
+
+/// Layers blended into the buffer of the layer beneath them instead of
+/// taking planes (`docs/precomposition-design.md`, §4.1).
+///
+/// The destination layer itself is shown on a plane and has an
+/// [`Assignment`]; the blended layers have none.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Composition {
+    destination: usize,
+    sources: FixedVec<BlendSource, MAX_BLEND_SOURCES>,
+}
+
+impl Composition {
+    /// Index in the frame of the destination layer *D*, whose buffer is
+    /// written.
+    pub fn destination_layer(&self) -> usize {
+        self.destination
+    }
+
+    /// The blended layers *U1 … Un*, bottom to top, which is the order they
+    /// are blended in. Never empty.
+    pub fn sources(&self) -> &[BlendSource] {
+        &self.sources
+    }
+
+    /// Returns `true` if layer `layer` of the frame is blended.
+    pub fn blends(&self, layer: usize) -> bool {
+        self.sources.iter().any(|s| s.layer == layer)
+    }
+}
+
+/// A validated assignment of a frame's layers to hardware planes, and the
+/// composition of layers that do not get one, if any.
 ///
 /// A plan is only meaningful for the frame and the capabilities it was made
 /// from; [`crate::Engine`] enforces both when committing.
@@ -234,6 +346,7 @@ pub struct Assignment {
 pub struct Plan {
     output: OutputId,
     assignments: FixedVec<Assignment, MAX_LAYERS>,
+    composition: Option<Composition>,
     fingerprint: u64,
     pub(crate) generation: u32,
 }
@@ -250,6 +363,7 @@ impl Plan {
             source: Rect::new(0, 0, 0, 0),
             destination: Rect::new(0, 0, 0, 0),
         }),
+        composition: None,
         fingerprint: 0,
         generation: 0,
     };
@@ -261,9 +375,20 @@ impl Plan {
 
     /// Assignments ordered from the bottom layer to the top layer.
     ///
-    /// Layers that are entirely off the output have no assignment.
+    /// Hardware planes only: layers that are entirely off the output and
+    /// layers blended by the [`Plan::composition`] have no assignment.
     pub fn assignments(&self) -> &[Assignment] {
         &self.assignments
+    }
+
+    /// The layers blended into the buffer of the layer beneath them, if the
+    /// frame did not fit the planes and the client allowed it
+    /// ([`plan_with_mask`], [`crate::Engine::validate_with`]).
+    ///
+    /// A backend's check is offered a candidate with its composition set, so
+    /// that it can tell blended layers from layers it was not given.
+    pub fn composition(&self) -> Option<&Composition> {
+        self.composition.as_ref()
     }
 
     /// Returns `true` if the plan was made from exactly this frame.
@@ -327,6 +452,288 @@ pub fn plan_with<L: BufferLookup>(
     Ok(plan)
 }
 
+/// [`plan_with`], allowing the layers in `compose` to be pre-composed: if
+/// the frame does not fit the planes as it is, a contiguous run of them may
+/// be blended into the buffer of the layer beneath it (see the module
+/// documentation, "Pre-composition"). The result tells by
+/// [`Plan::composition`].
+///
+/// With an empty mask this is exactly [`plan_with`]. When no composition
+/// helps, the error is the one the planes alone gave; for
+/// [`PlanError::NoPlane`] its reasons also hold, for every run considered,
+/// the first condition of a composition that run failed, and for
+/// [`PlanError::BackendRejected`] the candidates count every plane search.
+pub fn plan_with_mask<L: BufferLookup>(
+    frame: &Frame<'_>,
+    caps: &Capabilities,
+    buffers: &L,
+    limits: SearchLimits,
+    compose: LayerMask,
+    accept: impl FnMut(&Plan) -> Verdict,
+) -> Result<Plan, PlanError> {
+    let mut plan = Plan::EMPTY;
+    plan_with_mask_into(frame, caps, buffers, limits, compose, accept, &mut plan)?;
+    Ok(plan)
+}
+
+/// What one plane search used of its [`SearchLimits`].
+#[derive(Clone, Copy, Default)]
+struct Spent {
+    steps: u32,
+    backend_checks: u32,
+}
+
+/// [`plan_with_mask`], writing the plan into `plan` as [`plan_into`] does.
+pub(crate) fn plan_with_mask_into<L: BufferLookup>(
+    frame: &Frame<'_>,
+    caps: &Capabilities,
+    buffers: &L,
+    limits: SearchLimits,
+    compose: LayerMask,
+    mut accept: impl FnMut(&Plan) -> Verdict,
+    plan: &mut Plan,
+) -> Result<(), PlanError> {
+    plan.composition = None;
+    let mut spent = Spent::default();
+    let planes_only = plan_planes(
+        frame,
+        caps,
+        buffers,
+        limits,
+        &mut accept,
+        plan,
+        LayerMask::EMPTY,
+        &mut spent,
+    );
+    let error = match planes_only {
+        Ok(()) => return Ok(()),
+        Err(error) => error,
+    };
+    if compose.is_empty() {
+        return Err(error);
+    }
+    match error {
+        PlanError::NoPlane { .. } | PlanError::BackendRejected { .. } => {}
+        // Invalid input, an exhausted budget or a backend that gave up:
+        // a composition would not change that.
+        _ => return Err(error),
+    }
+    compose_search(
+        frame,
+        caps,
+        buffers,
+        limits,
+        compose,
+        &mut accept,
+        plan,
+        error,
+        spent,
+    )
+}
+
+/// Step 2 of the search in the module documentation. Out of line, so that
+/// its tables take stack only for a frame that needs a composition (MCU
+/// firmwares validate from small thread stacks).
+#[inline(never)]
+#[allow(clippy::too_many_arguments)]
+fn compose_search<L: BufferLookup, F: FnMut(&Plan) -> Verdict>(
+    frame: &Frame<'_>,
+    caps: &Capabilities,
+    buffers: &L,
+    limits: SearchLimits,
+    compose: LayerMask,
+    accept: &mut F,
+    plan: &mut Plan,
+    planes_error: PlanError,
+    mut spent: Spent,
+) -> Result<(), PlanError> {
+    // The planes-only search validated every layer, so lookups and clips
+    // succeed here; a lookup that changed its mind keeps the first answer.
+    let Some(output_index) = caps.output_index(frame.output) else {
+        return Err(planes_error);
+    };
+    let output_size = caps.outputs[output_index].size;
+    const NOTHING: Rect = Rect::new(0, 0, 0, 0);
+    let mut visible = [Layer::new(BufferId(0), NOTHING, NOTHING, 0); MAX_LAYERS];
+    let mut infos = [BufferInfo::default(); MAX_LAYERS];
+    let mut order = [0usize; MAX_LAYERS];
+    let mut count = 0;
+    for (index, layer) in frame.layers.iter().enumerate() {
+        let Some(info) = buffers.buffer_info(layer.buffer) else {
+            return Err(planes_error);
+        };
+        infos[index] = info;
+        match clip_to_output(layer, output_size) {
+            Ok(Some((source, destination))) => {
+                visible[index] = Layer {
+                    source,
+                    destination,
+                    ..*layer
+                };
+                order[count] = index;
+                count += 1;
+            }
+            Ok(None) => {}
+            Err(()) => return Err(planes_error),
+        }
+    }
+    // The same stacking order as the plane search.
+    for i in 1..count {
+        let mut j = i;
+        while j > 0 && frame.layers[order[j - 1]].z_order > frame.layers[order[j]].z_order {
+            order.swap(j - 1, j);
+            j -= 1;
+        }
+    }
+
+    let mut refused = RejectReasons::NONE;
+    for run in 1..count {
+        for bottom in 0..count - run {
+            let d = order[bottom];
+            let ups = &order[bottom + 1..=bottom + run];
+            let failed = composition_refusal(
+                d,
+                ups,
+                &order[..count],
+                &visible,
+                &infos,
+                buffers.buffer_flags(frame.layers[d].buffer),
+                compose,
+            );
+            if !failed.is_empty() {
+                refused |= failed;
+                continue;
+            }
+
+            let mut blended = LayerMask::EMPTY;
+            let mut composition = Composition {
+                destination: d,
+                sources: FixedVec::new(),
+            };
+            let base = visible[d];
+            for &u in ups {
+                blended = blended.with(u);
+                let shown = visible[u];
+                // Cannot fail: a run has at most `count - 1` layers.
+                let _ = composition.sources.push(BlendSource {
+                    layer: u,
+                    source: shown.source,
+                    destination: Rect::new(
+                        shown.destination.x - base.destination.x + base.source.x,
+                        shown.destination.y - base.destination.y + base.source.y,
+                        shown.destination.width,
+                        shown.destination.height,
+                    ),
+                });
+            }
+            plan.composition = Some(composition);
+            let left = SearchLimits {
+                steps: limits.steps.saturating_sub(spent.steps),
+                backend_checks: limits.backend_checks.saturating_sub(spent.backend_checks),
+            };
+            let mut used = Spent::default();
+            let result = plan_planes(
+                frame,
+                caps,
+                buffers,
+                left,
+                &mut *accept,
+                plan,
+                blended,
+                &mut used,
+            );
+            spent.steps = spent.steps.saturating_add(used.steps);
+            spent.backend_checks = spent.backend_checks.saturating_add(used.backend_checks);
+            match result {
+                Ok(()) => return Ok(()),
+                // The remaining layers do not fit, or the backend refused
+                // every way they do: try the next run.
+                Err(PlanError::NoPlane { .. } | PlanError::BackendRejected { .. }) => {}
+                Err(error) => {
+                    plan.composition = None;
+                    return Err(error);
+                }
+            }
+        }
+    }
+    plan.composition = None;
+    Err(match planes_error {
+        PlanError::NoPlane { layer, reasons } => PlanError::NoPlane {
+            layer,
+            reasons: reasons | refused,
+        },
+        PlanError::BackendRejected { .. } => PlanError::BackendRejected {
+            candidates: spent.backend_checks,
+        },
+        error => error,
+    })
+}
+
+/// The first condition of `docs/precomposition-design.md` §4.2 that the run
+/// `ups` over `d` fails, or no reason. `visible` holds the clipped layers,
+/// `shown` the indices of every visible layer.
+fn composition_refusal(
+    d: usize,
+    ups: &[usize],
+    shown: &[usize],
+    visible: &[Layer; MAX_LAYERS],
+    infos: &[BufferInfo; MAX_LAYERS],
+    flags: BufferFlags,
+    compose: LayerMask,
+) -> RejectReasons {
+    let base = &visible[d];
+    if !flags.contains(BufferFlags::ENGINE_WRITABLE) {
+        return RejectReasons::COMPOSE_WRITABLE;
+    }
+    if ups.iter().any(|&u| !compose.contains(u)) {
+        return RejectReasons::COMPOSE_MASK;
+    }
+    let one_to_one = |layer: &Layer| {
+        layer.transform == Transform::Normal
+            && layer.source.width == layer.destination.width
+            && layer.source.height == layer.destination.height
+    };
+    if !one_to_one(base) || ups.iter().any(|&u| !one_to_one(&visible[u])) {
+        return RejectReasons::COMPOSE_GEOMETRY;
+    }
+    let inside = |r: &Rect| {
+        let outer = &base.destination;
+        r.x as i64 >= outer.x as i64
+            && r.y as i64 >= outer.y as i64
+            && r.x as i64 + r.width as i64 <= outer.x as i64 + outer.width as i64
+            && r.y as i64 + r.height as i64 <= outer.y as i64 + outer.height as i64
+    };
+    if ups.iter().any(|&u| !inside(&visible[u].destination)) {
+        return RejectReasons::COMPOSE_BOUNDS;
+    }
+    let linear = |info: &BufferInfo| info.modifier == Modifier::LINEAR;
+    let target = &infos[d];
+    let target_ok = linear(target)
+        && (target.format == PixelFormat::XRGB8888 || target.format == PixelFormat::ARGB8888);
+    let source_ok = |u: usize| {
+        let info = &infos[u];
+        linear(info)
+            && match visible[u].blend {
+                BlendMode::Opaque => {
+                    info.format == PixelFormat::XRGB8888 || info.format == PixelFormat::ARGB8888
+                }
+                BlendMode::Premultiplied | BlendMode::Coverage => {
+                    info.format == PixelFormat::ARGB8888
+                }
+            }
+    };
+    if !target_ok || ups.iter().any(|&u| !source_ok(u)) {
+        return RejectReasons::COMPOSE_FORMAT;
+    }
+    if shown
+        .iter()
+        .any(|&other| other != d && visible[other].buffer == base.buffer)
+    {
+        return RejectReasons::COMPOSE_ALIAS;
+    }
+    RejectReasons::NONE
+}
+
 /// [`plan_with`], writing the plan into `plan`, so that a caller such as
 /// [`crate::Engine::present`] keeps a single plan on its stack instead of
 /// copies of the one being returned. `plan` is unspecified on error.
@@ -337,6 +744,33 @@ pub(crate) fn plan_into<L: BufferLookup>(
     limits: SearchLimits,
     accept: impl FnMut(&Plan) -> Verdict,
     plan: &mut Plan,
+) -> Result<(), PlanError> {
+    plan.composition = None;
+    plan_planes(
+        frame,
+        caps,
+        buffers,
+        limits,
+        accept,
+        plan,
+        LayerMask::EMPTY,
+        &mut Spent::default(),
+    )
+}
+
+/// The plane search. Layers in `blended` are left out as if they were off
+/// the output (they are in `plan`'s composition, which is left as it is);
+/// what the search used of `limits` goes to `spent`.
+#[allow(clippy::too_many_arguments)]
+fn plan_planes<L: BufferLookup>(
+    frame: &Frame<'_>,
+    caps: &Capabilities,
+    buffers: &L,
+    limits: SearchLimits,
+    accept: impl FnMut(&Plan) -> Verdict,
+    plan: &mut Plan,
+    blended: LayerMask,
+    spent: &mut Spent,
 ) -> Result<(), PlanError> {
     let output_index = caps
         .output_index(frame.output)
@@ -402,6 +836,7 @@ pub(crate) fn plan_into<L: BufferLookup>(
         }
         infos[index] = info;
         match clip_to_output(layer, output_size) {
+            Ok(Some(_)) if blended.contains(index) => {}
             Ok(Some((source, destination))) => {
                 search.visible[index] = Layer {
                     source,
@@ -461,7 +896,10 @@ pub(crate) fn plan_into<L: BufferLookup>(
         });
     }
 
-    match search.descend(0, None) {
+    let outcome = search.descend(0, None);
+    spent.steps = search.steps;
+    spent.backend_checks = search.backend_checks;
+    match outcome {
         Outcome::Found => Ok(()),
         Outcome::LimitExceeded => Err(PlanError::LimitExceeded),
         Outcome::Aborted => Err(PlanError::Aborted),
