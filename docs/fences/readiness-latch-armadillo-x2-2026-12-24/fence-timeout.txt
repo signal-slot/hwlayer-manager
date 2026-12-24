@@ -1,0 +1,39 @@
+# date -u start 04:05:17Z
+DISPLAY-GUARD no-systemd: units not managed
+harness version=0.1.0 scenario=fence-timeout args="--device /dev/dri/card1 --connector HDMI-A-1 --profile generic --fence-source galcore --frame-layers 1 --hold-ms 5000 --latch-timeout-ms 2500 fence-timeout"
+FENCE-SOURCE galcore reason=opened
+GALCORE-SOURCE abi=nxp-6.4.11 version=6.4.11 build=1190909 hw_type=2 release_ms=0.029
+FENCE-WRITEBACK absent (not used)
+plane 32: IN_FENCE_FD yes
+plane 35: IN_FENCE_FD yes
+crtc 34: OUT_FENCE_PTR yes
+crtc 37: OUT_FENCE_PTR yes
+fence_frame_layers scenario=fence-timeout layers=1
+session scenario=fence-timeout source=master device=/dev/dri/card1 driver=imx-drm master=yes profile=generic producers=local
+output index=0 id=37 connector=HDMI-A-1 width=1920 height=1080 refresh_mhz=60000 mode=1920x1080 vrefresh=60 clock_khz=148500 selected=yes
+plane id=35 kind=primary zpos=fixed:0 on_output=yes alpha=false blend_mask=2 scaling=false formats=XR24,AR24,RG16,XB24,AB24,AR15,XR15
+plane id=32 kind=primary zpos=fixed:0 on_output=no alpha=false blend_mask=2 scaling=false formats=XR24,AR24,RG16,XB24,AB24,AR15,XR15
+step label=fence-timeout-a expect="frame A: red rectangle over green full screen" t_ns=3054729137467
+assign step=fence-timeout-a layer=0 buffer=1 plane=35 kind=primary zpos=0 alpha=0xffff blend=Opaque src=0,0,1920x1080 dst=0,0,1920x1080
+plan step=fence-timeout-a layers=1 assigned=1 planes=35
+galcore_fence point=1 signal_id=102
+assign step=fence-timeout-b layer=0 buffer=2 plane=35 kind=primary zpos=0 alpha=0xffff blend=Opaque src=0,0,1920x1080 dst=0,0,1920x1080
+plan step=fence-timeout-b layers=1 assigned=1 planes=35
+commit step=fence-timeout-b submission=2 fenced=yes planes=35
+step label=fence-timeout-1-start expect="frame A: red rectangle over green full screen" t_ns=3054746213579
+step label=fence-timeout-1-end expect="frame A: red rectangle over green full screen" t_ns=3059746627850
+FENCE-SIGNAL scenario=fence-timeout rep=1 submission=2 t_ns=3059746651975
+fence_timeout rep=1 latch_timeout_ms=2500 hold_ms=5000 timeout_reported=true stayed_pending=true b_latched_in_hold=false latched_after_signal=true second_timeout=false
+galcore_fence point=2 signal_id=103
+assign step=fence-timeout-b layer=0 buffer=2 plane=35 kind=primary zpos=0 alpha=0xffff blend=Opaque src=0,0,1920x1080 dst=0,0,1920x1080
+plan step=fence-timeout-b layers=1 assigned=1 planes=35
+commit step=fence-timeout-b submission=4 fenced=yes planes=35
+step label=fence-timeout-2-start expect="frame A: red rectangle over green full screen" t_ns=3059779306803
+step label=fence-timeout-2-end expect="frame A: red rectangle over green full screen" t_ns=3064779403069
+FENCE-SIGNAL scenario=fence-timeout rep=2 submission=4 t_ns=3064779428570
+fence_timeout rep=2 latch_timeout_ms=10000 hold_ms=5000 timeout_reported=false stayed_pending=true b_latched_in_hold=false latched_after_signal=true second_timeout=false
+VERDICT fence-timeout PASS below L=2500ms: timeout_reported=yes latched_after_signal=yes second_timeout=no; above L=10000ms: timeout_reported=no latched_after_signal=yes second_timeout=no
+fence_cleanup signalled_to=2 result=ok
+DISPLAY-GUARD no-systemd: units not managed
+exit=0
+# date -u end 04:05:27Z dmesg=424
