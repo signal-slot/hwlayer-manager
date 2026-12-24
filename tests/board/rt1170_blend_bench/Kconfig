@@ -1,0 +1,30 @@
+# Options of the RT1170 blend bench (tests/board/rt1170_blend_bench).
+
+mainmenu "RT1170 composition-blend bench"
+
+choice BLEND_BENCH_OUTPUT
+	prompt "Output size: the full-screen D (layer 0) of rows A1-A6"
+	default BLEND_BENCH_OUTPUT_1920X1080
+	help
+	  The size of the base surface D, as the full-screen bottom layer of
+	  docs/board-scenarios.md rows A1-A6 (two-planes). 1920x1080 matches the
+	  Armadillo-X2 run of drm-harness precompose-bench; 720x1280 is the
+	  RT1170 EVK's RK055 MIPI panel.
+
+config BLEND_BENCH_OUTPUT_1920X1080
+	bool "1920x1080 (as the Armadillo-X2 run)"
+
+config BLEND_BENCH_OUTPUT_720X1280
+	bool "720x1280 (the EVK's RK055 panel)"
+
+endchoice
+
+config BLEND_BENCH_ITERATIONS
+	int "Timed iterations per case (after one untimed warm-up)"
+	default 20
+	range 1 1000
+	help
+	  Timed calls of ce_blend per case. The same number for every case,
+	  because the PRECOMPOSE-BENCH v1 header carries one iterations value.
+
+source "Kconfig.zephyr"
