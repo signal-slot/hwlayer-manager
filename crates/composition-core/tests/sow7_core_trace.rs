@@ -56,6 +56,7 @@ impl Trace for Rec {
                 submission, reason, ..
             } => Ev::Dropped(submission, reason),
             TraceEvent::LatchTimeout { submission, .. } => Ev::LatchTimeout(submission),
+            TraceEvent::Compose { .. } => panic!("the engine does not compose yet"),
             TraceEvent::DeviceLost => Ev::DeviceLost,
             TraceEvent::CapabilitiesChanged => Ev::CapabilitiesChanged,
         };

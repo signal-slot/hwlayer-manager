@@ -63,6 +63,26 @@ pub enum TraceEvent<'a> {
         /// The submission the hardware accepted, or why it was refused.
         result: Result<SubmissionId, Error>,
     },
+    /// A commit blended layers into a destination layer's buffer before
+    /// submitting (pre-composition, `docs/precomposition-design.md` §7).
+    Compose {
+        /// Output of the frame.
+        output: OutputId,
+        /// The submission the composed frame was accepted as.
+        submission: SubmissionId,
+        /// Index of the destination layer *D*, the one the blend wrote into.
+        destination: usize,
+        /// The blended layers: bit `i` is set when layer `i` was blended
+        /// into *D*. Layer indices are below [`crate::limits::MAX_LAYERS`],
+        /// which is at most 32.
+        blended: u32,
+        /// Pixels the blend wrote.
+        pixels: u64,
+        /// How long the blend took, in the unit of the time given to
+        /// [`crate::Engine::advance_time`]. `None` when the client set no
+        /// clock.
+        blend_time: Option<u64>,
+    },
     /// The hardware latched a submission; it is on screen.
     Latched {
         /// Output it was latched on.

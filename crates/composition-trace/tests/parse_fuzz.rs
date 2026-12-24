@@ -165,7 +165,7 @@ impl SplitMix64 {
     }
 }
 
-/// The line of an event of kind `kind` (0..9: every `TraceEvent` variant)
+/// The line of an event of kind `kind` (0..10: every `TraceEvent` variant)
 /// with random fields.
 fn gen_line(rng: &mut SplitMix64, kind: u64) -> String {
     let assignments = rng.assignments();
@@ -234,6 +234,14 @@ fn gen_line(rng: &mut SplitMix64, kind: u64) -> String {
         },
         6 => TraceEvent::LatchTimeout { output, submission },
         7 => TraceEvent::DeviceLost,
+        8 => TraceEvent::Compose {
+            output,
+            submission,
+            destination: rng.below(16) as usize,
+            blended: rng.u32() & 0xffff,
+            pixels: rng.u64(),
+            blend_time: rng.opt(),
+        },
         _ => TraceEvent::CapabilitiesChanged,
     };
     let mut s = String::new();
@@ -267,7 +275,7 @@ fn header_line(rng: &mut SplitMix64) -> String {
 
 /// One valid line of each kind, and a header.
 fn valid_lines(rng: &mut SplitMix64) -> Vec<String> {
-    let mut v: Vec<String> = (0..9).map(|k| gen_line(rng, k)).collect();
+    let mut v: Vec<String> = (0..10).map(|k| gen_line(rng, k)).collect();
     v.push(header_line(rng));
     v
 }
@@ -309,7 +317,7 @@ fn generated_events_round_trip() {
     for seed in SEEDS {
         let mut rng = SplitMix64(seed);
         for _ in 0..ROUNDS {
-            for kind in 0..9 {
+            for kind in 0..10 {
                 let line = gen_line(&mut rng, kind);
                 let record = parse_line(&line)
                     .unwrap_or_else(|e| panic!("{line:?}: {e}"))
@@ -561,5 +569,5 @@ fn non_trace_lines_in_a_mixed_log_are_skipped() {
             }
         }
     }
-    assert_eq!(parsed, ROUNDS * 10);
+    assert_eq!(parsed, ROUNDS * 11);
 }

@@ -32,7 +32,7 @@ trap 'rm -rf "$tmp"' EXIT
 hdr='# date: 2026-01-01
 # host run, not a hardware result'
 mk() { printf '%s\nCETRACE v=1 ev=%s seq=1 t=1 at=1\n' "$hdr" "$1" >"$tmp/$1.log"; }
-for e in hdr check validate commit latched released dropped latch_timeout device_lost caps_changed; do
+for e in hdr check validate commit compose latched released dropped latch_timeout device_lost caps_changed; do
     mk $e; t "ev-$e" 0 '^ok$' "$tmp/$e.log"
 done
 mk frobnicate; t ev-unknown 1 'frobnicate.log:3: .*"frobnicate"' "$tmp/frobnicate.log"

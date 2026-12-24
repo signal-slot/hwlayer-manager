@@ -98,6 +98,35 @@ pub fn write_event<W: Write + ?Sized>(
                 Err(e) => write_error(w, e)?,
             }
         }
+        TraceEvent::Compose {
+            output,
+            submission,
+            destination,
+            blended,
+            pixels,
+            blend_time,
+        } => {
+            write!(
+                w,
+                " out={} sub={} dst={destination} blended=",
+                output.0, submission.0
+            )?;
+            if blended == 0 {
+                w.write_char('-')?;
+            }
+            let mut first = true;
+            for i in (0..u32::BITS).filter(|i| blended & (1 << i) != 0) {
+                if !first {
+                    w.write_char(';')?;
+                }
+                first = false;
+                write!(w, "{i}")?;
+            }
+            write!(w, " pixels={pixels}")?;
+            if let Some(t) = blend_time {
+                write!(w, " blend_dur={t}")?;
+            }
+        }
         TraceEvent::Latched { output, submission } => {
             write!(w, " out={} sub={}", output.0, submission.0)?;
         }
@@ -139,6 +168,7 @@ pub(crate) fn name(event: &TraceEvent<'_>) -> &'static str {
         TraceEvent::Check { .. } => "check",
         TraceEvent::Validate { .. } => "validate",
         TraceEvent::Commit { .. } => "commit",
+        TraceEvent::Compose { .. } => "compose",
         TraceEvent::Latched { .. } => "latched",
         TraceEvent::Released { .. } => "released",
         TraceEvent::Dropped { .. } => "dropped",

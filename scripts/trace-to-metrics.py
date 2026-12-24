@@ -12,7 +12,7 @@ import re
 import sys
 
 # Event types of docs/trace-format.md section 3.4, in that order. Keep in step.
-EVENTS = ("hdr", "check", "validate", "commit", "latched", "released",
+EVENTS = ("hdr", "check", "validate", "commit", "compose", "latched", "released",
           "dropped", "latch_timeout", "device_lost", "caps_changed")
 
 WRAP = 1 << 32

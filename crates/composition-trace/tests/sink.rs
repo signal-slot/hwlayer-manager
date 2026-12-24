@@ -123,6 +123,7 @@ fn engine_trace_lines_parse_and_count() {
                         commits_ok += u64::from(result.is_ok());
                         "commit"
                     }
+                    Event::Compose { .. } => "compose",
                     Event::Latched { .. } => "latched",
                     Event::Released { .. } => "released",
                     Event::Dropped { .. } => "dropped",
