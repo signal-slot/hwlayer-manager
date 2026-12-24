@@ -42,6 +42,10 @@
 //! (Armadillo-X2 NXP 6.4.11, STM32MP257F-DK ST 6.4.21): a user signal
 //! wrapped in a native fence, a CPU-signalled fence and not a GPU job fence
 //! (same note, sections 4 and 5).
+//! The [`dma_buf_map`] module is CPU access to a dma-buf for the
+//! pre-composition blender (`docs/precomposition-design.md`, section 6.2):
+//! a shared mapping whose bytes are reachable only inside a
+//! `DMA_BUF_IOCTL_SYNC` start/end bracket.
 //!
 //! Exempt from `#![forbid(unsafe_code)]` (with `composition-ffi`, see
 //! `CONTRIBUTING.md`). The `unsafe` code, all of it here:
@@ -57,6 +61,14 @@
 //!   `DMA_BUF_IOCTL_IMPORT_SYNC_FILE` and `DMA_BUF_IOCTL_EXPORT_SYNC_FILE`,
 //!   and one `from_raw_fd` adopting the `sync_file` descriptor the export
 //!   installs;
+//! - `dma_buf_map` (Linux only): its own `ioctl`, `mmap` (glibc's `mmap64`
+//!   on 32-bit targets) and `munmap` declarations; one call site in `sync`
+//!   for `DMA_BUF_IOCTL_SYNC` (`SYNC_START` and `SYNC_END`); one `mmap` and
+//!   one `munmap` call for the CPU mapping of a dma-buf
+//!   (`docs/precomposition-design.md` section 6.2); one `from_raw_parts`
+//!   and one `from_raw_parts_mut` that hand out the mapped bytes only
+//!   inside a `SYNC_START`/`SYNC_END` bracket; and an `unsafe impl` each of
+//!   `Send` and `Sync` for the mapping;
 //! - `sync_file` (Linux only): the same `ioctl` declaration and one call
 //!   site for `SYNC_IOC_FILE_INFO`, used for the count and again for the
 //!   fence array (a `Vec` this crate owns);
@@ -132,7 +144,9 @@
 //!
 //! Host-tested only. Nothing here was run against a kernel in this crate's
 //! tests; the kernel is simulated by a test-only writer, and the `sw_sync`,
-//! `vgem`, `panthor`, `v3d`, `kbase` and `pvr` round trips are `#[ignore]`d tests.
+//! `vgem`, `panthor`, `v3d`, `kbase` and `pvr` round trips and the
+//! `dma_buf_map` vgem round trip (`tests/dma_buf_map.rs`) are `#[ignore]`d
+//! tests.
 
 #![allow(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
@@ -145,6 +159,9 @@ pub mod sync_file;
 
 #[cfg(target_os = "linux")]
 pub mod dma_buf;
+
+#[cfg(target_os = "linux")]
+pub mod dma_buf_map;
 
 #[cfg(target_os = "linux")]
 pub mod vgem;
