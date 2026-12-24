@@ -217,12 +217,12 @@ fn frame_layers_is_checked_and_only_for_the_fence_scenarios() {
         &["fence-hold", "--frame-layers"],
         "--frame-layers needs a value",
     );
-    for scenario in ["two-planes", "all", "implicit-hold", "readiness-latch"] {
+    for scenario in ["two-planes", "all", "implicit-hold"] {
         refused(
             &["--frame-layers", "1", scenario],
             &format!(
-                "--frame-layers is for fence-hold, fence-signal, fence-timeout and fences, \
-                 not {scenario}"
+                "--frame-layers is for fence-hold, fence-signal, fence-timeout, fences and \
+                 readiness-latch, not {scenario}"
             ),
         );
     }

@@ -334,7 +334,8 @@ fn usage() -> String {
          \x20                       fence-timeout: the engine's latch timeout of its two runs,\n\
          \x20                       below and above --hold-ms [default: hold/2, hold*2];\n\
          \x20                       readiness-latch: its L is the first value\n\
-         \x20 --frame-layers <1|2>  fence-hold, fence-signal, fence-timeout (also in fences):\n\
+         \x20 --frame-layers <1|2>  fence-hold, fence-signal, fence-timeout (also in fences),\n\
+         \x20                       readiness-latch:\n\
          \x20                       layers per frame [default: 2, red over green and blue over\n\
          \x20                       yellow on two planes]. 1: the same picture in one\n\
          \x20                       full-screen buffer on the primary plane, which carries the\n\
@@ -711,10 +712,13 @@ fn parse(args: &[String]) -> Result<Command, String> {
     if scenario != "all" && !known && !fenced {
         return Err(format!("unknown scenario {scenario}"));
     }
-    if frame_layers.is_some() && !fences::is_fence_scenario(&scenario) {
+    if frame_layers.is_some()
+        && !fences::is_fence_scenario(&scenario)
+        && !readiness_latch::is_scenario(&scenario)
+    {
         return Err(format!(
-            "--frame-layers is for fence-hold, fence-signal, fence-timeout and fences, \
-             not {scenario}"
+            "--frame-layers is for fence-hold, fence-signal, fence-timeout, fences and \
+             readiness-latch, not {scenario}"
         ));
     }
     if !fenced {
@@ -1972,11 +1976,20 @@ mod tests {
             ("--frame-layers 1 two-planes", "--frame-layers is for"),
             ("--frame-layers 1 all", "--frame-layers is for"),
             ("--frame-layers 1 implicit-hold", "--frame-layers is for"),
-            ("--frame-layers 1 readiness-latch", "--frame-layers is for"),
         ] {
             let error = parse(&args(text)).err().unwrap_or_else(|| panic!("{text}"));
             assert!(error.contains(message), "{text}: {error}");
         }
+        // readiness-latch (F5) takes it, default two layers.
+        let rl = |text: &str| match parse(&args(text)).unwrap() {
+            Command::ReadinessLatch(_, fo, _, _, _) => fo.frame_layers,
+            _ => panic!("not readiness-latch: {text}"),
+        };
+        assert_eq!(rl("readiness-latch"), fences::FrameLayers::Two);
+        assert_eq!(
+            rl("--frame-layers 1 readiness-latch"),
+            fences::FrameLayers::One
+        );
         assert!(usage().contains("--frame-layers <1|2>"));
     }
 

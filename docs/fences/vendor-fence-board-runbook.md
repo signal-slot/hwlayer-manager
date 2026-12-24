@@ -237,6 +237,36 @@ sh ./display-guard.sh run --drm-master <dir>/guard-fences.state -- \
 Record every VERDICT and SUMMARY line verbatim, tagged `observed <date>`, and label F1/F2/F4 as
 **software-timeline results, not GPU completion**. State that the fence is not a producer.
 
+## 5a. F5 `readiness-latch` on the vendor sources
+
+F5 (`drm-harness readiness-latch`, [`readiness-latch-design.md`](readiness-latch-design.md)) runs
+three cases on one session: `below-latch` (R < L < hold), `above-latch` (L < R < hold) and
+`above-hold` (R > hold). It is not part of the `fences` group and has its own run. Command shape as
+on [`readiness-latch-nanopc-t6-2026-12-23.md`](readiness-latch-nanopc-t6-2026-12-23.md):
+
+```
+sh ./display-guard.sh run --drm-master <dir>/guard-readiness-latch.state -- \
+  ./drm-harness --device <card> --connector <connector> --profile generic \
+  --fence-source <pvr-sw|galcore> --hold-ms 3000 --latch-timeout-ms 1500 \
+  [--frame-layers 1] --trace <dir>/readiness-latch-trace.log readiness-latch
+```
+
+- `--fence-source pvr-sw` (Verdin AM62P) and `--fence-source galcore` (STM32MP257F-DK, Armadillo-X2)
+  are accepted by `readiness-latch` (same `Requested::parse` and `fences::open_source` as §5;
+  `host-tested`).
+- `--hold-ms` is H and `--latch-timeout-ms` is L (default H/2); `--readiness-timeout-ms` takes the
+  three R values (default: the design's margins from H and L). Keep the design's ordering and
+  margins; the harness refuses a break with exit 2 or reports BLOCKED.
+- `pvr-sw` and `galcore` have no hold limit (`hold_limit_ms()` is `None`, no `hold_limit_ms=` field
+  in `readiness_latch_params`), so any hold stays within the source's limit.
+- `--frame-layers 1|2` (default 2): for `imx-drm`, one plane per CRTC (Armadillo-X2), use
+  `--frame-layers 1`: frames A and B are one full-screen buffer on the primary plane, B's buffer
+  carries the `IN_FENCE_FD`, and each case prints `fence_frame_layers scenario=readiness-latch-<case>
+  layers=1`. A frame A not planned on the primary plane alone gives BLOCKED. Without the option the
+  frames have two layers, as in the runs of 2026-12-23.
+- Record the three VERDICT lines verbatim, tagged `observed <date>`, as portability evidence only
+  (never M1 to M3), and pass the evidence through `scripts/redact-board-log.sh`.
+
 ## 6. Board AM62P (Verdin AM62P, `pvr-sw`, `tidss`)
 
 Lease: `target:am62p`, ssh only. The ssh destination is `AM62P_SSH_DEST` from the lease and is never
