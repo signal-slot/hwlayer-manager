@@ -20,8 +20,8 @@ The two must belong to the same kernel build.
 ## What it does
 
 1. Builds, for `x86_64-unknown-linux-musl` (static), the `vm-init` binary
-   (release), the `vkms` test binary of `composition-drm` (`--no-run`) and
-   the `twoplane` example.
+   (release), the vkms test binaries of `composition-drm` (`--no-run`;
+   `vkms_compose` among them) and the `twoplane` example.
 2. Builds an initramfs under `target/vkms-vm/`: the `vm-init` binary as
    `/init`, the two test programs, a `commands.list`, and the vkms module
    with its dependencies from `modules.dep` (dependencies first). Only
@@ -46,11 +46,25 @@ The two must belong to the same kernel build.
      against the outcome read from kernel source (committed and presented
      in both cases). Prints `SKIP` and passes when `sw_sync` is missing;
      fails if the observation differs from the source reading;
+   - `/opt/vkms_compose --ignored --test-threads=1 --nocapture`:
+     pre-composition (`docs/precomposition-design.md` §8 step 3). Through a
+     DRM lease of the connector, the CRTC and the primary plane only (one
+     plane), an opaque XRGB8888 base and a translucent premultiplied
+     ARGB8888 overlay are presented with the overlay in the compose mask, so
+     the planner blends it into the base's buffer with `DrmBlender`; vkms's
+     CRC of that frame must equal the CRC of the same picture rendered flat
+     (with `composition-blend` on the host) into one buffer. Run twice: the
+     buffers bound as dumb buffers (`map_dumb_buffer`) and as exported
+     DMA-BUFs (`DmaBufMapping` with `DMA_BUF_IOCTL_SYNC`). Prints
+     `COMPOSE <binding>: ...` lines with the CRCs;
    - `/opt/twoplane /dev/dri/card0 --frames 60 --unsupported`: the
      `twoplane` example for 60 frames with its unsupported-combination list.
 4. Prints the test section of the console log (`--- command:` to
    `VM_TEST_RESULT=`) and a closing line saying none of it is a hardware
-   result. The full console is kept in `target/vkms-vm/console.log`.
+   result, then one `VERDICT-EXAMPLE <name>: PASS|FAIL (exit N)` line per
+   read-only example and `VERDICT-COMPOSE vkms_compose: PASS|FAIL (exit N)`
+   for the pre-composition test. The full console is kept in
+   `target/vkms-vm/console.log`.
 
 ## What it needs on the node
 
@@ -63,7 +77,8 @@ The two must belong to the same kernel build.
 ## Exit codes
 
 - `0`: the console log contains `VERDICT twoplane: PASS` and
-  `VM_TEST_RESULT=0`.
+  `VM_TEST_RESULT=0`, and every `VERDICT-EXAMPLE` and the
+  `VERDICT-COMPOSE` line say PASS.
 - `2`: a precondition failed (kernel image or `modules.dep` unreadable, vkms
   module not found, compressed module, a binary did not build).
 - Any other non-zero (from `set -e` or `grep -q`): a build step failed, or the

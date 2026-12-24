@@ -48,6 +48,13 @@ check "errored-fence test source is #[ignore]" grep -q '#\[ignore' "$root/crates
 check "errored-fence test target is built" has '--test vkms_errored_fence'
 check "errored-fence binary is copied into the initramfs" has 'opt/vkms_errored_fence'
 check "errored-fence binary is in commands.list with --ignored" has '^/opt/vkms_errored_fence --ignored --test-threads=1 --nocapture'
+check "compose test source exists" test -f "$root/crates/composition-drm/tests/vkms_compose.rs"
+check "compose test is #[ignore]" grep -q '#\[ignore' "$root/crates/composition-drm/tests/vkms_compose.rs"
+check "compose test target is built" has '--test vkms_compose'
+check "compose binary is copied into the initramfs" has 'opt/vkms_compose'
+check "compose binary is in commands.list with --ignored" has '^/opt/vkms_compose --ignored --test-threads=1 --nocapture'
+check "compose verdict line is printed" has 'VERDICT-COMPOSE vkms_compose: PASS'
+check "a missing compose verdict fails the run" has 'VERDICT-COMPOSE vkms_compose: FAIL'
 check "kernel overridable" has 'VKMS_KERNEL'
 check "modules overridable" has 'VKMS_MODULES'
 check "vkms parameters are set only inside the VM" has 'enable_overlay=1'
