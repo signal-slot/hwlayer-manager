@@ -11,7 +11,7 @@ use crate::planner::{self, Plan, PlanError, SearchLimits, Verdict};
 use crate::presentation::{BufferState, DisplayEvent, PresentError, Presentation};
 use crate::readiness::{ReadinessState, ReadyToken};
 use crate::trace::{DropReason, NoTrace, Trace, TraceEvent};
-use crate::types::{BufferId, BufferInfo, Frame, OutputId, SubmissionId};
+use crate::types::{BufferFlags, BufferId, BufferInfo, Frame, LayerMask, OutputId, SubmissionId};
 
 /// Why the engine refused an operation.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -208,9 +208,32 @@ impl<B: DisplayBackend, T: Trace> Engine<B, T> {
         self.readiness_timeout = timeout;
     }
 
-    /// Registers a buffer. It starts out [`BufferState::Writable`].
+    /// Registers a buffer with no flags. It starts out
+    /// [`BufferState::Writable`].
     pub fn register_buffer(&mut self, buffer: BufferId, info: BufferInfo) -> Result<(), Error> {
         Ok(self.presentation.register(buffer, info)?)
+    }
+
+    /// Registers a buffer with `flags`. It starts out
+    /// [`BufferState::Writable`].
+    ///
+    /// [`BufferFlags::ENGINE_WRITABLE`] allows the engine to blend layers
+    /// into the buffer when it is the destination of a pre-composition
+    /// ([`Engine::validate_with`]); see the flag for what the producer
+    /// promises with it.
+    pub fn register_buffer_with_flags(
+        &mut self,
+        buffer: BufferId,
+        info: BufferInfo,
+        flags: BufferFlags,
+    ) -> Result<(), Error> {
+        Ok(self.presentation.register_with_flags(buffer, info, flags)?)
+    }
+
+    /// Flags a buffer was registered with, or `None` if it is not
+    /// registered.
+    pub fn buffer_flags(&self, buffer: BufferId) -> Option<BufferFlags> {
+        self.presentation.flags(buffer)
     }
 
     /// Removes a buffer that is neither submitted nor on screen.
@@ -347,16 +370,39 @@ impl<B: DisplayBackend, T: Trace> Engine<B, T> {
 
     /// Finds a plane assignment for `frame` that the backend accepts.
     ///
-    /// Nothing on the display changes.
+    /// Nothing on the display changes. This is [`Engine::validate_with`]
+    /// with an empty mask: no layer is pre-composed.
     pub fn validate(&mut self, frame: &Frame<'_>) -> Result<Plan, Error> {
+        self.validate_with(frame, LayerMask::EMPTY)
+    }
+
+    /// [`Engine::validate`], allowing the layers in `compose` to be
+    /// pre-composed if the frame does not fit the planes as it is: a
+    /// contiguous run of them may be blended into the buffer of the layer
+    /// beneath it, if that buffer was registered
+    /// [`BufferFlags::ENGINE_WRITABLE`] (see [`crate::planner`],
+    /// "Pre-composition"). [`Plan::composition`] tells whether that
+    /// happened; [`Plan::assignments`] holds the hardware planes only.
+    ///
+    /// Nothing on the display changes. A layer outside the mask gets a
+    /// plane or the frame is refused, as with [`Engine::validate`].
+    ///
+    /// Committing a plan with a composition is not implemented yet:
+    /// [`Engine::commit`] refuses it with [`Error::PlanMismatch`].
+    pub fn validate_with(&mut self, frame: &Frame<'_>, compose: LayerMask) -> Result<Plan, Error> {
         let mut plan = Plan::EMPTY;
-        self.validate_into(frame, &mut plan)?;
+        self.validate_into(frame, compose, &mut plan)?;
         Ok(plan)
     }
 
-    /// [`Engine::validate`] into `plan`; see [`planner::plan_into`].
-    fn validate_into(&mut self, frame: &Frame<'_>, plan: &mut Plan) -> Result<(), Error> {
-        let result = self.plan_frame(frame, plan);
+    /// [`Engine::validate_with`] into `plan`; see [`planner::plan_into`].
+    fn validate_into(
+        &mut self,
+        frame: &Frame<'_>,
+        compose: LayerMask,
+        plan: &mut Plan,
+    ) -> Result<(), Error> {
+        let result = self.plan_frame(frame, compose, plan);
         if self.trace.enabled() {
             let event = TraceEvent::Validate {
                 output: frame.output,
@@ -369,7 +415,12 @@ impl<B: DisplayBackend, T: Trace> Engine<B, T> {
     }
 
     /// [`Engine::validate_into`] without its trace entry.
-    fn plan_frame(&mut self, frame: &Frame<'_>, plan: &mut Plan) -> Result<(), Error> {
+    fn plan_frame(
+        &mut self,
+        frame: &Frame<'_>,
+        compose: LayerMask,
+        plan: &mut Plan,
+    ) -> Result<(), Error> {
         // A backend that waits checks the frame with the tokens it will
         // wait for. One that does not is given none: the commit refuses
         // the frame instead, as it does for a buffer still being written.
@@ -384,11 +435,12 @@ impl<B: DisplayBackend, T: Trace> Engine<B, T> {
         // An assignment the hardware rejects is worth replacing by another;
         // any other failure would repeat for every assignment.
         let mut fatal = None;
-        let planned = planner::plan_into(
+        let planned = planner::plan_with_mask_into(
             frame,
             &self.caps,
             &self.presentation,
             self.limits,
+            compose,
             |candidate| {
                 let result = backend.check(frame, candidate);
                 if trace.enabled() {
@@ -446,6 +498,14 @@ impl<B: DisplayBackend, T: Trace> Engine<B, T> {
             return Err(Error::StalePlan);
         }
         if !plan.matches(frame) {
+            return Err(Error::PlanMismatch);
+        }
+        // Pre-composition is planned but not yet committed: the blend, the
+        // `blended` buffer rule and the release of the blended layers
+        // (docs/precomposition-design.md, §5) are not implemented. Until
+        // they are, such a plan is refused here, before anything changes,
+        // and the backend never sees it. The commit side replaces this.
+        if plan.composition().is_some() {
             return Err(Error::PlanMismatch);
         }
         let mut buffers: FixedVec<BufferId, MAX_LAYERS> = FixedVec::new();
@@ -553,7 +613,7 @@ impl<B: DisplayBackend, T: Trace> Engine<B, T> {
         // What the backend queued is taken first, as `commit` would: a
         // capability change among it would make the plan stale at once.
         self.collect_backend_events()?;
-        self.validate_into(frame, &mut plan)?;
+        self.validate_into(frame, LayerMask::EMPTY, &mut plan)?;
         self.commit(frame, &plan)
     }
 

@@ -46,7 +46,9 @@ use crate::fixed::{FixedQueue, FixedVec};
 use crate::limits::{MAX_BUFFERS, MAX_EVENTS, MAX_LAYERS, MAX_OUTPUTS};
 use crate::planner::BufferLookup;
 use crate::readiness::{Readiness, ReadinessState, ReadyToken};
-use crate::types::{BufferId, BufferInfo, Modifier, OutputId, PixelFormat, Size, SubmissionId};
+use crate::types::{
+    BufferFlags, BufferId, BufferInfo, Modifier, OutputId, PixelFormat, Size, SubmissionId,
+};
 
 /// Lifecycle state of a registered buffer.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -137,6 +139,9 @@ pub enum PresentError {
 struct Entry {
     id: BufferId,
     info: BufferInfo,
+    /// Kept beside the metadata rather than in [`BufferInfo`], so that the
+    /// metadata every client builds keeps its shape.
+    flags: BufferFlags,
     writable: bool,
 }
 
@@ -196,6 +201,7 @@ impl Presentation {
                 format: PixelFormat(0),
                 modifier: Modifier(0),
             },
+            flags: BufferFlags::NONE,
             writable: false,
         }),
         slots: FixedVec::empty_filled(OutputSlot {
@@ -233,8 +239,22 @@ impl Presentation {
         pending || current
     }
 
-    /// Registers a buffer. It starts out [`BufferState::Writable`].
+    /// Registers a buffer with no flags. It starts out
+    /// [`BufferState::Writable`].
     pub fn register(&mut self, buffer: BufferId, info: BufferInfo) -> Result<(), PresentError> {
+        self.register_with_flags(buffer, info, BufferFlags::NONE)
+    }
+
+    /// Registers a buffer with `flags`, such as
+    /// [`BufferFlags::ENGINE_WRITABLE`]. It starts out
+    /// [`BufferState::Writable`]. The flags stay until the buffer is
+    /// unregistered.
+    pub fn register_with_flags(
+        &mut self,
+        buffer: BufferId,
+        info: BufferInfo,
+        flags: BufferFlags,
+    ) -> Result<(), PresentError> {
         if self.entry_index(buffer).is_some() {
             return Err(PresentError::DuplicateBuffer(buffer));
         }
@@ -242,9 +262,16 @@ impl Presentation {
             .push(Entry {
                 id: buffer,
                 info,
+                flags,
                 writable: true,
             })
             .map_err(|_| PresentError::BufferTableFull)
+    }
+
+    /// Flags the buffer was registered with, or `None` if it is not
+    /// registered.
+    pub fn flags(&self, buffer: BufferId) -> Option<BufferFlags> {
+        self.entry_index(buffer).map(|i| self.buffers[i].flags)
     }
 
     /// Removes a buffer that is neither submitted nor on screen.
@@ -802,6 +829,10 @@ impl Presentation {
 impl BufferLookup for Presentation {
     fn buffer_info(&self, buffer: BufferId) -> Option<BufferInfo> {
         self.entry_index(buffer).map(|i| self.buffers[i].info)
+    }
+
+    fn buffer_flags(&self, buffer: BufferId) -> BufferFlags {
+        self.flags(buffer).unwrap_or(BufferFlags::NONE)
     }
 }
 
