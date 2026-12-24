@@ -930,6 +930,76 @@ First run of the SoW §10 scenarios A1-A6 on the Armadillo-X2, from [`docs/imx8m
 
 With one plane per CRTC and no scaling, alpha or zpos, the planner has nothing to assign to an overlay: all but one layer fall back to composition into the primary frame. Route 3 of SoW §5.3, an M7 software blend into an A53-produced frame before scan-out, is pre-composition. It is not a hardware overlay and not an M1 deliverable. `docs/imx8mp-route3-precomposition.md` is a design note (inferred, not implemented) on the interface and buffer ownership it would need; it makes no timing claim and is not counted as a hardware-overlay row. A host test of the fall-back behaviour, `crates/composition-core/tests/imx8mp_single_plane.rs`, was still in review when this section was written and is not cited as evidence here.
 
+## NXP i.MX 8M Nano (LCDIF), observed
+
+First recorded session on the NXP i.MX 8M Nano EVK (8MNANOD4-EVK), 2026-12-24 (plan #488). It is portability evidence only (SoW §5.3 / §10): **no M1, M2 or M3 claim**. The board's own pages are the record; this section only collects them. Pages: [board facts](observed/imx8mn-board-facts-2026-12-24.md), [probe and fence-caps](observed/imx8mn-probe-2026-12-24.md), [board regression](board-regression-imx8m-nano-evk-2026-12-24.md). Source pages: [vendor display driver](observed/imx8mn-mxsfb-source.md), [mainline `mxsfb` at v6.18](observed/imx8mn-mxsfb-mainline-source.md), [DSI host and ADV7535](observed/imx8mn-dsi-bridge-source.md), [EVK device tree](observed/imx8mn-evk-dt-source.md), [GPU](observed/imx8mn-gpu-source.md). The board's kernel is NXP's vendor tree, not mainline `mxsfb`; where the mainline pages and the vendor page differ, the vendor page is the board's source.
+
+### i.MX 8M Nano, observed
+
+All rows were read on the board on 2026-12-24 over the serial console (no ssh is registered for it); probe and `fence-caps` ran while Weston still held `card1` (read only).
+
+| Item | Finding | Basis |
+| --- | --- | --- |
+| OS, kernel | NXP i.MX Distro with Wayland and XWayland `6.18-wrynose`; kernel `6.18.20-2.0.0-gb096ce610e95` (NXP vendor tree, Yocto build) ([board facts](observed/imx8mn-board-facts-2026-12-24.md) §1, §2) | observed 2026-12-24 |
+| DRM driver | `card1` = `imx-drm` 1.0.0 (device `display-subsystem`); LCDIF bound to the vendor platform driver `imx8mm-lcdif` (`CONFIG_DRM_IMX8MM_LCDIF=y`), CRTC `imx-lcdif-crtc`. Not mainline `mxsfb`: `CONFIG_DRM_MXSFB=y` is built in but unused ([board facts](observed/imx8mn-board-facts-2026-12-24.md) §3) | observed 2026-12-24 |
+| Display path | LCDIF `fsl,imx8mn-lcdif` -> DSI `imx_sec_dsim_drv` (`fsl,imx8mn-mipi-dsim`) -> ADV7535 (`adi,adv7535`, `adv7511` driver) -> one connector `HDMI-A-1`, connected, 1920x1080@60 (148500 kHz). One connector, one CRTC, one encoder, no `DSI-*` connector ([probe](observed/imx8mn-probe-2026-12-24.md)) | observed 2026-12-24 |
+| Modes | 14 modes, the sink's EDID (the NanoKVM) as the bridge filters it: 1920x1080 at 60 and 50, 1280x1024, 1280x720, 1024x768, 800x600, 640x480; none above 148.5 MHz. A modeset to any of them was not run ([probe](observed/imx8mn-probe-2026-12-24.md)) | observed 2026-12-24 (list); not measured (modeset) |
+| Planes | **One plane in total**: primary 33 on CRTC 35. No overlay, no cursor plane ([probe](observed/imx8mn-probe-2026-12-24.md)) | observed 2026-12-24 |
+| Formats | 12: XR24 AR24 RG16 XB24 AB24 RX24 RA24 AR15 XR15 AB15 XB15 BG16 ([probe](observed/imx8mn-probe-2026-12-24.md)) | observed 2026-12-24 |
+| Modifiers | Linear only: no `IN_FORMATS` property, `DRM_CAP_ADDFB2_MODIFIERS` = 0 ([probe](observed/imx8mn-probe-2026-12-24.md)) | observed 2026-12-24 |
+| zpos | Present, immutable, range `0..=0`, value 0 ([probe](observed/imx8mn-probe-2026-12-24.md)) | observed 2026-12-24 |
+| Alpha, blend, rotation, scaling | No `alpha`, no `pixel blend mode`, no `rotation` property; no scaling filter or colour properties. The backend's view is plane alpha false, scaling not claimed ([probe](observed/imx8mn-probe-2026-12-24.md)) | observed 2026-12-24 |
+| `IN_FENCE_FD`, `OUT_FENCE_PTR` | `fence-caps`: `plane 33: IN_FENCE_FD yes`, `crtc 35: OUT_FENCE_PTR yes`, exit 0. Property presence only: no commit waited on or signalled a fence in this session ([probe](observed/imx8mn-probe-2026-12-24.md)) | observed 2026-12-24 (presence); not measured (behaviour) |
+| CRTC | `ACTIVE`, `MODE_ID`, `OUT_FENCE_PTR`, `VRR_ENABLED`; no `GAMMA_LUT`, `DEGAMMA_LUT`, `CTM` ([probe](observed/imx8mn-probe-2026-12-24.md)) | observed 2026-12-24 |
+| Fence sources | `CONFIG_SYNC_FILE=y`. `CONFIG_SW_SYNC` not set (no `sw_sync`), `CONFIG_DRM_VGEM` not set (no vgem card), no loadable modules, so neither can be added. `CONFIG_UDMABUF=y` with `/dev/udmabuf` present; dma-buf heaps `system` and CMA present; 640 MiB CMA pool ([board facts](observed/imx8mn-board-facts-2026-12-24.md) §5) | observed 2026-12-24 |
+| GPU driver | NXP `galcore` 6.4.11.p4.1190909 built in (`CONFIG_MXC_GPU_VIV=y`); it registers a DRM node `vivante` (`card0` + `renderD128`, no connectors). Upstream etnaviv is not built. The device tree has a `gpu@38000000` node with compatible `vivante,gc`. The GPU model (GC7000UL) was not read on the board ([board facts](observed/imx8mn-board-facts-2026-12-24.md) §4) | observed 2026-12-24; not measured (model) |
+| Regression A1-A6 | All six rows: log FAIL, picture NOT-RUN, trace FAIL, row FAIL; judge exit 1. Cause: the planner reports `NoPlane { layer: 1 }` because the card has one plane, so no row reached a commit. The same result and cause as the Armadillo-X2 page of 2026-12-20. No driver profile was needed (generic profile) ([regression page](board-regression-imx8m-nano-evk-2026-12-24.md)) | observed 2026-12-24 |
+| Baseline | `compare` against the first baseline `docs/board-regression/imx8m-nano-evk-2026-12-24.baseline`: `SAME` ([regression page](board-regression-imx8m-nano-evk-2026-12-24.md)) | observed 2026-12-24 |
+| Picture leg | The NanoKVM showed live content (Weston desktop, black after Weston stopped, desktop after the restore) but delivered stale frames and lagged 1 to 2.5 min. No harness scene was ever on screen, so no picture was judged against an expectation: NOT-RUN for every row ([regression page](board-regression-imx8m-nano-evk-2026-12-24.md)) | observed 2026-12-24 |
+| Board state | The first boot of the session hung silently after the RCU line and needed one power cycle (cause not measured). After the run `weston.service` was active again and the board was left as found ([board facts](observed/imx8mn-board-facts-2026-12-24.md), [regression page](board-regression-imx8m-nano-evk-2026-12-24.md)) | observed 2026-12-24 |
+
+### i.MX 8M Nano, read from source
+
+None of these rows is a hardware claim. "Vendor tree" is `linux-imx` tag `lf-6.18.20-2.0.0`, commit `b096ce610e95` (the `-g` suffix of the board's `uname -r` matches it, which is inferred). "Mainline" is `torvalds/linux` tag `v6.18`, commit `7d0a66e4bb90`.
+
+| Item | Finding | Basis |
+| --- | --- | --- |
+| Display driver | Vendor `imx8mm-lcdif` matches `fsl,imx8mn-lcdif` by its own entry; the mainline fact that the Nano falls back to `imx6sx` and gets `MXSFB_V6` does not apply. `imx-drm` has no `DRIVER_RENDER`, so it has no render node ([`imx8mn-mxsfb-source.md`](observed/imx8mn-mxsfb-source.md) §1, vendor tree) | read from source (vendor tree) |
+| Planes, formats | One primary plane; 12 formats incl. ARGB. The alpha channel is not used: ARGB and XRGB write the same register setting, so ARGB shows as opaque (the second part is inferred) ([`imx8mn-mxsfb-source.md`](observed/imx8mn-mxsfb-source.md) §2, §3) | read from source (vendor tree) |
+| Modifiers | None: `fb_modifiers_not_supported = true`; `ADDFB2` with `DRM_MODE_FB_MODIFIERS` is refused ([`imx8mn-mxsfb-source.md`](observed/imx8mn-mxsfb-source.md) §3) | read from source (vendor tree) |
+| zpos, scaling, position | Immutable zpos 0; scaling refused; the destination must cover the whole CRTC at (0,0); source cropping is supported ([`imx8mn-mxsfb-source.md`](observed/imx8mn-mxsfb-source.md) §4) | read from source (vendor tree) |
+| Pitch, format change | No tight-pitch rule; a pitch or format change forces a full modeset, so it needs `ALLOW_MODESET`. Maximum framebuffer 1920 x 2340 ([`imx8mn-mxsfb-source.md`](observed/imx8mn-mxsfb-source.md) §5) | read from source (vendor tree) |
+| Fences | `IN_FENCE_FD` and `OUT_FENCE_PTR` are DRM-core properties; the driver never mentions fences. The out-fence rides on the flip event and signals at the next frame-done, not at once (second part inferred); the in-fence is waited in the generic helper before the flip. Whether galcore puts a fence on a dma-buf reservation object is not read ([`imx8mn-mxsfb-source.md`](observed/imx8mn-mxsfb-source.md) §7, §8) | read from source (vendor tree) |
+| DSI and bridge | Vendor DSI host `imx_sec_dsim_drv` (not `samsung-dsim`); 3 lanes are forced to 2; modes whose PLL or pixel clock is not exact are dropped. The ADV7511 driver makes the HDMI connector ([`imx8mn-mxsfb-source.md`](observed/imx8mn-mxsfb-source.md) §9) | read from source (vendor tree) |
+| Mode limit | ADV7535: max pixel clock 148.5 MHz, 4-lane DSI, so 1920x1080@60 passes and 3840x2160 and 1920x1200@60 reduced blanking are rejected (the rejection is arithmetic, inferred) ([`imx8mn-dsi-bridge-source.md`](observed/imx8mn-dsi-bridge-source.md) §3). The observed mode list above has nothing above 148.5 MHz, which fits | read from source (mainline) |
+| Device tree | Mainline EVK tree: one output, LCDIF -> DSI -> ADV7535 -> HDMI-A, no panel, no overlay; GPU node `vivante,gc` ([`imx8mn-evk-dt-source.md`](observed/imx8mn-evk-dt-source.md)). The board's tree is the NXP display include (inferred), which differs in the LCDIF node | read from source (mainline) |
+| Mainline `mxsfb` (not the board's driver) | Expects 2 planes, a tight pitch and no ARGB on the primary; the board shows 1 plane and ARGB, so this page does not describe the board ([`imx8mn-mxsfb-mainline-source.md`](observed/imx8mn-mxsfb-mainline-source.md)) | read from source (mainline) |
+| GPU under etnaviv | If a kernel ran etnaviv, a producer would use the render node and `ETNA_SUBMIT_FENCE_FD_OUT` to get a `sync_file`. The board runs galcore, so that page's etnaviv sections do not apply to it ([`imx8mn-gpu-source.md`](observed/imx8mn-gpu-source.md)) | read from source (mainline) |
+
+### i.MX 8M Nano, inferred
+
+- One primary plane, no scaling, alpha or zpos range means the planner has no overlay to assign: any scene of two or more layers needs pre-composition (plan #487) or a one-layer variant. Same shape as the Armadillo-X2 above. inferred (probe, regression page)
+- The F1-F5 scenarios with `--frame-layers 1` fit this one-plane card, but the only fence sources are galcore and `OUT_FENCE_PTR`; the `sw_sync` and vgem producers are absent and cannot be loaded. inferred (board facts §5, probe)
+- A harness that always sends modifiers on `ADDFB2` fails on this card (`DRM_CAP_ADDFB2_MODIFIERS` 0). inferred (probe, vendor source page §3)
+- The KVM lag, not the board's output, is the likely reason for stale frames (debugfs showed the expected framebuffer). inferred
+
+### i.MX 8M Nano, not measured and unsupported combinations
+
+- F1-F5 fence scenarios and the Q7 kill test on this board: **come later**; they were not run in this session. not measured
+- Whether a commit waits on `IN_FENCE_FD` or signals the `OUT_FENCE_PTR` fence, and when; whether galcore attaches a fence to a dma-buf. not measured
+- Any modeset, the 14 listed modes beyond the active one, a one-layer scene on screen, `TEST_ONLY` of each format, pitch change, source crop. not measured
+- Any picture compared with an expectation (the picture leg is NOT-RUN). not measured
+- `sw_sync` and vgem on this board: unsupported (options off, no modules). observed 2026-12-24
+- Two-plane combinations (A1-A6 as written): unsupported by the card; every row FAILs on the plane limit. observed 2026-12-24
+- GPU model and revision, network and ssh on the board, latency of the DSI/HDMI chain. not measured
+
+### What not to conclude from this section
+
+- No M1, M2 or M3 claim follows. The A1-A6 rows FAIL on a plane limit before any commit; nothing about commits, latching, release or fences on this board was shown.
+- A FAIL is not a defect of the sink, the engine or the display: it is the one-plane card meeting a two-layer scene. It is also not a BLOCKED verdict.
+- `IN_FENCE_FD` present on the plane is not a working fence; the property was read, not exercised.
+- Nothing here transfers to another i.MX 8M Nano kernel (mainline `mxsfb` and etnaviv behave differently, see the source rows) or to a different carrier board.
+
 ## Rockchip RK3588 (VOP2, NanoPC-T6)
 
 FriendlyElec NanoPC-T6, Linux, driven over ssh with the repository's `probe`, `props`, `kms_sweep`, `zpos_probe` and `rotation_probe`. Records: `docs/rk3588-vop2-session-2026-11-28.md` (topology, formats, scale, sweep to 7), `docs/rk3588-vop2-session-sweep-2026-11-28.md` (sweep 1 to 8), `docs/rk3588-vop2-zpos-session-2026-11-28.md`, `docs/rk3588-vop2-session-rotation-2026-11-28.md`, `3ec4792b:docs/rk3588-vop2-session-summary-2026-11-29.md`, `docs/rk3588-vop2-session-commit-2026-11-30.md` (overlay flip, latch, replace-before-flip and the equal-zpos picture; real commits), `docs/rk3588-vop2-session-downscale-2026-12-07.md` (downscale ladder to 8x, `TEST_ONLY`), [`docs/rk3588-vop2-afbc-cursor-2026-12-14.md`](rk3588-vop2-afbc-cursor-2026-12-14.md) (real AFBC, two Clusters, 5-plane and cursor; commits with KVM pictures), `docs/observed/rk3588.md` (two-plane harness, unsupported combinations, KVM capture; observed 2026-11-27), `docs/observed/rk3588-topology.md`, `docs/observed/rk3588-props.md` and `3ec4792b:docs/observed/rk3588-metrics-2026-11-29.md` (`m2scene` runs), each read at commit `46abe0c7`, because commit `7a876efb` removed them from the tree. Kept copies at HEAD: `crates/composition-drm/tests/data/rk3588/topology-2026-11-28.md` (topology), `props-2026-11-27.txt` and the other dumps in that directory. Also at HEAD: the scenario run in `docs/linux-board-scenarios.md` (observed 2026-11-27) and its re-run in `3ec4792b:docs/linux-board-scenarios-2026-11-28.md` (observed 2026-12-07; A4 re-run observed 2026-12-08). Source: `docs/rk3588-vop2-formats-source.md`, `docs/rk3588-vop2-scale-transform-source.md`, `docs/rk3588-vop2-window-assign-source.md`, `docs/rk3588-vop2-flip-source.md`, `docs/rk3588-vop2-layer-wait-source.md`, `docs/rk3588-vop2-zpos-source.md`, `docs/rk3588-vop2-multiarea-source.md`, `docs/rk3588-kernel-compare.md`. Design and open questions: `docs/design/rk3588-backend.md` §5. Dates are host UTC. Nothing held DRM master, so no display manager was stopped. **All of this is portability evidence. None of it counts toward M1, M2 or M3.** Every request in the sessions of 2026-11-28 was `TEST_ONLY`; no frame was committed or shown in them. Frames were committed in the two-plane harness runs and the scenario run of 2026-11-27, the `m2scene` runs of 2026-11-29 (`3ec4792b:docs/observed/rk3588-metrics-2026-11-29.md` at commit `46abe0c7`; outside the milestones), the overlay commit session of 2026-11-30 (`docs/rk3588-vop2-session-commit-2026-11-30.md`), the scenario re-run of 2026-12-07 and its A4 re-run of 2026-12-08.

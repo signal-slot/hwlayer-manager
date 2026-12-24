@@ -90,6 +90,7 @@ differ.
 | `crates/composition-drm/tests/data/rk3588/props-2026-11-27.txt` | 6.18.55-current-rockchip64 (file header, line 2) | observed 2026-11-27 (recorded probe) | both: 8/8, 2/2 | at or above every row's version; inferred |
 | `docs/imx95-probe-2026-11-28.txt` | 6.6.157-7.8.0 (`uname -r` line) | observed 2026-11-28 (recorded probe) | both: 7/7, 2/2 | at or above every row's version, v6.6 included; inferred (vendor tree) |
 | `docs/platform-capabilities.md` (i.MX8M Plus section) | 6.12.105-0-at (not in this file; read from `sweep-crtc34.txt` and `README.md` of the same directory) | observed 2026-11-28 (recorded probe) | both: 2/2, 2/2 | at or above every row's version; inferred (vendor tree) |
+| [`docs/observed/imx8mn-probe-2026-12-24.md`](../observed/imx8mn-probe-2026-12-24.md) | 6.18.20-2.0.0-gb096ce610e95 (`uname -a` on the board, [board facts](../observed/imx8mn-board-facts-2026-12-24.md) §2) | observed 2026-12-24 (recorded probe) | both: 1/1 planes, 1/1 CRTCs (`fence-caps`; presence only) | at or above every row's version; inferred (vendor tree) |
 
 The comparison supports the following, and no more:
 
