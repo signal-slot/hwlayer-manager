@@ -1,0 +1,71 @@
+#!/bin/sh
+# Self-test for extract.sh. Run: sh tests/board/rt1170_blend_bench/host/extract-test.sh
+# SYNTHETIC: the console logs below are made up (invented numbers, written
+# by hand in the app's format). They are not a board run and no figure in
+# them is a measurement.
+here=$(cd "$(dirname "$0")" && pwd)
+repo=$(cd "$here/../../../.." && pwd)
+extract=$here/extract.sh
+summary=$repo/scripts/precompose-bench-summary.py
+work=$(mktemp -d "${TMPDIR:-/tmp}/rt1170-extract-test.XXXXXX") || exit 2
+trap 'rm -rf "$work"' EXIT HUP INT TERM
+fail=0
+ok() { echo "ok: $1"; }
+bad() { echo "FAIL: $1"; fail=1; }
+date=2026-12-24T12:34:56Z
+
+# A good run: CR LF line ends, a boot banner, a Zephyr log prefix on one bench
+# line, serial noise before another, CASE-MEM/CASE-CYCLES/CASE-CHECK lines.
+printf '%s\r\n' \
+    '*** Booting Zephyr OS build v4.5.0 ***' \
+    'BENCH-INFO app=rt1170_blend_bench board=mimxrt1170_evk@B/mimxrt1176/cm7 output=1920x1080 iterations=20' \
+    'BENCH-INFO abi_check_blend=1' \
+    'CLOCK m7_root_hz=996000000 sys_clock_hw_cycles_per_sec=996000000 SystemCoreClock=528000000 (unused)' \
+    'CLOCK ns_from=m7_root hz=996000000' \
+    'CACHE dcache=on icache=on ccr=0x00070200 (board default, not changed by the app)' \
+    'DWT lsr=0x00000000 unlocked=0 ctrl=0x40000001 count_check_cycles=4012 read_overhead_cycles=1' \
+    'PRECOMPOSE-BENCH v1 date=@DATE@ soc=nxp,mimxrt1176 output=1920x1080 format=XR24 iterations=20' \
+    'CASE-MEM case=64x64-opaque-blend dst=SDRAM src=SDRAM map=none dst_surface=1920x1080 at=928,508' \
+    'CASE-CHECK case=64x64-opaque-blend ok opaque copy first=0xffff0000 last_row=0xffff0000' \
+    'CASE-CYCLES case=64x64-opaque-blend covered=4096 min=10000 median=10100 max=12000' \
+    'BENCH case=64x64-opaque-blend dst=64x64 src=64x64 covered=4096 path=blend ns_min=10040 ns_median=10141 ns_max=12048' \
+    'CASE-MEM case=64x64-premul25-blend dst=SDRAM src=SDRAM map=SDRAM dst_surface=1920x1080 at=928,508' \
+    '[00:00:02.000,000] <inf> blend_bench: BENCH case=64x64-premul25-blend dst=64x64 src=64x64 covered=1024 path=blend ns_min=5000 ns_median=5100 ns_max=6000' \
+    'CASE-MEM case=64x64-opaque-blend.dtcm dst=DTCM src=DTCM map=none dst_surface=64x64 at=0,0' \
+    'xx@@BENCH case=64x64-opaque-blend.dtcm dst=64x64 src=64x64 covered=4096 path=blend ns_min=4000 ns_median=4100 ns_max=4500' \
+    'BENCH-END cases=3' \
+    'BENCH-DONE status=ok errors=0' \
+    > "$work/good.txt"
+
+sh "$extract" "$work/good.txt" "$date" > "$work/bench.log" 2> "$work/err"; rc=$?
+[ $rc -eq 0 ] && ok "good log exits 0" || bad "good log rc $rc: $(cat "$work/err")"
+[ "$(wc -l < "$work/bench.log")" -eq 5 ] && ok "only header, 3 BENCH, BENCH-END kept" \
+    || bad "line count $(wc -l < "$work/bench.log")"
+grep -q "^PRECOMPOSE-BENCH v1 date=$date soc=nxp,mimxrt1176 output=1920x1080 format=XR24 iterations=20\$" \
+    "$work/bench.log" && ok "date stamped into the header" || bad "header"
+if grep -q "$(printf '\r')" "$work/bench.log"; then bad "CR left"; else ok "no CR"; fi
+grep -q '^BENCH case=64x64-premul25-blend ' "$work/bench.log" && ok "log prefix stripped" || bad "log prefix"
+grep -q '^BENCH case=64x64-opaque-blend.dtcm ' "$work/bench.log" && ok "noise stripped" || bad "noise"
+if grep -E -q 'CASE-|BENCH-DONE|BENCH-INFO|Booting' "$work/bench.log"; then bad "non-bench line kept"; else ok "non-bench lines dropped"; fi
+
+python3 -I "$summary" "$work/bench.log" > "$work/table" 2> "$work/err"; rc=$?
+[ $rc -eq 0 ] && ok "summary accepts the extract" || bad "summary rc $rc: $(cat "$work/err")"
+grep -q "observed $date" "$work/table" && ok "summary caption has the host date" || bad "caption"
+grep -q '^Verdict: OK, 3 cases' "$work/table" && ok "summary verdict 3 cases" || bad "verdict"
+
+# Incomplete and failed runs, bad usage.
+grep -v 'BENCH-DONE' "$work/good.txt" > "$work/cut.txt"
+sh "$extract" "$work/cut.txt" "$date" > "$work/out" 2> "$work/err"; rc=$?
+[ $rc -eq 1 ] && [ ! -s "$work/out" ] && ok "no BENCH-DONE refused" || bad "cut rc $rc"
+sed 's/BENCH-DONE status=ok errors=0/BENCH-DONE status=fail errors=1/' "$work/good.txt" > "$work/failed.txt"
+sh "$extract" "$work/failed.txt" "$date" > "$work/out" 2> "$work/err"; rc=$?
+[ $rc -eq 1 ] && grep -q 'reported a failure' "$work/err" && ok "status=fail refused" || bad "failed rc $rc"
+grep -v 'PRECOMPOSE-BENCH' "$work/good.txt" > "$work/nohead.txt"
+sh "$extract" "$work/nohead.txt" "$date" > "$work/out" 2> "$work/err"; rc=$?
+[ $rc -eq 1 ] && ok "no header refused" || bad "no header rc $rc"
+sh "$extract" "$work/good.txt" "2026-12-24 12:00" > /dev/null 2>&1; [ $? -eq 2 ] && ok "bad date exits 2" || bad "bad date"
+sh "$extract" "$work/missing.txt" "$date" > /dev/null 2>&1; [ $? -eq 2 ] && ok "missing log exits 2" || bad "missing log"
+sh "$extract" > /dev/null 2>&1; [ $? -eq 2 ] && ok "usage exits 2" || bad "usage"
+
+[ $fail -eq 0 ] && echo "all passed (synthetic logs, not a board run)" || echo "FAILED"
+exit $fail
