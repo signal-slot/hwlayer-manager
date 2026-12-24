@@ -66,6 +66,7 @@ What is known about each display controller, and how it is known, is in
 | `crates/composition-fake` | Fake display backend for host tests (shadow registers, vsync under test control, injectable failures). |
 | `crates/composition-drm` | Linux DRM/KMS atomic backend; reports the capabilities of whatever device or lease descriptor it is given, validates with `TEST_ONLY`. |
 | `crates/composition-fd` | Owns the `sync_file` descriptors that DRM out-fences hand back, and the fence sources used in tests. |
+| `crates/composition-blend` | `no_std`, dependency-free integer ARGB8888 blend, coverage map and touched byte ranges for pre-composition (`docs/precomposition-design.md` §4.2, §6.2). |
 | `crates/composition-trace` | `no_std` text format (`CETRACE v=1`) for engine traces: formatter, strict parser and sink. |
 | `crates/composition-ffi` | C ABI of the engine, with the backend supplied by C; header `crates/composition-ffi/include/composition_engine.h`. |
 | `crates/composition-ffi-staticlib` | The same C ABI as the static library `libcomposition_engine.a`, for C programs and bare-metal firmware. |
