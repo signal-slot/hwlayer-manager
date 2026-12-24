@@ -1,0 +1,44 @@
+DISPLAY-GUARD stopped display-manager.service
+DISPLAY-GUARD stopped weston-graphical-session.service
+DISPLAY-GUARD stopped seatd-weston.service
+harness version=0.1.0 scenario=fence-timeout args="--device /dev/dri/card0 --connector HDMI-A-1 --profile generic fence-timeout --fence-source galcore --hold-ms 5000 --latch-timeout-ms 2500"
+FENCE-SOURCE galcore reason=opened
+GALCORE-SOURCE abi=st-6.4.21 version=6.4.21 build=1058597 hw_type=2 release_ms=0.041
+FENCE-WRITEBACK absent (not used)
+plane 34: IN_FENCE_FD yes
+plane 42: IN_FENCE_FD yes
+plane 49: IN_FENCE_FD yes
+crtc 41: OUT_FENCE_PTR yes
+session scenario=fence-timeout source=master device=/dev/dri/card0 driver=stm master=yes profile=generic producers=local
+output index=0 id=41 connector=HDMI-A-1 width=1920 height=1080 refresh_mhz=60000 mode=1920x1080 vrefresh=60 clock_khz=148500 selected=yes
+plane id=34 kind=primary zpos=0..2 on_output=yes alpha=true blend_mask=2 scaling=false formats=AR24,XR24,AB24,XB24,RA24,RX24,BA24,BX24,RG16,BG16,RG24,BG24,AR15,XR15,AR12,XR12,C8??,YUYV,YVYU,UYVY,VYUY
+plane id=42 kind=overlay zpos=0..2 on_output=yes alpha=true blend_mask=2 scaling=false formats=AR24,XR24,AB24,XB24,RA24,RX24,BA24,BX24,RG16,BG16,RG24,BG24,AR15,XR15,AR12,XR12,C8??,YUYV,YVYU,UYVY,VYUY,NV12,NV21,YU12,YV12
+plane id=49 kind=overlay zpos=0..2 on_output=yes alpha=true blend_mask=2 scaling=false formats=AR24,XR24,AB24,XB24,RA24,RX24,BA24,BX24,RG16,BG16,RG24,BG24,AR15,XR15,AR12,XR12,C8??
+step label=fence-timeout-a expect="frame A: red rectangle over green full screen" t_ns=21945174940950
+assign step=fence-timeout-a layer=0 buffer=1 plane=34 kind=primary zpos=0 alpha=0xffff blend=Opaque src=0,0,1920x1080 dst=0,0,1920x1080
+assign step=fence-timeout-a layer=1 buffer=2 plane=42 kind=overlay zpos=1 alpha=0xffff blend=Opaque src=0,0,960x540 dst=480,270,960x540
+plan step=fence-timeout-a layers=2 assigned=2 planes=34,42
+galcore_fence point=1 signal_id=963
+assign step=fence-timeout-b layer=0 buffer=3 plane=34 kind=primary zpos=0 alpha=0xffff blend=Opaque src=0,0,1920x1080 dst=0,0,1920x1080
+assign step=fence-timeout-b layer=1 buffer=4 plane=42 kind=overlay zpos=1 alpha=0xffff blend=Opaque src=0,0,960x540 dst=480,270,960x540
+plan step=fence-timeout-b layers=2 assigned=2 planes=34,42
+commit step=fence-timeout-b submission=2 fenced=yes planes=34,42
+step label=fence-timeout-1-start expect="frame A: red rectangle over green full screen" t_ns=21945245479800
+step label=fence-timeout-1-end expect="frame A: red rectangle over green full screen" t_ns=21950245748175
+FENCE-SIGNAL scenario=fence-timeout rep=1 submission=2 t_ns=21950245786550
+fence_timeout rep=1 latch_timeout_ms=2500 hold_ms=5000 timeout_reported=true stayed_pending=true b_latched_in_hold=false latched_after_signal=true second_timeout=false
+galcore_fence point=2 signal_id=964
+assign step=fence-timeout-b layer=0 buffer=3 plane=34 kind=primary zpos=0 alpha=0xffff blend=Opaque src=0,0,1920x1080 dst=0,0,1920x1080
+assign step=fence-timeout-b layer=1 buffer=4 plane=42 kind=overlay zpos=1 alpha=0xffff blend=Opaque src=0,0,960x540 dst=480,270,960x540
+plan step=fence-timeout-b layers=2 assigned=2 planes=34,42
+commit step=fence-timeout-b submission=4 fenced=yes planes=34,42
+step label=fence-timeout-2-start expect="frame A: red rectangle over green full screen" t_ns=21950277500375
+step label=fence-timeout-2-end expect="frame A: red rectangle over green full screen" t_ns=21955278092100
+FENCE-SIGNAL scenario=fence-timeout rep=2 submission=4 t_ns=21955278128675
+fence_timeout rep=2 latch_timeout_ms=10000 hold_ms=5000 timeout_reported=false stayed_pending=true b_latched_in_hold=false latched_after_signal=true second_timeout=false
+VERDICT fence-timeout PASS below L=2500ms: timeout_reported=yes latched_after_signal=yes second_timeout=no; above L=10000ms: timeout_reported=no latched_after_signal=yes second_timeout=no
+fence_cleanup signalled_to=2 result=ok
+DISPLAY-GUARD restored seatd-weston.service active
+DISPLAY-GUARD restored weston-graphical-session.service active
+DISPLAY-GUARD restored display-manager.service active
+exit=0
