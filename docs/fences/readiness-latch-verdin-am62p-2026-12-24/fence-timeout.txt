@@ -1,0 +1,36 @@
+DISPLAY-GUARD none
+harness version=0.1.0 scenario=fence-timeout args="--device /dev/dri/card0 --connector LVDS-1 --profile generic --fence-source pvr-sw --hold-ms 5000 --latch-timeout-ms 2500 fence-timeout"
+FENCE-SOURCE pvr-sw reason=opened
+PVR-SW-SOURCE first_point=1 release_ms=0.046
+FENCE-WRITEBACK absent (not used)
+plane 31: IN_FENCE_FD yes
+plane 41: IN_FENCE_FD yes
+crtc 38: OUT_FENCE_PTR yes
+session scenario=fence-timeout source=master device=/dev/dri/card0 driver=tidss master=yes profile=generic producers=local
+output index=0 id=38 connector=LVDS-1 width=1024 height=600 refresh_mhz=58843 mode=1024x600 vrefresh=59 clock_khz=51200 selected=yes
+plane id=31 kind=primary zpos=0..1 on_output=yes alpha=true blend_mask=6 scaling=false formats=AR12,AB12,RA12,RG16,BG16,AR15,AB15,AR24,AB24,RA24,BA24,RG24,BG24,AR30,AB30,XR12,XB12,RX12,XR15,XB15,XR24,XB24,RX24,BX24,XR30,XB30,YUYV,UYVY,NV12
+plane id=41 kind=overlay zpos=0..1 on_output=yes alpha=true blend_mask=6 scaling=false formats=AR12,AB12,RA12,RG16,BG16,AR15,AB15,AR24,AB24,RA24,BA24,RG24,BG24,AR30,AB30,XR12,XB12,RX12,XR15,XB15,XR24,XB24,RX24,BX24,XR30,XB30,YUYV,UYVY,NV12
+step label=fence-timeout-a expect="frame A: red rectangle over green full screen" t_ns=861937611208
+assign step=fence-timeout-a layer=0 buffer=1 plane=31 kind=primary zpos=0 alpha=0xffff blend=Opaque src=0,0,1024x600 dst=0,0,1024x600
+assign step=fence-timeout-a layer=1 buffer=2 plane=41 kind=overlay zpos=1 alpha=0xffff blend=Opaque src=0,0,512x300 dst=256,150,512x300
+plan step=fence-timeout-a layers=2 assigned=2 planes=31,41
+assign step=fence-timeout-b layer=0 buffer=3 plane=31 kind=primary zpos=0 alpha=0xffff blend=Opaque src=0,0,1024x600 dst=0,0,1024x600
+assign step=fence-timeout-b layer=1 buffer=4 plane=41 kind=overlay zpos=1 alpha=0xffff blend=Opaque src=0,0,512x300 dst=256,150,512x300
+plan step=fence-timeout-b layers=2 assigned=2 planes=31,41
+commit step=fence-timeout-b submission=2 fenced=yes planes=31,41
+step label=fence-timeout-1-start expect="frame A: red rectangle over green full screen" t_ns=861956989707
+step label=fence-timeout-1-end expect="frame A: red rectangle over green full screen" t_ns=866957246164
+FENCE-SIGNAL scenario=fence-timeout rep=1 submission=2 t_ns=866957348485
+fence_timeout rep=1 latch_timeout_ms=2500 hold_ms=5000 timeout_reported=true stayed_pending=true b_latched_in_hold=false latched_after_signal=true second_timeout=false
+assign step=fence-timeout-b layer=0 buffer=3 plane=31 kind=primary zpos=0 alpha=0xffff blend=Opaque src=0,0,1024x600 dst=0,0,1024x600
+assign step=fence-timeout-b layer=1 buffer=4 plane=41 kind=overlay zpos=1 alpha=0xffff blend=Opaque src=0,0,512x300 dst=256,150,512x300
+plan step=fence-timeout-b layers=2 assigned=2 planes=31,41
+commit step=fence-timeout-b submission=4 fenced=yes planes=31,41
+step label=fence-timeout-2-start expect="frame A: red rectangle over green full screen" t_ns=866993512418
+step label=fence-timeout-2-end expect="frame A: red rectangle over green full screen" t_ns=871993775564
+FENCE-SIGNAL scenario=fence-timeout rep=2 submission=4 t_ns=871993874500
+fence_timeout rep=2 latch_timeout_ms=10000 hold_ms=5000 timeout_reported=false stayed_pending=true b_latched_in_hold=false latched_after_signal=true second_timeout=false
+VERDICT fence-timeout PASS below L=2500ms: timeout_reported=yes latched_after_signal=yes second_timeout=no; above L=10000ms: timeout_reported=no latched_after_signal=yes second_timeout=no
+fence_cleanup signalled_to=2 result=ok
+DISPLAY-GUARD none
+display-guard exit: 0
