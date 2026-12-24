@@ -1,0 +1,13 @@
+harness version=0.1.0 scenario=fence-hold args="--device /dev/dri/card1 --connector HDMI-A-1 --profile generic --fence-source galcore --frame-layers 1 --hold-ms 1000 fence-hold"
+FENCE-SOURCE galcore reason=opened
+GALCORE-SOURCE abi=nxp-6.4.11 version=6.4.11 build=1190909 hw_type=2 release_ms=0.029
+FENCE-WRITEBACK absent (not used)
+plane 32: IN_FENCE_FD yes
+plane 35: IN_FENCE_FD yes
+crtc 34: OUT_FENCE_PTR yes
+crtc 37: OUT_FENCE_PTR yes
+fence_frame_layers scenario=fence-hold layers=1
+session scenario=fence-hold source=master device=/dev/dri/card1 driver=imx-drm master=no profile=generic producers=local
+error scenario=fence-hold message="not DRM master (Resource busy (os error 16)); stop the compositor that owns the device, or use another source"
+VERDICT fence-hold FAIL not DRM master (Resource busy (os error 16)); stop the compositor that owns the device, or use another source
+fence_cleanup signalled_to=0 result=ok

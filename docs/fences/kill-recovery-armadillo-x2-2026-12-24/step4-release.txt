@@ -1,0 +1,27 @@
+# date -u 2026-12-24T12:36:15Z uptime=6717.67
+$ ./drm-harness galcore-release --signal-id 97
+galcore_release signal_id=97 result=set
+exit=0
+released uptime=6717.68
+# 3 s later, date -u 2026-12-24T12:36:18Z uptime=6720.68
+-- pid=3178 comm=gone state= wchan=
+-- pid=49 comm=kworker/u16:3-events_power_efficient state=I (idle) wchan=worker_thread
+-- pid=61 comm=kworker/3:3-events state=I (idle) wchan=worker_thread
+-- pid=6630 comm=gone state= wchan=
+-- tasks with a DRM frame in their stack
+-- end
+-- second.log
+harness version=0.1.0 scenario=fence-hold args="--device /dev/dri/card1 --connector HDMI-A-1 --profile generic --fence-source galcore --frame-layers 1 --hold-ms 1000 fence-hold"
+FENCE-SOURCE galcore reason=opened
+GALCORE-SOURCE abi=nxp-6.4.11 version=6.4.11 build=1190909 hw_type=2 release_ms=0.029
+FENCE-WRITEBACK absent (not used)
+plane 32: IN_FENCE_FD yes
+plane 35: IN_FENCE_FD yes
+crtc 34: OUT_FENCE_PTR yes
+crtc 37: OUT_FENCE_PTR yes
+fence_frame_layers scenario=fence-hold layers=1
+session scenario=fence-hold source=master device=/dev/dri/card1 driver=imx-drm master=no profile=generic producers=local
+error scenario=fence-hold message="not DRM master (Resource busy (os error 16)); stop the compositor that owns the device, or use another source"
+VERDICT fence-hold FAIL not DRM master (Resource busy (os error 16)); stop the compositor that owns the device, or use another source
+fence_cleanup signalled_to=0 result=ok
+-- dmesg lines 424
