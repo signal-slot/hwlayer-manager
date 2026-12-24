@@ -1,0 +1,34 @@
+  19792 Ss   do_wait                        bash -c cd /tmp/kr-q7; sudo -n env SECOND_DURING=1 setsid nohup sh ./kill-run.sh /tmp/kr-q7 kill2 10000 500 >/dev/null 2>&1 < /dev/null & sleep 6; cd out; ps -eo pid,stat,wchan:30,cmd | grep -E "drm-harnes[s]"; for p in $(pgrep drm-harness); do echo "== $p"; sudo -n cat /proc/$p/stack; done
+  19804 S    -                              /bin/sh ./display-guard.sh run --drm-master /tmp/kr-guard-kill2.state -- ./drm-harness --device /dev/dri/card1 --connector HDMI-A-1 --profile generic --fence-source v3d --hold-ms 10000 fence-hold
+  19849 D    -                              [drm-harness]
+  20092 S    -                              timeout 40 ./drm-harness --device /dev/dri/card1 --connector HDMI-A-1 --profile generic two-planes --seconds 1
+  20095 D    -                              ./drm-harness --device /dev/dri/card1 --connector HDMI-A-1 --profile generic two-planes --seconds 1
+== 19849
+[<0>] __flush_work+0x258/0x350
+[<0>] flush_work+0x1c/0x30
+[<0>] drm_fb_release+0x11c/0x160 [drm]
+[<0>] drm_file_free+0x228/0x280 [drm]
+[<0>] drm_release+0xa8/0x180 [drm]
+[<0>] __fput+0xd4/0x2f8
+[<0>] ____fput+0x1c/0x30
+[<0>] task_work_run+0x88/0x100
+[<0>] do_exit+0x290/0x9d8
+[<0>] do_group_exit+0x3c/0xa0
+[<0>] get_signal+0x938/0xa10
+[<0>] arch_do_signal_or_restart+0xa0/0x3c0
+[<0>] exit_to_user_mode_loop+0x104/0x188
+[<0>] el0_svc+0x118/0x120
+[<0>] el0t_64_sync_handler+0xa0/0xe8
+[<0>] el0t_64_sync+0x198/0x1a0
+== 20095
+[<0>] drm_modeset_lock+0x70/0x110 [drm]
+[<0>] drm_mode_getconnector+0x2c0/0x4a0 [drm]
+[<0>] drm_ioctl_kernel+0xc8/0x140 [drm]
+[<0>] drm_ioctl+0x368/0x4e8 [drm]
+[<0>] __arm64_sys_ioctl+0xb4/0x120
+[<0>] invoke_syscall+0x4c/0x100
+[<0>] el0_svc_common.constprop.0+0x48/0xf0
+[<0>] do_el0_svc+0x24/0x38
+[<0>] el0_svc+0x38/0x120
+[<0>] el0t_64_sync_handler+0xa0/0xe8
+[<0>] el0t_64_sync+0x198/0x1a0
