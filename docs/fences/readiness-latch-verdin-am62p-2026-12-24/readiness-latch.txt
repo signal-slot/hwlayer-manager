@@ -1,0 +1,57 @@
+DISPLAY-GUARD none
+harness version=0.1.0 scenario=readiness-latch args="--device /dev/dri/card0 --connector LVDS-1 --profile generic --fence-source pvr-sw --hold-ms 5000 --latch-timeout-ms 2500 --trace <dir>/readiness-latch-trace.log readiness-latch"
+FENCE-SOURCE pvr-sw reason=opened
+PVR-SW-SOURCE first_point=1 release_ms=0.035
+plane 31: IN_FENCE_FD yes
+plane 41: IN_FENCE_FD yes
+crtc 38: OUT_FENCE_PTR yes
+readiness_latch_params source=pvr-sw hold_ms=5000 latch_timeout_ms=2500 readiness_timeout_ms=1500,4000,7000 above_hold_default=true margin_ms=500 drop_tolerance_ms=100 report_tolerance_ms=100
+session scenario=readiness-latch source=master device=/dev/dri/card0 driver=tidss master=yes profile=generic producers=local
+output index=0 id=38 connector=LVDS-1 width=1024 height=600 refresh_mhz=58843 mode=1024x600 vrefresh=59 clock_khz=51200 selected=yes
+plane id=31 kind=primary zpos=0..1 on_output=yes alpha=true blend_mask=6 scaling=false formats=AR12,AB12,RA12,RG16,BG16,AR15,AB15,AR24,AB24,RA24,BA24,RG24,BG24,AR30,AB30,XR12,XB12,RX12,XR15,XB15,XR24,XB24,RX24,BX24,XR30,XB30,YUYV,UYVY,NV12
+plane id=41 kind=overlay zpos=0..1 on_output=yes alpha=true blend_mask=6 scaling=false formats=AR12,AB12,RA12,RG16,BG16,AR15,AB15,AR24,AB24,RA24,BA24,RG24,BG24,AR30,AB30,XR12,XB12,RX12,XR15,XB15,XR24,XB24,RX24,BX24,XR30,XB30,YUYV,UYVY,NV12
+step label=readiness-latch-below-latch-a expect="frame A: red rectangle over green full screen" t_ns=844109288458
+assign step=readiness-latch-below-latch-a layer=0 buffer=1 plane=31 kind=primary zpos=0 alpha=0xffff blend=Opaque src=0,0,1024x600 dst=0,0,1024x600
+assign step=readiness-latch-below-latch-a layer=1 buffer=2 plane=41 kind=overlay zpos=1 alpha=0xffff blend=Opaque src=0,0,512x300 dst=256,150,512x300
+plan step=readiness-latch-below-latch-a layers=2 assigned=2 planes=31,41
+assign step=readiness-latch-below-latch-b layer=0 buffer=3 plane=31 kind=primary zpos=0 alpha=0xffff blend=Opaque src=0,0,1024x600 dst=0,0,1024x600
+assign step=readiness-latch-below-latch-b layer=1 buffer=4 plane=41 kind=overlay zpos=1 alpha=0xffff blend=Opaque src=0,0,512x300 dst=256,150,512x300
+plan step=readiness-latch-below-latch-b layers=2 assigned=2 planes=31,41
+commit step=readiness-latch-below-latch-b submission=2 fenced=yes planes=31,41
+step label=readiness-latch-below-latch-start expect="frame A: red rectangle over green full screen" t_ns=844113899748
+step label=readiness-latch-below-latch-end expect="frame A: red rectangle over green full screen" t_ns=849114197236
+FENCE-SIGNAL scenario=readiness-latch-below-latch rep=1 submission=2 t_ns=849114485638
+step label=readiness-latch-below-latch-signalled expect="frame B (the engine says A)" t_ns=849114670173
+readiness_latch case=below-latch hold_ms=5000 latch_timeout_ms=2500 readiness_timeout_ms=1500 source=pvr-sw submission=2 create_ns=844112730113 fwp_tick=15 fwp_ns=844112744018 submit_tick=16 commit_ns=844113737687 latch_timeout_tick=none latch_timeout_ns=none latch_timeouts=0 dropped_tick=1521 dropped_ns=845618778944 drop_reason=replaced readiness_after=TimedOut fence_state_before_signal=pending signal_ns=849114485638 signal_tick=5017 presented_tick=none presented_ns=none unexpected_latch_tick=5018 unexpected_latch_ns=849115581462 flip_sequence=45807 flip_timestamp_ns=849115344000 watched_until_tick=5018 readiness_signalled_after=0 latch_timeout_reported=false dropped=true latched_after_signal=false kernel_flip=true backend_latch_timeout_logged=true screen=unobserved
+VERDICT readiness-latch-below-latch PASS H=5000 L=2500 R=1500: Dropped{B} at t_fwp+R+6ms (buffers TimedOut), no LatchTimeout{B}, no Presented{B}; after the signal the kernel flipped the dropped commit: UnexpectedLatch{B} +1ms (engine and screen disagree, as the note reads)
+step label=readiness-latch-above-latch-a expect="frame A: red rectangle over green full screen" t_ns=849152228225
+assign step=readiness-latch-above-latch-a layer=0 buffer=5 plane=31 kind=primary zpos=0 alpha=0xffff blend=Opaque src=0,0,1024x600 dst=0,0,1024x600
+assign step=readiness-latch-above-latch-a layer=1 buffer=6 plane=41 kind=overlay zpos=1 alpha=0xffff blend=Opaque src=0,0,512x300 dst=256,150,512x300
+plan step=readiness-latch-above-latch-a layers=2 assigned=2 planes=31,41
+assign step=readiness-latch-above-latch-b layer=0 buffer=7 plane=31 kind=primary zpos=0 alpha=0xffff blend=Opaque src=0,0,1024x600 dst=0,0,1024x600
+assign step=readiness-latch-above-latch-b layer=1 buffer=8 plane=41 kind=overlay zpos=1 alpha=0xffff blend=Opaque src=0,0,512x300 dst=256,150,512x300
+plan step=readiness-latch-above-latch-b layers=2 assigned=2 planes=31,41
+commit step=readiness-latch-above-latch-b submission=4 fenced=yes planes=31,41
+step label=readiness-latch-above-latch-start expect="frame A: red rectangle over green full screen" t_ns=849171089424
+step label=readiness-latch-above-latch-end expect="frame A: red rectangle over green full screen" t_ns=854171358862
+FENCE-SIGNAL scenario=readiness-latch-above-latch rep=2 submission=4 t_ns=854171628068
+step label=readiness-latch-above-latch-signalled expect="frame B (the engine says A)" t_ns=854171823379
+readiness_latch case=above-latch hold_ms=5000 latch_timeout_ms=2500 readiness_timeout_ms=4000 source=pvr-sw submission=4 create_ns=849168045680 fwp_tick=5070 fwp_ns=849168076460 submit_tick=5072 commit_ns=849170630052 latch_timeout_tick=7586 latch_timeout_ns=851683822341 latch_timeouts=1 dropped_tick=9079 dropped_ns=853177053566 drop_reason=replaced readiness_after=TimedOut fence_state_before_signal=pending signal_ns=854171628068 signal_tick=10074 presented_tick=none presented_ns=none unexpected_latch_tick=10089 unexpected_latch_ns=854186733721 flip_sequence=46106 flip_timestamp_ns=854186542000 watched_until_tick=10089 readiness_signalled_after=0 latch_timeout_reported=true dropped=true latched_after_signal=false kernel_flip=true backend_latch_timeout_logged=true screen=unobserved
+VERDICT readiness-latch-above-latch PASS H=5000 L=2500 R=4000: Dropped{B} at t_fwp+R+9ms (buffers TimedOut), one LatchTimeout{B} at t_submit+L+14ms before the drop, no Presented{B}; after the signal the kernel flipped the dropped commit: UnexpectedLatch{B} +15ms (engine and screen disagree, as the note reads)
+step label=readiness-latch-above-hold-a expect="frame A: red rectangle over green full screen" t_ns=854225152244
+assign step=readiness-latch-above-hold-a layer=0 buffer=9 plane=31 kind=primary zpos=0 alpha=0xffff blend=Opaque src=0,0,1024x600 dst=0,0,1024x600
+assign step=readiness-latch-above-hold-a layer=1 buffer=10 plane=41 kind=overlay zpos=1 alpha=0xffff blend=Opaque src=0,0,512x300 dst=256,150,512x300
+plan step=readiness-latch-above-hold-a layers=2 assigned=2 planes=31,41
+assign step=readiness-latch-above-hold-b layer=0 buffer=11 plane=31 kind=primary zpos=0 alpha=0xffff blend=Opaque src=0,0,1024x600 dst=0,0,1024x600
+assign step=readiness-latch-above-hold-b layer=1 buffer=12 plane=41 kind=overlay zpos=1 alpha=0xffff blend=Opaque src=0,0,512x300 dst=256,150,512x300
+plan step=readiness-latch-above-hold-b layers=2 assigned=2 planes=31,41
+commit step=readiness-latch-above-hold-b submission=6 fenced=yes planes=31,41
+step label=readiness-latch-above-hold-start expect="frame A: red rectangle over green full screen" t_ns=854241729073
+step label=readiness-latch-above-hold-end expect="frame A: red rectangle over green full screen" t_ns=859242005186
+FENCE-SIGNAL scenario=readiness-latch-above-hold rep=3 submission=6 t_ns=859242224082
+step label=readiness-latch-above-hold-signalled expect="frame B: blue rectangle over yellow full screen" t_ns=859242419857
+readiness_latch case=above-hold hold_ms=5000 latch_timeout_ms=2500 readiness_timeout_ms=7000 source=pvr-sw submission=6 create_ns=854239207752 fwp_tick=10142 fwp_ns=854239237857 submit_tick=10143 commit_ns=854241600003 latch_timeout_tick=12657 latch_timeout_ns=856754748875 latch_timeouts=1 dropped_tick=none dropped_ns=none drop_reason=none readiness_after=none fence_state_before_signal=pending signal_ns=859242224082 signal_tick=15145 presented_tick=15160 presented_ns=859258108689 unexpected_latch_tick=none unexpected_latch_ns=none flip_sequence=46405 flip_timestamp_ns=859257733000 watched_until_tick=17262 readiness_signalled_after=0 latch_timeout_reported=true dropped=false latched_after_signal=true kernel_flip=true backend_latch_timeout_logged=true screen=unobserved
+VERDICT readiness-latch-above-hold PASS H=5000 L=2500 R=7000: one LatchTimeout{B} at t_submit+L+14ms while held, no drop up to t_fwp+R+100ms, Presented{B} +15ms after the signal (engine and screen agree)
+fence_cleanup signalled_to=3 result=ok
+trace lines=37 failed=0
+DISPLAY-GUARD none
