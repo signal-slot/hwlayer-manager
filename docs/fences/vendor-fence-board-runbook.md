@@ -228,7 +228,13 @@ sh ./display-guard.sh run --drm-master <dir>/guard-fences.state -- \
   `violations`. A pvr-sw INC is synchronous, so its F2 compares with `sw_sync` boards (`inferred`).
 - Hold lengths are not capped for either source: no `fence_source ... hold_limit_ms=` line is
   printed and `hold_limit_ms()` is `None` (`read from source`, §4).
-- After each run: read the `DISPLAY-GUARD` lines. `restored ... active` must follow the stop.
+- After each run: read the `DISPLAY-GUARD` lines. `restored ... active` must follow the stop, but it
+  means only that systemd reports the unit active, not that the display works: on the
+  STM32MP257F-DK the guard printed it with exit 0 while weston was blocked in D state and the screen
+  still showed the held frame (`observed 2026-12-24`,
+  [`kill-recovery-stm32mp257f-dk-2026-12-24.md`](kill-recovery-stm32mp257f-dk-2026-12-24.md)).
+  After a kill or a stuck commit, release first and restart the compositor second (§7.3), then
+  confirm the display by hand.
   `DISPLAY-GUARD none` or `no-systemd: units not managed` mean the guard stopped nothing (as on
   the AM62P 2026-12-13 page); the display is then confirmed another way (see each board).
 - Optional `fence-hold` run with `--hold-after-signal-ms 8000` for KVM/camera stills, as on the
@@ -371,8 +377,15 @@ Lease: the board with ssh; serial-am62p is not for this board (do not assume a c
 - `hardwareType` that answers is `not measured`: the source tries 3D (2) then 3D2D (1) and records
   the one that worked in the info line (`hw_type=`).
 - Display: the `stm32-display` card (LTDC). Run F1–F4 under display-guard, which stops weston and
-  restores it. After the run confirm weston is active again (the guard's `restored ... active`
-  line plus a check of the process).
+  restores it. After a normal run check the guard's `restored ... active` line, but it means only
+  that the unit is active, not that the display is back. After a kill or a stuck commit do not
+  restart weston first: release the orphaned fence (§7.3), check that no task is in D state with a
+  DRM stack, then restart the compositor (a display-guard stop/restore cycle), and confirm the display
+  by hand: the process state and a KVM still or debugfs state. On 2026-12-24 the first restore printed
+  `restored ... active` while weston was blocked, and after the release the restored weston was not DRM
+  master and stayed dark until a second stop/restore cycle (`observed 2026-12-24`,
+  [`kill-recovery-stm32mp257f-dk-2026-12-24.md`](kill-recovery-stm32mp257f-dk-2026-12-24.md), steps
+  6, 9 and 10).
 - Board end state as in §7.1, plus weston active.
 
 ### 7.3 kill -9 recovery test (galcore, preflight, before any display run)
@@ -411,6 +424,9 @@ not run F1–F4 either, say so in the report.
    record the new `boot_id`. The galcore board items then must plan a reboot after any killed
    run, and **F1–F4 must not run SIGKILL-prone** (no `kill -9` anywhere). A reboot of a galcore
    board is not forbidden by the AM62P rule (it applies only to the AM62P and its boot chain).
+   After a failed or killed display run, release first and restart the compositor afterwards: a
+   `display-guard` restore before the release can print `restored ... active` while the compositor is
+   still blocked (`observed 2026-12-24`, STM32 page above).
 7. **If it succeeds**, record the id, the exit code and `date -u` and that the board needed no
    reboot. Do not generalise: it says nothing about other ids or other boards.
 8. After the test: no galcore holder from the session remains (`/proc/*/fd`), the work files are
@@ -422,7 +438,9 @@ Before the task ends, read and record in `end-state.txt` (`observed <date>`):
 
 - no `drm-harness` process of the session and no holder of the fence node from the session;
 - the display stack as found: AM62P, `slint-fx-demo` `Up` and holding `card0`; X2 and STM32, the
-  compositor active (the guard's `restored ... active` line, and a check by hand);
+  compositor working: `restored ... active` is unit state only (`observed 2026-12-24`, STM32 page above), so
+  after any kill or stuck commit the order is release (§7.3), check for D-state DRM tasks, restart the
+  compositor, then confirm by hand (process state, KVM still or debugfs state);
 - the work directory removed and `ls /tmp` equal to `board-tmp-before.txt`;
 - AM62P only: the final `TORIZON UP` line of `scripts/am62p-torizon-check.sh` with its date, and
   equal `BOOT_ID` before and after;

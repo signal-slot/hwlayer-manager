@@ -9,6 +9,7 @@ board; POSIX sh, needs `systemctl`.
     sh display-guard.sh [--wait N] detect
     sh display-guard.sh [--wait N] stop STATEFILE
     sh display-guard.sh [--wait N] restore STATEFILE
+    sh display-guard.sh [--wait N] run [--drm-master] STATEFILE -- CMD...
 
 ## Options and commands
 
@@ -38,6 +39,19 @@ bit: run it with `sh display-guard.sh ...` or `chmod +x` it first.
   `DISPLAY-GUARD restore-failed <unit> <state>` per unit. An empty STATEFILE
   prints `DISPLAY-GUARD none`. A missing STATEFILE prints
   `DISPLAY-GUARD no-state-file`.
+
+- `run [--drm-master] STATEFILE -- CMD...`: run CMD. `--` and a command are
+  required (usage error, exit 2, otherwise). Without `--drm-master` nothing is
+  stopped or written: CMD runs and its exit status is returned. With
+  `--drm-master` the active units are recorded in STATEFILE and stopped (as
+  `stop`, same `DISPLAY-GUARD stopped` / `none` lines), CMD runs, and on every
+  exit path (CMD succeeds or fails, a failed stop, SIGINT, SIGTERM, SIGHUP;
+  a CMD still running is killed first) the units are started again as `restore`
+  does, printing the `restored` / `restore-failed` lines. The exit status is
+  CMD's, 128+signal after a signal, 1 if the stop failed, and 70 (with
+  `display-guard: FAILED: display not restored; ...` on stderr) if a unit did
+  not come back, whatever CMD returned. As with `restore`, `restored ... active`
+  means only that the unit is active, not that the display works.
 
 ## Without systemd
 
