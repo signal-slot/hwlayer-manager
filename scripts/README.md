@@ -63,6 +63,7 @@ Data that tests read is under [`testdata/`](testdata/).
 - [`check-notice-coverage`](check-notice-coverage-README.md)
 - [`check-observed-metrics-layout`](check-observed-metrics-layout-README.md)
 - [`check-photo-metadata`](check-photo-metadata-README.md)
+- [`check-precompose-page`](check-precompose-page-README.md)
 - [`check-prefix-deps`](check-prefix-deps-README.md)
 - [`check-profile-tags`](check-profile-tags-README.md)
 - [`check-readme-docs`](check-readme-docs-README.md)
