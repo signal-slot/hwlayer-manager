@@ -1,0 +1,44 @@
+# Serial console, run 1 (kernel log lines; transcribed from the leased console reader, observed 2026-12-24).
+# Kernel time stamps are seconds since boot, the same clock as /proc/uptime of that boot.
+# Board serial numbers, the host name and the console device name are left out.
+# This line was on the console before the session's docker stop (uptime 5067.64) and is not attributed to it:
+[ 4920.001844] IOCTL failed: 000000004295c6c0 id=0x10000, sub_id=0x10003 action=1, status_code=0x80000007
+# Run 1 (harness pid 3578 ended by an unplanned SIGHUP, about uptime 5092):
+[ 5281.763711] INFO: task kworker/u8:4:1835 blocked for more than 122 seconds.
+[ 5281.770775]       Tainted: G           O       6.6.138-7.6.1 #1-Torizon
+[ 5281.794017] Workqueue: events_unbound commit_work
+[ 5281.798810] Call trace:
+[ 5281.815726]  dma_fence_default_wait+0x1bc/0x1f0
+[ 5281.820284]  dma_fence_wait_timeout+0x64/0x210
+[ 5281.824782]  drm_atomic_helper_wait_for_fences+0x174/0x234
+[ 5281.830288]  commit_tail+0x38/0x1a4
+[ 5281.833841]  commit_work+0x14/0x20
+[ 5281.851916] INFO: task drm-harness:3578 blocked for more than 122 seconds.
+[ 5281.873285] task:drm-harness     state:D stack:0     pid:3578  ppid:1      flags:0x00000005
+[ 5281.898244]  wait_for_completion+0xc0/0x160
+[ 5281.902422]  __flush_work+0x254/0x324
+[ 5281.906096]  flush_work+0x14/0x20
+[ 5281.909408]  drm_fb_release+0x110/0x144
+[ 5281.913272]  drm_file_free+0x1f0/0x22c
+[ 5281.917019]  drm_release+0xb4/0x16c
+[ 5281.920502]  __fput+0xbc/0x274
+[ 5281.923572]  ____fput+0x10/0x1c
+[ 5281.926711]  task_work_run+0x74/0xd4
+[ 5281.930279]  do_exit+0x2d0/0x918
+[ 5281.933515]  do_group_exit+0x34/0x90
+[ 5281.956442] Kernel panic - not syncing: hung_task: blocked tasks
+[ 5281.962434] SMP: stopping secondary CPUs
+[ 5281.984083] Rebooting in 5 seconds..
+# then, on the same console, the board's normal boot chain (selected lines):
+U-Boot SPL 2024.04-ti-g11cb0162a795 (Jan 01 1970 - 00:00:00 +0000)
+Starting ATF on ARM64 core...
+U-Boot 2024.04-ti-g11cb0162a795 (Jan 01 1970 - 00:00:00 +0000)
+Model: Toradex 0099 Verdin AM62P Quad 2GB WB IT V1.0B
+Hit any key to stop autoboot:  0
+Failed to load '/safeui/zephyr_a53.bin'
+SafeUI images not found, booting Linux
+** Booting bootflow <eMMC boot device, partition 1> with script  (device node name shortened by hand)
+Starting kernel ...
+[    1.068672] tps65219 0-0030: System was put in shutdown due to timeout during an active or standby transition.
+Torizon OS 7.6.1+build.38 <host> <console>
+<host> login:

@@ -1,0 +1,32 @@
+== docker stop slint-fx-demo (observed 2026-12-24T12:44:49Z, uptime 5067.64)
+slint-fx-demo
+docker stop exit: 0
+tailscale Up About an hour
+card0 holders:
+state: plane[31]: plane-0 	fb=48 plane[41]: plane-1 	fb=0 crtc[38]: crtc-0 	active=1 	self_refresh_active=0 
+== kill1 start (observed 2026-12-24T12:45:10Z)
+# date -u Thu Dec 24 12:45:10 UTC 2026
+before uptime=5089.22 state: plane[31]: plane-0 	fb=48 		allocated by = [fbcon] plane[41]: plane-1 	fb=0 crtc[38]: crtc-0 	enable=1 	active=1 	self_refresh_active=0 
+harness pid=3578 uptime=5089.24 comm=setpriv
+hold-start seen uptime=5089.36 comm=drm-harness uid=1000
+during uptime=5089.38 state: plane[31]: plane-0 	fb=54 		allocated by = drm-harness plane[41]: plane-1 	fb=55 		allocated by = drm-harness crtc[38]: crtc-0 	enable=1 	active=1 	self_refresh_active=0 
+harness version=0.1.0 scenario=fence-hold args="--device /dev/dri/card0 --connector LVDS-1 --profile generic --fence-source pvr-sw --hold-ms 120000 fence-hold"
+FENCE-SOURCE pvr-sw reason=opened
+PVR-SW-SOURCE first_point=1 release_ms=0.035
+FENCE-WRITEBACK absent (not used)
+plane 31: IN_FENCE_FD yes
+plane 41: IN_FENCE_FD yes
+crtc 38: OUT_FENCE_PTR yes
+session scenario=fence-hold source=master device=/dev/dri/card0 driver=tidss master=yes profile=generic producers=local
+output index=0 id=38 connector=LVDS-1 width=1024 height=600 refresh_mhz=58843 mode=1024x600 vrefresh=59 clock_khz=51200 selected=yes
+plane id=31 kind=primary zpos=0..1 on_output=yes alpha=true blend_mask=6 scaling=false formats=AR12,AB12,RA12,RG16,BG16,AR15,AB15,AR24,AB24,RA24,BA24,RG24,BG24,AR30,AB30,XR12,XB12,RX12,XR15,XB15,XR24,XB24,RX24,BX24,XR30,XB30,YUYV,UYVY,NV12
+plane id=41 kind=overlay zpos=0..1 on_output=yes alpha=true blend_mask=6 scaling=false formats=AR12,AB12,RA12,RG16,BG16,AR15,AB15,AR24,AB24,RA24,BA24,RG24,BG24,AR30,AB30,XR12,XB12,RX12,XR15,XB15,XR24,XB24,RX24,BX24,XR30,XB30,YUYV,UYVY,NV12
+step label=fence-hold-a expect="frame A: red rectangle over green full screen" t_ns=5089344495698
+assign step=fence-hold-a layer=0 buffer=1 plane=31 kind=primary zpos=0 alpha=0xffff blend=Opaque src=0,0,1024x600 dst=0,0,1024x600
+assign step=fence-hold-a layer=1 buffer=2 plane=41 kind=overlay zpos=1 alpha=0xffff blend=Opaque src=0,0,512x300 dst=256,150,512x300
+plan step=fence-hold-a layers=2 assigned=2 planes=31,41
+assign step=fence-hold-b layer=0 buffer=3 plane=31 kind=primary zpos=0 alpha=0xffff blend=Opaque src=0,0,1024x600 dst=0,0,1024x600
+assign step=fence-hold-b layer=1 buffer=4 plane=41 kind=overlay zpos=1 alpha=0xffff blend=Opaque src=0,0,512x300 dst=256,150,512x300
+plan step=fence-hold-b layers=2 assigned=2 planes=31,41
+commit step=fence-hold-b submission=2 fenced=yes planes=31,41
+step label=fence-hold-start expect="frame A: red rectangle over green full screen" t_ns=5089346845804
