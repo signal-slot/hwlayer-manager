@@ -1,0 +1,100 @@
+# End state of the session (observed 2026-12-24). Recovered by: two automatic hung_task kernel panics
+# (kernel.hung_task_panic=1, kernel.panic=5) that rebooted the board into its normal Torizon chain;
+# nothing was done by hand to reboot it. Boot ids: session start ee0f5193-..., after the run-1 panic
+# 75082b3f-..., after the run-2 panic 10751652-... . The two end checks below share one boot id;
+# the boot id at the end is NOT the one at the start of the session.
+
+== scripts/am62p-torizon-check.sh over ssh, first end check
+DATE 2026-12-24T12:57:08Z
+OS_ID torizon
+OS_NAME Torizon OS
+OS_VERSION_ID 7.6.1-build.38
+OS_PRETTY_NAME Torizon OS 7.6.1+build.38 (scarthgap)
+OS_VARIANT Docker
+KERNEL 6.6.138-7.6.1
+UPTIME  12:57:08 up 2 min,  1 user,  load average: 1.58, 0.83, 0.33
+BOOT_ID 10751652-dbff-4c26-b3e0-07deaf990d6d
+PROC_UPTIME 139.11
+OSTREE * torizon ea00696984e94a270419b6d2f7130a17db6c2feca21a498c101dee2d22536f1c.0
+OSTREE     Version: 7.6.1+build.38-tcbuilder.20260708041001
+OSTREE     origin refspec: torizon
+SYSTEMD running
+REMOTEPROC remoteproc0 name 79000000.r5f state offline firmware am62p-mcu-r5f0_0-fw
+TORIZON UP
+rc=0
+
+== end state, read only
+# end state (read only, observed 2026-12-24T12:57:09Z) uptime=140.10
+boot_id 10751652-dbff-4c26-b3e0-07deaf990d6d
+slint-fx-demo Up About a minute
+tailscale Up About a minute
+/slint-fx-demo running=true
+card0 holders:
+pid 1119 comm shader-effects
+card0-LVDS-1 status=connected enabled
+# dri/0/state (timeout 5)
+plane[31]: plane-0
+	fb=53
+		allocated by = shader-effects
+plane[41]: plane-1
+	fb=0
+crtc[38]: crtc-0
+	active=1
+	self_refresh_active=0
+state read exit: 0
+# D-state tasks
+D-scan done
+# drm-harness processes
+none
+# getty@tty1
+active
+# display-guard detect: not re-run (the script went with /tmp at the reboot)
+# lsmod
+89
+ecfddf2d063cb8b14512e7b8fdc2b06e  -
+# hung_task sysctls (read only)
+kernel.hung_task_panic=1
+kernel.hung_task_timeout_secs=120
+kernel.panic=5
+# kr-kill2 unit
+inactive
+# /tmp
+systemd-private-10751652dbff4c26b3e007deaf990d6d-ModemManager.service-HXR2nP
+systemd-private-10751652dbff4c26b3e007deaf990d6d-bluetooth.service-egs1XY
+systemd-private-10751652dbff4c26b3e007deaf990d6d-systemd-logind.service-m3coSG
+systemd-private-10751652dbff4c26b3e007deaf990d6d-systemd-resolved.service-fR9V1v
+systemd-private-10751652dbff4c26b3e007deaf990d6d-systemd-timesyncd.service-LzJHih
+# kernel lines with tidss/PVR_K/hung/panic this boot
+[    1.693765] Kernel module loaded from ramdisk: tidss - result: 0
+[    1.793835] [drm] Initialized tidss 1.0.0 20180215 for 30220000.dss on minor 0
+[    1.795987] tidss 30220000.dss: [drm] fb0: tidssdrmfb frame buffer device
+[    9.505434] PVR_K:  464: Read BVNC <ip> from HW device registers
+[    9.505684] PVR_K:  464: RGX Device registered BVNC <ip> with 1 core in the system
+[   61.012388] PVR_K:  1119: RGX Firmware image 'rgx.fw.36.53.104.796' loaded
+[   61.017109] PVR_K:  1119: Shader binary image 'rgx.sh.36.53.104.796' loaded
+[   61.018900] PVR_K:  1119: SLCSize:   262144
+dmesg lines: 575
+
+# demo check (observed 2026-12-24T12:58:28Z)
+slint-fx-demo Up 2 minutes
+tailscale Up 3 minutes
+card0 holder pid 1119 comm shader-effects
+
+== scripts/am62p-torizon-check.sh over ssh, final check
+DATE 2026-12-24T12:58:27Z
+OS_ID torizon
+OS_NAME Torizon OS
+OS_VERSION_ID 7.6.1-build.38
+OS_PRETTY_NAME Torizon OS 7.6.1+build.38 (scarthgap)
+OS_VARIANT Docker
+KERNEL 6.6.138-7.6.1
+UPTIME  12:58:27 up 3 min,  1 user,  load average: 1.40, 0.98, 0.42
+BOOT_ID 10751652-dbff-4c26-b3e0-07deaf990d6d
+PROC_UPTIME 217.74
+OSTREE * torizon ea00696984e94a270419b6d2f7130a17db6c2feca21a498c101dee2d22536f1c.0
+OSTREE     Version: 7.6.1+build.38-tcbuilder.20260708041001
+OSTREE     origin refspec: torizon
+SYSTEMD running
+REMOTEPROC remoteproc0 name 79000000.r5f state offline firmware am62p-mcu-r5f0_0-fw
+TORIZON UP
+rc=0

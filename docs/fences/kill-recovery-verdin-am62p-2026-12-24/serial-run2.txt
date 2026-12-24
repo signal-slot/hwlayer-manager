@@ -1,0 +1,33 @@
+# Serial console, run 2 (kernel log lines; transcribed from the leased console reader, observed 2026-12-24).
+# Kernel time stamps are seconds since boot, the same clock as /proc/uptime of that boot
+# (the helper's kill-9 line reads uptime=194.41). Repeated call-trace frames are cut;
+# board serial numbers, the host name and the console device name are left out.
+[  366.822537] INFO: task kworker/u8:3:46 blocked for more than 122 seconds.
+[  366.852280] Workqueue: events_unbound commit_work
+[  366.873619]  dma_fence_default_wait+0x1bc/0x1f0
+[  366.878153]  dma_fence_wait_timeout+0x64/0x210
+[  366.882623]  drm_atomic_helper_wait_for_fences+0x174/0x234
+[  366.888107]  commit_tail+0x38/0x1a4
+[  366.909701] INFO: task drm-harness:2558 blocked for more than 122 seconds.
+[  366.931044] task:drm-harness     state:D stack:0     pid:2558  ppid:2550   flags:0x0000000d
+[  366.955974]  wait_for_completion+0xc0/0x160
+[  366.960151]  __flush_work+0x254/0x324
+[  366.967134]  drm_fb_release+0x110/0x144
+[  366.974721]  drm_release+0xb4/0x16c
+[  366.981254]  ____fput+0x10/0x1c
+[  366.984398]  task_work_run+0x74/0xd4
+[  366.987967]  do_exit+0x2d0/0x918
+[  367.014121] INFO: task grep:8120 blocked for more than 123 seconds.
+[  367.073458]  drm_modeset_lock+0x80/0xf8
+[  367.077290]  __drm_state_dump+0x170/0x1f8
+[  367.081291]  drm_state_info+0x60/0x90
+[  367.128797] INFO: task drm-harness:8124 blocked for more than 123 seconds.
+[  367.188692]  drm_modeset_lock+0x80/0xf8
+[  367.192532]  drm_mode_getconnector+0x220/0x498
+[  367.231123] Kernel panic - not syncing: hung_task: blocked tasks
+[  367.237115] SMP: stopping secondary CPUs
+[  367.258760] Rebooting in 5 seconds..
+# then the same normal boot chain as after run 1 (U-Boot SPL, ATF, U-Boot, "SafeUI images not found,
+# booting Linux", bootflow mmc@<host> with script, "Starting kernel ...") and:
+Torizon OS 7.6.1+build.38 <host> <console>
+<host> login:
