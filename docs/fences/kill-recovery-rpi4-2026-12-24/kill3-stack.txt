@@ -1,0 +1,71 @@
+uptime=7737.11
+State:	D (disk sleep)
+wchan=__flush_work
+[<0>] __flush_work+0x258/0x350
+[<0>] flush_work+0x1c/0x30
+[<0>] drm_fb_release+0x11c/0x160 [drm]
+[<0>] drm_file_free+0x1f8/0x240 [drm]
+[<0>] drm_release+0xac/0x178 [drm]
+[<0>] __fput+0xd0/0x2e0
+[<0>] ____fput+0x1c/0x30
+[<0>] task_work_run+0x78/0xf0
+[<0>] do_exit+0x2e8/0x9a8
+[<0>] do_group_exit+0x3c/0xa0
+[<0>] get_signal+0x960/0xa20
+[<0>] do_signal+0xa0/0x1060
+[<0>] do_notify_resume+0xd8/0x160
+[<0>] el0_svc+0xd4/0xf8
+[<0>] el0t_64_sync_handler+0x120/0x130
+[<0>] el0t_64_sync+0x190/0x198
+total 0
+== D-state tasks
+    PID STAT WCHAN                            COMMAND
+  10053 D    dma_fence_default_wait           kworker/u18:2+events_unbound
+  21634 D    flush_work                       drm-harness
+  23672 D    drm_modeset_lock                 cat
+== stack of 10053 kworker/u18:2+events_unbound
+[<0>] dma_fence_default_wait+0x1b8/0x1e8
+[<0>] dma_fence_wait_timeout+0x1a0/0x1f0
+[<0>] drm_atomic_helper_wait_for_fences+0x180/0x248 [drm_kms_helper]
+[<0>] commit_tail+0x40/0x1b0 [drm_kms_helper]
+[<0>] commit_work+0x1c/0x30 [drm_kms_helper]
+[<0>] process_one_work+0x158/0x3d0
+[<0>] worker_thread+0x2c4/0x3e8
+[<0>] kthread+0x118/0x128
+[<0>] ret_from_fork+0x10/0x20
+== stack of 21634 drm-harness
+[<0>] __flush_work+0x258/0x350
+[<0>] flush_work+0x1c/0x30
+[<0>] drm_fb_release+0x11c/0x160 [drm]
+[<0>] drm_file_free+0x1f8/0x240 [drm]
+[<0>] drm_release+0xac/0x178 [drm]
+[<0>] __fput+0xd0/0x2e0
+[<0>] ____fput+0x1c/0x30
+[<0>] task_work_run+0x78/0xf0
+[<0>] do_exit+0x2e8/0x9a8
+[<0>] do_group_exit+0x3c/0xa0
+[<0>] get_signal+0x960/0xa20
+[<0>] do_signal+0xa0/0x1060
+[<0>] do_notify_resume+0xd8/0x160
+[<0>] el0_svc+0xd4/0xf8
+[<0>] el0t_64_sync_handler+0x120/0x130
+[<0>] el0t_64_sync+0x190/0x198
+== stack of 23672 cat
+[<0>] drm_modeset_lock+0x70/0x110 [drm]
+[<0>] __drm_state_dump+0x268/0x2a8 [drm]
+[<0>] drm_state_info+0x78/0xb0 [drm]
+[<0>] seq_read_iter+0x10c/0x460
+[<0>] seq_read+0x100/0x148
+[<0>] full_proxy_read+0x68/0xc8
+[<0>] vfs_read+0xcc/0x328
+[<0>] ksys_read+0x7c/0x120
+[<0>] __arm64_sys_read+0x24/0x40
+[<0>] invoke_syscall+0x50/0x120
+[<0>] el0_svc_common.constprop.0+0x48/0xf0
+[<0>] do_el0_svc+0x24/0x38
+[<0>] el0_svc+0x30/0xf8
+[<0>] el0t_64_sync_handler+0x120/0x130
+[<0>] el0t_64_sync+0x190/0x198
+== v3d clients
+             command  tgid dev master a   uid      magic
+         drm-harness 21634 128   n    y     0          0

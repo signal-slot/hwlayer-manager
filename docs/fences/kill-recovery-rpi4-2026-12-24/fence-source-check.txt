@@ -1,0 +1,15 @@
+drm-harness: fence-source-check: --fence-source: expected pvr-sw or galcore, got 'v3d'
+
+Usage: drm-harness fence-source-check --fence-source <pvr-sw|galcore> [--hold <N>]
+       [--hold-ms <MS>]
+
+Opens the vendor fence source as the fence scenarios do (self-test at open) and
+prints its FENCE-SOURCE and PVR-SW-SOURCE / GALCORE-SOURCE lines. No DRM card is
+opened and nothing is committed.
+  --fence-source <S>   pvr-sw or galcore (no other source is accepted)
+  --hold <N>           make N fences (1 to 64), hold them, then release them
+  --hold-ms <MS>       with --hold: how long to hold [default: until SIGTERM or
+                       SIGINT]
+Exit 0 if the source opened (and every held fence was made and released), 1 if
+not, 2 on a usage error.
+fence-source-check exit=2
