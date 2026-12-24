@@ -16,7 +16,8 @@
 //! - `release_fd.rs`: CE_ERR_NO_RELEASE_FENCE (`ce_buffer_release_fd`);
 //! - `precompose_ffi.rs`: CE_ERR_ALREADY_BLENDED, NO_BLENDER,
 //!   BLEND_UNKNOWN_BUFFER, BLEND_UNSUPPORTED, BLEND_PLATFORM
-//!   (`ce_present_mask`).
+//!   (`ce_present_mask`);
+//! - `blend_ffi.rs`: CE_ERR_BLEND_BAD_SURFACE, BLEND_BAD_MAP (`ce_blend`).
 //!
 //! No code is without a reachable path. `abi_check.rs` returns no status
 //! code (it checks a boolean). Nothing here depends on the `ce_engine_init`
@@ -76,6 +77,8 @@ const CODES: &[(&str, i32, i32)] = &[
     ),
     ("CE_ERR_BLEND_UNSUPPORTED", -62, CE_ERR_BLEND_UNSUPPORTED),
     ("CE_ERR_BLEND_PLATFORM", -63, CE_ERR_BLEND_PLATFORM),
+    ("CE_ERR_BLEND_BAD_SURFACE", -64, CE_ERR_BLEND_BAD_SURFACE),
+    ("CE_ERR_BLEND_BAD_MAP", -65, CE_ERR_BLEND_BAD_MAP),
 ];
 
 /// The value a `#define NAME (-n)` or `#define NAME n` line of the header

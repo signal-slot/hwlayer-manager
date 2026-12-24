@@ -2404,6 +2404,259 @@ pub unsafe extern "C" fn ce_explain_layer(
     report(ce_error_info::default())
 }
 
+// ---- The reference blend (composition-blend) for C callers ----------------
+
+/// `ce_blend`: a surface is refused: its stride is below its width, its
+/// memory holds fewer than `(height - 1) * stride + width` words, or the
+/// sizes overflow.
+pub const CE_ERR_BLEND_BAD_SURFACE: ce_status = -64;
+/// `ce_blend`: the coverage-map buffer holds fewer words than
+/// `ce_blend_map_words` gives for the source.
+pub const CE_ERR_BLEND_BAD_MAP: ce_status = -65;
+
+/// See `ce_blend_surface` in the header: 32-bit pixels, sizes in pixels,
+/// and `len`, the number of words of memory at `pixels`.
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct ce_blend_surface {
+    pixels: *mut u32,
+    len: usize,
+    width: u32,
+    height: u32,
+    stride: u32,
+}
+
+/// See `ce_blend_params` in the header; mirrors `composition_blend::Params`
+/// with the source rectangle and the destination position.
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct ce_blend_params {
+    dst_format: u32,
+    src_x: u32,
+    src_y: u32,
+    src_width: u32,
+    src_height: u32,
+    dst_x: u32,
+    dst_y: u32,
+    alpha: u16,
+    blend: u8,
+}
+
+/// Returns true if the caller's sizes of the `ce_blend` structures match
+/// this library. A fourth function, so that the other checks keep their
+/// signatures.
+#[no_mangle]
+pub extern "C" fn ce_abi_check_blend(surface: usize, params: usize) -> bool {
+    surface == size_of::<ce_blend_surface>() && params == size_of::<ce_blend_params>()
+}
+
+/// Number of `uint32_t` words of the coverage map of a `width` x `height`
+/// source (`composition_blend::CoverageMap::words_needed`), or `SIZE_MAX`
+/// if it does not fit a `size_t`.
+#[no_mangle]
+pub extern "C" fn ce_blend_map_words(width: u32, height: u32) -> usize {
+    composition_blend::CoverageMap::words_needed(width, height).unwrap_or(usize::MAX)
+}
+
+/// Byte span `[start, end)` of `words` words at `ptr`, if the words fit the
+/// address space and a slice (at most `isize::MAX` bytes).
+fn byte_span(ptr: usize, words: usize) -> Option<(usize, usize)> {
+    let bytes = words.checked_mul(4).filter(|&b| b <= isize::MAX as usize)?;
+    Some((ptr, ptr.checked_add(bytes)?))
+}
+
+/// Whether two byte spans share a byte (empty spans share none).
+fn spans_overlap(a: (usize, usize), b: (usize, usize)) -> bool {
+    a.0 < a.1 && b.0 < b.1 && a.0 < b.1 && b.0 < a.1
+}
+
+/// The memory span of a surface, if its pointer is usable for a slice of
+/// `len` words: null only with `len` 0, aligned to 4 bytes.
+fn surface_span(surface: &ce_blend_surface) -> Option<(usize, usize)> {
+    if surface.pixels.is_null() {
+        return (surface.len == 0).then_some((0, 0));
+    }
+    if (surface.pixels as usize) % align_of::<u32>() != 0 {
+        return None;
+    }
+    byte_span(surface.pixels as usize, surface.len)
+}
+
+fn blend_status(error: composition_blend::Error) -> ce_status {
+    match error {
+        composition_blend::Error::BadSurface => CE_ERR_BLEND_BAD_SURFACE,
+        composition_blend::Error::BadMap => CE_ERR_BLEND_BAD_MAP,
+        // Only `touched_ranges` reports it, which `ce_blend` does not call.
+        composition_blend::Error::NoRoom => CE_ERR_INVALID_ARGUMENT,
+    }
+}
+
+/// Blends the source rectangle of `src` over `dst` at the destination
+/// position with the reference blender of `composition-blend` (integer,
+/// within 1 LSB; `docs/precomposition-design.md` §4.2), and returns the
+/// number of destination pixels written (0 to `UINT32_MAX`) or a negative
+/// `ce_status`. Parts outside either surface are clipped away.
+///
+/// With `map_words` not null the coverage map of `src` is rebuilt there
+/// first (`map_word_count` must be at least `ce_blend_map_words` of the
+/// source) and only its covered runs of 16 pixels are visited; the result
+/// is the same as without a map. The map is neither built nor read for
+/// `CE_BLEND_OPAQUE`. `map_words` null with a count of 0 blends without a
+/// map.
+///
+/// The map words are scratch: on return, even after a refusal, their
+/// content is unspecified. Refusals leave the destination pixels as they
+/// were: `CE_ERR_INVALID_ARGUMENT` for a null `dst`,
+/// `src` or `params`, a null pointer with a non-zero length, a pointer not
+/// aligned to 4 bytes, a length above what a slice can hold, or memory of
+/// `dst`, `src` and the map that overlaps; `CE_ERR_BLEND_UNSUPPORTED` for a
+/// `dst_format` other than `CE_FORMAT_XRGB8888`/`CE_FORMAT_ARGB8888` or a
+/// `blend` other than `CE_BLEND_*`; `CE_ERR_BLEND_BAD_SURFACE` and
+/// `CE_ERR_BLEND_BAD_MAP` as their documentation says.
+///
+/// # Safety
+///
+/// `dst`, `src` and `params` must be valid for reads or null. When not
+/// null, `dst->pixels` must be valid for reads and writes of `dst->len`
+/// words, `src->pixels` for reads of `src->len` words and `map_words` for
+/// reads and writes of `map_word_count` words, and no other thread may
+/// access that memory during the call. `src` is only read.
+#[no_mangle]
+pub unsafe extern "C" fn ce_blend(
+    dst: *const ce_blend_surface,
+    src: *const ce_blend_surface,
+    params: *const ce_blend_params,
+    map_words: *mut u32,
+    map_word_count: usize,
+) -> i64 {
+    // SAFETY: per the contract each is valid for reads when not null.
+    let (Some(&dst), Some(&src), Some(&params)) =
+        (unsafe { dst.as_ref() }, unsafe { src.as_ref() }, unsafe {
+            params.as_ref()
+        })
+    else {
+        return CE_ERR_INVALID_ARGUMENT.into();
+    };
+    let dst_format = match params.dst_format {
+        CE_FORMAT_XRGB8888 => composition_blend::DstFormat::Xrgb8888,
+        CE_FORMAT_ARGB8888 => composition_blend::DstFormat::Argb8888,
+        _ => return CE_ERR_BLEND_UNSUPPORTED.into(),
+    };
+    let mode = match params.blend {
+        CE_BLEND_OPAQUE => composition_blend::SrcMode::Opaque,
+        CE_BLEND_PREMULTIPLIED => composition_blend::SrcMode::Premultiplied,
+        CE_BLEND_COVERAGE => composition_blend::SrcMode::Coverage,
+        _ => return CE_ERR_BLEND_UNSUPPORTED.into(),
+    };
+    // Every pointer is checked before a slice is made of it: Rust slices
+    // must be aligned, within `isize::MAX` bytes, and a mutable one must not
+    // overlap any other slice.
+    let (Some(dst_span), Some(src_span)) = (surface_span(&dst), surface_span(&src)) else {
+        return CE_ERR_INVALID_ARGUMENT.into();
+    };
+    let use_map = !map_words.is_null() && mode != composition_blend::SrcMode::Opaque;
+    let map_span = if map_words.is_null() {
+        if map_word_count != 0 {
+            return CE_ERR_INVALID_ARGUMENT.into();
+        }
+        (0, 0)
+    } else if (map_words as usize) % align_of::<u32>() != 0 {
+        return CE_ERR_INVALID_ARGUMENT.into();
+    } else {
+        match byte_span(map_words as usize, map_word_count) {
+            Some(span) => span,
+            None => return CE_ERR_INVALID_ARGUMENT.into(),
+        }
+    };
+    if spans_overlap(dst_span, src_span)
+        || (use_map && (spans_overlap(map_span, dst_span) || spans_overlap(map_span, src_span)))
+    {
+        return CE_ERR_INVALID_ARGUMENT.into();
+    }
+    let dst_pixels: &mut [u32] = if dst.len == 0 {
+        &mut []
+    } else {
+        // SAFETY: not null, aligned and within `isize::MAX` bytes as checked
+        // above; valid for reads and writes of `len` words, not accessed by
+        // anyone else during the call, per the contract; overlaps no other
+        // slice made here, as checked above.
+        unsafe { core::slice::from_raw_parts_mut(dst.pixels, dst.len) }
+    };
+    let src_pixels: &[u32] = if src.len == 0 {
+        &[]
+    } else {
+        // SAFETY: not null, aligned and within `isize::MAX` bytes as checked
+        // above; valid for reads of `len` words per the contract, and not
+        // written during the call: it overlaps neither mutable slice.
+        unsafe { core::slice::from_raw_parts(src.pixels, src.len) }
+    };
+    let mut target = composition_blend::SurfaceMut {
+        pixels: dst_pixels,
+        width: dst.width,
+        height: dst.height,
+        stride: dst.stride,
+    };
+    let source = composition_blend::Surface {
+        pixels: src_pixels,
+        width: src.width,
+        height: src.height,
+        stride: src.stride,
+    };
+    let src_rect = composition_blend::Rect {
+        x: params.src_x,
+        y: params.src_y,
+        w: params.src_width,
+        h: params.src_height,
+    };
+    let blend_params = composition_blend::Params {
+        dst_format,
+        mode,
+        plane_alpha: params.alpha,
+    };
+    let dst_pos = (params.dst_x, params.dst_y);
+    let result = if use_map {
+        let words: &mut [u32] = if map_word_count == 0 {
+            &mut []
+        } else {
+            // SAFETY: not null, aligned and within `isize::MAX` bytes as
+            // checked above; valid for reads and writes of `map_word_count`
+            // words, not accessed by anyone else during the call, per the
+            // contract; overlaps neither surface, as checked above.
+            unsafe { core::slice::from_raw_parts_mut(map_words, map_word_count) }
+        };
+        blend_with_map(
+            &mut target,
+            dst_pos,
+            &source,
+            src_rect,
+            &blend_params,
+            words,
+        )
+    } else {
+        composition_blend::blend(&mut target, dst_pos, &source, src_rect, &blend_params, None)
+    };
+    match result {
+        Ok(written) => written.into(),
+        Err(error) => blend_status(error).into(),
+    }
+}
+
+/// Rebuilds the coverage map of `src` in `words`, then blends through it.
+/// `blend` validates `dst` before writing, so a refusal leaves it as it was;
+/// the map words are scratch either way.
+fn blend_with_map(
+    dst: &mut composition_blend::SurfaceMut,
+    dst_pos: (u32, u32),
+    src: &composition_blend::Surface,
+    src_rect: composition_blend::Rect,
+    params: &composition_blend::Params,
+    words: &mut [u32],
+) -> Result<u32, composition_blend::Error> {
+    let mut map = composition_blend::CoverageMap::new(words, src.width, src.height)?;
+    map.rebuild_all(src)?;
+    composition_blend::blend(dst, dst_pos, src, src_rect, params, Some(&map))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

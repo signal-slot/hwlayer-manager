@@ -922,6 +922,99 @@ ce_status ce_set_blender(ce_engine *engine, const ce_blender *blender, size_t bl
 #define CE_SET_BLENDER(engine, blender) \
 	ce_set_blender((engine), (blender), sizeof(ce_blender))
 
+/*
+ * The reference blender (composition-blend, docs/precomposition-design.md
+ * §4.2) for C callers: to time it, or to use it inside a ce_blender. It
+ * knows nothing of the engine. Pixels are 32-bit words A << 24 | R << 16 |
+ * G << 8 | B (DRM ARGB8888/XRGB8888 on a little-endian machine).
+ */
+
+/* ce_blend: a surface's stride is below its width, its memory holds fewer
+ * than (height - 1) * stride + width words, or the sizes overflow. */
+#define CE_ERR_BLEND_BAD_SURFACE (-64)
+/* ce_blend: map_word_count is below ce_blend_map_words of the source. */
+#define CE_ERR_BLEND_BAD_MAP (-65)
+
+/*
+ * A surface of ce_blend. width, height and stride are in pixels; len is the
+ * number of words of memory at pixels, which ce_blend never reads or writes
+ * beyond. pixels may be NULL only with len 0. The source is only read.
+ */
+typedef struct ce_blend_surface {
+	uint32_t *pixels; /* aligned to 4 bytes */
+	size_t len;       /* words at pixels; at least (height - 1) * stride + width */
+	uint32_t width;
+	uint32_t height;
+	uint32_t stride;  /* >= width */
+} ce_blend_surface;
+
+/*
+ * What ce_blend does: the source rectangle (src_x, src_y, src_width,
+ * src_height) of the source is blended with its top-left corner at (dst_x,
+ * dst_y) of the destination, as ce_blend_op describes a blend.
+ */
+typedef struct ce_blend_params {
+	uint32_t dst_format; /* CE_FORMAT_XRGB8888 or CE_FORMAT_ARGB8888 */
+	uint32_t src_x;
+	uint32_t src_y;
+	uint32_t src_width;
+	uint32_t src_height;
+	uint32_t dst_x;
+	uint32_t dst_y;
+	uint16_t alpha;      /* plane alpha; CE_ALPHA_OPAQUE for none */
+	uint8_t blend;       /* CE_BLEND_*: how the source pixels are read */
+} ce_blend_params;
+
+/*
+ * Returns true if this header and the library agree on the sizes of the
+ * ce_blend structures. Call it once at start-up with CE_ABI_CHECK_BLEND().
+ */
+bool ce_abi_check_blend(size_t surface, size_t params);
+#define CE_ABI_CHECK_BLEND() \
+	ce_abi_check_blend(sizeof(ce_blend_surface), sizeof(ce_blend_params))
+
+/*
+ * Words of the coverage map of a width x height source (one bit per run of
+ * 16 pixels, each row starting on a word), or SIZE_MAX if that does not fit
+ * a size_t.
+ */
+size_t ce_blend_map_words(uint32_t width, uint32_t height);
+
+/*
+ * Blends the source rectangle of *src over *dst as *params says, and
+ * returns the number of destination pixels written (0 to UINT32_MAX) or a
+ * negative ce_status, so that a ce_blender can return it as is. Parts
+ * outside either surface are clipped away; a rectangle entirely outside
+ * writes 0 pixels. The result is within 1 LSB of the exact blend; an opaque
+ * source at plane alpha CE_ALPHA_OPAQUE is copied exactly.
+ *
+ * With map_words not NULL the coverage map of the source is rebuilt there
+ * first (map_word_count must be at least ce_blend_map_words(src->width,
+ * src->height)) and only its runs with a non-zero alpha are visited; the
+ * pixels written are the same as without a map. The map is neither built
+ * nor read for CE_BLEND_OPAQUE. map_words NULL with map_word_count 0 blends
+ * without a map. The map words are scratch: their content after the call,
+ * even a refused one, is unspecified.
+ *
+ * Refused calls leave the destination pixels as they were:
+ *   CE_ERR_INVALID_ARGUMENT    dst, src or params is NULL; a pointer is NULL
+ *                              with a non-zero length or not aligned to 4
+ *                              bytes; a length is above PTRDIFF_MAX
+ *                              bytes or runs past the end of the address
+ *                              space; the memory of dst, src and the map
+ *                              (when it is used) overlaps.
+ *   CE_ERR_BLEND_UNSUPPORTED   dst_format or blend has another value.
+ *   CE_ERR_BLEND_BAD_SURFACE   a surface's len, stride or sizes, as above.
+ *   CE_ERR_BLEND_BAD_MAP       map_word_count is too small.
+ *
+ * The caller guarantees that dst->pixels is valid for reads and writes of
+ * dst->len words, src->pixels for reads of src->len words and map_words for
+ * reads and writes of map_word_count words, and that no other thread
+ * accesses that memory during the call. No allocation; it does not block.
+ */
+int64_t ce_blend(const ce_blend_surface *dst, const ce_blend_surface *src,
+		 const ce_blend_params *params, uint32_t *map_words, size_t map_word_count);
+
 #ifdef __cplusplus
 }
 #endif
