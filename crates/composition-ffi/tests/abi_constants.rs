@@ -79,6 +79,20 @@ check! {
     CE_REJECT_Z_ORDER = 1 << 8, "1 << 8";
     CE_REJECT_RESOURCE = 1 << 9, "1 << 9";
     CE_REJECT_IN_USE = 1 << 10, "1 << 10";
+    CE_REJECT_COMPOSE_WRITABLE = 1 << 11, "1 << 11";
+    CE_REJECT_COMPOSE_MASK = 1 << 12, "1 << 12";
+    CE_REJECT_COMPOSE_GEOMETRY = 1 << 13, "1 << 13";
+    CE_REJECT_COMPOSE_BOUNDS = 1 << 14, "1 << 14";
+    CE_REJECT_COMPOSE_FORMAT = 1 << 15, "1 << 15";
+    CE_REJECT_COMPOSE_ALIAS = 1 << 16, "1 << 16";
+    CE_BUFFER_FLAG_ENGINE_WRITABLE = 1 << 0, "1 << 0";
+    CE_COMPOSE_MASK_ALL = 0xFFFF, "0xFFFF";
+    CE_MAX_BLEND_SOURCES = 15, "15";
+    CE_ERR_ALREADY_BLENDED = -41, "-41";
+    CE_ERR_NO_BLENDER = -60, "-60";
+    CE_ERR_BLEND_UNKNOWN_BUFFER = -61, "-61";
+    CE_ERR_BLEND_UNSUPPORTED = -62, "-62";
+    CE_ERR_BLEND_PLATFORM = -63, "-63";
     CE_BLEND_OPAQUE = 0, "0";
     CE_BLEND_PREMULTIPLIED = 1, "1";
     CE_BLEND_COVERAGE = 2, "2";
@@ -122,6 +136,22 @@ fn constants_match_composition_core() {
     assert_eq!(ffi::CE_MAX_BUFFERS, l::MAX_BUFFERS);
     assert_eq!(ffi::CE_MAX_RESOURCE_GROUPS, l::MAX_RESOURCE_GROUPS);
     assert_eq!(ffi::CE_ALPHA_OPAQUE, composition_core::ALPHA_OPAQUE);
+    assert_eq!(
+        ffi::CE_MAX_BLEND_SOURCES,
+        composition_core::MAX_BLEND_SOURCES
+    );
+    assert_eq!(
+        ffi::CE_COMPOSE_MASK_ALL,
+        composition_core::LayerMask::ALL.bits()
+    );
+    assert_eq!(
+        ffi::CE_BUFFER_FLAG_ENGINE_WRITABLE,
+        composition_core::BufferFlags::ENGINE_WRITABLE.bits()
+    );
+    let r = composition_core::RejectReasons::COMPOSE_WRITABLE;
+    assert_eq!(ffi::CE_REJECT_COMPOSE_WRITABLE, r.bits());
+    let r = composition_core::RejectReasons::COMPOSE_ALIAS;
+    assert_eq!(ffi::CE_REJECT_COMPOSE_ALIAS, r.bits());
     assert_eq!(ffi::CE_FORMAT_NV12, u32::from_le_bytes(*b"NV12"));
     assert_eq!(ffi::CE_FORMAT_RGB565, u32::from_le_bytes(*b"RG16"));
     assert_eq!(ffi::CE_FORMAT_XRGB8888, u32::from_le_bytes(*b"XR24"));

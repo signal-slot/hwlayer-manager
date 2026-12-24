@@ -91,3 +91,71 @@ fn header_macro_passes_the_arguments_in_the_functions_order() {
          sizeof(ce_event), sizeof(ce_backend_ops), sizeof(ce_assignment), CE_ENGINE_SIZE)";
     assert!(text.contains(call), "CE_ABI_CHECK() argument order changed");
 }
+
+// ---- ce_abi_check_precompose -----------------------------------------------
+
+fn precompose(sizes: [usize; 4]) -> bool {
+    ce_abi_check_precompose(sizes[0], sizes[1], sizes[2], sizes[3])
+}
+
+fn good_precompose() -> [usize; 4] {
+    [
+        size_of::<ce_blend_source>(),
+        size_of::<ce_composition>(),
+        size_of::<ce_blend_op>(),
+        size_of::<ce_blender>(),
+    ]
+}
+
+#[test]
+fn precompose_matching_sizes_are_accepted() {
+    assert!(precompose(good_precompose()));
+    // The header's sizes, written out (see tests/abi_layout.rs).
+    let p = size_of::<usize>();
+    assert!(precompose([36, 556, 40, 2 * p]));
+}
+
+#[test]
+fn precompose_any_wrong_size_is_refused() {
+    for slot in 0..4 {
+        for wrong in [
+            0,
+            good_precompose()[slot] - 1,
+            good_precompose()[slot] + 1,
+            usize::MAX,
+        ] {
+            let mut sizes = good_precompose();
+            sizes[slot] = wrong;
+            assert!(!precompose(sizes), "slot {slot} size {wrong} was accepted");
+        }
+    }
+    assert!(!precompose([0; 4]));
+    let mut swapped = good_precompose();
+    swapped.swap(0, 2);
+    assert!(!precompose(swapped));
+}
+
+#[test]
+fn precompose_header_macro_passes_the_arguments_in_the_functions_order() {
+    let text = HEADER.replace("\\\n", " ");
+    let text = text.split_whitespace().collect::<Vec<_>>().join(" ");
+    let declaration = "bool ce_abi_check_precompose(size_t blend_source, size_t composition, \
+         size_t blend_op, size_t blender);";
+    assert!(text.contains(declaration), "declaration changed");
+    let call = "ce_abi_check_precompose(sizeof(ce_blend_source), sizeof(ce_composition), \
+         sizeof(ce_blend_op), sizeof(ce_blender))";
+    assert!(
+        text.contains(call),
+        "CE_ABI_CHECK_PRECOMPOSE() argument order changed"
+    );
+}
+
+#[test]
+fn the_first_two_checks_keep_their_signatures() {
+    // CE_ABI_CHECK() and CE_ABI_CHECK_ADVISE() callers are unchanged: the
+    // pre-composition structures have a check of their own.
+    let check: extern "C" fn(usize, usize, usize, usize, usize, usize, usize) -> bool =
+        ce_abi_check;
+    let advise: extern "C" fn(usize, usize, usize, usize, usize) -> bool = ce_abi_check_advise;
+    let _ = (check, advise);
+}

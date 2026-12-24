@@ -178,6 +178,37 @@ struct BufferEntry {
     info: BufferInfo,
 }
 
+#[repr(C)]
+struct BlendSource {
+    layer: u32,
+    source: Rect,
+    destination: Rect,
+}
+
+#[repr(C)]
+struct Composition {
+    sources: [BlendSource; 15],
+    destination_layer: u32,
+    source_count: u32,
+    blended: u32,
+    has_composition: u8,
+}
+
+#[repr(C)]
+struct BlendOp {
+    src: u32,
+    src_rect: Rect,
+    dst_rect: Rect,
+    alpha: u16,
+    blend: u8,
+}
+
+#[repr(C)]
+struct Blender {
+    user: *mut u8,
+    blend: Option<unsafe extern "C" fn(*mut u8, u32, *const BlendOp, usize) -> i64>,
+}
+
 /// Asserts the offset of one field of a mirror.
 macro_rules! offset {
     ($ty:ty, $field:ident, $expected:expr) => {
@@ -377,6 +408,41 @@ fn buffer_entry_layout() {
     offset!(BufferEntry, info, 8); // header line 417
 }
 
+#[test]
+fn blend_source_layout() {
+    size_align::<BlendSource, ffi::ce_blend_source>("ce_blend_source", 36, 4); // header lines 811-815
+    offset!(BlendSource, layer, 0); // header line 812
+    offset!(BlendSource, source, 4); // header line 813
+    offset!(BlendSource, destination, 20); // header line 814
+}
+
+#[test]
+fn composition_layout() {
+    size_align::<Composition, ffi::ce_composition>("ce_composition", 556, 4); // header lines 821-827
+    offset!(Composition, sources, 0); // header line 822
+    offset!(Composition, destination_layer, 540); // header line 823
+    offset!(Composition, source_count, 544); // header line 824
+    offset!(Composition, blended, 548); // header line 825
+    offset!(Composition, has_composition, 552); // header line 826
+}
+
+#[test]
+fn blend_op_layout() {
+    size_align::<BlendOp, ffi::ce_blend_op>("ce_blend_op", 40, 4); // header lines 830-836
+    offset!(BlendOp, src, 0); // header line 831
+    offset!(BlendOp, src_rect, 4); // header line 832
+    offset!(BlendOp, dst_rect, 20); // header line 833
+    offset!(BlendOp, alpha, 36); // header line 834
+    offset!(BlendOp, blend, 38); // header line 835
+}
+
+#[test]
+fn blender_layout() {
+    size_align::<Blender, ffi::ce_blender>("ce_blender", 2 * P, P); // header lines 842-857
+    offset!(Blender, user, 0); // header line 843
+    offset!(Blender, blend, P); // header line 856
+}
+
 // ---- Constants and enum discriminants ---------------------------------------
 
 #[test]
@@ -408,6 +474,19 @@ fn status_codes_match_the_header() {
     assert_eq!(ffi::CE_ERR_DEVICE_LOST, -51); // header line 77
     assert_eq!(ffi::CE_ERR_BACKEND_PLATFORM, -52); // header line 78
     assert_eq!(ffi::CE_ERR_BACKEND_UNKNOWN_BUFFER, -53); // header line 79
+    assert_eq!(ffi::CE_ERR_ALREADY_BLENDED, -41); // header line 779
+    assert_eq!(ffi::CE_ERR_NO_BLENDER, -60); // header line 780
+    assert_eq!(ffi::CE_ERR_BLEND_UNKNOWN_BUFFER, -61); // header line 781
+    assert_eq!(ffi::CE_ERR_BLEND_UNSUPPORTED, -62); // header line 782
+    assert_eq!(ffi::CE_ERR_BLEND_PLATFORM, -63); // header line 783
+}
+
+#[test]
+fn precompose_constants_match_the_header() {
+    assert_eq!(ffi::CE_BUFFER_FLAG_ENGINE_WRITABLE, 1); // header line 802
+    assert_eq!(ffi::CE_COMPOSE_MASK_ALL, 0xFFFF); // header line 805
+    assert_eq!(ffi::CE_MAX_BLEND_SOURCES, 15); // header line 808
+    assert_eq!(ffi::CE_MAX_BLEND_SOURCES, MAX_LAYERS - 1);
 }
 
 #[test]

@@ -744,6 +744,184 @@ ce_status ce_explain_layer(const ce_capabilities *caps, uint32_t output, const c
 			   const ce_buffer_info *buffer, uint32_t reasons[CE_MAX_PLANES],
 			   ce_error_info *info);
 
+/*
+ * Pre-composition (docs/precomposition-design.md): when a frame does not fit
+ * the planes, the engine may blend a contiguous run of layers into the
+ * buffer of the layer directly beneath them, which then goes on a plane
+ * with the result. Two things must be allowed for that:
+ *
+ * - the destination buffer, at registration: CE_BUFFER_FLAG_ENGINE_WRITABLE
+ *   (ce_register_buffer_flags). The producer lets the engine write any pixel
+ *   of it between ce_finish_write and its release, and redraws the whole
+ *   buffer before presenting it again;
+ * - the blended layers, per frame: a compose mask, bit i for layer i
+ *   (ce_validate_mask, ce_present_mask). A layer outside the mask gets a
+ *   plane or the frame is refused, as with ce_present; ce_layer is
+ *   unchanged.
+ *
+ * The blend is done by the caller's blender (ce_set_blender), synchronously,
+ * before the backend commits. Callers that never pass a mask see no change.
+ */
+
+/*
+ * Status codes of pre-composition:
+ *   CE_ERR_ALREADY_BLENDED       the destination was blended for another
+ *                                frame and not redrawn since (see
+ *                                ce_present_mask); info->buffer names it.
+ *   CE_ERR_NO_BLENDER            a composition and no blender; nothing
+ *                                written.
+ *   CE_ERR_BLEND_UNKNOWN_BUFFER  the blender cannot access a buffer.
+ *   CE_ERR_BLEND_UNSUPPORTED     a format or blend mode it does not
+ *                                implement.
+ *   CE_ERR_BLEND_PLATFORM        another blender failure; its code is in
+ *                                info->platform.
+ */
+#define CE_ERR_ALREADY_BLENDED (-41)
+#define CE_ERR_NO_BLENDER (-60)
+#define CE_ERR_BLEND_UNKNOWN_BUFFER (-61)
+#define CE_ERR_BLEND_UNSUPPORTED (-62)
+#define CE_ERR_BLEND_PLATFORM (-63)
+
+/*
+ * Why no run of layers could be pre-composed, with CE_ERR_NO_PLANE
+ * (ce_error_info.reasons, beside the CE_REJECT_* above): the buffer beneath
+ * the run is not engine-writable (WRITABLE); a layer of the run is not in
+ * the mask (MASK); a layer is scaled or transformed (GEOMETRY); a layer of
+ * the run reaches beyond the layer beneath (BOUNDS); a format, modifier or
+ * blend mode the blender does not implement (FORMAT); the buffer beneath is
+ * shown by another layer too (ALIAS).
+ */
+#define CE_REJECT_COMPOSE_WRITABLE (1u << 11)
+#define CE_REJECT_COMPOSE_MASK (1u << 12)
+#define CE_REJECT_COMPOSE_GEOMETRY (1u << 13)
+#define CE_REJECT_COMPOSE_BOUNDS (1u << 14)
+#define CE_REJECT_COMPOSE_FORMAT (1u << 15)
+#define CE_REJECT_COMPOSE_ALIAS (1u << 16)
+
+/* Flags of ce_register_buffer_flags. */
+#define CE_BUFFER_FLAG_ENGINE_WRITABLE (1u << 0)
+
+/* A compose mask with every layer a frame can have (bits 0 to CE_MAX_LAYERS - 1). */
+#define CE_COMPOSE_MASK_ALL 0xFFFF
+
+/* Blended layers of one composition: all but its destination (CE_MAX_LAYERS - 1). */
+#define CE_MAX_BLEND_SOURCES 15
+
+/* One blended layer of a composition. */
+typedef struct ce_blend_source {
+	uint32_t layer;      /* index into ce_frame.layers */
+	ce_rect source;      /* in the layer's buffer pixels, clipped */
+	ce_rect destination; /* in the destination layer's buffer pixels; same size */
+} ce_blend_source;
+
+/*
+ * The composition of a plan. Written in full on CE_OK by ce_validate_mask
+ * and ce_present_mask; with has_composition 0 every other field is 0.
+ */
+typedef struct ce_composition {
+	ce_blend_source sources[CE_MAX_BLEND_SOURCES]; /* [0, source_count), bottom first */
+	uint32_t destination_layer; /* the layer whose buffer is written; it is on a plane */
+	uint32_t source_count;
+	uint32_t blended;           /* bit i set if layer i is blended */
+	uint8_t has_composition;
+} ce_composition;
+
+/* One source blended over the destination; rectangles are clipped and equal in size. */
+typedef struct ce_blend_op {
+	uint32_t src;      /* buffer read: the blended layer's */
+	ce_rect src_rect;  /* in src's pixels */
+	ce_rect dst_rect;  /* in the destination buffer's pixels */
+	uint16_t alpha;    /* the layer's alpha; CE_ALPHA_OPAQUE for none */
+	uint8_t blend;     /* CE_BLEND_* */
+} ce_blend_op;
+
+/*
+ * The blender, implemented by the platform, which alone can map buffers and
+ * maintain caches. Separate from ce_backend_ops, whose layout is unchanged.
+ */
+typedef struct ce_blender {
+	void *user; /* passed to blend as is; may be NULL */
+	/*
+	 * Required. Blend ops[0] to ops[op_count - 1], in order, over buffer
+	 * dst, and return the number of pixels written (0 to UINT32_MAX), or
+	 * a negative code: CE_ERR_BLEND_UNKNOWN_BUFFER (reported with
+	 * ce_error_info.buffer = dst), CE_ERR_BLEND_UNSUPPORTED, or any other
+	 * negative value, reported as CE_ERR_BLEND_PLATFORM with that value in
+	 * ce_error_info.platform (INT32_MIN if below it). A value above
+	 * UINT32_MAX is reported as CE_ERR_BLEND_PLATFORM with platform 0.
+	 * Called from within ce_present_mask only, with 1 to
+	 * CE_MAX_BLEND_SOURCES ops valid for the call; the sources are no
+	 * longer read once it returns. It must not call the engine.
+	 */
+	int64_t (*blend)(void *user, uint32_t dst, const ce_blend_op *ops, size_t op_count);
+} ce_blender;
+
+/*
+ * Returns true if this header and the library agree on the sizes of the
+ * pre-composition structures. Call it once at start-up with
+ * CE_ABI_CHECK_PRECOMPOSE().
+ */
+bool ce_abi_check_precompose(size_t blend_source, size_t composition, size_t blend_op,
+			     size_t blender);
+#define CE_ABI_CHECK_PRECOMPOSE() \
+	ce_abi_check_precompose(sizeof(ce_blend_source), sizeof(ce_composition), \
+				sizeof(ce_blend_op), sizeof(ce_blender))
+
+/*
+ * Registers a buffer with flags (CE_BUFFER_FLAG_*); as ce_register_buffer
+ * otherwise, which is this with flags 0. An unknown flag is refused with
+ * CE_ERR_INVALID_ARGUMENT and nothing is registered.
+ */
+ce_status ce_register_buffer_flags(ce_engine *engine, uint32_t buffer, const ce_buffer_info *info,
+				   uint32_t flags);
+
+/*
+ * Plans frame without submitting it, allowing the layers in compose_mask to
+ * be pre-composed if the frame does not fit the planes as it is; with a
+ * mask of 0 it plans as ce_present does. On CE_OK *composition (if not
+ * NULL) is written in full. On failure it is untouched and *info (if not
+ * NULL) says why. Nothing on the display changes.
+ *
+ * Arguments are checked as by ce_present: engine and frame must not be
+ * NULL, layer_count above CE_MAX_LAYERS is CE_ERR_TOO_MANY_LAYERS, NULL
+ * layers with a non-zero count and an invalid blend or transform are
+ * CE_ERR_INVALID_ARGUMENT. A compose_mask bit outside CE_COMPOSE_MASK_ALL is
+ * CE_ERR_INVALID_ARGUMENT; bits of layers the frame does not have are
+ * ignored.
+ */
+ce_status ce_validate_mask(ce_engine *engine, const ce_frame *frame, uint32_t compose_mask,
+			   ce_composition *composition, ce_error_info *info);
+
+/*
+ * ce_present with compose_mask, planned as by ce_validate_mask. A plan with
+ * a composition is blended by the blender of ce_set_blender before the
+ * backend commits; without a blender it fails with CE_ERR_NO_BLENDER and
+ * nothing is written. The blended layers' buffers get CE_EVENT_RELEASED
+ * when the blend returns; no event says a blended layer was presented: it
+ * is on screen when the submission showing the destination is.
+ *
+ * The destination counts as blended from the blend until its producer
+ * redraws it (ce_begin_write), even if the blend or the backend commit
+ * failed. Meanwhile another frame blending into it is refused with
+ * CE_ERR_ALREADY_BLENDED (info->buffer names it); the same frame again (a
+ * retry after a failed commit) is not blended twice.
+ *
+ * On CE_OK *submission and *composition (each if not NULL) are written; on
+ * failure neither is and *info (if not NULL) says why.
+ */
+ce_status ce_present_mask(ce_engine *engine, const ce_frame *frame, uint32_t compose_mask,
+			  uint64_t *submission, ce_composition *composition, ce_error_info *info);
+
+/*
+ * Registers the blender (*blender is copied), or removes it if blender is
+ * NULL. Returns CE_OK, or CE_ERR_INVALID_ARGUMENT, with nothing changed, if
+ * engine is NULL, if blender_size is not sizeof(ce_blender) or if blend is
+ * NULL.
+ */
+ce_status ce_set_blender(ce_engine *engine, const ce_blender *blender, size_t blender_size);
+#define CE_SET_BLENDER(engine, blender) \
+	ce_set_blender((engine), (blender), sizeof(ce_blender))
+
 #ifdef __cplusplus
 }
 #endif
