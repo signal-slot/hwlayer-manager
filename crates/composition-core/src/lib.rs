@@ -16,6 +16,7 @@
 //! - [`readiness`]: opaque tokens for buffers whose content completes
 //!   asynchronously (the core's side of synchronization fences).
 //! - [`backend`]: the contract a display backend implements.
+//! - [`blender`]: the contract of the platform's pre-composition blender.
 //! - [`engine`]: ties the three together for a single backend.
 //! - [`trace`]: structured traces of what the engine does, for an optional
 //!   sink.
@@ -26,6 +27,7 @@
 pub mod advise;
 pub mod advise_stateful;
 pub mod backend;
+pub mod blender;
 pub mod caps;
 pub mod engine;
 pub mod fixed;
@@ -45,6 +47,7 @@ pub use advise_stateful::{
     MAX_REFUSALS,
 };
 pub use backend::{BackendError, BackendEvent, DisplayBackend};
+pub use blender::{BlendError, BlendOp, Blender};
 pub use caps::{
     Capabilities, FormatModifier, LayerTraits, OutputCaps, PlaneCaps, PlaneKind, ResourceGroup,
     ScaleLimits, Zpos,

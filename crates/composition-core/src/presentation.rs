@@ -37,6 +37,18 @@
 //!                      refused until rewritten         failed or timed out
 //! ```
 //!
+//! Pre-composition adds one fact per buffer, kept beside those states:
+//! **blended**, with the fingerprint of the plan it was blended for
+//! (`docs/precomposition-design.md`, §5). A buffer is blended once the
+//! engine wrote into it ([`Presentation::record_blend`]), whatever happens
+//! to the commit, and stays blended until the producer redraws it
+//! ([`Presentation::begin_write`]). A plan with a composition into a
+//! blended buffer is refused with [`PresentError::AlreadyBlended`], unless
+//! it is the plan the buffer was blended for and none of the blended
+//! layers' buffers was redrawn since: then the blend is not repeated
+//! ([`Presentation::check_compose`]). A pixel blended twice over itself is
+//! wrong wherever the upper layer is translucent.
+//!
 //! An accepted submission proves neither that the frame reached the screen
 //! nor that the previous buffers are free. Those are reported separately, as
 //! [`DisplayEvent::Presented`] and [`DisplayEvent::Released`]. A submission
@@ -133,7 +145,25 @@ pub enum PresentError {
         /// Submission the backend named.
         submission: SubmissionId,
     },
+    /// The destination buffer of a composition was already blended into
+    /// for another plan, or its blend failed, or a blended layer's buffer
+    /// was redrawn since: blending again would blend pixels over
+    /// themselves. Nothing was written. The producer must redraw the buffer
+    /// ([`Presentation::begin_write`]) before it is composed into again.
+    AlreadyBlended(BufferId),
 }
+
+/// What the engine wrote into a buffer since its producer last drew it:
+/// [`BLENDED_NO`], [`BLENDED_SPOILED`], or any other value for a successful
+/// blend, the hash of the plan's fingerprint and of the sources' identifiers
+/// and write stamps ([`Presentation::blend_key`]). One word per buffer: the
+/// engine's storage is fixed in the C ABI (`CE_ENGINE_SIZE`).
+type Blended = u64;
+/// Nothing: the content is the producer's.
+const BLENDED_NO: Blended = 0;
+/// The blend failed: the content is neither the producer's nor a known
+/// composition.
+const BLENDED_SPOILED: Blended = 1;
 
 #[derive(Clone, Copy, Debug, Default)]
 struct Entry {
@@ -143,6 +173,11 @@ struct Entry {
     /// metadata every client builds keeps its shape.
     flags: BufferFlags,
     writable: bool,
+    /// Stamp of the latest registration or [`Presentation::begin_write`],
+    /// so that a blend can tell whether a source was redrawn since. Taken
+    /// from a tracker-wide counter; it repeats only after 2^32 writes.
+    write: u32,
+    blended: Blended,
 }
 
 #[derive(Clone, Copy, Debug, Default)]
@@ -176,6 +211,7 @@ pub struct Presentation {
     events: FixedQueue<DisplayEvent, MAX_EVENTS>,
     readiness: Readiness,
     next_id: u64,
+    next_write: u32,
     now: u64,
 }
 
@@ -203,6 +239,8 @@ impl Presentation {
             },
             flags: BufferFlags::NONE,
             writable: false,
+            write: 0,
+            blended: BLENDED_NO,
         }),
         slots: FixedVec::empty_filled(OutputSlot {
             output: OutputId(0),
@@ -212,6 +250,7 @@ impl Presentation {
         events: FixedQueue::empty_filled(DisplayEvent::DeviceLost),
         readiness: Readiness::EMPTY,
         next_id: 1,
+        next_write: 0,
         now: 0,
     };
 
@@ -258,14 +297,19 @@ impl Presentation {
         if self.entry_index(buffer).is_some() {
             return Err(PresentError::DuplicateBuffer(buffer));
         }
+        let write = self.next_write;
         self.buffers
             .push(Entry {
                 id: buffer,
                 info,
                 flags,
                 writable: true,
+                write,
+                blended: BLENDED_NO,
             })
-            .map_err(|_| PresentError::BufferTableFull)
+            .map_err(|_| PresentError::BufferTableFull)?;
+        self.next_write = self.next_write.wrapping_add(1);
+        Ok(())
     }
 
     /// Flags the buffer was registered with, or `None` if it is not
@@ -304,6 +348,9 @@ impl Presentation {
     /// or on screen. Calling it on a buffer that is already writable is
     /// allowed. A readiness token the buffer was finished with is forgotten,
     /// whatever its state.
+    ///
+    /// The buffer is no longer *blended*: the producer draws a fresh frame.
+    /// A buffer blended from this one no longer matches its plan either.
     pub fn begin_write(&mut self, buffer: BufferId) -> Result<(), PresentError> {
         let index = self
             .entry_index(buffer)
@@ -311,9 +358,125 @@ impl Presentation {
         if self.in_use(buffer) {
             return Err(PresentError::BufferInUse(buffer));
         }
-        self.buffers.as_mut_slice()[index].writable = true;
+        let write = self.next_write;
+        self.next_write = self.next_write.wrapping_add(1);
+        let entry = &mut self.buffers.as_mut_slice()[index];
+        entry.writable = true;
+        entry.write = write;
+        entry.blended = BLENDED_NO;
         self.readiness.remove(buffer);
         Ok(())
+    }
+
+    /// Whether the engine blended into the buffer since its producer last
+    /// drew it (see the module documentation), or `None` if it is not
+    /// registered.
+    pub fn blended(&self, buffer: BufferId) -> Option<bool> {
+        self.entry_index(buffer)
+            .map(|i| self.buffers[i].blended != BLENDED_NO)
+    }
+
+    /// The *blended* value of a successful blend of `sources` for the plan
+    /// with fingerprint `plan`: a hash of the fingerprint and of each
+    /// source's identifier and write stamp, never [`BLENDED_NO`] or
+    /// [`BLENDED_SPOILED`]. A source that is not registered gives `None`.
+    fn blend_key(&self, sources: &[BufferId], plan: u64) -> Option<Blended> {
+        let mut hash: u64 = 0xcbf2_9ce4_8422_2325;
+        let mut add = |value: u64| {
+            for byte in value.to_le_bytes() {
+                hash = (hash ^ byte as u64).wrapping_mul(0x0000_0100_0000_01b3);
+            }
+        };
+        add(plan);
+        for source in sources {
+            let entry = self.buffers[self.entry_index(*source)?];
+            add(u64::from(entry.id.0) | u64::from(entry.write) << 32);
+        }
+        Some(hash.max(BLENDED_SPOILED + 1))
+    }
+
+    /// Checks whether the layers whose buffers are `sources` may be blended
+    /// into `destination` for the plan with fingerprint `plan`, without
+    /// changing anything. Returns `true` if the blend has to run, `false`
+    /// if `destination` already holds this very composition (a retry of a
+    /// commit that failed after its blend): it is then not blended again.
+    ///
+    /// Call it with [`Presentation::check_submit`], before anything is
+    /// written. Every buffer must be registered and ready, with no readiness
+    /// token pending, failed or timed out, whether or not the backend waits:
+    /// the blend reads and writes them before the backend sees the frame.
+    /// A blend also needs `destination` not to be submitted or on screen,
+    /// on any output, and room in the event queue for the release of every
+    /// source on top of what [`Presentation::check_submit`] reserves.
+    ///
+    /// `destination` blended for another plan, or blended from sources
+    /// redrawn since, or whose blend failed, is refused with
+    /// [`PresentError::AlreadyBlended`].
+    pub fn check_compose(
+        &self,
+        destination: BufferId,
+        sources: &[BufferId],
+        plan: u64,
+    ) -> Result<bool, PresentError> {
+        for buffer in core::iter::once(&destination).chain(sources) {
+            let index = self
+                .entry_index(*buffer)
+                .ok_or(PresentError::UnknownBuffer(*buffer))?;
+            if self.buffers[index].writable || self.readiness.get(*buffer).is_some() {
+                return Err(PresentError::BufferNotReady(*buffer));
+            }
+        }
+        let distinct = Self::distinct(sources)?;
+        // Every buffer is registered: checked above.
+        let key = self.blend_key(sources, plan);
+        let entry = self.buffers[self.entry_index(destination).unwrap_or(0)];
+        match entry.blended {
+            BLENDED_NO => {}
+            blended if Some(blended) == key => return Ok(false),
+            _ => return Err(PresentError::AlreadyBlended(destination)),
+        }
+        if self.in_use(destination) {
+            return Err(PresentError::BufferInUse(destination));
+        }
+        if self.events.remaining() < self.submit_reserve() + distinct.len() {
+            return Err(PresentError::EventQueueFull);
+        }
+        Ok(true)
+    }
+
+    /// Records that the blend of `sources` into `destination` for the plan
+    /// with fingerprint `plan` returned, successfully if `ok`: the
+    /// destination is *blended* from now on, whatever happens to the
+    /// commit. After a failed blend it is refused for every plan until it is
+    /// redrawn, because its pixels can no longer be trusted as the
+    /// producer's.
+    ///
+    /// The sources are no longer read: each one no submission uses is
+    /// reported [`DisplayEvent::Released`] now, not at a latch. Call it only
+    /// after [`Presentation::check_compose`] said a blend was needed, which
+    /// reserved the room for these events.
+    pub fn record_blend(
+        &mut self,
+        destination: BufferId,
+        sources: &[BufferId],
+        plan: u64,
+        ok: bool,
+    ) {
+        let blended = match (ok, self.blend_key(sources, plan)) {
+            (true, Some(key)) => key,
+            _ => BLENDED_SPOILED,
+        };
+        if let Some(index) = self.entry_index(destination) {
+            self.buffers.as_mut_slice()[index].blended = blended;
+        }
+        let mut released: FixedVec<BufferId, MAX_LAYERS> = FixedVec::new();
+        for source in sources {
+            if *source != destination && !released.contains(source) && !self.in_use(*source) {
+                // At most one per layer of the frame: it fits.
+                let _ = released.push(*source);
+                self.emit(DisplayEvent::Released { buffer: *source });
+            }
+        }
     }
 
     /// Declares that the producer finished drawing; the buffer may be shown.
@@ -536,11 +699,17 @@ impl Presentation {
         // frame it replaces on screen; with a pending submission, either it
         // latches or it is dropped, so one share covers both. One more for a
         // DeviceLost or CapabilitiesChanged collected then.
-        let pending = self.slots.iter().filter(|s| s.pending.is_some()).count();
-        if self.events.remaining() < (pending + 1) * (MAX_LAYERS + 1) + 1 {
+        if self.events.remaining() < self.submit_reserve() {
             return Err(PresentError::EventQueueFull);
         }
         Ok(())
+    }
+
+    /// Room in the event queue a submission needs; see
+    /// [`Presentation::check_submit_with`].
+    fn submit_reserve(&self) -> usize {
+        let pending = self.slots.iter().filter(|s| s.pending.is_some()).count();
+        (pending + 1) * (MAX_LAYERS + 1) + 1
     }
 
     /// Records that the backend accepted a submission showing `buffers` on

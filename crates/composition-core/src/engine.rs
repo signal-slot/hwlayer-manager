@@ -4,10 +4,11 @@
 //! and follow what happens to it through events.
 
 use crate::backend::{BackendError, BackendEvent, DisplayBackend};
+use crate::blender::{BlendError, BlendOp, Blender};
 use crate::caps::Capabilities;
 use crate::fixed::{FixedQueue, FixedVec};
 use crate::limits::{MAX_BUFFERS, MAX_LAYERS, MAX_OUTPUTS};
-use crate::planner::{self, Plan, PlanError, SearchLimits, Verdict};
+use crate::planner::{self, Plan, PlanError, SearchLimits, Verdict, MAX_BLEND_SOURCES};
 use crate::presentation::{BufferState, DisplayEvent, PresentError, Presentation};
 use crate::readiness::{ReadinessState, ReadyToken};
 use crate::trace::{DropReason, NoTrace, Trace, TraceEvent};
@@ -26,6 +27,17 @@ pub enum Error {
     StalePlan,
     /// The plan was made for a different frame.
     PlanMismatch,
+    /// The pre-composition of the plan could not be blended: no blender was
+    /// given ([`BlendError::NoBlender`], nothing written), or the blender
+    /// failed (the destination is then *blended* and refused until redrawn,
+    /// see [`PresentError::AlreadyBlended`]).
+    Blend(BlendError),
+}
+
+impl From<BlendError> for Error {
+    fn from(error: BlendError) -> Self {
+        Error::Blend(error)
+    }
 }
 
 impl From<PlanError> for Error {
@@ -65,6 +77,9 @@ pub struct Engine<B: DisplayBackend, T: Trace = NoTrace> {
     /// Submissions dropped because their output went away. The backend may
     /// still report the latch that was in flight then; it is ignored.
     gone: FixedVec<(OutputId, SubmissionId), MAX_OUTPUTS>,
+    /// Whether [`Engine::advance_time`] was ever called, so that the time a
+    /// blend took can be traced.
+    clock_set: bool,
     trace: T,
 }
 
@@ -100,6 +115,7 @@ impl<B: DisplayBackend> Engine<B> {
             readiness_timeout: None,
             unexpected: FixedQueue::empty_filled((OutputId(0), SubmissionId(0))),
             gone: FixedVec::empty_filled((OutputId(0), SubmissionId(0))),
+            clock_set: false,
             trace: NoTrace,
         }
     }
@@ -121,6 +137,7 @@ impl<B: DisplayBackend, T: Trace> Engine<B, T> {
             readiness_timeout: self.readiness_timeout,
             unexpected: self.unexpected,
             gone: self.gone,
+            clock_set: self.clock_set,
             trace,
         }
     }
@@ -181,6 +198,7 @@ impl<B: DisplayBackend, T: Trace> Engine<B, T> {
     /// right before [`Engine::poll_event`], if a latch timeout is set.
     pub fn advance_time(&mut self, now: u64) {
         self.presentation.set_time(now);
+        self.clock_set = true;
         if let Some(timeout) = self.latch_timeout {
             let start = self.presentation.events_len();
             self.presentation.report_overdue(timeout);
@@ -368,6 +386,13 @@ impl<B: DisplayBackend, T: Trace> Engine<B, T> {
         self.presentation.state(buffer)
     }
 
+    /// Whether the engine blended layers into the buffer since its producer
+    /// last drew it ([`Engine::begin_write`]), or `None` if it is not
+    /// registered. See [`PresentError::AlreadyBlended`].
+    pub fn buffer_blended(&self, buffer: BufferId) -> Option<bool> {
+        self.presentation.blended(buffer)
+    }
+
     /// Finds a plane assignment for `frame` that the backend accepts.
     ///
     /// Nothing on the display changes. This is [`Engine::validate_with`]
@@ -387,8 +412,8 @@ impl<B: DisplayBackend, T: Trace> Engine<B, T> {
     /// Nothing on the display changes. A layer outside the mask gets a
     /// plane or the frame is refused, as with [`Engine::validate`].
     ///
-    /// Committing a plan with a composition is not implemented yet:
-    /// [`Engine::commit`] refuses it with [`Error::PlanMismatch`].
+    /// A plan with a composition is committed with
+    /// [`Engine::commit_with_blender`].
     pub fn validate_with(&mut self, frame: &Frame<'_>, compose: LayerMask) -> Result<Plan, Error> {
         let mut plan = Plan::EMPTY;
         self.validate_into(frame, compose, &mut plan)?;
@@ -479,8 +504,45 @@ impl<B: DisplayBackend, T: Trace> Engine<B, T> {
     /// The events the backend queued are taken first. If they lost the
     /// device the commit fails with [`BackendError::DeviceLost`]; if they
     /// changed the capabilities, with [`Error::StalePlan`].
+    ///
+    /// This is [`Engine::commit_with_blender`] without a blender: a plan
+    /// with a composition is refused with [`BlendError::NoBlender`].
     pub fn commit(&mut self, frame: &Frame<'_>, plan: &Plan) -> Result<SubmissionId, Error> {
-        let result = self.commit_untraced(frame, plan);
+        self.commit_with_blender(frame, plan, None)
+    }
+
+    /// [`Engine::commit`] for a plan that may have a composition
+    /// ([`Plan::composition`]), which `blender` blends before the backend
+    /// commits (`docs/precomposition-design.md`, §5):
+    ///
+    /// 1. The bookkeeping is checked, including the *blended* rule of
+    ///    [`Presentation::check_compose`]: the destination buffer and every
+    ///    blended layer's buffer must be ready, their readiness tokens
+    ///    signalled even if the backend waits for readiness (otherwise
+    ///    [`PresentError::BufferNotReady`]), and the destination not
+    ///    blended for another plan ([`PresentError::AlreadyBlended`]). A
+    ///    failed check writes nothing.
+    /// 2. `blender` blends the layers into the destination buffer, unless
+    ///    it already holds this very composition (a retry after a failed
+    ///    backend commit): it is never blended twice.
+    /// 3. The destination is recorded *blended*, even if the blend failed;
+    ///    the blended layers' buffers are reported
+    ///    [`DisplayEvent::Released`] at once, since nothing reads them any
+    ///    more. A failed blend fails the commit with [`Error::Blend`].
+    /// 4. The backend commits; if it fails, the destination stays blended.
+    /// 5. The submission is recorded, and traced as
+    ///    [`TraceEvent::Compose`] before [`TraceEvent::Commit`].
+    ///
+    /// A plan with a composition and no blender is refused with
+    /// [`BlendError::NoBlender`] before anything changes. A plan without one
+    /// is committed as [`Engine::commit`] does, and `blender` is not used.
+    pub fn commit_with_blender(
+        &mut self,
+        frame: &Frame<'_>,
+        plan: &Plan,
+        blender: Option<&mut dyn Blender>,
+    ) -> Result<SubmissionId, Error> {
+        let result = self.commit_untraced(frame, plan, blender);
         if self.trace.enabled() {
             let event = TraceEvent::Commit {
                 output: frame.output,
@@ -493,21 +555,22 @@ impl<B: DisplayBackend, T: Trace> Engine<B, T> {
 
     /// [`Engine::commit`] without its trace entry; what happens on the way
     /// is traced.
-    fn commit_untraced(&mut self, frame: &Frame<'_>, plan: &Plan) -> Result<SubmissionId, Error> {
+    fn commit_untraced(
+        &mut self,
+        frame: &Frame<'_>,
+        plan: &Plan,
+        blender: Option<&mut dyn Blender>,
+    ) -> Result<SubmissionId, Error> {
         if plan.generation != self.generation {
             return Err(Error::StalePlan);
         }
         if !plan.matches(frame) {
             return Err(Error::PlanMismatch);
         }
-        // Pre-composition is planned but not yet committed: the blend, the
-        // `blended` buffer rule and the release of the blended layers
-        // (docs/precomposition-design.md, §5) are not implemented. Until
-        // they are, such a plan is refused here, before anything changes,
-        // and the backend never sees it. The commit side replaces this.
-        if plan.composition().is_some() {
-            return Err(Error::PlanMismatch);
-        }
+        let blender = match (plan.composition(), blender) {
+            (Some(_), None) => return Err(Error::Blend(BlendError::NoBlender)),
+            (_, blender) => blender,
+        };
         let mut buffers: FixedVec<BufferId, MAX_LAYERS> = FixedVec::new();
         // Only layers that got a plane are shown; a layer entirely off the
         // output does not tie up its buffer.
@@ -534,6 +597,67 @@ impl<B: DisplayBackend, T: Trace> Engine<B, T> {
         let waits = self.backend.waits_for_readiness();
         self.presentation
             .check_submit_with(frame.output, &buffers, replace, waits)?;
+        let mut compose = None;
+        if let Some(composition) = plan.composition() {
+            let destination = frame.layers[composition.destination_layer()].buffer;
+            // The buffer may have been registered again, without the flag,
+            // since the plan was made: the plan no longer fits it.
+            let writable = self
+                .presentation
+                .flags(destination)
+                .is_some_and(|f| f.contains(BufferFlags::ENGINE_WRITABLE));
+            if !writable {
+                return Err(Error::PlanMismatch);
+            }
+            let mut sources: FixedVec<BufferId, MAX_BLEND_SOURCES> = FixedVec::new();
+            let mut blended = 0u32;
+            for source in composition.sources() {
+                // A composition has at most this many sources.
+                let _ = sources.push(frame.layers[source.layer].buffer);
+                blended |= 1 << source.layer;
+            }
+            let needed =
+                self.presentation
+                    .check_compose(destination, &sources, plan.fingerprint())?;
+            compose = Some((composition, destination, blended, needed));
+        }
+        // The blend, before the backend sees the frame. Its sources are
+        // free when it returns, whatever the backend does next.
+        let mut pixels = 0u64;
+        let mut blend_time = None;
+        if let (Some((composition, destination, _, true)), Some(blender)) = (compose, blender) {
+            let mut ops: FixedVec<BlendOp, MAX_BLEND_SOURCES> = FixedVec::new();
+            let mut sources: FixedVec<BufferId, MAX_BLEND_SOURCES> = FixedVec::new();
+            for source in composition.sources() {
+                let layer = &frame.layers[source.layer];
+                // A composition has at most this many sources.
+                let _ = ops.push(BlendOp {
+                    src: layer.buffer,
+                    src_rect: source.source,
+                    dst_rect: source.destination,
+                    alpha: layer.alpha,
+                    mode: layer.blend,
+                });
+                let _ = sources.push(layer.buffer);
+            }
+            // The engine has no clock of its own: the time is the one last
+            // given to `advance_time`, read before and after the blend.
+            let before = self.presentation.now();
+            let result = blender.blend(destination, &ops);
+            let after = self.presentation.now();
+            if self.clock_set {
+                blend_time = Some(after.saturating_sub(before));
+            }
+            let start = self.presentation.events_len();
+            self.presentation.record_blend(
+                destination,
+                &sources,
+                plan.fingerprint(),
+                result.is_ok(),
+            );
+            self.trace_events(start, None, DropReason::Replaced);
+            pixels = u64::from(result?);
+        }
         if waits {
             for buffer in buffers.iter() {
                 self.give_readiness(*buffer)?;
@@ -591,6 +715,19 @@ impl<B: DisplayBackend, T: Trace> Engine<B, T> {
             .submit_with(frame.output, &buffers, replace, waits)?;
         self.trace_events(start, None, DropReason::Replaced);
         debug_assert_eq!(recorded, submission);
+        if let Some((composition, _, blended, needed)) = compose {
+            if self.trace.enabled() {
+                let event = TraceEvent::Compose {
+                    output: frame.output,
+                    submission: recorded,
+                    destination: composition.destination_layer(),
+                    blended,
+                    pixels,
+                    blend_time: if needed { blend_time } else { None },
+                };
+                self.trace.record(self.presentation.now(), event);
+            }
+        }
         if own_latch {
             self.latched(frame.output, recorded)?;
         }

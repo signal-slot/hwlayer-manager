@@ -96,7 +96,9 @@ pub enum TraceEvent<'a> {
         buffer: BufferId,
         /// The submission whose end released it: the one taken off screen
         /// by a latch, or the one replaced. `None` when the device was lost,
-        /// which releases every buffer at once.
+        /// which releases every buffer at once, and for the buffer of a
+        /// blended layer, released when the blend of a pre-composition
+        /// returned, before the commit's submission exists.
         submission: Option<SubmissionId>,
     },
     /// A submission was accepted but never reached the screen.

@@ -391,6 +391,12 @@ impl Plan {
         self.composition.as_ref()
     }
 
+    /// The fingerprint of the frame the plan was made from; the engine
+    /// records it with a buffer it blended into.
+    pub(crate) fn fingerprint(&self) -> u64 {
+        self.fingerprint
+    }
+
     /// Returns `true` if the plan was made from exactly this frame.
     pub fn matches(&self, frame: &Frame<'_>) -> bool {
         self.output == frame.output && self.fingerprint == fingerprint(frame)
