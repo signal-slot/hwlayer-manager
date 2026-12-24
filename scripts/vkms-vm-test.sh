@@ -9,14 +9,17 @@
 # It runs these, all against vkms with an overlay plane enabled
 # (enable_overlay=1, set only inside the VM): the ignored tests of
 # composition-drm's `vkms`, `vkms_fence`, `vkms_outfence`, `vkms_implicit_sync`,
-# `vkms_errored_fence` and `latch_two_events` tests, and the `twoplane` example for a bounded
+# `vkms_errored_fence`, `latch_two_events` and `vkms_compose` tests, and the `twoplane` example for a bounded
 # number of frames, with its unsupported-combination list. The example's
 # VERDICT lines are printed and its final `VERDICT twoplane: PASS` is
 # required. After these it runs the read-only examples `probe --raw`, `props`
 # and `kms_sweep combos --max 3 --sets 4` (TEST_ONLY commits only, a small
 # window bound). The script prints one line per example,
 # `VERDICT-EXAMPLE <name>: PASS|FAIL (exit N)`, taken from the exit status
-# vm-init records, and fails if any of them is not PASS. This is a virtual device: a vkms result is never a hardware
+# vm-init records, and fails if any of them is not PASS. `vkms_compose`
+# (pre-composition: a frame blended by DrmBlender on a one-plane lease must
+# give the CRC of the same picture rendered flat) gets the same kind of line,
+# `VERDICT-COMPOSE vkms_compose: PASS|FAIL (exit N)`. This is a virtual device: a vkms result is never a hardware
 # result and says nothing about any SoC's planes, scanout or timing.
 #
 # Environment:
@@ -76,6 +79,9 @@ errored_exe=$(cargo test -p composition-drm --test vkms_errored_fence --target "
 latch_exe=$(cargo test -p composition-drm --test latch_two_events --target "$target" --no-run 2>&1 |
     sed -n 's/.*Executable.*(\(.*\))$/\1/p')
 [ -x "$latch_exe" ] || { echo "could not build the latch_two_events test binary" >&2; exit 2; }
+compose_exe=$(cargo test -p composition-drm --test vkms_compose --target "$target" --no-run 2>&1 |
+    sed -n 's/.*Executable.*(\(.*\))$/\1/p')
+[ -x "$compose_exe" ] || { echo "could not build the vkms_compose test binary" >&2; exit 2; }
 cargo build --quiet -p composition-drm --example twoplane --target "$target"
 twoplane_exe=target/$target/debug/examples/twoplane
 [ -x "$twoplane_exe" ] || { echo "could not build the twoplane example" >&2; exit 2; }
@@ -96,6 +102,7 @@ cp "$outfence_exe" "$work/root/opt/vkms_outfence"
 cp "$implicit_exe" "$work/root/opt/vkms_implicit_sync"
 cp "$errored_exe" "$work/root/opt/vkms_errored_fence"
 cp "$latch_exe" "$work/root/opt/latch_two_events"
+cp "$compose_exe" "$work/root/opt/vkms_compose"
 cp "$twoplane_exe" "$work/root/opt/twoplane"
 for ex in probe props kms_sweep; do
     cp "target/$target/debug/examples/$ex" "$work/root/opt/$ex"
@@ -108,6 +115,7 @@ cat > "$work/root/commands.list" <<'LIST'
 /opt/vkms_implicit_sync --ignored --test-threads=1 --nocapture
 /opt/vkms_errored_fence --ignored --test-threads=1 --nocapture
 /opt/latch_two_events --ignored --test-threads=1 --nocapture
+/opt/vkms_compose --ignored --test-threads=1 --nocapture
 /opt/twoplane /dev/dri/card0 --frames 60 --unsupported
 /opt/probe --raw /dev/dri/card0
 /opt/props /dev/dri/card0
@@ -164,6 +172,13 @@ for ex in probe props kms_sweep; do
         rc=1
     fi
 done
+code=$(sed -n "s|^--- exit \(-\{0,1\}[0-9]*\): /opt/vkms_compose .*|\1|p" "$work/console.log" | tail -n 1)
+if [ "$code" = 0 ]; then
+    echo "VERDICT-COMPOSE vkms_compose: PASS (exit 0)"
+else
+    echo "VERDICT-COMPOSE vkms_compose: FAIL (exit ${code:-not run})"
+    rc=1
+fi
 grep -q '^VERDICT twoplane: PASS' "$work/console.log" || rc=1
 grep -q '^VM_TEST_RESULT=0' "$work/console.log" || rc=1
 exit $rc

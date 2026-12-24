@@ -26,11 +26,13 @@
 
 #![forbid(unsafe_code)]
 
+pub mod blend;
 pub mod fence;
 pub mod outfence;
 pub mod profile;
 pub mod releasefence;
 
+pub use blend::{BufferLayout, DrmBlender};
 pub use profile::DriverProfile;
 
 use std::collections::VecDeque;
@@ -834,6 +836,14 @@ impl DrmBackend {
         let pitch = drm::buffer::Buffer::pitch(dumb) as usize;
         let mut mapping = self.card.map_dumb_buffer(dumb)?;
         Ok(draw(mapping.as_mut(), pitch))
+    }
+
+    /// The dumb buffer behind `buffer`, for [`DrmBlender::bind_dumb`].
+    pub(crate) fn dumb_buffer(&self, buffer: BufferId) -> Option<DumbBuffer> {
+        self.buffers
+            .iter()
+            .find(|b| b.id == buffer)
+            .and_then(|b| b.dumb)
     }
 
     /// Removes an imported buffer.
