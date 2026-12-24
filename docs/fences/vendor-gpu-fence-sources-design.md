@@ -16,7 +16,7 @@ The precedent is [`kbase-kcpu-fence-design.md`](kbase-kcpu-fence-design.md) (OK3
 
 | Driver (board) | What the fence is | F1 hold | F2 signal | F3a error | F4 timeout | Crash safety | Verdict | Name |
 |---|---|---|---|---|---|---|---|---|
-| TI img-rogue `pvrsrvkm` (Verdin AM62P) | a CPU-advanced **software timeline** inside the vendor module (`PVR_SW_SYNC_*`), not a GPU job | yes, no limit | yes, synchronous | BLOCKED (no error path) | yes, no limit | the kernel signals everything when the timeline fd closes | **feasible with limits** | `pvr-sw` |
+| TI img-rogue `pvrsrvkm` (Verdin AM62P) | a CPU-advanced **software timeline** inside the vendor module (`PVR_SW_SYNC_*`), not a GPU job | yes, no limit | yes, synchronous | BLOCKED (no error path) | yes, no limit | designed (read from source): the kernel signals everything when the timeline fd closes. **Refuted on the AM62P when the holder also holds the commit on `card0`** (observed 2026-12-24, see §3.7) | **feasible with limits** | `pvr-sw` |
 | NXP galcore 6.4.11.p4 (Armadillo-X2) | a **user signal** wrapped as a native fence (`gcvHAL_CREATE_NATIVE_FENCE`), released from the CPU, not a GPU job | yes, no limit | yes, synchronous | BLOCKED (no error path) | yes, no limit | **none**: a fence left behind by a dead holder never signals | **feasible with limits** | `galcore` |
 | ST gcnano galcore 6.4.21 (STM32MP257F-DK) | the same mechanism, but a different build with a different ABI | yes, no limit | yes, synchronous | BLOCKED (no error path) | yes, no limit | **none** (as on the X2) | **feasible with limits** | `galcore` (same source, second ABI) |
 | GPU-job-backed variants of all three | a fence the GPU signals | — | — | — | — | — | **not feasible** for this harness without the closed userspace (§6) | — |
@@ -161,7 +161,7 @@ It keeps `current` from the value INC writes back.
   `dma_fence_signal` (`L/pvr_sync_file.c:200-233`, `L/pvr_counting_timeline.c:169-194`; the
   comment at `:208-213` names "wedge the system" as the reason). **A harness that dies, even by
   SIGKILL, therefore releases its fences when the kernel closes its files** (`inferred`). This
-  matches `sw_sync` and is better than galcore (§4.6).
+  matches `sw_sync` and is better than galcore (§4.6). **Qualified by a later measurement:** that reasoning holds only if the timeline fd is actually closed. On the AM62P, when the killed harness also held the pending commit on `card0`, the exit path closed `card0` first and blocked there, so the timeline fd was never released and the fence was never signalled (observed 2026-12-24, portability evidence only: [kill-recovery-verdin-am62p-2026-12-24.md](kill-recovery-verdin-am62p-2026-12-24.md)).
 - **One kind of connection per fd.** With the tree's default `ON_CONNECT` init mode, a file that
   already has a Services connection answers `SRVKM_INIT{SYNC}` with `-EINVAL`
   (`L/module_common.c:648-662`). Setup ioctls are refused with `-EBUSY` once a non-setup sync ioctl
@@ -204,7 +204,7 @@ It keeps `current` from the value INC writes back.
 ### 3.7 Verdict
 
 **Feasible with limits** (`inferred`). It is the smallest of the three: four ioctls, non-root,
-crash-safe, with no hold limit and no error path. It is a software timeline, not a producer, and a
+with no hold limit and no error path. The earlier reading that it is crash-safe was `inferred` from source and is **refuted for a holder that also holds the display commit**: on the AM62P, `kill -9` left the display stuck, closing the timeline fd did not recover it, and the Torizon hung_task panic rebooted the board after 120 to 240 s (observed 172.8 s in one run, observed 2026-12-24, portability evidence only, not M1 to M3: [kill-recovery-verdin-am62p-2026-12-24.md](kill-recovery-verdin-am62p-2026-12-24.md) ). The fence-only case (no `card0` open) was not measured. It is a software timeline, not a producer, and a
 PASS counts like a `sw_sync` PASS. Source name: **`pvr-sw`**. Auto selection never picks it, the
 same rule as `vgem`, `panthor`, `v3d` and `kbase-kcpu` (`fence_source.rs:42-53`).
 
@@ -520,7 +520,7 @@ files. On the tip this note was written against, `kbase-impl` has already landed
 `4e292ebf`, `read from source (repo)`). The next plan can start once #477 has no more open changes to
 `fence_source.rs`, `fences.rs` or `main.rs`.
 
-1. **`pvr-sw`, host side (first: smallest and crash-safe).**
+1. **`pvr-sw`, host side (first: smallest; not crash-safe when the holder also holds the commit, observed 2026-12-24 on the AM62P, see §3.7 and [kill-recovery-verdin-am62p-2026-12-24.md](kill-recovery-verdin-am62p-2026-12-24.md)).**
    - Add `crates/composition-fd/src/pvr.rs` with:
      - the §3.3 mirrors and the §3.2 request numbers, with tests for sizes 4/48/8 and the four
        request codes;
@@ -595,7 +595,7 @@ files. On the tip this note was written against, `kbase-impl` has already landed
   - the board-build `sizeof(gcsHAL_INTERFACE)` and the header offsets;
   - the `hardwareType` that answers on the STM32;
   - that the NXP-form probe is refused by the ST build without side effects.
-- `galcore` recovery by id (§4.6) is the decisive open point for crash safety. It is `not measured`.
+- `galcore` recovery by id (§4.6) is the decisive open point for crash safety. It is `not measured` in this design; see the kill-recovery pages [X2](kill-recovery-armadillo-x2-2026-12-24.md) and [STM32](kill-recovery-stm32mp257f-dk-2026-12-24.md) for what was run later.
 - None of the three touches GPU power or firmware in source. The GPU power state during a hold is
   `not measured` and not claimed.
 
@@ -610,5 +610,5 @@ For `docs/fences/README.md`:
 For `docs/fences/status.md`:
 
 ```
-| Verdin AM62P, Armadillo-X2, STM32MP257F-DK | vendor GPU fence source design | design only: `pvr-sw` feasible with limits (no hold limit, no error path, crash-safe); `galcore` feasible with limits on both galcore boards (two ABIs, X2 needs root, no error path, orphaned fence on a killed holder); F1/F2/F4 would run as software-timeline results, F3a stays BLOCKED; not implemented, F1–F4 still not measured | vendor-gpu-fence-sources-design.md (2026-12-21; surveys observed 2026-12-21) |
+| Verdin AM62P, Armadillo-X2, STM32MP257F-DK | vendor GPU fence source design | design only: `pvr-sw` feasible with limits (no hold limit, no error path; crash safety designed from source but refuted on the AM62P for a holder that also holds the commit, observed 2026-12-24, [page](kill-recovery-verdin-am62p-2026-12-24.md)); `galcore` feasible with limits on both galcore boards (two ABIs, X2 needs root, no error path, orphaned fence on a killed holder); F1/F2/F4 would run as software-timeline results, F3a stays BLOCKED; not implemented, F1–F4 still not measured | vendor-gpu-fence-sources-design.md (2026-12-21; surveys observed 2026-12-21) |
 ```
