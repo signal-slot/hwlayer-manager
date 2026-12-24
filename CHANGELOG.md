@@ -27,6 +27,7 @@ release, rename **Unreleased** to the version and date and open a new empty one.
 
 ### Added
 
+- composition-core, composition-blend, composition-drm, composition-ffi, drm-harness: the pre-composition fallback of `docs/precomposition-design.md` is implemented (engine-writable flag, `validate_with` mask, `Plan::composition`, `Blender`, `DrmBlender`, C blender table, `--precompose`); the vkms CRC test is a pixel check, not a hardware result; Armadillo-X2 rows A1-A6 PASS with `--precompose` and the first §9 blend time on the A53 (about 237 ns per covered pixel) is observed, portability evidence only, never M1-M3 (`docs/board-regression-armadillo-x2-precompose-2026-12-24.md`, 2026-12-24).
 - composition-ffi: `ce_buffer_release_fd` with the size-checked `ce_release_fence_ops` / `ce_set_release_fence_ops` and `CE_ERR_NO_RELEASE_FENCE` (-40), implemented (host), no struct layout changed; docs in `docs/sync-fences.md` §3.4 and `docs/fences/ffi-abi-design.md`; no board run, no C producer on Linux measured (2026-12-13).
 - composition-core: `no_std` portable core (planner, presentation state machine, capability description) with no dependencies (2026-11-21).
 - composition-core: structured traces of engine events (2026-11-28).
