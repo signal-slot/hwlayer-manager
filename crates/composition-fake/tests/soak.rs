@@ -198,6 +198,7 @@ impl Trace for Sink {
             TraceEvent::Latched { .. } => log.latched += 1,
             TraceEvent::Released { .. } => log.released += 1,
             TraceEvent::Dropped { .. } => log.dropped += 1,
+            TraceEvent::Compose { .. } => panic!("the engine does not compose yet"),
             TraceEvent::DeviceLost => log.lost += 1,
             TraceEvent::CapabilitiesChanged => log.caps += 1,
             _ => {}

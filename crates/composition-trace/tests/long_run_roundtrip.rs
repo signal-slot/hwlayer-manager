@@ -49,6 +49,7 @@ struct Counts {
     dropped_replaced: u64,
     dropped_device_lost: u64,
     latch_timeout: u64,
+    compose: u64,
     device_lost: u64,
     caps_changed: u64,
 }
@@ -70,6 +71,7 @@ impl Counts {
                 ..
             } => self.dropped_device_lost += 1,
             TraceEvent::LatchTimeout { .. } => self.latch_timeout += 1,
+            TraceEvent::Compose { .. } => self.compose += 1,
             TraceEvent::DeviceLost => self.device_lost += 1,
             TraceEvent::CapabilitiesChanged => self.caps_changed += 1,
         }
@@ -134,7 +136,15 @@ impl Item {
             },
             7 => TraceEvent::LatchTimeout { output, submission },
             8 => TraceEvent::DeviceLost,
-            _ => TraceEvent::CapabilitiesChanged,
+            9 => TraceEvent::CapabilitiesChanged,
+            _ => TraceEvent::Compose {
+                output,
+                submission,
+                destination: self.buffer.0 as usize % 16,
+                blended: (submission.0 & 0xffff) as u32,
+                pixels: submission.0,
+                blend_time: self.ok.then_some(submission.0 >> 3),
+            },
         }
     }
 }
@@ -149,9 +159,9 @@ fn rect(r: &mut Lcg) -> Rect {
 }
 
 fn item(r: &mut Lcg, i: u64, at: &mut u64) -> Item {
-    // The first ten events cover every kind whatever the seed; the rest are
+    // The first eleven events cover every kind whatever the seed; the rest are
     // drawn.
-    let kind = if i < 10 { i } else { r.below(10) };
+    let kind = if i < 11 { i } else { r.below(11) };
     let assigns: Vec<Assignment> = (0..r.below(5) as usize)
         .map(|layer| Assignment {
             layer,
@@ -244,6 +254,7 @@ fn long_mixed_run_round_trips_with_consistent_seq_and_counts() {
         ("dropped replaced", generated.dropped_replaced),
         ("dropped device_lost", generated.dropped_device_lost),
         ("latch_timeout", generated.latch_timeout),
+        ("compose", generated.compose),
         ("device_lost", generated.device_lost),
         ("caps_changed", generated.caps_changed),
     ] {

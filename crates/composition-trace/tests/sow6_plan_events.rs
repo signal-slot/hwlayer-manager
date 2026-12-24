@@ -397,10 +397,11 @@ fn more_than_max_layers_assignments_format_but_do_not_parse() {
 #[test]
 fn no_fallback_or_composition_event_in_the_format() {
     // Pins the gap stated in the module doc: no event name for fallback or
-    // GPU composition is known to the parser.
+    // GPU composition is known to the parser. `compose` is the pre-composition
+    // event (docs/precomposition-design.md section 7) and is no longer one of
+    // them; see `compose_line.rs`.
     for name in [
         "fallback",
-        "compose",
         "composition",
         "gpu",
         "plan",

@@ -119,6 +119,7 @@ impl Trace for Recorder {
             TraceEvent::Dropped {
                 submission, reason, ..
             } => Ev::Dropped(submission, reason),
+            TraceEvent::Compose { .. } => panic!("the engine does not compose yet"),
             TraceEvent::DeviceLost => Ev::DeviceLost,
             TraceEvent::CapabilitiesChanged => Ev::CapabilitiesChanged,
             _ => Ev::Other,

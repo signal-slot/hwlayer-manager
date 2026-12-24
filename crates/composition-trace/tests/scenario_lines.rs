@@ -280,6 +280,8 @@ fn counts(events: &[Event]) -> Counts {
             Event::Validate { result: Err(_), .. } => c.validate_err += 1,
             Event::Commit { result: Ok(_), .. } => c.commit_ok += 1,
             Event::Commit { result: Err(_), .. } => c.commit_err += 1,
+            // Scenario logs never pre-compose.
+            Event::Compose { .. } => {}
             Event::Latched { .. } => c.latched += 1,
             Event::Released { submission, .. } => {
                 c.released += 1;

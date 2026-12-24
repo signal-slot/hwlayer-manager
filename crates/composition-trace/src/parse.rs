@@ -2,6 +2,7 @@
 
 use core::fmt;
 
+use composition_core::limits::MAX_LAYERS;
 use composition_core::{
     Assignment, BackendError, BufferId, DropReason, Error, OutputId, PlanError, PlaneId,
     PresentError, Rect, RejectReasons, SubmissionId, TraceEvent,
@@ -130,6 +131,21 @@ pub enum Event {
         /// The accepted submission, or why it was refused.
         result: Result<SubmissionId, Error>,
     },
+    /// [`TraceEvent::Compose`].
+    Compose {
+        /// Output of the frame.
+        output: OutputId,
+        /// The submission of the composed frame.
+        submission: SubmissionId,
+        /// Index of the destination layer.
+        destination: usize,
+        /// Bit mask of the blended layers.
+        blended: u32,
+        /// Pixels the blend wrote.
+        pixels: u64,
+        /// How long the blend took, when a clock was set.
+        blend_time: Option<u64>,
+    },
     /// [`TraceEvent::Latched`].
     Latched {
         /// Output it was latched on.
@@ -195,6 +211,21 @@ impl Event {
                 output: *output,
                 result: *result,
             },
+            Event::Compose {
+                output,
+                submission,
+                destination,
+                blended,
+                pixels,
+                blend_time,
+            } => TraceEvent::Compose {
+                output: *output,
+                submission: *submission,
+                destination: *destination,
+                blended: *blended,
+                pixels: *pixels,
+                blend_time: *blend_time,
+            },
             Event::Latched { output, submission } => TraceEvent::Latched {
                 output: *output,
                 submission: *submission,
@@ -223,7 +254,7 @@ impl Event {
 }
 
 /// Every key of format version 1.
-const KEYS: [&str; 29] = [
+const KEYS: [&str; 33] = [
     "v",
     "ev",
     "seq",
@@ -246,6 +277,10 @@ const KEYS: [&str; 29] = [
     "errno",
     "err_out",
     "err_sub",
+    "dst",
+    "blended",
+    "pixels",
+    "blend_dur",
     "src",
     "clock",
     "freq_hz",
@@ -255,11 +290,12 @@ const KEYS: [&str; 29] = [
     "board",
 ];
 
-const EVENTS: [&str; 10] = [
+const EVENTS: [&str; 11] = [
     "hdr",
     "check",
     "validate",
     "commit",
+    "compose",
     "latched",
     "released",
     "dropped",
@@ -452,6 +488,22 @@ fn parse_event<'a>(name: &str, f: &mut Fields<'a>) -> Result<Record<'a>, ParseEr
             };
             stamp.dur = f.opt_number("dur")?;
             Event::Commit { output, result }
+        }
+        "compose" => {
+            let output = OutputId(f.number("out")?);
+            let submission = SubmissionId(f.number("sub")?);
+            let destination = f.number("dst")?;
+            let blended = f.layer_mask("blended")?;
+            let pixels = f.number("pixels")?;
+            let blend_time = f.opt_number("blend_dur")?;
+            Event::Compose {
+                output,
+                submission,
+                destination,
+                blended,
+                pixels,
+                blend_time,
+            }
         }
         "latched" => {
             let output = OutputId(f.number("out")?);
@@ -777,6 +829,33 @@ impl<'a> Fields<'a> {
             return err(ErrorKind::BadValue("reasons"), at);
         }
         Ok(reasons)
+    }
+
+    /// A layer list `i;j;k` in ascending order, each below `MAX_LAYERS`, or
+    /// `-` for none, as a bit mask.
+    fn layer_mask(&mut self, key: &'static str) -> Result<u32, ParseError> {
+        let (list, at) = self.word(key)?;
+        let bad = ParseError {
+            kind: ErrorKind::BadValue(key),
+            offset: at,
+        };
+        if list == "-" {
+            return Ok(0);
+        }
+        let mut mask = 0u32;
+        let mut next = 0usize;
+        for item in list.split(';') {
+            let i: usize = number(item).ok_or(ParseError {
+                kind: ErrorKind::BadNumber(key),
+                offset: at,
+            })?;
+            if i < next || i >= MAX_LAYERS {
+                return Err(bad);
+            }
+            mask |= 1 << i;
+            next = i + 1;
+        }
+        Ok(mask)
     }
 
     /// `n=` and `assign=`, which must agree.

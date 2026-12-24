@@ -170,6 +170,34 @@ fn latched() {
 }
 
 #[test]
+fn compose() {
+    golden(
+        stamp(8),
+        TraceEvent::Compose {
+            output: OutputId(0),
+            submission: SubmissionId(1),
+            destination: 2,
+            blended: 0b1001,
+            pixels: 2_304_000,
+            blend_time: None,
+        },
+        "CETRACE v=1 ev=compose seq=8 t=1000300000 at=1000200000 out=0 sub=1 dst=2 blended=0;3 pixels=2304000\n",
+    );
+    golden(
+        stamp(9),
+        TraceEvent::Compose {
+            output: OutputId(0),
+            submission: SubmissionId(1),
+            destination: 0,
+            blended: 0,
+            pixels: 0,
+            blend_time: Some(41_000),
+        },
+        "CETRACE v=1 ev=compose seq=9 t=1000300000 at=1000200000 out=0 sub=1 dst=0 blended=- pixels=0 blend_dur=41000\n",
+    );
+}
+
+#[test]
 fn released() {
     golden(
         stamp(11),

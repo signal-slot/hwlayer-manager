@@ -147,6 +147,7 @@ fn event_name(event: &Event) -> &'static str {
         Event::Check { .. } => "check",
         Event::Validate { .. } => "validate",
         Event::Commit { .. } => "commit",
+        Event::Compose { .. } => "compose",
         Event::Latched { .. } => "latched",
         Event::Released { .. } => "released",
         Event::Dropped { .. } => "dropped",

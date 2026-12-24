@@ -16,6 +16,7 @@ fn slot(event: &TraceEvent<'_>) -> usize {
         TraceEvent::Validate { .. } => 1,
         TraceEvent::Commit { .. } => 2,
         TraceEvent::Latched { .. } => 3,
+        TraceEvent::Compose { .. } => 9,
         TraceEvent::Released { .. } => 4,
         TraceEvent::Dropped { .. } => 5,
         TraceEvent::LatchTimeout { .. } => 6,
@@ -23,7 +24,7 @@ fn slot(event: &TraceEvent<'_>) -> usize {
         TraceEvent::CapabilitiesChanged => 8,
     }
 }
-const EVENT_VARIANTS: usize = 9;
+const EVENT_VARIANTS: usize = 10;
 
 /// The index of each `DropReason`. No wildcard arm.
 fn drop_slot(reason: DropReason) -> usize {
@@ -90,6 +91,22 @@ fn every_variant_round_trips() {
         TraceEvent::LatchTimeout { output, submission },
         TraceEvent::DeviceLost,
         TraceEvent::CapabilitiesChanged,
+        TraceEvent::Compose {
+            output,
+            submission,
+            destination: 2,
+            blended: 0b1001,
+            pixels: 1920 * 1200,
+            blend_time: Some(250),
+        },
+        TraceEvent::Compose {
+            output,
+            submission,
+            destination: 0,
+            blended: 0,
+            pixels: 0,
+            blend_time: None,
+        },
     ];
     events.extend(DROP_REASONS.map(|reason| TraceEvent::Dropped {
         output,

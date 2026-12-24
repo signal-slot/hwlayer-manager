@@ -228,6 +228,8 @@ pub fn count_bytes(bytes: &[u8]) -> Result<Counts, String> {
                         c.commit_err += 1;
                     }
                 }
+                // Not counted: the harness does not pre-compose yet.
+                Event::Compose { .. } => {}
                 Event::Latched { .. } => c.latched += 1,
                 Event::Released { .. } => c.released += 1,
                 Event::Dropped { reason, .. } => match reason {

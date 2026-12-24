@@ -161,6 +161,30 @@ fn lines() -> Vec<(&'static str, String)> {
             },
         ),
         (
+            "compose blend_dur",
+            stamp(3),
+            TraceEvent::Compose {
+                output: out,
+                submission: sub,
+                destination: 2,
+                blended: 0b1011,
+                pixels: 123_456,
+                blend_time: Some(789),
+            },
+        ),
+        (
+            "compose no blend_dur",
+            stamp(3),
+            TraceEvent::Compose {
+                output: out,
+                submission: sub,
+                destination: 0,
+                blended: 0,
+                pixels: 0,
+                blend_time: None,
+            },
+        ),
+        (
             "latched tev",
             Stamp {
                 tev: Some(1_016_667_000),
@@ -250,6 +274,7 @@ fn every_variant_is_in_the_sweep() {
         TraceEvent::Check { .. } => "ev=check",
         TraceEvent::Validate { .. } => "ev=validate",
         TraceEvent::Commit { .. } => "ev=commit",
+        TraceEvent::Compose { .. } => "ev=compose",
         TraceEvent::Latched { .. } => "ev=latched",
         TraceEvent::Released { .. } => "ev=released",
         TraceEvent::Dropped { .. } => "ev=dropped",
@@ -262,6 +287,7 @@ fn every_variant_is_in_the_sweep() {
         "check",
         "validate",
         "commit",
+        "compose",
         "latched",
         "released",
         "dropped",
@@ -289,7 +315,7 @@ fn classify(line: &str, cut: usize) -> Option<Allowed> {
     if !prefix.starts_with("CETRACE ") && cut < "CETRACE ".len() {
         return Some(Allowed::NotATraceLine);
     }
-    if rest.starts_with(" tev=") || rest.starts_with(" dur=") {
+    if rest.starts_with(" tev=") || rest.starts_with(" dur=") || rest.starts_with(" blend_dur=") {
         // Only the optional trailing field may go, nothing after it.
         let tail = &rest[1..];
         if !tail.contains(' ') {
@@ -298,7 +324,11 @@ fn classify(line: &str, cut: usize) -> Option<Allowed> {
     }
     // The last field of the line, or of the line without its optional
     // trailing `tev=`/`dur=` (which a cut inside an earlier field also drops).
-    let core = match line.rfind(" dur=").or_else(|| line.rfind(" tev=")) {
+    let core = match line
+        .rfind(" blend_dur=")
+        .or_else(|| line.rfind(" dur="))
+        .or_else(|| line.rfind(" tev="))
+    {
         Some(at) => &line[..at],
         None => line,
     };

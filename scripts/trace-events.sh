@@ -15,7 +15,7 @@
 
 KINDS="validate commit latched released dropped"
 # All event types of crates/composition-trace/src/parse.rs (EVENTS).
-EVENTS="hdr check validate commit latched released dropped latch_timeout device_lost caps_changed"
+EVENTS="hdr check validate commit compose latched released dropped latch_timeout device_lost caps_changed"
 usage() { echo "usage: trace-events.sh [--require <kind,...>] <log>..." >&2; exit 2; }
 
 req=
