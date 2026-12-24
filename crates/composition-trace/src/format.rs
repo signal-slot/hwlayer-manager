@@ -3,7 +3,8 @@
 use core::fmt::{self, Write};
 
 use composition_core::{
-    Assignment, BackendError, DropReason, Error, PlanError, PresentError, Rect, TraceEvent,
+    Assignment, BackendError, BlendError, DropReason, Error, PlanError, PresentError, Rect,
+    TraceEvent,
 };
 
 use crate::{is_quotable, is_word, Header, Stamp, PREFIX, VERSION};
@@ -218,6 +219,12 @@ fn write_error<W: Write + ?Sized>(w: &mut W, e: Error) -> fmt::Result {
     match e {
         Error::StalePlan => w.write_str("stale_plan"),
         Error::PlanMismatch => w.write_str("plan_mismatch"),
+        Error::Blend(e) => match e {
+            BlendError::NoBlender => w.write_str("blend.no_blender"),
+            BlendError::UnknownBuffer(b) => write!(w, "blend.unknown_buffer buf={}", b.0),
+            BlendError::Unsupported => w.write_str("blend.unsupported"),
+            BlendError::Platform(errno) => write!(w, "blend.platform errno={errno}"),
+        },
         Error::Backend(e) => {
             w.write_str("backend.")?;
             write_backend_error(w, e)
@@ -259,6 +266,7 @@ fn write_error<W: Write + ?Sized>(w: &mut W, e: Error) -> fmt::Result {
             PresentError::TooManyOutputs => w.write_str("present.too_many_outputs"),
             PresentError::TooManyBuffers => w.write_str("present.too_many_buffers"),
             PresentError::EventQueueFull => w.write_str("present.event_queue_full"),
+            PresentError::AlreadyBlended(b) => write!(w, "present.already_blended buf={}", b.0),
             PresentError::UnexpectedLatch { output, submission } => write!(
                 w,
                 "present.unexpected_latch err_out={} err_sub={}",

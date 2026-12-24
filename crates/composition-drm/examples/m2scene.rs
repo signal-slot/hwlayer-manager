@@ -84,10 +84,10 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use composition_core::planner::{plan, BufferLookup};
 use composition_core::{
-    BackendError, BlendMode, BufferId, BufferInfo, BufferState, Capabilities, DisplayEvent,
-    DropReason, Engine, Error, FormatModifier, Frame, Layer, LayerTraits, Modifier, OutputCaps,
-    OutputId, PixelFormat, PlanError, PlaneCaps, PlaneId, PlaneKind, PresentError, Rect,
-    ResourceGroup, ScaleLimits, Size, SubmissionId, Trace, TraceEvent, Transform, Zpos,
+    BackendError, BlendError, BlendMode, BufferId, BufferInfo, BufferState, Capabilities,
+    DisplayEvent, DropReason, Engine, Error, FormatModifier, Frame, Layer, LayerTraits, Modifier,
+    OutputCaps, OutputId, PixelFormat, PlanError, PlaneCaps, PlaneId, PlaneKind, PresentError,
+    Rect, ResourceGroup, ScaleLimits, Size, SubmissionId, Trace, TraceEvent, Transform, Zpos,
 };
 use composition_drm::{DriverProfile, DrmBackend, DrmOptions, LatchInfo};
 use drm::Device as _;
@@ -445,6 +445,13 @@ fn error_code(error: Error) -> String {
         Error::StalePlan => "stale_plan".into(),
         Error::PlanMismatch => "plan_mismatch".into(),
         Error::Backend(e) => format!("backend.{}", backend_code(e)),
+        // This example never composes; the code follows docs/trace-format.md.
+        Error::Blend(e) => match e {
+            BlendError::NoBlender => "blend.no_blender".into(),
+            BlendError::UnknownBuffer(b) => format!("blend.unknown_buffer buf={}", b.0),
+            BlendError::Unsupported => "blend.unsupported".into(),
+            BlendError::Platform(errno) => format!("blend.platform errno={errno}"),
+        },
         Error::Plan(e) => format!(
             "plan.{}",
             match e {
@@ -484,6 +491,7 @@ fn error_code(error: Error) -> String {
                 PresentError::TooManyOutputs => "too_many_outputs".into(),
                 PresentError::TooManyBuffers => "too_many_buffers".into(),
                 PresentError::EventQueueFull => "event_queue_full".into(),
+                PresentError::AlreadyBlended(b) => format!("already_blended buf={}", b.0),
             }
         ),
     }

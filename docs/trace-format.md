@@ -364,9 +364,10 @@ code.
 | --- | --- | --- |
 | `Error::StalePlan` | `stale_plan` | |
 | `Error::PlanMismatch` | `plan_mismatch` | |
+| `Error::Blend(e)` | `blend.<e>` | `unknown_buffer` `buf=`; `platform` `errno=<i32>`; `no_blender`, `unsupported` none |
 | `Error::Backend(e)` | `backend.<e>` | for `unknown_buffer` `buf=`; for `platform` `errno=<i32>`; `rejected`, `busy`, `device_lost` none |
 | `Error::Plan(e)` | `plan.<e>` | `unknown_output` `err_out=`; `too_many_layers` `count=`; `unknown_buffer` `layer=` `buf=`; `invalid_source`, `invalid_destination`, `cannot_clip` `layer=`; `no_plane` `layer=` `reasons=0x<hex>`; `backend_rejected` `candidates=`; `limit_exceeded`; `aborted` |
-| `Error::Present(e)` | `present.<e>` | `unknown_buffer`, `duplicate_buffer`, `buffer_in_use`, `buffer_not_ready`, `buffer_not_writable` `buf=`; `busy` `err_out=`; `unexpected_latch` `err_out=` `err_sub=`; `buffer_table_full`, `too_many_outputs`, `too_many_buffers`, `event_queue_full` none |
+| `Error::Present(e)` | `present.<e>` | `unknown_buffer`, `duplicate_buffer`, `buffer_in_use`, `buffer_not_ready`, `buffer_not_writable`, `already_blended` `buf=`; `busy` `err_out=`; `unexpected_latch` `err_out=` `err_sub=`; `buffer_table_full`, `too_many_outputs`, `too_many_buffers`, `event_queue_full` none |
 | `BackendError` (in `check`) | `rejected`, `busy`, `unknown_buffer`, `device_lost`, `platform` | as above |
 
 `reasons=` is the raw `RejectReasons` bit set, written `0x` and lower-case

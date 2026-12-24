@@ -3,17 +3,17 @@
 //! conditions of §4.2, the search order of §4.3 and `Plan::composition`.
 //!
 //! Host tests of the core's planner only. Nothing is blended or committed
-//! here (the commit side is not implemented: `Engine::commit` refuses a plan
-//! with a composition), and nothing here is a hardware result.
+//! here (the commit side is in `composition-fake/tests/precompose_adversarial.rs`),
+//! and nothing here is a hardware result.
 
 use composition_core::backend::{BackendError, BackendEvent, DisplayBackend};
 use composition_core::limits::MAX_LAYERS;
 use composition_core::planner::{plan_with, plan_with_mask};
 use composition_core::{
-    BlendMode, BlendSource, BufferFlags, BufferId, BufferInfo, BufferLookup, BufferState,
-    Capabilities, Engine, Error, FormatModifier, Frame, Layer, LayerMask, Modifier, OutputCaps,
-    OutputId, PixelFormat, Plan, PlanError, PlaneCaps, PlaneId, PlaneKind, Rect, RejectReasons,
-    ScaleLimits, SearchLimits, Size, SubmissionId, Transform, Verdict, Zpos,
+    BlendError, BlendMode, BlendSource, BufferFlags, BufferId, BufferInfo, BufferLookup,
+    BufferState, Capabilities, Engine, Error, FormatModifier, Frame, Layer, LayerMask, Modifier,
+    OutputCaps, OutputId, PixelFormat, Plan, PlanError, PlaneCaps, PlaneId, PlaneKind, Rect,
+    RejectReasons, ScaleLimits, SearchLimits, Size, SubmissionId, Transform, Verdict, Zpos,
 };
 
 const OUT: OutputId = OutputId(0);
@@ -720,8 +720,13 @@ fn engine_registers_flags_and_validates_with_a_mask() {
     assert_eq!(placed(&plan), [0]);
     assert_eq!(engine.backend().checks, [Some(0)]);
 
-    // The commit side is not implemented: refused, and nothing changes.
-    assert_eq!(engine.commit(&frame, &plan), Err(Error::PlanMismatch));
+    // Without a blender the composition cannot be committed: refused, and
+    // nothing changes (the commit side is tested in composition-fake's
+    // precompose_adversarial.rs).
+    assert_eq!(
+        engine.commit(&frame, &plan),
+        Err(Error::Blend(BlendError::NoBlender))
+    );
     assert_eq!(engine.backend().commits, 0);
     for id in [1, 2] {
         assert_eq!(engine.buffer_state(BufferId(id)), Some(BufferState::Ready));

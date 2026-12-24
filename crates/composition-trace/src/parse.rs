@@ -4,8 +4,8 @@ use core::fmt;
 
 use composition_core::limits::MAX_LAYERS;
 use composition_core::{
-    Assignment, BackendError, BufferId, DropReason, Error, OutputId, PlanError, PlaneId,
-    PresentError, Rect, RejectReasons, SubmissionId, TraceEvent,
+    Assignment, BackendError, BlendError, BufferId, DropReason, Error, OutputId, PlanError,
+    PlaneId, PresentError, Rect, RejectReasons, SubmissionId, TraceEvent,
 };
 
 use crate::{is_quotable, is_word, Assignments, Clock, Header, Source, Stamp, PREFIX, VERSION};
@@ -575,6 +575,13 @@ fn engine_error(code: &str, at: usize, f: &mut Fields<'_>) -> Result<Error, Pars
     };
     Ok(match group {
         "backend" => Error::Backend(backend_error(code, at, f)?),
+        "blend" => Error::Blend(match code {
+            "no_blender" => BlendError::NoBlender,
+            "unknown_buffer" => BlendError::UnknownBuffer(BufferId(f.number("buf")?)),
+            "unsupported" => BlendError::Unsupported,
+            "platform" => BlendError::Platform(f.number("errno")?),
+            _ => return Err(bad()),
+        }),
         "plan" => Error::Plan(match code {
             "unknown_output" => PlanError::UnknownOutput(OutputId(f.number("err_out")?)),
             "too_many_layers" => PlanError::TooManyLayers {
@@ -615,6 +622,7 @@ fn engine_error(code: &str, at: usize, f: &mut Fields<'_>) -> Result<Error, Pars
             "too_many_outputs" => PresentError::TooManyOutputs,
             "too_many_buffers" => PresentError::TooManyBuffers,
             "event_queue_full" => PresentError::EventQueueFull,
+            "already_blended" => PresentError::AlreadyBlended(BufferId(f.number("buf")?)),
             "unexpected_latch" => PresentError::UnexpectedLatch {
                 output: OutputId(f.number("err_out")?),
                 submission: SubmissionId(f.number("err_sub")?),

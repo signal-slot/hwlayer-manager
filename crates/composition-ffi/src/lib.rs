@@ -988,6 +988,13 @@ fn describe(error: Error) -> ce_error_info {
             PresentError::TooManyBuffers => CE_ERR_TOO_MANY_BUFFERS,
             PresentError::EventQueueFull => CE_ERR_EVENT_QUEUE_FULL,
             PresentError::UnexpectedLatch { .. } => CE_ERR_UNEXPECTED_LATCH,
+            // `ce_present` plans with an empty compose mask, so it never
+            // composes and this cannot occur yet; the closest code until
+            // the C ABI gets its own.
+            PresentError::AlreadyBlended(buffer) => {
+                info.buffer = buffer.0;
+                CE_ERR_BUFFER_IN_USE
+            }
         },
         Error::Backend(backend) => match backend {
             BackendError::Rejected => CE_ERR_BACKEND_REJECTED,
@@ -1004,6 +1011,8 @@ fn describe(error: Error) -> ce_error_info {
         },
         // `ce_present` plans and commits in one step, so these cannot occur.
         Error::StalePlan | Error::PlanMismatch => CE_ERR_INVALID_ARGUMENT,
+        // Nor does it compose (an empty compose mask), so nothing blends.
+        Error::Blend(_) => CE_ERR_INVALID_ARGUMENT,
     };
     info
 }

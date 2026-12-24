@@ -11,14 +11,18 @@
 //! [`FakeBackend::vsync`] only once every token of its buffers was signalled
 //! ([`FakeBackend::signal_token`], or cleared by the engine), the way a
 //! kernel waits on an `IN_FENCE_FD`.
+//!
+//! [`HostBlender`] is a pre-composition blender over images in host memory,
+//! for tests of [`composition_core::Engine::commit_with_blender`]. It is a
+//! test double, not the reference blend (`composition-blend`).
 
 #![forbid(unsafe_code)]
 
-use std::collections::VecDeque;
+use std::collections::{HashMap, VecDeque};
 
 use composition_core::{
-    BackendError, BackendEvent, BufferId, Capabilities, DisplayBackend, Frame, OutputId, Plan,
-    PlaneId, ReadyToken, SubmissionId,
+    BackendError, BackendEvent, BlendError, BlendMode, BlendOp, Blender, BufferId, Capabilities,
+    DisplayBackend, Frame, OutputId, Plan, PlaneId, ReadyToken, SubmissionId,
 };
 
 /// What one plane shows in a committed frame.
@@ -379,5 +383,205 @@ impl DisplayBackend for FakeBackend {
                 state.pending = None;
             }
         }
+    }
+}
+
+/// An image in host memory: 32-bit pixels `0xAARRGGBB` (ARGB8888, or
+/// XRGB8888 with the top byte unused), row after row, no padding.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct HostImage {
+    /// Width in pixels.
+    pub width: u32,
+    /// Height in pixels.
+    pub height: u32,
+    /// `width * height` pixels.
+    pub pixels: Vec<u32>,
+}
+
+impl HostImage {
+    /// An image of one colour.
+    pub fn filled(width: u32, height: u32, pixel: u32) -> Self {
+        Self {
+            width,
+            height,
+            pixels: vec![pixel; (width * height) as usize],
+        }
+    }
+
+    /// An image whose pixel at `(x, y)` is `f(x, y)`.
+    pub fn from_fn(width: u32, height: u32, mut f: impl FnMut(u32, u32) -> u32) -> Self {
+        let mut pixels = Vec::with_capacity((width * height) as usize);
+        for y in 0..height {
+            for x in 0..width {
+                pixels.push(f(x, y));
+            }
+        }
+        Self {
+            width,
+            height,
+            pixels,
+        }
+    }
+
+    /// The pixel at `(x, y)`.
+    pub fn get(&self, x: u32, y: u32) -> u32 {
+        self.pixels[(y * self.width + x) as usize]
+    }
+
+    /// Replaces the pixel at `(x, y)`.
+    pub fn set(&mut self, x: u32, y: u32, pixel: u32) {
+        self.pixels[(y * self.width + x) as usize] = pixel;
+    }
+}
+
+/// Source-over of one pixel `src` onto `dst` with layer alpha `alpha`
+/// (`0xFFFF` opaque), in integer arithmetic rounded to nearest:
+///
+/// - [`BlendMode::Opaque`]: the source's pixel alpha is ignored (taken as
+///   255); `out = s * a + d * (1 - a)` with `a` the layer alpha.
+/// - [`BlendMode::Coverage`]: `out = s * sa * a + d * (1 - sa * a)`.
+/// - [`BlendMode::Premultiplied`]: `out = s * a + d * (1 - sa * a)`,
+///   clamped to 255.
+///
+/// The alpha byte of the result is `sa * a + da * (1 - sa * a)` (with `sa`
+/// 255 for `Opaque`), so it is 255 over an opaque destination.
+pub fn blend_pixel(dst: u32, src: u32, alpha: u16, mode: BlendMode) -> u32 {
+    const S: u64 = 255 * 0xFFFF;
+    let pa = u64::from(alpha);
+    let sa = match mode {
+        BlendMode::Opaque => 255,
+        BlendMode::Premultiplied | BlendMode::Coverage => u64::from(src >> 24),
+    };
+    // Effective coverage of the source, scaled by S.
+    let a = sa * pa;
+    let mut out = 0u32;
+    for shift in [0u32, 8, 16] {
+        let s = u64::from((src >> shift) & 0xFF);
+        let d = u64::from((dst >> shift) & 0xFF);
+        let source = match mode {
+            BlendMode::Premultiplied => s * pa * 255,
+            BlendMode::Opaque | BlendMode::Coverage => s * a,
+        };
+        let c = ((source + d * (S - a) + S / 2) / S).min(255);
+        out |= (c as u32) << shift;
+    }
+    let da = u64::from(dst >> 24);
+    let out_alpha = ((255 * a + da * (S - a) + S / 2) / S).min(255);
+    out | (out_alpha as u32) << 24
+}
+
+/// One call of [`Blender::blend`] seen by a [`HostBlender`].
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct BlendCall {
+    /// The destination buffer.
+    pub dst: BufferId,
+    /// The operations, in order.
+    pub ops: Vec<BlendOp>,
+    /// What the call returned.
+    pub result: Result<u32, BlendError>,
+}
+
+/// A pre-composition blender over [`HostImage`]s, one per buffer, with the
+/// math of [`blend_pixel`]. It records every call, and can be made to fail.
+#[derive(Clone, Debug, Default)]
+pub struct HostBlender {
+    images: HashMap<BufferId, HostImage>,
+    calls: Vec<BlendCall>,
+    fail_next: Option<BlendError>,
+}
+
+impl HostBlender {
+    /// A blender that knows no buffer.
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// Binds `buffer` to `image`, replacing what it held: the producer's
+    /// drawing.
+    pub fn set_image(&mut self, buffer: BufferId, image: HostImage) {
+        self.images.insert(buffer, image);
+    }
+
+    /// The image bound to `buffer`.
+    pub fn image(&self, buffer: BufferId) -> Option<&HostImage> {
+        self.images.get(&buffer)
+    }
+
+    /// Every call so far, in order.
+    pub fn calls(&self) -> &[BlendCall] {
+        &self.calls
+    }
+
+    /// Makes the next call fail with `error` after it blended its first
+    /// operation, so that the destination is partly written, as a blender
+    /// that fails half-way leaves it.
+    pub fn fail_next(&mut self, error: BlendError) {
+        self.fail_next = Some(error);
+    }
+
+    fn run(&mut self, dst: BufferId, ops: &[BlendOp]) -> Result<u32, BlendError> {
+        let fail = self.fail_next.take();
+        let mut target = self
+            .images
+            .remove(&dst)
+            .ok_or(BlendError::UnknownBuffer(dst))?;
+        let mut written = 0u32;
+        let mut result = Ok(());
+        for (index, op) in ops.iter().enumerate() {
+            if let (Some(error), 1..) = (fail, index) {
+                result = Err(error);
+                break;
+            }
+            if let Err(error) = self.blend_one(&mut target, op) {
+                result = Err(error);
+                break;
+            }
+            written += op.dst_rect.width * op.dst_rect.height;
+        }
+        if let (Some(error), Ok(())) = (fail, result) {
+            result = Err(error);
+        }
+        self.images.insert(dst, target);
+        result.map(|()| written)
+    }
+
+    fn blend_one(&self, target: &mut HostImage, op: &BlendOp) -> Result<(), BlendError> {
+        let source = self
+            .images
+            .get(&op.src)
+            .ok_or(BlendError::UnknownBuffer(op.src))?;
+        let inside = |image: &HostImage, r: &composition_core::Rect| {
+            r.x >= 0
+                && r.y >= 0
+                && r.x as u64 + u64::from(r.width) <= u64::from(image.width)
+                && r.y as u64 + u64::from(r.height) <= u64::from(image.height)
+        };
+        if op.src_rect.width != op.dst_rect.width
+            || op.src_rect.height != op.dst_rect.height
+            || !inside(source, &op.src_rect)
+            || !inside(target, &op.dst_rect)
+        {
+            return Err(BlendError::Unsupported);
+        }
+        for row in 0..op.dst_rect.height {
+            for column in 0..op.dst_rect.width {
+                let s = source.get(op.src_rect.x as u32 + column, op.src_rect.y as u32 + row);
+                let (x, y) = (op.dst_rect.x as u32 + column, op.dst_rect.y as u32 + row);
+                target.set(x, y, blend_pixel(target.get(x, y), s, op.alpha, op.mode));
+            }
+        }
+        Ok(())
+    }
+}
+
+impl Blender for HostBlender {
+    fn blend(&mut self, dst: BufferId, ops: &[BlendOp]) -> Result<u32, BlendError> {
+        let result = self.run(dst, ops);
+        self.calls.push(BlendCall {
+            dst,
+            ops: ops.to_vec(),
+            result,
+        });
+        result
     }
 }
