@@ -157,13 +157,13 @@ SoC power domains, `mn.dtsi:680-711` (read from source):
 * `pgc_mipi` (707-711): reg `IMX8MN_POWER_DOMAIN_MIPI`, itself a child of
   `pgc_dispmix` (710).
 
-Display blk-ctrl, `mn.dtsi:1139-1177`, label `disp_blk_ctrl`, at
+Display blk-ctrl, `mn.dtsi:1139-1180`, label `disp_blk_ctrl`, at
 `0x32e28000`, compatible `fsl,imx8mn-disp-blk-ctrl`, `syscon` (read from
 source):
 
 * power-domains (1142-1144): `pgc_dispmix` for "bus", "isi", "lcdif";
   `pgc_mipi` for "mipi-dsi", "mipi-csi" (names at 1146-1147). It exposes
-  `#power-domain-cells = <1>` (1176), and the LCDIF and DSI nodes consume
+  `#power-domain-cells = <1>` (1179), and the LCDIF and DSI nodes consume
   `IMX8MN_DISPBLK_PD_LCDIF` and `IMX8MN_DISPBLK_PD_MIPI_DSI` (1074, 1091).
 * clocks (1148-1158) and clock-names (1159-1163) include "lcdif-axi",
   "lcdif-apb", "lcdif-pix", "dsi-pclk", "dsi-ref".
