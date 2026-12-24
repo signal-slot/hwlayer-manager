@@ -400,14 +400,7 @@ fn no_fallback_or_composition_event_in_the_format() {
     // GPU composition is known to the parser. `compose` is the pre-composition
     // event (docs/precomposition-design.md section 7) and is no longer one of
     // them; see `compose_line.rs`.
-    for name in [
-        "fallback",
-        "composition",
-        "gpu",
-        "plan",
-        "assign",
-        "reject",
-    ] {
+    for name in ["fallback", "composition", "gpu", "plan", "assign", "reject"] {
         let line = format!("CETRACE v=1 ev={name} seq=1 t=2 at=3");
         let e = parse_line(&line).unwrap_err();
         assert_eq!(e.kind, ErrorKind::UnknownEvent, "{line:?}");
