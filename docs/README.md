@@ -480,6 +480,7 @@ and [`sow-traceability.md`](sow-traceability.md).
 - [`armadillo-x2-hdmi-no-sink-2026-12-13.md`](armadillo-x2-hdmi-no-sink-2026-12-13.md): Armadillo-X2: why HDMI-A-1 shows no sink, observed 2026-12-13
 - [`armadillo-x2-host-tools-audit-2026-12-13.md`](armadillo-x2-host-tools-audit-2026-12-13.md): Armadillo X2: host tools audit, 2026-12-13
 - [`armadillo-x2-kvm-capture-audit-2026-12-13.md`](armadillo-x2-kvm-capture-audit-2026-12-13.md): Armadillo X2: audit of the KVM picture capture path (2026-12-13)
+- [`armadillo-x2-precompose-preflight-2026-12-24.md`](armadillo-x2-precompose-preflight-2026-12-24.md): Armadillo-X2: read-only preflight for the pre-composition run (cross build, CPU and cpufreq, sink, holders), observed 2026-12-24
 - [`imx8mp-hdmi-hpd-source.md`](imx8mp-hdmi-hpd-source.md): i.MX8M Plus HDMI TX: how "connected" and the EDID are decided (vendor 6.12), read from source
 - [`imx8mp-lcdif-source.md`](imx8mp-lcdif-source.md): LCDIFv3 display path, read from source (SoW §5.3).
 - [`imx8mp-route3-precomposition.md`](imx8mp-route3-precomposition.md): Route 3 pre-composition and buffer ownership (design note).
