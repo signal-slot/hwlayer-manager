@@ -1,0 +1,39 @@
+step4 release date -u: 2026-12-23T17:32:17Z
+$ ./drm-harness galcore-release --signal-id 141472
+galcore_release signal_id=141472 result=set
+exit=0
+after release date -u: 2026-12-23T17:32:17Z
++3 s date -u: 2026-12-23T17:32:20Z
+pid=19493 gone
+pid=21073 comm=drm-harness state=S wchan=do_sys_poll
+pid=19861 gone
+pid=14477 comm=kworker/u4:0-events_freezable_power_ state=I wchan=worker_thread
+--- D-state tasks
+pid=16897 comm=kworker/0:1+events wchan=__wait_rcu_gp
+--- second.log
+harness version=0.1.0 scenario=two-planes args="--device /dev/dri/card0 --connector HDMI-A-1 --profile generic --seconds 3 two-planes"
+session scenario=two-planes source=master device=/dev/dri/card0 driver=stm master=yes profile=generic producers=local
+output index=0 id=41 connector=HDMI-A-1 width=1920 height=1080 refresh_mhz=60000 mode=1920x1080 vrefresh=60 clock_khz=148500 selected=yes
+plane id=34 kind=primary zpos=0..2 on_output=yes alpha=true blend_mask=2 scaling=false formats=AR24,XR24,AB24,XB24,RA24,RX24,BA24,BX24,RG16,BG16,RG24,BG24,AR15,XR15,AR12,XR12,C8??,YUYV,YVYU,UYVY,VYUY
+plane id=42 kind=overlay zpos=0..2 on_output=yes alpha=true blend_mask=2 scaling=false formats=AR24,XR24,AB24,XB24,RA24,RX24,BA24,BX24,RG16,BG16,RG24,BG24,AR15,XR15,AR12,XR12,C8??,YUYV,YVYU,UYVY,VYUY,NV12,NV21,YU12,YV12
+plane id=49 kind=overlay zpos=0..2 on_output=yes alpha=true blend_mask=2 scaling=false formats=AR24,XR24,AB24,XB24,RA24,RX24,BA24,BX24,RG16,BG16,RG24,BG24,AR15,XR15,AR12,XR12,C8??
+step label=two-planes expect="blue full screen with white edge, red rectangle with yellow edge on top in the middle"
+assign step=two-planes layer=0 buffer=1 plane=34 kind=primary zpos=0 alpha=0xffff blend=Opaque src=0,0,1920x1080 dst=0,0,1920x1080
+assign step=two-planes layer=1 buffer=2 plane=42 kind=overlay zpos=1 alpha=0xffff blend=Opaque src=0,0,960x540 dst=480,270,960x540
+plan step=two-planes layers=2 assigned=2 planes=34,42
+commit step=two-planes submission=1 validate_us=153 commit_us=4535 latency_us=4549
+hold step=two-planes seconds=3
+resources scenario=two-planes wall_ms=3020 cpu_user_ms=0 cpu_sys_ms=10 cpu_pct=0.3 rss_kib=1616 peak_rss_kib=1616
+VERDICT two-planes PASS 2 buffers on planes 34,42 (bottom,top)
+--- weston processes
+pid=21469 comm=weston state=S wchan=do_epoll_wait
+pid=21761 comm=weston-keyboard state=S wchan=do_epoll_wait
+pid=21762 comm=weston-desktop- state=S wchan=do_epoll_wait
+display-manager.service active
+weston-graphical-session.service active
+seatd-weston.service active
+--- /dev/galcore holders
+pid=21469 comm=weston
+pid=21761 comm=weston-keyboard
+pid=21762 comm=weston-desktop-
+dmesg lines: 779

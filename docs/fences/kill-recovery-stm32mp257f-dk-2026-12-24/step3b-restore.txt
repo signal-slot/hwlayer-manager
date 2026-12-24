@@ -1,0 +1,35 @@
+step3b restore start date -u: 2026-12-23T17:31:45Z
+guard pid=21410
+after 45 s date -u: 2026-12-23T17:31:52Z
+--- restore1.log so far
+DISPLAY-GUARD restored seatd-weston.service active
+DISPLAY-GUARD restored weston-graphical-session.service active
+DISPLAY-GUARD restored display-manager.service active
+guard_restore_rc=0
+display-manager.service active
+weston-graphical-session.service active
+seatd-weston.service active
+--- weston processes
+pid=21469 comm=weston state=R wchan=0
+pid=21476 comm=weston-start state=S wchan=hrtimer_nanosleep
+pid=21477 comm=weston-start state=S wchan=hrtimer_nanosleep
+--- systemctl status weston-graphical-session (head)
+* weston-graphical-session.service - Weston graphical session
+     Loaded: loaded (/usr/lib/systemd/system/weston-graphical-session.service; enabled; preset: enabled)
+     Active: active (running) since Wed 2026-12-23 17:31:52 UTC; 452ms ago
+    Process: 21417 ExecStartPre=/usr/bin/systemd-graphical-weston-session.sh start (code=exited, status=0/SUCCESS)
+   Main PID: <pid>
+      Tasks: 0 (limit: 4364)
+     Memory: 604.0K (peak: 1.2M)
+        CPU: 113ms
+     CGroup: /system.slice/weston-graphical-session.service
+             > 21458 /bin/systemctl --wait --user start weston.service
+
+Dec 23 17:31:45 <host> systemd[1]: Starting Weston graphical session...
+--- D-state tasks
+pid=14477 comm=kworker/u4:0+events_unbound wchan=dma_fence_default_wait
+pid=19493 comm=drm-harness wchan=__flush_work
+pid=19861 comm=cat wchan=drm_modeset_lock
+pid=21073 comm=drm-harness wchan=drm_modeset_lock
+pid=21469 comm=weston wchan=drm_modeset_lock_all_ctx
+dmesg lines: 777

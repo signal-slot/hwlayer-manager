@@ -1,0 +1,24 @@
+step2 kill date -u: 2026-12-23T17:30:34Z
+before kill: pid=19493 comm=drm-harness state=S (sleeping)
+kill_rc=0
+/proc/19493 still present: state=D (disk wchan=__flush_work
+/proc/19493 still present after 2.5 s
+after kill date -u: 2026-12-23T17:30:36Z
+--- drm-harness processes
+19493 [drm-harness]
+--- /dev/galcore holders
+--- card0 holders
+--- holder.log tail after kill
+plan step=fence-hold-b layers=2 assigned=2 planes=34,42
+commit step=fence-hold-b submission=2 fenced=yes planes=34,42
+step label=fence-hold-start expect="frame A: red rectangle over green full screen" t_ns=5035643782600
+--- D-state tasks
+  14477 D    kworker/u4:0+ev dma_fence_default_wait
+  19493 Ds   drm-harness     flush_work
+  19861 DN   cat             drm_modeset_lock
+--- kworkers in D
+pid=14477 comm=kworker/u4:0+events_unbound wchan=dma_fence_default_wait
+pid=19493 comm=drm-harness wchan=__flush_work
+pid=19861 comm=cat wchan=drm_modeset_lock
+--- new dmesg since step1 (line 774+)
+dmesg lines: 775

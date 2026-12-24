@@ -1,0 +1,84 @@
+step3a second commit start date -u: 2026-12-23T17:31:12Z
+second pid=21073
+after 20 s date -u: 2026-12-23T17:31:32Z
+second still running: state=D (disk wchan=drm_modeset_lock
+--- stack
+[<0>] drm_modeset_lock+0x80/0xf8
+[<0>] drm_mode_getconnector+0x220/0x498
+[<0>] drm_ioctl_kernel+0xd4/0x17c
+[<0>] drm_ioctl+0x218/0x49c
+[<0>] __arm64_sys_ioctl+0xac/0xf0
+[<0>] invoke_syscall+0x48/0x114
+[<0>] el0_svc_common.constprop.0+0x40/0xe0
+[<0>] do_el0_svc+0x1c/0x28
+[<0>] el0_svc+0x38/0x108
+[<0>] el0t_64_sync_handler+0x120/0x12c
+[<0>] el0t_64_sync+0x190/0x194
+--- second.log
+harness version=0.1.0 scenario=two-planes args="--device /dev/dri/card0 --connector HDMI-A-1 --profile generic --seconds 3 two-planes"
+--- D-state tasks
+pid=14477 comm=kworker/u4:0+events_unbound wchan=dma_fence_default_wait
+pid=19493 comm=drm-harness wchan=__flush_work
+pid=19861 comm=cat wchan=drm_modeset_lock
+pid=21073 comm=drm-harness wchan=drm_modeset_lock
+--- kworkers with drm frames in stack
+pid=14477 comm=kworker/u4:0+events_unbound state=D
+[<0>] dma_fence_default_wait+0x1b8/0x1ec
+[<0>] dma_fence_wait_timeout+0x60/0xa4
+[<0>] drm_atomic_helper_wait_for_fences+0x174/0x234
+[<0>] commit_tail+0x38/0x18c
+[<0>] commit_work+0x14/0x20
+[<0>] process_one_work+0x144/0x29c
+[<0>] worker_thread+0x1ac/0x364
+[<0>] kthread+0x110/0x114
+[<0>] ret_from_fork+0x10/0x20
+pid=15498 comm=kworker/1:0+events state=S
+[<0>] drm_atomic_helper_swap_state+0x5c/0x344
+[<0>] drm_atomic_helper_commit+0xc4/0x194
+[<0>] drm_atomic_commit+0xac/0xe8
+[<0>] drm_framebuffer_remove+0x45c/0x50c
+[<0>] drm_mode_rmfb_work_fn+0x78/0x9c
+[<0>] process_one_work+0x144/0x29c
+[<0>] worker_thread+0x1ac/0x364
+[<0>] kthread+0x110/0x114
+[<0>] ret_from_fork+0x10/0x20
+pid=19493 comm=drm-harness state=D
+[<0>] __flush_work+0x248/0x318
+[<0>] flush_work+0x14/0x20
+[<0>] drm_fb_release+0x110/0x144
+[<0>] drm_file_free+0x1f0/0x22c
+[<0>] drm_release+0xb4/0x16c
+[<0>] __fput+0xbc/0x27c
+[<0>] ____fput+0x10/0x1c
+[<0>] task_work_run+0x74/0xd4
+[<0>] do_exit+0x2bc/0x8dc
+[<0>] do_group_exit+0x34/0x90
+[<0>] get_signal+0x8b0/0x8dc
+[<0>] do_notify_resume+0x15c/0xef4
+pid=19861 comm=cat state=D
+[<0>] drm_modeset_lock+0x80/0xf8
+[<0>] __drm_state_dump+0x170/0x1f8
+[<0>] drm_state_info+0x60/0x90
+[<0>] seq_read_iter+0xdc/0x45c
+[<0>] seq_read+0x94/0xd0
+[<0>] full_proxy_read+0x60/0xb4
+[<0>] vfs_read+0xc4/0x2bc
+[<0>] ksys_read+0x74/0x10c
+[<0>] __arm64_sys_read+0x1c/0x28
+[<0>] invoke_syscall+0x48/0x114
+[<0>] el0_svc_common.constprop.0+0x40/0xe0
+[<0>] do_el0_svc+0x1c/0x28
+pid=21073 comm=drm-harness state=D
+[<0>] drm_modeset_lock+0x80/0xf8
+[<0>] drm_mode_getconnector+0x220/0x498
+[<0>] drm_ioctl_kernel+0xd4/0x17c
+[<0>] drm_ioctl+0x218/0x49c
+[<0>] __arm64_sys_ioctl+0xac/0xf0
+[<0>] invoke_syscall+0x48/0x114
+[<0>] el0_svc_common.constprop.0+0x40/0xe0
+[<0>] do_el0_svc+0x1c/0x28
+[<0>] el0_svc+0x38/0x108
+[<0>] el0t_64_sync_handler+0x120/0x12c
+[<0>] el0t_64_sync+0x190/0x194
+--- new dmesg (non-icmp) since 774
+dmesg lines: 777
