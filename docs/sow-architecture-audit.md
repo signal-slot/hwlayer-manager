@@ -162,6 +162,7 @@ Two structural facts explain most rows:
 | `crates/composition-fake` | fake backend and simulator used by most host tests | Counterpart of `examples/host-simulator`. |
 | `crates/composition-trace` | trace format, parser and sink (`docs/trace-format.md`) | Keeps trace parsing out of the core. |
 | `crates/composition-ffi-staticlib` | static-library wrapper of the C ABI | Split from `composition-ffi`. |
+| `crates/composition-blend` | integer ARGB8888 blend, coverage map and touched ranges (`docs/precomposition-design.md` §4.2, §6.2) | Pre-composition fallback; no dependency. |
 | `crates/composition-fd` | owned-fd helper crate (`src/`; crate root has `#![allow(unsafe_code)]`) used by `composition-drm` for fence fds | Not in §12. See the notes below on the unsafe policy. |
 | `backends/twoplane` | two-plane backend in C with Rust glue (`src/imx95.rs`) and `tests/` | See `docs/twoplane-backend.md`. |
 | `tools/drm-harness`, `tools/vm-init`, `tools/liftoff-crosscheck` | DRM run harness, VM init for vkms, libliftoff cross-check | `liftoff-crosscheck` is outside the workspace (own `Cargo.toml` and lock file). |
@@ -171,7 +172,7 @@ Two structural facts explain most rows:
 | `docs/` subdirs `design`, `fences`, `imx95-zephyr`, `m1-imx95`, `observed`, `sow-linux-quality-audit`, `sow-risks` | design notes, source readings, dated observations | `docs/` also holds many per-SoC and WP files (listing as of the 2026-12-03 revision of this audit). |
 | `CHANGELOG.md`, `CONTRIBUTING.md`, `SECURITY.md`, `NOTICE`, `LICENSE`, `SoW.md` | project files | None is proposed in §12. |
 
-`crates/composition-fake/tests/sow_section12_tree.rs::crates_extra_beyond_proposal` pins the exact `crates/` listing (seven crates) and the presence of `backends/twoplane`; `::proposed_examples_absent` also pins that `examples/c` exists, and `::proposed_tests_dirs_absent` pins the top-level `tests/` listing as `board`, `qemu`, `zephyr`.
+`crates/composition-fake/tests/sow_section12_tree.rs::crates_extra_beyond_proposal` pins the exact `crates/` listing (eight crates) and the presence of `backends/twoplane`; `::proposed_examples_absent` also pins that `examples/c` exists, and `::proposed_tests_dirs_absent` pins the top-level `tests/` listing as `board`, `qemu`, `zephyr`.
 
 Note on `tools/`: the root `Cargo.toml` workspace also has `tools/vm-init` and `tools/drm-harness` as members, and `tools/liftoff-crosscheck` exists (outside the workspace). §12 proposes no `tools/` directory, and `sow_section12_tree.rs` does not pin it.
 

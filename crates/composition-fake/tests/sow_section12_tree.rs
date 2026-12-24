@@ -9,7 +9,7 @@
 //!   `composition-dlmclient`, `composition-imx95` and `composition-am62p`
 //!   are proposed and do not exist as directories under `crates/`.
 //! - `crates_extra_beyond_proposal`: the real `crates/` set also holds
-//!   `composition-fake`, `composition-fd`, `composition-ffi-staticlib` and
+//!   `composition-blend`, `composition-fake`, `composition-fd`, `composition-ffi-staticlib` and
 //!   `composition-trace`, and `backends/twoplane` exists.
 //! - `proposed_examples_absent`: the four proposed `examples/*` directories
 //!   do not exist (only `examples/c` does).
@@ -75,6 +75,7 @@ fn crates_extra_beyond_proposal() {
     assert_eq!(
         subdirs("crates"),
         [
+            "composition-blend",
             "composition-core",
             "composition-drm",
             "composition-fake",
