@@ -270,3 +270,27 @@ check at 12:57:08Z, different from the session start):
 ```
 TORIZON UP
 ```
+
+## TORIZON UP (observed 2026-12-24)
+
+Closing confirmation over ssh, run after the kill runs and doing nothing to the board
+(evidence: `kill-recovery-verdin-am62p-2026-12-24/torizon-confirm-final.txt`).
+
+- Start, board `date -u` 2026-12-24T15:24:21Z: `BOOT_ID e9b3914a-d760-4936-96af-630da27421f7`,
+  `/proc/uptime` 1831.13 s, Torizon OS 7.6.1+build.38, `systemctl is-system-running` `running`.
+- End, board `date -u` 2026-12-24T15:34:38Z: `BOOT_ID e9b3914a-d760-4936-96af-630da27421f7`,
+  `/proc/uptime` 2448.09 s, same OS lines, `running`.
+- Window length: 10 min 17 s. The boot ids match and the uptime grew by 617 s. The serial console
+  showed nothing (no panic, no reboot) during the window.
+
+```
+TORIZON UP
+```
+
+The stable boot id covers only this closing window. The kill run itself rebooted the board twice
+through the `hung_task` panic, so the boot id over the kill run was not the same (start
+`ee0f5193-...`, end `10751652-...`); that result stands. The boot id at this window
+(`e9b3914a-...`) also differs from the `10751652-...` of the run's last check at 12:58Z: the uptime
+at the start of the window puts the boot at about 14:53Z, so the board rebooted once more between
+the run's last check and this window. Nothing in this item caused or observed that reboot and its
+cause is not known. Portability evidence only, a non-milestone result, never M1 to M3.
