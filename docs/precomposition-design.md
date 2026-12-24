@@ -1,11 +1,46 @@
 # Pre-composition fallback: blending layers in place into the layer beneath (design)
 
-Design note, written 2026-12-22. **Nothing here is implemented, run or
-measured.** It describes how the engine would present a frame that has more
-visible layers than the hardware has planes, by blending the extra layers
-with the CPU into the buffer of the layer beneath them, and then scanning
-that buffer out on one plane. Tags: **read from source** means stated by
-this repository's code or documents; **inferred** means concluded from them.
+Design note, written 2026-12-22. **Status, 2026-12-24: implemented; the
+design below is unchanged.** It describes how the engine presents a frame that
+has more visible layers than the hardware has planes, by blending the extra
+layers with the CPU into the buffer of the layer beneath them, and then
+scanning that buffer out on one plane. Tags: **read from source** means
+stated by this repository's code or documents; **inferred** means concluded
+from them; **observed** is used only for what the board page below observed.
+
+**Where it is implemented (read from source).**
+
+- Core: the engine-writable flag (`BufferFlags` in
+  `crates/composition-core/src/types.rs`), the layer mask of `validate`
+  (`Engine::validate_with`, `crates/composition-core/src/engine.rs`), the
+  composition in `Plan` (`Plan::composition`,
+  `crates/composition-core/src/planner.rs`), the *blended* rule and the
+  `Blender` trait (`crates/composition-core/src/blender.rs`,
+  `Engine::commit_with_blender`). Core stays `no_std` with no dependencies.
+- The blend and the coverage map: `crates/composition-blend`.
+- `DrmBlender`, over mapped dumb buffers and DMA-BUFs:
+  `crates/composition-drm/src/blend.rs`. The vkms CRC test (a composed
+  frame equals the same picture rendered flat) is
+  `crates/composition-drm/tests/vkms_compose.rs`, run with
+  `scripts/vkms-vm-test.sh`. **It is a pixel check on a virtual device, not a
+  hardware result.**
+- The C API: the flag, the mask and the blender table in
+  `crates/composition-ffi/include/composition_engine.h`
+  (`ce_validate_mask`, `ce_present_mask`, `ce_set_blender`).
+- Harness: `drm-harness --precompose` and `precompose-bench`
+  (`tools/drm-harness/src/precompose.rs`).
+- Board: [`board-regression-armadillo-x2-precompose-2026-12-24.md`](board-regression-armadillo-x2-precompose-2026-12-24.md)
+  (Armadillo-X2, rows A1-A6 with `--precompose`, and the first §9
+  measurement). It is portability evidence only, never M1 to M3.
+
+**Where the API differs from the wording below (read from source).** The
+implementation is additive, so existing callers are unchanged: the flag is
+given by `Engine::register_buffer_with_flags` (`register_buffer` is as
+before), the mask by `Engine::validate_with(frame, mask)` (`validate` is
+`validate_with` with an empty mask), and the blender by
+`Engine::commit_with_blender(frame, plan, blender)` (`commit` is as before).
+Where the text below speaks of a new field or argument, read these entry
+points. The design's decisions are not changed.
 
 This is the extension point that SoW §2 asks for ("specify extension points
 first") and that SoW §5.3 asks the i.MX8M Plus Route 3 to inform. It
@@ -257,10 +292,14 @@ MCU backend through its own addresses and cache operations.
 
 ## 9. What must be measured
 
-None of these is known for this repository's code:
+Only the first item has been measured; everything else here is still
+**not measured**:
 
-- the blend time per covered pixel and per frame, on the A53 of the
-  i.MX8M Plus and on an MCU core;
+- **Measured 2026-12-24 (observed), on the A53 of the i.MX8M Plus:** the
+  blend time per covered pixel and per frame, about 237 ns per covered pixel
+  and about 491 ms for a full 1920x1080 frame, in
+  [`board-regression-armadillo-x2-precompose-2026-12-24.md`](board-regression-armadillo-x2-precompose-2026-12-24.md).
+  **Not measured:** the same on an MCU core;
 - the cost of the cache maintenance of the covered ranges against the blend
   itself;
 - whether the blend fits between the producer's frame and the next latch at
