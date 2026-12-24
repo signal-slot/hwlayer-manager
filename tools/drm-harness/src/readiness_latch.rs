@@ -41,7 +41,9 @@ use composition_drm::DrmFailure;
 use crate::fence_caps;
 use crate::fence_judge::{self, Verdict};
 use crate::fence_source;
-use crate::fences::{self, FenceEnd, FenceGuard, FenceOptions, Pictures, A_EXPECT, B_EXPECT};
+use crate::fences::{
+    self, FenceEnd, FenceGuard, FenceOptions, FrameLayers, Pictures, A_EXPECT, B_EXPECT,
+};
 use crate::record::{list, Record};
 use crate::session::{describe, planes_of, Options, Session};
 use crate::trace::now_ns;
@@ -798,6 +800,12 @@ pub fn run(
         )
         .or_else(|| held.map(blocked_held_by));
         let name = case.scenario();
+        if fo.frame_layers != FrameLayers::Two {
+            Record::new("fence_frame_layers")
+                .field("scenario", &name)
+                .field("layers", fo.frame_layers.count())
+                .emit();
+        }
         let end = match pre {
             Some(verdict) => FenceEnd {
                 verdict,
@@ -866,7 +874,16 @@ fn run_one(
     let Some(g) = guard else {
         return Ok(fence_judge::blocked_no_source());
     };
-    let result = run_case(s, g, case, fo.hold_ms, fo.latch_below_ms, r, source);
+    let result = run_case(
+        s,
+        g,
+        case,
+        fo.hold_ms,
+        fo.latch_below_ms,
+        r,
+        source,
+        fo.frame_layers,
+    );
     s.engine.set_latch_timeout(None);
     s.engine.set_readiness_timeout(None);
     let cleanup = g.finish();
@@ -991,6 +1008,7 @@ fn fence_state(probe: Option<&OwnedFd>) -> FenceState {
 
 /// One case: frame A, fenced frame B held H with L and R set, signal,
 /// then the engine and the kernel after it.
+#[allow(clippy::too_many_arguments)]
 fn run_case(
     s: &mut Session,
     g: &mut FenceGuard,
@@ -999,13 +1017,14 @@ fn run_case(
     latch_ms: u64,
     r: u64,
     source: &str,
+    layers: FrameLayers,
 ) -> Result<Verdict, String> {
     let name = case.scenario();
     // Fresh A and B buffers each case: B's of a previous case may still be
     // on screen.
-    let p = fences::setup(s, &name)?;
-    if let Some(id) = fences::missing_in_fence(s, &p.a_plan) {
-        return Ok(fence_judge::blocked_missing_plane(id));
+    let p = fences::setup_layers(s, &name, layers)?;
+    if let Some(verdict) = fences::blocked_frame_a(s, &p, layers) {
+        return Ok(verdict);
     }
     // A's events, so that the loop below starts from an empty queue.
     s.drain()?;
@@ -1284,6 +1303,45 @@ mod tests {
         let help = crate::usage();
         assert!(help.contains("readiness-latch"));
         assert!(help.contains("--readiness-timeout-ms"));
+    }
+
+    #[test]
+    fn readiness_latch_frame_layers_and_vendor_sources_parse() {
+        let layers = |text: &str| match crate::parse(&args(text)) {
+            Ok(crate::Command::ReadinessLatch(_, fo, _, _, _)) => fo.frame_layers,
+            Ok(_) => panic!("not the readiness-latch command: {text}"),
+            Err(e) => panic!("{text}: {e}"),
+        };
+        assert_eq!(layers("readiness-latch"), FrameLayers::Two);
+        assert_eq!(layers("readiness-latch --frame-layers 2"), FrameLayers::Two);
+        assert_eq!(layers("readiness-latch --frame-layers 1"), FrameLayers::One);
+        assert_eq!(
+            layers("readiness-latch --frame-layers=1 --fence-source galcore"),
+            FrameLayers::One
+        );
+        for source in ["galcore", "pvr-sw"] {
+            let text = format!(
+                "readiness-latch --fence-source {source} --hold-ms 6000 \
+                 --latch-timeout-ms 3000 --frame-layers 1"
+            );
+            match crate::parse(&args(&text)) {
+                Ok(crate::Command::ReadinessLatch(_, fo, _, _, _)) => {
+                    assert_eq!(
+                        fo.requested,
+                        fence_source::Requested::parse(source).unwrap()
+                    );
+                    assert_eq!(fo.frame_layers, FrameLayers::One);
+                }
+                _ => panic!("{text}"),
+            }
+        }
+        let err = crate::parse(&args("readiness-latch --frame-layers 3"))
+            .err()
+            .unwrap();
+        assert!(err.contains("--frame-layers"), "{err}");
+        assert!(crate::usage().contains("readiness-latch"));
+        // Other non-fence scenarios still refuse it.
+        assert!(crate::parse(&args("two-planes --frame-layers 1")).is_err());
     }
 
     // --- BLOCKED before anything is committed ---

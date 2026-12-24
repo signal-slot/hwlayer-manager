@@ -177,7 +177,8 @@ pub struct FenceOptions {
 /// picture into one full-screen buffer on the primary plane, for outputs
 /// with one plane per CRTC (`imx-drm` on the Armadillo-X2); that buffer
 /// carries the `IN_FENCE_FD`. Only F1, F2 and F4 have a one-layer form
-/// ([`ONE_LAYER_SCENARIOS`]); F3a and F3b keep two layers.
+/// ([`ONE_LAYER_SCENARIOS`]); F3a and F3b keep two layers. F5
+/// (`readiness-latch`) takes the option too, for all three of its cases.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum FrameLayers {
     /// One full-screen layer on the primary plane.
@@ -1285,7 +1286,7 @@ fn plan_kinds(s: &Session, plan: &Plan) -> Vec<(u32, PlaneKind)> {
 
 /// [`blocked_by_frame_layers`] for frame A of `p`, then the missing
 /// `IN_FENCE_FD` check every scenario makes on it.
-fn blocked_frame_a(s: &Session, p: &Pictures, layers: FrameLayers) -> Option<Verdict> {
+pub(crate) fn blocked_frame_a(s: &Session, p: &Pictures, layers: FrameLayers) -> Option<Verdict> {
     blocked_by_frame_layers(layers, &plan_kinds(s, &p.a_plan))
         .or_else(|| missing_in_fence(s, &p.a_plan).map(fence_judge::blocked_missing_plane))
 }
