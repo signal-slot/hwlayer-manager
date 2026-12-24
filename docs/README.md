@@ -501,6 +501,7 @@ and [`sow-traceability.md`](sow-traceability.md).
 - [`board-metrics-guarded-reruns.md`](board-metrics-guarded-reruns.md): X-04 metrics runs blocked by DRM master: inventory for guarded reruns
 - [`board-metrics-runbook.md`](board-metrics-runbook.md): Board metrics: session runbook
 - [`board-metrics-statistics.md`](board-metrics-statistics.md): Board metrics: what median and spread over three runs can say.
+- [`test-matrix.md`](test-matrix.md): board session matrix: one row per recorded first board session (portability evidence only; the fence planning matrix is `fences/test-matrix.md`).
 - [`board-metrics.md`](board-metrics.md): method for the first board-side SoW §10 figures on non-NXP Linux DRM boards (outside the milestones; method only, figures go on `docs/platform-capabilities.md` pages).
 - [`board-power-bandwidth-options.md`](board-power-bandwidth-options.md): Board power and bandwidth: what a future figure would need.
 - [`a2-passrate/`](a2-passrate/README.md): pass rates of the A2 (rotate) picture judged by the median, per board, and the re-judge of the committed pictures, observed 2026-12-22.
