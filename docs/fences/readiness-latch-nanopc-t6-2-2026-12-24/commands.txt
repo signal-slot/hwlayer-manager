@@ -1,0 +1,36 @@
+# Commands of the board session, in order (observed 2026-12-24).
+# <dir> is the board's scratch work directory, <guard-state> the display-guard
+# state file under /tmp; both were removed at the end. The ssh destination
+# came from the lease and is not written here.
+
+# Task machine (build), commit a82c8ee5:
+scripts/cross-aarch64.sh --locked -p composition-drm-harness --bin drm-harness
+# copied to <dir>: drm-harness, scripts/display-guard.sh, scripts/check-fence-order.sh
+
+# Board:
+# environment.txt: date -u, uname -r, /proc/uptime, DRM node drivers, connector
+#   status/enabled/modes/edid size, vop2/summary (debugfs, read), display-guard.sh
+#   detect, systemctl is-active getty@tty1, lsmod | md5sum, lsmod | wc -l,
+#   pgrep drm-harness / yakogl, dmesg | grep panthor
+./drm-harness fence-caps                                    # -> fence-caps.txt
+
+# First attempt, usage error (exit 2, nothing opened, nothing committed):
+sh display-guard.sh run --drm-master <guard-state> -- ./drm-harness run readiness-latch --fence-source panthor --hold-ms 3000 --latch-timeout-ms 1500 --readiness-timeout-ms 1000,2000,4500 --trace <dir>/out/readiness-latch-trace.txt
+#   -> usage-error-first-attempt.txt, usage-error-exit.txt ("run" is not a
+#      drm-harness word; the scenario name comes directly)
+
+# Verdict run:
+sh display-guard.sh run --drm-master <guard-state> -- ./drm-harness readiness-latch --fence-source panthor --hold-ms 3000 --latch-timeout-ms 1500 --readiness-timeout-ms 1000,2000,4500 --trace <dir>/out/readiness-latch-trace.txt
+#   -> readiness-latch.txt, readiness-latch-trace.txt, exit-status.txt, run-time.txt
+
+# F4 reference, same H and L:
+sh display-guard.sh run --drm-master <guard-state> -- ./drm-harness fence-timeout --fence-source panthor --hold-ms 3000 --latch-timeout-ms 1500
+#   -> fence-timeout.txt
+
+sh check-fence-order.sh out/readiness-latch.txt             # -> fence-order.txt
+# dmesg-panthor-session.txt: date -u, /proc/uptime, dmesg | grep panthor (without
+#   the yakogl-run marker lines)
+# after.txt: connectors, vop2/summary, display-guard.sh detect, getty@tty1,
+#   lsmod hash, drm-harness process count, guard state file, job timeout count
+# then: rm -rf <dir> <guard-state>; ls -A /tmp | md5sum and ls -A /root | md5sum
+#   (same hashes as before the session); pgrep -c drm-harness = 0
