@@ -12,7 +12,7 @@ Evidence kinds, taken from each file's own tags: **read from source**, **host**,
 | [vkms-errored-fence-source.md](vkms-errored-fence-source.md) | An errored `IN_FENCE_FD` through a blocking and a nonblocking vkms commit at v6.6 and v7.3.6: `dma_fence_wait` returns 0, the ioctl returns 0 and the frame is shown; the nonblocking worker does wait; closing a `sw_sync` timeline ends pending fences with `-ENOENT`. Nothing run. | read from source, inferred |
 | [vc4-source.md](vc4-source.md) | How vc4 (BCM2711, BCM2712) treats `IN_FENCE_FD`, implicit sync, the flip event and `OUT_FENCE_PTR`. | read from source |
 | [imx95-dpu-source.md](imx95-dpu-source.md) | The i.MX95 DPU fence and implicit-sync path, plus two quoted probe lines. | read from source, recorded probe |
-| [property-presence.md](property-presence.md) | Which recorded probes list `IN_FENCE_FD` and `OUT_FENCE_PTR`, per kernel and board row. | recorded probe |
+| [property-presence.md](property-presence.md) | Which recorded probes list `IN_FENCE_FD` and `OUT_FENCE_PTR`, per kernel and board row. | recorded probe, observed |
 | [imx8mp-lcdif-source.md](imx8mp-lcdif-source.md) | The i.MX8MP LCDIF fence path, read from source; companion to `docs/imx8mp-lcdif-source.md`. | read from source, inferred |
 | [rk3588-vop2-source.md](rk3588-vop2-source.md) | How the Rockchip VOP2 driver treats plane in-fences, implicit sync, the vblank event and `OUT_FENCE_PTR`. | read from source |
 | [stm32mp257-ltdc-source.md](stm32mp257-ltdc-source.md) | How the upstream STM32 LTDC driver treats `IN_FENCE_FD`, `OUT_FENCE_PTR` and implicit dma-buf sync. | read from source |
@@ -32,7 +32,7 @@ Evidence kinds, taken from each file's own tags: **read from source**, **host**,
 | [rust-crates.md](rust-crates.md) | `sync_file` and fence support in the Rust crates `composition-drm` uses. | read from source |
 | [producer-fences.md](producer-fences.md) | How producers export acquire fences (EGL and Vulkan sync-fd); desk note. | read from source |
 | [vkms-fence-sources.md](vkms-fence-sources.md) | Producing test fences inside the vkms VM; docs only, nothing run here. The vkms harness `--fences` run of 2026-12-12 had F1 PASS with `sw_sync` opened inside the VM (VM evidence only, not hardware, never M1/M2/M3). | read from source |
-| [vkms-vm-test-2026-12-23-errored.md](vkms-vm-test-2026-12-23-errored.md) | VM run of a blocking commit with an errored in-fence on vkms (6.8.0-149): committed and presented; a nonblocking flip committed and its event arrived. VM evidence only, not hardware, never M1/M2/M3. | vkms |
+| [vkms-vm-test-2026-12-23-errored.md](vkms-vm-test-2026-12-23-errored.md) | VM run of a blocking commit with an errored in-fence on vkms (6.8.0-149): committed and presented; a nonblocking flip committed and its event arrived. VM evidence only, not hardware, never M1/M2/M3. | vkms, observed 2026-12-23 |
 | [errored-fence.md](errored-fence.md) | Cross-reference of errored acquire fences across the driver notes. | read from source, inferred |
 | [in-fence-board-sources.md](in-fence-board-sources.md) | Whether the NanoPC-T6 (Armbian 6.18) and Raspberry Pi 4 (6.12) kernels enable `sw_sync`, debugfs permissions, per-board F1 predictions, and whether `sw_sync` can signal an error. | read from source, inferred |
 | [panthor-producer-nanopc-t6-2026-12-15.md](panthor-producer-nanopc-t6-2026-12-15.md) | Whether the Mali G610 under `panthor` can give a real producer fence as a `sync_file` on the NanoPC-T6 boards (no `sw_sync`, no `vgem`): source reading, read-only survey of both boards, design sketch for a GPU-backed fence source in drm-harness; verdict feasible with conditions, no GPU job submitted, no code. | observed 2026-12-15, read from source, inferred, design/proposal |
@@ -77,17 +77,17 @@ Evidence kinds, taken from each file's own tags: **read from source**, **host**,
 
 | Note | Summary | Evidence kind |
 | --- | --- | --- |
-| [status.md](status.md) | State of sync-fences sections 3 to 7 on the integration tip, by section. | host |
-| [test-matrix.md](test-matrix.md) | Maps each subsection of sync-fences §3 to §7 to the test meant to cover it and to the later board check; a planning matrix, not a result report. | host, vkms |
-| [sow-mapping.md](sow-mapping.md) | Maps each SoW clause about readiness or fences to the sync-fences section and the code or test that addresses it. | host |
-| [error-catalogue.md](error-catalogue.md) | Every fence-related failure the merged code can produce and how it surfaces to the caller; host reading only. | host |
+| [status.md](status.md) | State of sync-fences sections 3 to 7 on the integration tip, by section. | host, read from source |
+| [test-matrix.md](test-matrix.md) | Maps each subsection of sync-fences §3 to §7 to the test meant to cover it and to the later board check; a planning matrix, not a result report. | host, vkms, inferred |
+| [sow-mapping.md](sow-mapping.md) | Maps each SoW clause about readiness or fences to the sync-fences section and the code or test that addresses it. | host, read from source |
+| [error-catalogue.md](error-catalogue.md) | Every fence-related failure the merged code can produce and how it surfaces to the caller; host reading only. | host, read from source |
 | [igt-kms-fence-tests.md](igt-kms-fence-tests.md) | IGT KMS fence tests to mirror in the vkms test; research note, no IGT test was run. | read from source |
-| [out-fence.md](out-fence.md) | What the merged `OUT_FENCE_PTR` code does: when it is requested, the refusal where it is absent, descriptor ownership, and how it relates to latched and released. | host |
-| [core-size-baseline.md](core-size-baseline.md) | `composition-core` code size on thumbv7em before the readiness token landed; host cross-build sizes. | host |
-| [ffi-size-baseline.md](ffi-size-baseline.md) | `composition-ffi-staticlib` size on thumbv7em before readiness reached the C ABI; host build. | host |
-| [core-footprint.md](core-footprint.md) | Memory footprint of the readiness state in `composition-core`, by `size_of` on the host. | host |
-| [host-overhead.md](host-overhead.md) | Per-frame cost of the readiness check on the fake backend, release build on the host. | host |
-| [drm-host-overhead.md](drm-host-overhead.md) | CPU cost of assembling fence properties in `composition-drm`; no DRM device opened. | host |
+| [out-fence.md](out-fence.md) | What the merged `OUT_FENCE_PTR` code does: when it is requested, the refusal where it is absent, descriptor ownership, and how it relates to latched and released. | host, read from source |
+| [core-size-baseline.md](core-size-baseline.md) | `composition-core` code size on thumbv7em before the readiness token landed; host cross-build sizes. | host, observed |
+| [ffi-size-baseline.md](ffi-size-baseline.md) | `composition-ffi-staticlib` size on thumbv7em before readiness reached the C ABI; host build. | host, observed |
+| [core-footprint.md](core-footprint.md) | Memory footprint of the readiness state in `composition-core`, by `size_of` on the host. | host, observed |
+| [host-overhead.md](host-overhead.md) | Per-frame cost of the readiness check on the fake backend, release build on the host. | host, observed |
+| [drm-host-overhead.md](drm-host-overhead.md) | CPU cost of assembling fence properties in `composition-drm`; no DRM device opened. | host, observed |
 | [caller-guide.md](caller-guide.md) | Adopting readiness tokens as an engine caller: `finish_write` to `finish_write_pending`. | host, read from source |
 | [review-checklist.md](review-checklist.md) | Reviewer checklist for PRs that touch fences. | read from source |
 
@@ -99,7 +99,7 @@ Evidence kinds, taken from each file's own tags: **read from source**, **host**,
 | [in-fence-ok3572-c-2026-12-12.md](in-fence-ok3572-c-2026-12-12.md) | First in-fence board run that took a fence: OK3572-C (RK3572, VOP2, vendor 6.12.58) with `sw_sync`; F1, F2 (median 16.2 ms, 0 order violations), F3b and F4 PASS, F3a BLOCKED (`sw_sync` cannot signal an error); software timeline, not a producer; portability evidence only. | observed 2026-12-12 |
 | [in-fence-rpi5-2026-12-14.md](in-fence-rpi5-2026-12-14.md) | In-fence and implicit-hold run on the Raspberry Pi 5 (BCM2712, vc4) with `--fence-source vgem`, KVM watched: no vgem module shipped, F1/F2/F3a/F4 and implicit hold BLOCKED `no fence source`, F3b PASS (`EINVAL` x3); screen showed only the tty1 console; portability evidence only. | observed 2026-12-14 |
 | [in-fence-rpi4-2026-12-14.md](in-fence-rpi4-2026-12-14.md) | In-fence and implicit-hold run on the Raspberry Pi 4 (BCM2711, vc4) with `--fence-source vgem`, no screen: no vgem module shipped, F1/F2/F3a/F4 and implicit hold BLOCKED `no fence source`, F3b PASS (`EINVAL` x3); portability evidence only. | observed 2026-12-14 |
-| [imx95-board-check-design.md](imx95-board-check-design.md) | Design of the in-fence check on the Verdin iMX95 for plan #453 to run later; no board was touched. | design/proposal |
+| [imx95-board-check-design.md](imx95-board-check-design.md) | Design of the in-fence check on the Verdin iMX95 for plan #453 to run later; no board was touched. | design/proposal, inferred |
 | [release-producer-rpi5-2026-12-13.md](release-producer-rpi5-2026-12-13.md) | External-producer release-fence run on the Raspberry Pi 5 (BCM2712, vc4), with `fence-caps` and `out-fence-timing`: `RELEASE_PRODUCER_VERDICT PASS`, 1198 fences sent and received, all already signalled on receipt; portability evidence only. | observed 2026-12-13 |
 | [release-producer-reterminal-2026-12-13.md](release-producer-reterminal-2026-12-13.md) | External-producer release-fence run on the reTerminal CM4 (BCM2711, vc4), with `fence-caps` and `out-fence-timing`: `RELEASE_PRODUCER_VERDICT PASS`, 1198 fences sent and received, all already signalled on receipt; portability evidence only. | observed 2026-12-13 |
 | [release-producer-nanopc-t6-2026-12-13.md](release-producer-nanopc-t6-2026-12-13.md) | External-producer release-fence run on the NanoPC-T6 (RK3588, VOP2), with `fence-caps` and `out-fence-timing`: `RELEASE_PRODUCER_VERDICT PASS`, 1198 fences sent and received, all already signalled on receipt; portability evidence only. | observed 2026-12-13 |
@@ -118,7 +118,7 @@ Evidence kinds, taken from each file's own tags: **read from source**, **host**,
 | Note | Summary | Evidence kind |
 | --- | --- | --- |
 | [vendor-gpu-fence-sources-design.md](vendor-gpu-fence-sources-design.md) | Host design (plan #478): `--fence-source pvr-sw` and `--fence-source galcore` behind `FenceSource`; all feasible with limits, none a GPU job fence; `galcore` is not crash-safe (orphaned fences after `kill -9`), release by signal id. | read from source, design/proposal |
-| [vendor-fence-board-runbook.md](vendor-fence-board-runbook.md) | Board runbook for `pvr-sw` and `galcore` sessions (preflight, orphan release, F1 to F4). | design/proposal |
+| [vendor-fence-board-runbook.md](vendor-fence-board-runbook.md) | Board runbook for `pvr-sw` and `galcore` sessions (preflight, orphan release, F1 to F4). | design/proposal, inferred |
 | [in-fence-verdin-am62p-2026-12-22.md](in-fence-verdin-am62p-2026-12-22.md) | `pvr-sw` preflight on the Verdin AM62P (Torizon): `FENCE-SOURCE pvr-sw reason=opened`, self-test `release_ms` 0.030 to 0.035 (not GPU time); no display commit; `TORIZON UP`. | observed 2026-12-22 |
 | [in-fence-verdin-am62p-2026-12-23.md](in-fence-verdin-am62p-2026-12-23.md) | F1 to F4 with `pvr-sw` on the AM62P (tidss, display-guard): F1, F2 (13.9 to 16.6 ms, median 16.4), F3b, F4 PASS, F3a BLOCKED; software-timeline results, not GPU completion; screen not observed; `TORIZON UP`. | observed 2026-12-23 |
 | [in-fence-armadillo-x2-2026-12-22.md](in-fence-armadillo-x2-2026-12-22.md) | `galcore` on the Armadillo-X2 (imx-drm): preflight (ABI `nxp-6.4.11`, `release_ms` 0.029 to 0.030), `kill -9` orphan release by id worked; F1, F2, F3b, F4 FAIL in two-layer frame planning (one plane per CRTC), F3a BLOCKED; no result about LCDIF. | observed 2026-12-22 |
