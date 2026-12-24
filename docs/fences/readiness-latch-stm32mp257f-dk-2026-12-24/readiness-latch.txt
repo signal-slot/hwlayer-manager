@@ -1,0 +1,66 @@
+DISPLAY-GUARD stopped display-manager.service
+DISPLAY-GUARD stopped weston-graphical-session.service
+DISPLAY-GUARD stopped seatd-weston.service
+harness version=0.1.0 scenario=readiness-latch args="--device /dev/dri/card0 --connector HDMI-A-1 --profile generic readiness-latch --fence-source galcore --hold-ms 5000 --latch-timeout-ms 2500 --trace <dir>/out/readiness-latch-trace.txt"
+FENCE-SOURCE galcore reason=opened
+GALCORE-SOURCE abi=st-6.4.21 version=6.4.21 build=1058597 hw_type=2 release_ms=0.034
+plane 34: IN_FENCE_FD yes
+plane 42: IN_FENCE_FD yes
+plane 49: IN_FENCE_FD yes
+crtc 41: OUT_FENCE_PTR yes
+readiness_latch_params source=galcore hold_ms=5000 latch_timeout_ms=2500 readiness_timeout_ms=1500,4000,7000 above_hold_default=true margin_ms=500 drop_tolerance_ms=100 report_tolerance_ms=100
+session scenario=readiness-latch source=master device=/dev/dri/card0 driver=stm master=yes profile=generic producers=local
+output index=0 id=41 connector=HDMI-A-1 width=1920 height=1080 refresh_mhz=60000 mode=1920x1080 vrefresh=60 clock_khz=148500 selected=yes
+plane id=34 kind=primary zpos=0..2 on_output=yes alpha=true blend_mask=2 scaling=false formats=AR24,XR24,AB24,XB24,RA24,RX24,BA24,BX24,RG16,BG16,RG24,BG24,AR15,XR15,AR12,XR12,C8??,YUYV,YVYU,UYVY,VYUY
+plane id=42 kind=overlay zpos=0..2 on_output=yes alpha=true blend_mask=2 scaling=false formats=AR24,XR24,AB24,XB24,RA24,RX24,BA24,BX24,RG16,BG16,RG24,BG24,AR15,XR15,AR12,XR12,C8??,YUYV,YVYU,UYVY,VYUY,NV12,NV21,YU12,YV12
+plane id=49 kind=overlay zpos=0..2 on_output=yes alpha=true blend_mask=2 scaling=false formats=AR24,XR24,AB24,XB24,RA24,RX24,BA24,BX24,RG16,BG16,RG24,BG24,AR15,XR15,AR12,XR12,C8??
+step label=readiness-latch-below-latch-a expect="frame A: red rectangle over green full screen" t_ns=21912590266025
+assign step=readiness-latch-below-latch-a layer=0 buffer=1 plane=34 kind=primary zpos=0 alpha=0xffff blend=Opaque src=0,0,1920x1080 dst=0,0,1920x1080
+assign step=readiness-latch-below-latch-a layer=1 buffer=2 plane=42 kind=overlay zpos=1 alpha=0xffff blend=Opaque src=0,0,960x540 dst=480,270,960x540
+plan step=readiness-latch-below-latch-a layers=2 assigned=2 planes=34,42
+galcore_fence point=1 signal_id=877
+assign step=readiness-latch-below-latch-b layer=0 buffer=3 plane=34 kind=primary zpos=0 alpha=0xffff blend=Opaque src=0,0,1920x1080 dst=0,0,1920x1080
+assign step=readiness-latch-below-latch-b layer=1 buffer=4 plane=42 kind=overlay zpos=1 alpha=0xffff blend=Opaque src=0,0,960x540 dst=480,270,960x540
+plan step=readiness-latch-below-latch-b layers=2 assigned=2 planes=34,42
+commit step=readiness-latch-below-latch-b submission=2 fenced=yes planes=34,42
+step label=readiness-latch-below-latch-start expect="frame A: red rectangle over green full screen" t_ns=21912660241825
+step label=readiness-latch-below-latch-end expect="frame A: red rectangle over green full screen" t_ns=21917660650300
+FENCE-SIGNAL scenario=readiness-latch-below-latch rep=1 submission=2 t_ns=21917660751300
+step label=readiness-latch-below-latch-signalled expect="frame B (the engine says A)" t_ns=21917660815950
+readiness_latch case=below-latch hold_ms=5000 latch_timeout_ms=2500 readiness_timeout_ms=1500 source=galcore submission=2 create_ns=21912659508625 fwp_tick=92 fwp_ns=21912659519100 submit_tick=93 commit_ns=21912660208700 latch_timeout_tick=none latch_timeout_ns=none latch_timeouts=0 dropped_tick=1596 dropped_ns=21914163987975 drop_reason=replaced readiness_after=TimedOut fence_state_before_signal=pending signal_ns=21917660751300 signal_tick=5093 presented_tick=none presented_ns=none unexpected_latch_tick=5108 unexpected_latch_ns=21917675662000 flip_sequence=1313230 flip_timestamp_ns=21917676211000 watched_until_tick=5108 readiness_signalled_after=0 latch_timeout_reported=false dropped=true latched_after_signal=false kernel_flip=true backend_latch_timeout_logged=true screen=unobserved
+VERDICT readiness-latch-below-latch PASS H=5000 L=2500 R=1500: Dropped{B} at t_fwp+R+4ms (buffers TimedOut), no LatchTimeout{B}, no Presented{B}; after the signal the kernel flipped the dropped commit: UnexpectedLatch{B} +15ms (engine and screen disagree, as the note reads)
+step label=readiness-latch-above-latch-a expect="frame A: red rectangle over green full screen" t_ns=21917698538550
+assign step=readiness-latch-above-latch-a layer=0 buffer=5 plane=34 kind=primary zpos=0 alpha=0xffff blend=Opaque src=0,0,1920x1080 dst=0,0,1920x1080
+assign step=readiness-latch-above-latch-a layer=1 buffer=6 plane=42 kind=overlay zpos=1 alpha=0xffff blend=Opaque src=0,0,960x540 dst=480,270,960x540
+plan step=readiness-latch-above-latch-a layers=2 assigned=2 planes=34,42
+galcore_fence point=2 signal_id=878
+assign step=readiness-latch-above-latch-b layer=0 buffer=7 plane=34 kind=primary zpos=0 alpha=0xffff blend=Opaque src=0,0,1920x1080 dst=0,0,1920x1080
+assign step=readiness-latch-above-latch-b layer=1 buffer=8 plane=42 kind=overlay zpos=1 alpha=0xffff blend=Opaque src=0,0,960x540 dst=480,270,960x540
+plan step=readiness-latch-above-latch-b layers=2 assigned=2 planes=34,42
+commit step=readiness-latch-above-latch-b submission=4 fenced=yes planes=34,42
+step label=readiness-latch-above-latch-start expect="frame A: red rectangle over green full screen" t_ns=21917709611875
+step label=readiness-latch-above-latch-end expect="frame A: red rectangle over green full screen" t_ns=21922709875075
+FENCE-SIGNAL scenario=readiness-latch-above-latch rep=2 submission=4 t_ns=21922710704625
+step label=readiness-latch-above-latch-signalled expect="frame B (the engine says A)" t_ns=21922710809925
+readiness_latch case=above-latch hold_ms=5000 latch_timeout_ms=2500 readiness_timeout_ms=4000 source=galcore submission=4 create_ns=21917709219775 fwp_tick=5142 fwp_ns=21917709228500 submit_tick=5142 commit_ns=21917709578975 latch_timeout_tick=7642 latch_timeout_ns=21920209749150 latch_timeouts=1 dropped_tick=9142 dropped_ns=21921709585975 drop_reason=replaced readiness_after=TimedOut fence_state_before_signal=pending signal_ns=21922710704625 signal_tick=10143 presented_tick=none presented_ns=none unexpected_latch_tick=10158 unexpected_latch_ns=21922725691875 flip_sequence=1313533 flip_timestamp_ns=21922726205000 watched_until_tick=10158 readiness_signalled_after=0 latch_timeout_reported=true dropped=true latched_after_signal=false kernel_flip=true backend_latch_timeout_logged=true screen=unobserved
+VERDICT readiness-latch-above-latch PASS H=5000 L=2500 R=4000: Dropped{B} at t_fwp+R+0ms (buffers TimedOut), one LatchTimeout{B} at t_submit+L+0ms before the drop, no Presented{B}; after the signal the kernel flipped the dropped commit: UnexpectedLatch{B} +15ms (engine and screen disagree, as the note reads)
+step label=readiness-latch-above-hold-a expect="frame A: red rectangle over green full screen" t_ns=21922769347325
+assign step=readiness-latch-above-hold-a layer=0 buffer=9 plane=34 kind=primary zpos=0 alpha=0xffff blend=Opaque src=0,0,1920x1080 dst=0,0,1920x1080
+assign step=readiness-latch-above-hold-a layer=1 buffer=10 plane=42 kind=overlay zpos=1 alpha=0xffff blend=Opaque src=0,0,960x540 dst=480,270,960x540
+plan step=readiness-latch-above-hold-a layers=2 assigned=2 planes=34,42
+galcore_fence point=3 signal_id=879
+assign step=readiness-latch-above-hold-b layer=0 buffer=11 plane=34 kind=primary zpos=0 alpha=0xffff blend=Opaque src=0,0,1920x1080 dst=0,0,1920x1080
+assign step=readiness-latch-above-hold-b layer=1 buffer=12 plane=42 kind=overlay zpos=1 alpha=0xffff blend=Opaque src=0,0,960x540 dst=480,270,960x540
+plan step=readiness-latch-above-hold-b layers=2 assigned=2 planes=34,42
+commit step=readiness-latch-above-hold-b submission=6 fenced=yes planes=34,42
+step label=readiness-latch-above-hold-start expect="frame A: red rectangle over green full screen" t_ns=21922778356850
+step label=readiness-latch-above-hold-end expect="frame A: red rectangle over green full screen" t_ns=21927778694225
+FENCE-SIGNAL scenario=readiness-latch-above-hold rep=3 submission=6 t_ns=21927778774700
+step label=readiness-latch-above-hold-signalled expect="frame B: blue rectangle over yellow full screen" t_ns=21927778840975
+readiness_latch case=above-hold hold_ms=5000 latch_timeout_ms=2500 readiness_timeout_ms=7000 source=galcore submission=6 create_ns=21922775981925 fwp_tick=10209 fwp_ns=21922775992550 submit_tick=10210 commit_ns=21922778317525 latch_timeout_tick=12710 latch_timeout_ns=21925277360200 latch_timeouts=1 dropped_tick=none dropped_ns=none drop_reason=none readiness_after=none fence_state_before_signal=pending signal_ns=21927778774700 signal_tick=15211 presented_tick=15225 presented_ns=21927792940125 unexpected_latch_tick=none unexpected_latch_ns=none flip_sequence=1313837 flip_timestamp_ns=21927792884000 watched_until_tick=17330 readiness_signalled_after=0 latch_timeout_reported=true dropped=false latched_after_signal=true kernel_flip=true backend_latch_timeout_logged=true screen=unobserved
+VERDICT readiness-latch-above-hold PASS H=5000 L=2500 R=7000: one LatchTimeout{B} at t_submit+L+0ms while held, no drop up to t_fwp+R+100ms, Presented{B} +14ms after the signal (engine and screen agree)
+fence_cleanup signalled_to=3 result=ok
+trace lines=37 failed=0
+DISPLAY-GUARD restored seatd-weston.service active
+DISPLAY-GUARD restored weston-graphical-session.service active
+DISPLAY-GUARD restored display-manager.service active
