@@ -149,8 +149,8 @@ Further points, observed 2026-12-24 unless tagged:
   2 to 10 ms, observed 2026-12-23 there; the Raspberry Pi 5: about 15 ms, observed 2026-12-24
   there). Why it differs is not measured.
 - **Mode.** The harness selected HDMI-A-1 at 1080x1080, 60 Hz (CRTC 100), planes 89 (primary) and
-  125 (overlay). Why the harness got a 1080x1080 mode, and what sink is on HDMI-A-1, was not
-  measured.
+  125 (overlay). Why the harness got a 1080x1080 mode, and what sink is on HDMI-A-1,
+  was not measured.
 
 ## Reference: F4 `fence-timeout` with the same H and L
 
