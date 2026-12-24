@@ -419,7 +419,7 @@ not run F1–F4 either, say so in the report.
    `./drm-harness galcore-release --signal-id <id> [--signal-id <id> ...]`, with only the ids of the
    holder just killed. Record its output, exit code and `date -u`.
 6. **If the release fails** (non-zero exit, an error status from the driver, the status stays 0): the
-   recovery by id does not work on this board (`observed <date>`). **Reboot the board** as the
+   recovery by id does not work on this board (not measured on this board; a failure is a possibility to plan for, not an observation). **Reboot the board** as the
    fallback, using the board's normal reboot path from the lease (ssh `reboot`), wait for ssh, and
    record the new `boot_id`. The galcore board items then must plan a reboot after any killed
    run, and **F1–F4 must not run SIGKILL-prone** (no `kill -9` anywhere). A reboot of a galcore
@@ -434,7 +434,7 @@ not run F1–F4 either, say so in the report.
 
 ## 8. End state (every board)
 
-Before the task ends, read and record in `end-state.txt` (`observed <date>`):
+Before the task ends, read and record in `end-state.txt` (each line tagged with the run's own date, in the form `observed 2026-12-24`):
 
 - no `drm-harness` process of the session and no holder of the fence node from the session;
 - the display stack as found: AM62P, `slint-fx-demo` `Up` and holding `card0`; X2 and STM32, the
