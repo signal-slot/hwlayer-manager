@@ -63,6 +63,7 @@ What is known about each display controller, and how it is known, is in
 | Path | What it is |
 | --- | --- |
 | `crates/composition-core` | `no_std`, allocation-free data model, plane planner and presentation state machine; the backend contract. No dependencies, no `unsafe`. |
+| `crates/composition-blend` | `no_std`, allocation-free integer blend of ARGB8888 over XRGB/ARGB8888 with a coverage map and touched byte ranges: the reference blender of pre-composition ([design](docs/precomposition-design.md)). No dependencies, no `unsafe`. |
 | `crates/composition-fake` | Fake display backend for host tests (shadow registers, vsync under test control, injectable failures). |
 | `crates/composition-drm` | Linux DRM/KMS atomic backend; reports the capabilities of whatever device or lease descriptor it is given, validates with `TEST_ONLY`. |
 | `crates/composition-fd` | Owns the `sync_file` descriptors that DRM out-fences hand back, and the fence sources used in tests. |
