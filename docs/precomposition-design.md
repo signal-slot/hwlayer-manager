@@ -292,20 +292,130 @@ MCU backend through its own addresses and cache operations.
 
 ## 9. What must be measured
 
-Only the first item has been measured; everything else here is still
-**not measured**:
+Tags: **observed <date>** (a bench run, the page linked), **inferred**
+(arithmetic or reasoning from observed numbers or from source reading),
+**not measured**. All figures are timings of the CPU blend, one run each, with
+no run-to-run spread known. A CPU blend is a timing, not a display result; none
+of it counts toward M1, M2 or M3.
 
-- **Measured 2026-12-24 (observed), on the A53 of the i.MX8M Plus:** the
-  blend time per covered pixel and per frame, about 237 ns per covered pixel
-  and about 491 ms for a full 1920x1080 frame, in
-  [`board-regression-armadillo-x2-precompose-2026-12-24.md`](board-regression-armadillo-x2-precompose-2026-12-24.md).
-  **Not measured:** the same on an MCU core;
-- the cost of the cache maintenance of the covered ranges against the blend
-  itself;
-- whether the blend fits between the producer's frame and the next latch at
-  the panel's refresh rate, with the scenes of `board-scenarios.md`;
-- the same for the separate-buffer form, if it is ever built, to confirm or
-  correct §2.
+### 9.1 Blend time per board
+
+`drm-harness precompose-bench`, 1920x1080 opaque overlay (2073600 covered
+pixels), medians of 100. `blend` and `blend+sync` are on the mapped dumb buffer
+(`blend+sync` has the `DMA_BUF_IOCTL_SYNC` brackets); `heap` is the same blend
+in ordinary `Vec<u32>` memory. ns per covered pixel / ms per frame. The heap :
+blend ratio is heap time over `blend` time (computed, inferred). The pages
+carry the other sizes and kinds (`premul100`, `premul25`).
+
+| board / core | blend | blend+sync | heap | heap : blend | page |
+| --- | --- | --- | --- | --- | --- |
+| Armadillo-X2, A53 (i.MX8M Plus) | 237.0 ns, 491.4 ms | 237.0 ns, 491.4 ms | 28.9 ns, 59.9 ms | 0.122 | [observed 2026-12-25](observed/precompose-bench-armadillo-x2-2026-12-25.md); earlier mapped-only run [observed 2026-12-24](board-regression-armadillo-x2-precompose-2026-12-24.md) |
+| NanoPC-T6, A76 (RK3588) | 288.5 ns, 598.3 ms | 289.2 ns, 599.7 ms | 9.2 ns, 19.0 ms | 0.032 | [observed 2026-12-25](observed/precompose-bench-nanopc-t6-2026-12-25.md) (A76 mapped runs noisy: min 396 ms, max 675 ms) |
+| NanoPC-T6, A55 (RK3588) | 208.8 ns, 433.0 ms | 208.8 ns, 433.0 ms | 24.2 ns, 50.1 ms | 0.116 | [observed 2026-12-25](observed/precompose-bench-nanopc-t6-2026-12-25.md) |
+| OK3572-C, A53 (RK3572) | 285.7 ns, 592.3 ms | 286.5 ns, 594.1 ms | 22.2 ns, 46.0 ms | 0.078 | [observed 2026-12-25](observed/precompose-bench-ok3572-c-2026-12-25.md) |
+| OK3572-C, A73 (RK3572) | 324.6 ns, 673.2 ms | 326.3 ns, 676.6 ms | 20.0 ns, 41.5 ms | 0.062 | [observed 2026-12-25](observed/precompose-bench-ok3572-c-2026-12-25.md) |
+| STM32MP257F-DK, A35 | 358.3 ns, 743.0 ms | 358.6 ns, 743.6 ms | 44.5 ns, 92.2 ms | 0.124 | [observed 2026-12-24](observed/precompose-bench-stm32mp257f-dk-2026-12-24.md) |
+| Raspberry Pi 4, A72 (output only 1080x1080, so 1166400 covered pixels, not a 1920x1080 frame) | 235.5 ns, 274.6 ms (clipped frame) | 235.5 ns, 274.7 ms (clipped frame) | 17.7 ns, 20.6 ms (clipped frame) | 0.075 | [observed 2026-12-25](observed/precompose-bench-rpi4-2026-12-25.md) |
+| i.MX 8M Nano EVK, A53 | not in this table | | | | [observed 2026-12-24](precompose-bench-imx8m-nano-evk-2026-12-24.md) (mapped only, 364 ns per covered pixel there) |
+| Verdin AM62P, RPi5, tailvision-01 | not measured | not measured | not measured | not measured | boards were busy |
+| MCU core (RT1170 and similar) | **Not measured:** the same on an MCU core | | | | plan #490 |
+
+Clocks: the X2 ran at 1.6 GHz (622 of 623 samples), the T6 A76 at 2.4 GHz,
+the T6 A55 at 1.8 GHz and the Pi 4 A72 at 1.8 GHz (observed 2026-12-25); the
+other boards' clocks during the runs are **not measured**.
+
+### 9.2 Is the arithmetic the cost, or the mapped buffer?
+
+The mapped buffer is the cost, not the arithmetic: on every measured board the
+heap blend takes 0.03 to 0.12 of the mapped `blend` time (heap : blend column
+above; blend : heap 8 to 31 times; observed on the dates of the pages). The
+attribution of the gap to the mapping is **inferred**: no board page reads the
+mapping attribute or a counter. Source reading predicts it:
+[`dumb-buffer-mapping-cache-source.md`](dumb-buffer-mapping-cache-source.md)
+finds that mainline `mxsfb`/`lcdif`, `rockchip`, `stm` and `vc4` all map dumb
+buffers with `dma_mmap_wc` or `pgprot_writecombine`, i.e. `Normal-NC` on arm64
+(uncached reads of the destination, write-combined writes); that is read from
+source for the mainline trees and inferred for the vendor trees (the OK3572-C
+vendor tree, the Armadillo `-at` and the ST kernels). The heap path is not
+free: 9 to 45 ns per pixel, about 22 to 70 cycles (inferred, from the
+frequencies above), so the arithmetic still matters once the mapping is cheap.
+Whether a cached shadow buffer plus a copy to the mapped buffer helps is
+**not measured** on any board.
+
+### 9.3 Cache maintenance of the covered ranges against the blend
+
+On these boards the cost is not separable from the blend, because
+`blend+sync` minus `blend` is zero or noise:
+
+- X2: under 0.5 % in every case (observed 2026-12-25); the 2026-12-24 run
+  equals it (observed 2026-12-24).
+- STM32MP257F-DK: under 0.6 % in every case, 0.6 ms of 743 ms for the full
+  frame (observed 2026-12-24).
+- Raspberry Pi 4: within 0.1 % of `blend` in every case, 64x64 included, 0.002
+  ms (observed 2026-12-25).
+- NanoPC-T6: the A55 agrees to the 2 microseconds (observed 2026-12-25); the
+  A76 differs by 1.4 ms of 598 ms for the full frame, inside its own min-max
+  spread of 396 to 675 ms, so it is noise, not a cost (observed 2026-12-25).
+- OK3572-C: about 0.3 % (A53, 1.7 ms of 592 ms) and 0.5 % (A73, 3.4 ms of 673
+  ms) for the full frame, but a fixed 0.5 to 2 ms for a 64x64 overlay (for
+  example 64x64 premul25: 0.67 ms against 1.72 ms on the A53 and 2.89 ms on
+  the A73). It is observed 2026-12-25; its cause is **not measured**, and the
+  vendor driver's sync path was not read.
+
+The sync is small against the blend: at most 0.5 % on the large cases, and at
+most 2 ms where it is visible at all (a 64x64 overlay, on the RK3572 only).
+The reason is **inferred**: for the mainline drivers
+`DMA_BUF_IOCTL_SYNC` does no cache maintenance (a fence wait only, read from
+source), and the mapping is non-cacheable, so there is nothing to flush; the
+brackets cost only the ioctl. If a driver gave a cacheable mapping, this
+would change and the cost would then be **not measured**: no board here has
+one. The cost of an explicit flush of the covered ranges through a cached
+mapping is **not measured**.
+
+### 9.4 Does the blend fit one frame at 60 Hz (16.7 ms)?
+
+This is the blend time only: it does not include the latch window, the
+producer's frame time or the time before the next latch (§2, §4), and a heap
+blend would still have to reach the scanout buffer. The scenario rows A1 to A6
+of `board-scenarios.md` blend one opaque XRGB8888 overlay of (w/2) x (h/2),
+518400 covered pixels at 1920x1080 in every row, read from source in
+[`precompose-overlay-sizes-source.md`](precompose-overlay-sizes-source.md). The bench has
+no 960x540 case; the times below are the 1920x1080 opaque time divided by 4,
+which is **inferred** from the cost per pixel being flat across sizes on every
+page (the 2026-12-24 X2 row blends measured 123.7 to 124.3 ms against 122.9 ms
+from this scaling, observed 2026-12-24). The Pi 4 column uses its ns per pixel
+times 518400, since its output is 1080x1080 (a 540x540 overlay would be 291600
+pixels; **not measured** at 960x540).
+
+| board / core | mapped blend, 518400 px | fits 16.7 ms? | heap blend, 518400 px | fits 16.7 ms? |
+| --- | --- | --- | --- | --- |
+| Armadillo-X2, A53 | 122.8 ms (observed 2026-12-24 on the row itself: 123.7 to 124.3 ms) | no (about 7x) | 15.0 ms | yes, 1.7 ms to spare |
+| NanoPC-T6, A76 | 149.6 ms (noisy) | no | 4.8 ms | yes |
+| NanoPC-T6, A55 | 108.2 ms | no | 12.5 ms | yes |
+| OK3572-C, A53 | 148.1 ms | no | 11.5 ms | yes |
+| OK3572-C, A73 | 168.3 ms | no | 10.4 ms | yes |
+| STM32MP257F-DK, A35 | 185.7 ms | no | 23.1 ms | no |
+| Raspberry Pi 4, A72 | 122.1 ms | no | 9.2 ms | yes |
+
+Everything in the table is **inferred** from observed numbers (dates above);
+the A1-A6 row on the X2 is the only direct observation. So the blend of the
+board-scenarios overlay does not fit one 60 Hz frame on any measured board
+when the destination is the mapped dumb buffer, by 6.5 to 11 times; in heap
+memory it fits on six of seven core entries (all but the A35). The smaller
+overlays measured by the pages fit mapped at 64x64 on every board (0.8 to 3.4
+ms) and at 256x256 opaque only on the Pi 4 (13.2 ms) and the T6 (A76 10.2 ms,
+A55 13.7 ms); 256x256 takes 15 to 24 ms on the others (observed on the dates
+of the pages). Other refresh rates, other
+outputs and scenes other than A1-A6 are **not measured**; the cost scales
+with the covered pixels (inferred).
+
+### 9.5 Not measured
+
+- The same on an MCU core (plan #490).
+- The separate-buffer form, if it is ever built, to confirm or correct §2.
+- A cached shadow buffer plus copy, mapping attributes read on a board,
+  run-to-run spread, pinned governors and temperature, and the i.MX 8M Nano
+  figures against the new heap path.
 
 ## 10. Open questions
 
