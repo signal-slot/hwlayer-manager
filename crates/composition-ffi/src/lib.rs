@@ -209,6 +209,11 @@ pub const CE_REJECT_COMPOSE_FORMAT: u32 = 1 << 15;
 /// `ce_error_info.reasons` bit 16: the buffer beneath a run is shown by
 /// another layer too.
 pub const CE_REJECT_COMPOSE_ALIAS: u32 = 1 << 16;
+/// `ce_error_info.reasons` bit 17, with more than one composition allowed
+/// (`ce_set_max_compositions`): a run failed only because the buffer beneath
+/// it is not engine-writable while a layer of the run is; blending under a
+/// layer of the run is refused (`docs/precomposition-q10-multi.md`, §2).
+pub const CE_REJECT_COMPOSE_BELOW: u32 = 1 << 17;
 /// `ce_register_buffer_flags` flag: the engine may blend layers into the
 /// buffer (`docs/precomposition-design.md`, §3.1).
 pub const CE_BUFFER_FLAG_ENGINE_WRITABLE: u32 = 1 << 0;
@@ -216,6 +221,9 @@ pub const CE_BUFFER_FLAG_ENGINE_WRITABLE: u32 = 1 << 0;
 pub const CE_COMPOSE_MASK_ALL: u32 = 0xFFFF;
 /// Header `CE_MAX_BLEND_SOURCES`: blended layers of one composition.
 pub const CE_MAX_BLEND_SOURCES: usize = 15;
+/// Header `CE_MAX_COMPOSITIONS`: pre-compositions one frame may have, the
+/// most `ce_set_max_compositions` accepts.
+pub const CE_MAX_COMPOSITIONS: usize = 2;
 /// `ce_layer.blend` value.
 pub const CE_BLEND_OPAQUE: u8 = 0;
 /// `ce_layer.blend` value.
@@ -307,9 +315,11 @@ const _: () = {
     assert!(CE_REJECT_COMPOSE_BOUNDS == RejectReasons::COMPOSE_BOUNDS.bits());
     assert!(CE_REJECT_COMPOSE_FORMAT == RejectReasons::COMPOSE_FORMAT.bits());
     assert!(CE_REJECT_COMPOSE_ALIAS == RejectReasons::COMPOSE_ALIAS.bits());
+    assert!(CE_REJECT_COMPOSE_BELOW == RejectReasons::COMPOSE_BELOW.bits());
     assert!(CE_BUFFER_FLAG_ENGINE_WRITABLE == BufferFlags::ENGINE_WRITABLE.bits());
     assert!(CE_COMPOSE_MASK_ALL == LayerMask::ALL.bits());
     assert!(CE_MAX_BLEND_SOURCES == MAX_BLEND_SOURCES);
+    assert!(CE_MAX_COMPOSITIONS == composition_core::limits::MAX_COMPOSITIONS);
     assert!(CE_TRAIT_ANY == LayerTraits::ANY.0 as u32);
     assert!(CE_TRAIT_SCALED_H == LayerTraits::SCALED_H.0 as u32);
     assert!(CE_TRAIT_SCALED_V == LayerTraits::SCALED_V.0 as u32);
@@ -576,7 +586,8 @@ pub struct ce_blend_source {
 }
 
 /// See `ce_composition` in the header. Written in full by
-/// `ce_validate_mask` and `ce_present_mask` on `CE_OK`.
+/// `ce_validate_mask` and `ce_present_mask` on `CE_OK`, and as an array by
+/// `ce_validate_multi` and `ce_present_multi`.
 #[repr(C)]
 #[derive(Clone, Copy)]
 pub struct ce_composition {
@@ -1876,7 +1887,9 @@ unsafe fn masked_frame<'e>(
 /// as it is. With a mask of 0 this plans as `ce_present` does.
 ///
 /// On `CE_OK` `*composition` (if not null) is written in full: whether the
-/// plan has a composition, and which layers it blends into which. On
+/// plan has a composition, and which layers it blends into which. With
+/// `ce_set_max_compositions` above 1 the plan may have more than one: this
+/// reports the first (the bottom one), `ce_validate_multi` all of them. On
 /// failure it is not written, and `*info` (if not null) says why. Nothing on
 /// the display changes; a backend with readiness hooks may be given the
 /// frame's pending tokens, as by `ce_present`.
@@ -1933,7 +1946,9 @@ pub unsafe extern "C" fn ce_validate_mask(
 /// all the same.
 ///
 /// On `CE_OK` `*submission` and `*composition` (each if not null) are
-/// written; on failure neither is, and `*info` (if not null) says why.
+/// written; on failure neither is, and `*info` (if not null) says why. With
+/// `ce_set_max_compositions` above 1 it may blend more compositions than the
+/// one it reports (the bottom one); `ce_present_multi` reports all of them.
 ///
 /// # Safety
 ///
@@ -1965,35 +1980,220 @@ pub unsafe extern "C" fn ce_present_mask(
         output,
         layers: &layers[..count],
     };
+    let result = present_masked(engine, &frame, mask, |id, plan| {
+        // SAFETY: each is valid for writes or null per the contract.
+        if let Some(out) = unsafe { submission.as_mut() } {
+            *out = id.0;
+        }
+        // SAFETY: as above.
+        if let Some(out) = unsafe { composition.as_mut() } {
+            *out = composition_to(plan.composition());
+        }
+    });
+    report(result)
+}
+
+/// Plans `frame` with `mask` and commits it with the blender of
+/// `ce_set_blender`, calling `written` with the submission and the plan on
+/// success; the details of the outcome are returned.
+///
+/// The commit takes the backend's queued events first; if they changed the
+/// capabilities the plan is stale, nothing has changed, and the frame is
+/// planned once more against the new ones, as `ce_present` would have
+/// planned it after taking them.
+fn present_masked(
+    engine: &mut ce_engine,
+    frame: &Frame<'_>,
+    mask: LayerMask,
+    written: impl FnOnce(SubmissionId, &Plan),
+) -> ce_error_info {
     let mut blender = engine.0.backend().blender.map(CBlender);
-    // The commit takes the backend's queued events first; if they changed
-    // the capabilities the plan is stale, nothing has changed, and the
-    // frame is planned once more against the new ones, as `ce_present`
-    // would have planned it after taking them.
     let mut attempts = 2;
     loop {
         attempts -= 1;
-        let plan = match engine.0.validate_with(&frame, mask) {
+        let plan = match engine.0.validate_with(frame, mask) {
             Ok(plan) => plan,
-            Err(error) => return report(describe(error)),
+            Err(error) => return describe(error),
         };
         let used = blender.as_mut().map(|b| b as &mut dyn Blender);
-        match engine.0.commit_with_blender(&frame, &plan, used) {
+        match engine.0.commit_with_blender(frame, &plan, used) {
             Ok(id) => {
-                // SAFETY: each is valid for writes or null per the contract.
-                if let Some(out) = unsafe { submission.as_mut() } {
-                    *out = id.0;
-                }
-                // SAFETY: as above.
-                if let Some(out) = unsafe { composition.as_mut() } {
-                    *out = composition_to(plan.composition());
-                }
-                return report(ce_error_info::default());
+                written(id, &plan);
+                return ce_error_info::default();
             }
             Err(Error::StalePlan) if attempts > 0 => continue,
-            Err(error) => return report(describe(error)),
+            Err(error) => return describe(error),
         }
     }
+}
+
+/// Sets how many pre-compositions one frame may have: 1 (the default, the
+/// behaviour of callers that never call this) to `CE_MAX_COMPOSITIONS`.
+/// Another value is refused with `CE_ERR_INVALID_ARGUMENT` and nothing
+/// changes. With 2, a frame that no single composition places may be planned
+/// with two disjoint ones; a frame one composition places is planned as with
+/// 1 (`docs/precomposition-q10-multi.md`).
+///
+/// # Safety
+///
+/// `engine` must come from `ce_engine_init` or be null.
+#[no_mangle]
+pub unsafe extern "C" fn ce_set_max_compositions(engine: *mut ce_engine, n: u32) -> ce_status {
+    // SAFETY: per the contract.
+    let Some(engine) = (unsafe { engine.as_mut() }) else {
+        return CE_ERR_INVALID_ARGUMENT;
+    };
+    // The engine clamps silently; the C call refuses instead.
+    match usize::try_from(n) {
+        Ok(n) if (1..=CE_MAX_COMPOSITIONS).contains(&n) => {
+            engine.0.set_max_compositions(n);
+            CE_OK
+        }
+        _ => CE_ERR_INVALID_ARGUMENT,
+    }
+}
+
+/// Whether `out_count` entries at `out` can hold every composition the
+/// engine may plan now; checked before planning, so that a result is never
+/// cut short after a commit.
+fn multi_room(engine: &ce_engine, out: *mut ce_composition, out_count: usize) -> bool {
+    !out.is_null() && out_count >= engine.0.max_compositions()
+}
+
+/// Writes the compositions of `plan` to `out[0 .. out_count]`, bottom first,
+/// and zeroes the entries after them (`has_composition` 0); returns how many
+/// were written. Each entry is written in place, through the pointer.
+///
+/// # Safety
+///
+/// `out` must be valid for `out_count` writes of `ce_composition`.
+unsafe fn compositions_to(plan: &Plan, out: *mut ce_composition, out_count: usize) -> u32 {
+    let compositions = plan.compositions();
+    for index in 0..out_count {
+        // SAFETY: `index < out_count`, and `out` is valid for `out_count`
+        // writes per the contract; `write` reads nothing of the old value.
+        unsafe {
+            out.add(index)
+                .write(composition_to(compositions.get(index)))
+        };
+    }
+    // At most `CE_MAX_COMPOSITIONS`: it fits.
+    compositions.len().min(out_count) as u32
+}
+
+/// `ce_validate_mask` reporting every composition of the plan: on `CE_OK`
+/// `out[0 .. *written]` hold them, bottom first, and the rest of
+/// `out[0 .. out_count]` is zeroed. `out_count` must be at least the
+/// maximum of `ce_set_max_compositions` (1 by default) and `out` not null,
+/// otherwise `CE_ERR_INVALID_ARGUMENT` before planning. On failure neither
+/// `out` nor `*written` is written, and `*info` (if not null) says why.
+///
+/// # Safety
+///
+/// As for `ce_validate_mask`; `out` must be valid for `out_count` writes,
+/// `written` valid for writes or null.
+#[no_mangle]
+pub unsafe extern "C" fn ce_validate_multi(
+    engine: *mut ce_engine,
+    frame: *const ce_frame,
+    compose_mask: u32,
+    out: *mut ce_composition,
+    out_count: usize,
+    written: *mut u32,
+    info: *mut ce_error_info,
+) -> ce_status {
+    let report = |details: ce_error_info| {
+        // SAFETY: `info` is valid for writes or null per the contract.
+        if let Some(info) = unsafe { info.as_mut() } {
+            *info = details;
+        }
+        details.status
+    };
+    let mut layers = [Layer::new(BufferId(0), Rect::default(), Rect::default(), 0); MAX_LAYERS];
+    // SAFETY: per the contract.
+    let (engine, output, count, mask) =
+        match unsafe { masked_frame(engine, frame, compose_mask, &mut layers) } {
+            Ok(read) => read,
+            Err(details) => return report(details),
+        };
+    if !multi_room(engine, out, out_count) {
+        return report(INVALID);
+    }
+    let frame = Frame {
+        output,
+        layers: &layers[..count],
+    };
+    match engine.0.validate_with(&frame, mask) {
+        Ok(plan) => {
+            // SAFETY: `out` is valid for `out_count` writes per the contract.
+            let count = unsafe { compositions_to(&plan, out, out_count) };
+            // SAFETY: valid for writes or null per the contract.
+            if let Some(written) = unsafe { written.as_mut() } {
+                *written = count;
+            }
+            report(ce_error_info::default())
+        }
+        Err(error) => report(describe(error)),
+    }
+}
+
+/// `ce_present_mask` reporting every composition, as `ce_validate_multi`
+/// does: each is blended by the blender of `ce_set_blender`, bottom first,
+/// before the backend commits. On `CE_OK` `*submission` (if not null), `out`
+/// and `*written` (if not null) are written; on failure none of them is,
+/// and `*info` (if not null) says why. A failed blend stops at that
+/// composition: the destinations blended before it, and its own, count as
+/// blended, the ones after it are untouched.
+///
+/// # Safety
+///
+/// As for `ce_validate_multi`; `submission` must be valid for writes or null.
+#[no_mangle]
+#[allow(clippy::too_many_arguments)]
+pub unsafe extern "C" fn ce_present_multi(
+    engine: *mut ce_engine,
+    frame: *const ce_frame,
+    compose_mask: u32,
+    submission: *mut u64,
+    out: *mut ce_composition,
+    out_count: usize,
+    written: *mut u32,
+    info: *mut ce_error_info,
+) -> ce_status {
+    let report = |details: ce_error_info| {
+        // SAFETY: `info` is valid for writes or null per the contract.
+        if let Some(info) = unsafe { info.as_mut() } {
+            *info = details;
+        }
+        details.status
+    };
+    let mut layers = [Layer::new(BufferId(0), Rect::default(), Rect::default(), 0); MAX_LAYERS];
+    // SAFETY: per the contract.
+    let (engine, output, count, mask) =
+        match unsafe { masked_frame(engine, frame, compose_mask, &mut layers) } {
+            Ok(read) => read,
+            Err(details) => return report(details),
+        };
+    if !multi_room(engine, out, out_count) {
+        return report(INVALID);
+    }
+    let frame = Frame {
+        output,
+        layers: &layers[..count],
+    };
+    let result = present_masked(engine, &frame, mask, |id, plan| {
+        // SAFETY: valid for writes or null per the contract.
+        if let Some(submission) = unsafe { submission.as_mut() } {
+            *submission = id.0;
+        }
+        // SAFETY: `out` is valid for `out_count` writes per the contract.
+        let count = unsafe { compositions_to(plan, out, out_count) };
+        // SAFETY: valid for writes or null per the contract.
+        if let Some(written) = unsafe { written.as_mut() } {
+            *written = count;
+        }
+    });
+    report(result)
 }
 
 /// Registers the blender of pre-compositions (`*blender` is copied), or

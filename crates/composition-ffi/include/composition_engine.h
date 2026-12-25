@@ -815,8 +815,8 @@ typedef struct ce_blend_source {
 } ce_blend_source;
 
 /*
- * The composition of a plan. Written in full on CE_OK by ce_validate_mask
- * and ce_present_mask; with has_composition 0 every other field is 0.
+ * The composition of a plan. Written in full on CE_OK by ce_*_mask (one) and
+ * ce_*_multi (an array); with has_composition 0 every other field is 0.
  */
 typedef struct ce_composition {
 	ce_blend_source sources[CE_MAX_BLEND_SOURCES]; /* [0, source_count), bottom first */
@@ -849,9 +849,10 @@ typedef struct ce_blender {
 	 * negative value, reported as CE_ERR_BLEND_PLATFORM with that value in
 	 * ce_error_info.platform (INT32_MIN if below it). A value above
 	 * UINT32_MAX is reported as CE_ERR_BLEND_PLATFORM with platform 0.
-	 * Called from within ce_present_mask only, with 1 to
-	 * CE_MAX_BLEND_SOURCES ops valid for the call; the sources are no
-	 * longer read once it returns. It must not call the engine.
+	 * Called from within ce_present_mask and ce_present_multi only, once
+	 * per composition, bottom first, with 1 to CE_MAX_BLEND_SOURCES ops
+	 * valid for the call; the sources are no longer read once it returns.
+	 * It must not call the engine.
 	 */
 	int64_t (*blend)(void *user, uint32_t dst, const ce_blend_op *ops, size_t op_count);
 } ce_blender;
@@ -880,7 +881,9 @@ ce_status ce_register_buffer_flags(ce_engine *engine, uint32_t buffer, const ce_
  * be pre-composed if the frame does not fit the planes as it is; with a
  * mask of 0 it plans as ce_present does. On CE_OK *composition (if not
  * NULL) is written in full. On failure it is untouched and *info (if not
- * NULL) says why. Nothing on the display changes.
+ * NULL) says why. Nothing on the display changes. With
+ * ce_set_max_compositions above 1 the plan may have more than one
+ * composition: this reports the first (bottom) one, ce_validate_multi all.
  *
  * Arguments are checked as by ce_present: engine and frame must not be
  * NULL, layer_count above CE_MAX_LAYERS is CE_ERR_TOO_MANY_LAYERS, NULL
@@ -907,7 +910,9 @@ ce_status ce_validate_mask(ce_engine *engine, const ce_frame *frame, uint32_t co
  * retry after a failed commit) is not blended twice.
  *
  * On CE_OK *submission and *composition (each if not NULL) are written; on
- * failure neither is and *info (if not NULL) says why.
+ * failure neither is and *info (if not NULL) says why. With
+ * ce_set_max_compositions above 1 it may blend more compositions than the
+ * first (bottom) one it reports; ce_present_multi reports all of them.
  */
 ce_status ce_present_mask(ce_engine *engine, const ce_frame *frame, uint32_t compose_mask,
 			  uint64_t *submission, ce_composition *composition, ce_error_info *info);
@@ -921,6 +926,63 @@ ce_status ce_present_mask(ce_engine *engine, const ce_frame *frame, uint32_t com
 ce_status ce_set_blender(ce_engine *engine, const ce_blender *blender, size_t blender_size);
 #define CE_SET_BLENDER(engine, blender) \
 	ce_set_blender((engine), (blender), sizeof(ce_blender))
+
+/*
+ * Several pre-compositions per frame (docs/precomposition-q10-multi.md),
+ * opt-in. By default a frame has at most one composition, as above. With
+ * ce_set_max_compositions(engine, 2) a frame that no single composition
+ * places may be planned with two disjoint ones, each blending a run of
+ * layers into the buffer of the layer directly beneath it (never under a
+ * layer of the run); a frame one composition places is planned as with 1.
+ * The blender is called once per composition, bottom first. Each
+ * destination follows the rules of ce_present_mask; a failed blend stops at
+ * its composition: the destinations blended before it, and its own, count as
+ * blended, the ones after it are untouched. ce_composition, ce_blend_op and
+ * ce_blender are unchanged, and so is CE_ABI_CHECK_PRECOMPOSE().
+ */
+
+/* Most compositions one frame may have; the largest value ce_set_max_compositions takes. */
+#define CE_MAX_COMPOSITIONS 2
+
+/*
+ * With more than one composition allowed, in ce_error_info.reasons beside
+ * CE_REJECT_COMPOSE_*: a run failed only because the buffer beneath it is
+ * not engine-writable while a layer of the run is; blending under a layer
+ * of the run is refused.
+ */
+#define CE_REJECT_COMPOSE_BELOW (1u << 17)
+
+/*
+ * Sets how many compositions one frame may have: 1 (the default) to
+ * CE_MAX_COMPOSITIONS. Returns CE_OK, or CE_ERR_INVALID_ARGUMENT, with
+ * nothing changed, if engine is NULL or n is out of range.
+ */
+ce_status ce_set_max_compositions(ce_engine *engine, uint32_t n);
+
+/*
+ * ce_validate_mask reporting every composition: on CE_OK out[0] to
+ * out[*written - 1] hold them, bottom first, and the rest of out[0] to
+ * out[out_count - 1] is zeroed (has_composition 0). out must not be NULL and
+ * out_count must be at least the value of ce_set_max_compositions (1 by
+ * default; CE_MAX_COMPOSITIONS always suffices), otherwise the call returns
+ * CE_ERR_INVALID_ARGUMENT before planning. On failure neither out nor
+ * *written is written, and *info (if not NULL) says why. written may be
+ * NULL.
+ */
+ce_status ce_validate_multi(ce_engine *engine, const ce_frame *frame, uint32_t compose_mask,
+			    ce_composition *out, size_t out_count, uint32_t *written,
+			    ce_error_info *info);
+
+/*
+ * ce_present_mask reporting every composition, as ce_validate_multi does.
+ * On CE_OK *submission (if not NULL), out and *written (if not NULL) are
+ * written; on failure none of them is and *info (if not NULL) says why.
+ * out_count is checked as by ce_validate_multi, before anything is planned,
+ * blended or committed.
+ */
+ce_status ce_present_multi(ce_engine *engine, const ce_frame *frame, uint32_t compose_mask,
+			   uint64_t *submission, ce_composition *out, size_t out_count,
+			   uint32_t *written, ce_error_info *info);
 
 /*
  * The reference blender (composition-blend, docs/precomposition-design.md
