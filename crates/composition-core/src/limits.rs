@@ -25,3 +25,11 @@ pub const MAX_EVENTS: usize = MAX_OUTPUTS * (2 * MAX_LAYERS + 1) + 16;
 
 const _: () = assert!(MAX_PLANES <= 32);
 const _: () = assert!(MAX_OUTPUTS <= 32);
+
+/// Most pre-compositions one plan can hold
+/// (`docs/precomposition-q10-multi.md`). Every [`crate::Plan`] reserves room
+/// for this many, whatever the engine allows; the engine plans one unless
+/// the client raises its maximum ([`crate::Engine::set_max_compositions`]).
+pub const MAX_COMPOSITIONS: usize = 2;
+
+const _: () = assert!(MAX_COMPOSITIONS >= 1 && MAX_COMPOSITIONS <= MAX_LAYERS / 2);

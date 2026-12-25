@@ -380,6 +380,65 @@ impl Presentation {
             .map(|i| self.buffers[i].blended != BLENDED_NO)
     }
 
+    /// Checks that the event queue has room for a submission and for the
+    /// release of `distinct_sources` blended buffers, without changing
+    /// anything; otherwise [`PresentError::EventQueueFull`].
+    ///
+    /// [`Presentation::check_compose`] reserves the room of one
+    /// composition. A plan with several (`docs/precomposition-q10-multi.md`,
+    /// §1.5) checks each with it, then this with the number of distinct
+    /// sources of every composition that has to be blended.
+    pub fn check_compose_room(&self, distinct_sources: usize) -> Result<(), PresentError> {
+        if self.events.remaining() < self.submit_reserve() + distinct_sources {
+            return Err(PresentError::EventQueueFull);
+        }
+        Ok(())
+    }
+
+    /// The first half of [`Presentation::record_blend`]: records that the
+    /// blend of `sources` into `destination` for the plan with fingerprint
+    /// `plan` returned, successfully if `ok`, and releases nothing. The
+    /// destination is *blended* from now on, or spoiled after a failed
+    /// blend, exactly as with [`Presentation::record_blend`].
+    ///
+    /// For a plan with several compositions, whose sources are released
+    /// together after the last blend
+    /// ([`Presentation::release_blend_sources`]), so that a source two of
+    /// them share is not released before the second reads it.
+    pub fn record_blended(
+        &mut self,
+        destination: BufferId,
+        sources: &[BufferId],
+        plan: u64,
+        ok: bool,
+    ) {
+        let blended = match (ok, self.blend_key(sources, plan)) {
+            (true, Some(key)) => key,
+            _ => BLENDED_SPOILED,
+        };
+        if let Some(index) = self.entry_index(destination) {
+            self.buffers.as_mut_slice()[index].blended = blended;
+        }
+    }
+
+    /// The second half of [`Presentation::record_blend`]: reports each of
+    /// `sources` that no submission uses, and that is none of
+    /// `destinations`, [`DisplayEvent::Released`], once, in the order
+    /// given. Call it after every blend of the commit returned, with the
+    /// sources of the blends that ran; their check reserved the room
+    /// ([`Presentation::check_compose_room`]).
+    pub fn release_blend_sources(&mut self, destinations: &[BufferId], sources: &[BufferId]) {
+        let mut released: FixedVec<BufferId, MAX_LAYERS> = FixedVec::new();
+        for source in sources {
+            if !destinations.contains(source) && !released.contains(source) && !self.in_use(*source)
+            {
+                // At most one per layer of the frame: it fits.
+                let _ = released.push(*source);
+                self.emit(DisplayEvent::Released { buffer: *source });
+            }
+        }
+    }
+
     /// The *blended* value of a successful blend of `sources` for the plan
     /// with fingerprint `plan`: a hash of the fingerprint and of each
     /// source's identifier and write stamp, never [`BLENDED_NO`] or
