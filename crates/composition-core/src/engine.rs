@@ -12,7 +12,10 @@ use crate::planner::{self, Plan, PlanError, SearchLimits, Verdict, MAX_BLEND_SOU
 use crate::presentation::{BufferState, DisplayEvent, PresentError, Presentation};
 use crate::readiness::{ReadinessState, ReadyToken};
 use crate::trace::{DropReason, NoTrace, Trace, TraceEvent};
-use crate::types::{BufferFlags, BufferId, BufferInfo, Frame, LayerMask, OutputId, SubmissionId};
+use crate::types::{
+    BlendMode, BufferFlags, BufferId, BufferInfo, Frame, LayerMask, OutputId, Rect, SubmissionId,
+    ALPHA_OPAQUE,
+};
 
 /// Why the engine refused an operation.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -30,7 +33,10 @@ pub enum Error {
     /// The pre-composition of the plan could not be blended: no blender was
     /// given ([`BlendError::NoBlender`], nothing written), or the blender
     /// failed (the destination is then *blended* and refused until redrawn,
-    /// see [`PresentError::AlreadyBlended`]).
+    /// see [`PresentError::AlreadyBlended`]). Also the result of
+    /// [`Engine::fill_buffer`]: no blender, buffers of different sizes
+    /// ([`BlendError::Unsupported`], nothing written), or a failed fill (the
+    /// spare is then spoiled until filled again or redrawn).
     Blend(BlendError),
 }
 
@@ -391,6 +397,70 @@ impl<B: DisplayBackend, T: Trace> Engine<B, T> {
     /// registered. See [`PresentError::AlreadyBlended`].
     pub fn buffer_blended(&self, buffer: BufferId) -> Option<bool> {
         self.presentation.blended(buffer)
+    }
+
+    /// Fills `spare` with the whole of `background`, through `blender`, so
+    /// that `spare` can be the destination of a composition while the
+    /// producer of the usual destination has stopped
+    /// (`docs/precomposition-q10-stopped-producer.md`, §5, Option 2a).
+    ///
+    /// A destination blended once stays refused
+    /// ([`PresentError::AlreadyBlended`]) until its producer redraws it: the
+    /// engine does not know what it looked like before the blend. When that
+    /// producer has stopped and the overlay changes, the client registers
+    /// spare buffers [`BufferFlags::ENGINE_WRITABLE`] (two, alternating:
+    /// the one on screen cannot be filled) and a background buffer of the
+    /// same size (a copy of the destination taken before its first blend,
+    /// or a solid colour it owns), fills a spare before each frame, and
+    /// presents the frame with the spare in place of the destination.
+    ///
+    /// The fill is one [`BlendOp`] over the whole spare, `background` as
+    /// the source, [`crate::ALPHA_OPAQUE`] and [`crate::BlendMode::Opaque`]:
+    /// a copy, given to [`Blender::blend`] as any blend is, so a platform
+    /// blender needs nothing new.
+    ///
+    /// 1. Checked first, writing nothing ([`Presentation::check_fill`]):
+    ///    both registered and distinct, `spare` engine-writable, idle and
+    ///    finished without a readiness token, `background` ready. Then both
+    ///    must have the same size, or the fill is refused with
+    ///    [`BlendError::Unsupported`]; and with no blender, with
+    ///    [`BlendError::NoBlender`]. A refusal changes nothing.
+    /// 2. The blender copies `background` into `spare`.
+    /// 3. The spare is recorded as a fresh frame
+    ///    ([`Presentation::record_fill`]): ready, a new write stamp, not
+    ///    *blended*. If the blender failed it is spoiled instead, refused as
+    ///    a destination until filled again or redrawn, and the error is
+    ///    returned as [`Error::Blend`].
+    ///
+    /// Returns the pixels written. The fill emits no display event and,
+    /// for now, no trace entry: [`TraceEvent`] has no variant for it, and
+    /// adding one would break the exhaustive matches of its users.
+    pub fn fill_buffer(
+        &mut self,
+        spare: BufferId,
+        background: BufferId,
+        blender: Option<&mut dyn Blender>,
+    ) -> Result<u32, Error> {
+        self.presentation.check_fill(spare, background)?;
+        let size = self
+            .presentation
+            .size(spare)
+            .ok_or(PresentError::UnknownBuffer(spare))?;
+        if self.presentation.size(background) != Some(size) {
+            return Err(Error::Blend(BlendError::Unsupported));
+        }
+        let blender = blender.ok_or(Error::Blend(BlendError::NoBlender))?;
+        let whole = Rect::new(0, 0, size.width, size.height);
+        let op = BlendOp {
+            src: background,
+            src_rect: whole,
+            dst_rect: whole,
+            alpha: ALPHA_OPAQUE,
+            mode: BlendMode::Opaque,
+        };
+        let result = blender.blend(spare, core::slice::from_ref(&op));
+        self.presentation.record_fill(spare, result.is_ok());
+        Ok(result?)
     }
 
     /// Finds a plane assignment for `frame` that the backend accepts.

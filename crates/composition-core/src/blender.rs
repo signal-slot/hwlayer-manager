@@ -35,7 +35,9 @@ pub struct BlendOp {
 ///
 /// After a failed [`Blender::blend`] the destination holds whatever the
 /// blender left; the engine counts it blended anyway and refuses to blend
-/// into it again until the producer redraws it (§5).
+/// into it again until the producer redraws it (§5), or until
+/// [`crate::Engine::fill_buffer`] fills it from a background buffer (an
+/// [`BlendMode::Opaque`] copy through this same trait).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum BlendError {
     /// The plan has a composition but no blender was given to the commit.
