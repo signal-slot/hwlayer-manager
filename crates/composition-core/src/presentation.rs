@@ -42,7 +42,9 @@
 //! (`docs/precomposition-design.md`, §5). A buffer is blended once the
 //! engine wrote into it ([`Presentation::record_blend`]), whatever happens
 //! to the commit, and stays blended until the producer redraws it
-//! ([`Presentation::begin_write`]). A plan with a composition into a
+//! ([`Presentation::begin_write`]) or the engine fills it from a background
+//! buffer ([`Presentation::record_fill`], for a destination whose producer
+//! has stopped). A plan with a composition into a
 //! blended buffer is refused with [`PresentError::AlreadyBlended`], unless
 //! it is the plan the buffer was blended for and none of the blended
 //! layers' buffers was redrawn since: then the blend is not repeated
@@ -149,7 +151,9 @@ pub enum PresentError {
     /// for another plan, or its blend failed, or a blended layer's buffer
     /// was redrawn since: blending again would blend pixels over
     /// themselves. Nothing was written. The producer must redraw the buffer
-    /// ([`Presentation::begin_write`]) before it is composed into again.
+    /// ([`Presentation::begin_write`]), or the engine fill it from a
+    /// background ([`crate::Engine::fill_buffer`]), before it is composed
+    /// into again.
     AlreadyBlended(BufferId),
 }
 
@@ -477,6 +481,83 @@ impl Presentation {
                 self.emit(DisplayEvent::Released { buffer: *source });
             }
         }
+    }
+
+    /// Checks whether the engine may fill `spare` from `background` with an
+    /// opaque copy of the whole buffer ([`crate::Engine::fill_buffer`],
+    /// `docs/precomposition-q10-stopped-producer.md`), without changing
+    /// anything.
+    ///
+    /// - Both must be registered ([`PresentError::UnknownBuffer`]) and
+    ///   distinct ([`PresentError::DuplicateBuffer`] of `spare`: a buffer
+    ///   cannot be its own background).
+    /// - `spare` must have been registered
+    ///   [`BufferFlags::ENGINE_WRITABLE`]; otherwise
+    ///   [`PresentError::BufferNotWritable`] of `spare` (the engine may not
+    ///   write it).
+    /// - `spare` must not be submitted or on screen, on any output
+    ///   ([`PresentError::BufferInUse`]), nor handed to its producer
+    ///   ([`Presentation::begin_write`] without a finish) or carry a
+    ///   readiness token in any state ([`PresentError::BufferNotReady`]):
+    ///   someone else may be writing it.
+    /// - `background` must be ready, with no readiness token
+    ///   ([`PresentError::BufferNotReady`]). It may be on screen: the fill
+    ///   only reads it.
+    ///
+    /// Whether `spare` is *blended*, or spoiled by a failed blend or fill,
+    /// does not matter: the fill overwrites every pixel. The fill releases
+    /// nothing, so it needs no room in the event queue.
+    pub fn check_fill(&self, spare: BufferId, background: BufferId) -> Result<(), PresentError> {
+        let spare_index = self
+            .entry_index(spare)
+            .ok_or(PresentError::UnknownBuffer(spare))?;
+        let background_index = self
+            .entry_index(background)
+            .ok_or(PresentError::UnknownBuffer(background))?;
+        if spare == background {
+            return Err(PresentError::DuplicateBuffer(spare));
+        }
+        let entry = self.buffers[spare_index];
+        if !entry.flags.contains(BufferFlags::ENGINE_WRITABLE) {
+            return Err(PresentError::BufferNotWritable(spare));
+        }
+        if self.in_use(spare) {
+            return Err(PresentError::BufferInUse(spare));
+        }
+        if entry.writable || self.readiness.get(spare).is_some() {
+            return Err(PresentError::BufferNotReady(spare));
+        }
+        if self.buffers[background_index].writable || self.readiness.get(background).is_some() {
+            return Err(PresentError::BufferNotReady(background));
+        }
+        Ok(())
+    }
+
+    /// Records that the fill of `spare` returned, successfully if `ok`.
+    ///
+    /// A fill is a fresh frame, as a redraw by the producer is: the spare
+    /// gets a new write stamp, so a blend key that named it as a source no
+    /// longer matches, and it is [`BufferState::Ready`] (not writable). A
+    /// successful fill leaves it not *blended*; a failed one leaves it
+    /// spoiled, refused as the destination of every composition with
+    /// [`PresentError::AlreadyBlended`] until it is filled again or redrawn,
+    /// exactly as after a failed blend. Call it only after
+    /// [`Presentation::check_fill`] passed.
+    pub fn record_fill(&mut self, spare: BufferId, ok: bool) {
+        let Some(index) = self.entry_index(spare) else {
+            return;
+        };
+        let write = self.next_write;
+        self.next_write = self.next_write.wrapping_add(1);
+        let entry = &mut self.buffers.as_mut_slice()[index];
+        entry.writable = false;
+        entry.write = write;
+        entry.blended = if ok { BLENDED_NO } else { BLENDED_SPOILED };
+    }
+
+    /// Size of a registered buffer, or `None` if it is not registered.
+    pub(crate) fn size(&self, buffer: BufferId) -> Option<Size> {
+        self.entry_index(buffer).map(|i| self.buffers[i].info.size)
     }
 
     /// Declares that the producer finished drawing; the buffer may be shown.
