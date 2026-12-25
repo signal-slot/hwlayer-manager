@@ -1,0 +1,18 @@
+harness version=0.1.0 scenario=fence-hold args="--device /dev/dri/card1 --connector HDMI-A-1 --profile generic --fence-source galcore --frame-layers 1 --hold-ms 60000 fence-hold"
+FENCE-SOURCE galcore reason=opened
+GALCORE-SOURCE abi=nxp-6.4.11 version=6.4.11 build=1190909 hw_type=2 release_ms=0.043
+FENCE-WRITEBACK absent (not used)
+plane 33: IN_FENCE_FD yes
+crtc 35: OUT_FENCE_PTR yes
+fence_frame_layers scenario=fence-hold layers=1
+session scenario=fence-hold source=master device=/dev/dri/card1 driver=imx-drm master=yes profile=generic producers=local
+output index=0 id=35 connector=HDMI-A-1 width=1920 height=1080 refresh_mhz=60000 mode=1920x1080 vrefresh=60 clock_khz=148500 selected=yes
+plane id=33 kind=primary zpos=fixed:0 on_output=yes alpha=false blend_mask=2 scaling=false formats=XR24,AR24,RG16,XB24,AB24,RX24,RA24,AR15,XR15,AB15,XB15,BG16
+step label=fence-hold-a expect="frame A: red rectangle over green full screen" t_ns=18389140202990
+assign step=fence-hold-a layer=0 buffer=1 plane=33 kind=primary zpos=0 alpha=0xffff blend=Opaque src=0,0,1920x1080 dst=0,0,1920x1080
+plan step=fence-hold-a layers=1 assigned=1 planes=33
+galcore_fence point=1 signal_id=1841
+assign step=fence-hold-b layer=0 buffer=2 plane=33 kind=primary zpos=0 alpha=0xffff blend=Opaque src=0,0,1920x1080 dst=0,0,1920x1080
+plan step=fence-hold-b layers=1 assigned=1 planes=33
+commit step=fence-hold-b submission=2 fenced=yes planes=33
+step label=fence-hold-start expect="frame A: red rectangle over green full screen" t_ns=18389149569840

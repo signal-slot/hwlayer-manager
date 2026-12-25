@@ -1,0 +1,140 @@
+== second-after-20s pid=16307 uptime=18425.95
+comm=timeout
+State:	S (sleeping)
+Threads:	1
+wchan=sigsuspend.isra.0
+-- stack
+[<0>] sigsuspend.isra.0+0x80/0xd0
+[<0>] __arm64_sys_rt_sigsuspend+0xa4/0xe0
+[<0>] invoke_syscall.constprop.0+0x40/0xf0
+[<0>] el0_svc_common.constprop.0+0x38/0xd8
+[<0>] do_el0_svc+0x1c/0x28
+[<0>] el0_svc+0x34/0xe8
+[<0>] el0t_64_sync_handler+0xa0/0xe4
+[<0>] el0t_64_sync+0x198/0x19c
+-- fd
+total 0
+0 -> /dev/null
+1 -> <dir>/second.log
+2 -> <dir>/second.log
+== second-child-after-20s pid=16310 uptime=18425.98
+comm=drm-harness
+State:	D (disk sleep)
+Threads:	1
+wchan=drm_modeset_lock_all_ctx
+-- stack
+[<0>] drm_modeset_lock_all_ctx+0x48/0x460
+[<0>] drm_mode_obj_get_properties_ioctl+0x100/0x198
+[<0>] drm_ioctl_kernel+0xc0/0x130
+[<0>] drm_ioctl+0x354/0x4c0
+[<0>] __arm64_sys_ioctl+0xa4/0x100
+[<0>] invoke_syscall.constprop.0+0x40/0xf0
+[<0>] el0_svc_common.constprop.0+0x38/0xd8
+[<0>] do_el0_svc+0x1c/0x28
+[<0>] el0_svc+0x34/0xe8
+[<0>] el0t_64_sync_handler+0xa0/0xe4
+[<0>] el0t_64_sync+0x198/0x19c
+-- fd
+total 0
+0 -> /dev/null
+1 -> <dir>/second.log
+2 -> <dir>/second.log
+3 -> /dev/galcore
+4 -> /dev/dri/card1
+== killed-after-20s pid=14029 uptime=18426.01
+comm=drm-harness
+State:	D (disk sleep)
+Threads:	1
+wchan=__flush_work
+-- stack
+[<0>] __flush_work+0x254/0x35c
+[<0>] flush_work+0x14/0x20
+[<0>] drm_fb_release+0x10c/0x140
+[<0>] drm_file_free+0x27c/0x2bc
+[<0>] drm_release+0xa0/0x164
+[<0>] __fput+0xd0/0x2e0
+[<0>] ____fput+0x14/0x20
+[<0>] task_work_run+0x70/0xe0
+[<0>] do_exit+0x26c/0x910
+[<0>] do_group_exit+0x30/0xa4
+[<0>] get_signal+0x790/0x860
+[<0>] arch_do_signal_or_restart+0x94/0x370
+[<0>] exit_to_user_mode_loop+0x110/0x17c
+[<0>] el0_svc+0xe4/0xe8
+[<0>] el0t_64_sync_handler+0xa0/0xe4
+[<0>] el0t_64_sync+0x198/0x19c
+-- fd
+total 0
+== D-state tasks uptime=18426.04
+-- pid=14029 comm=drm-harness wchan=__flush_work
+[<0>] __flush_work+0x254/0x35c
+[<0>] flush_work+0x14/0x20
+[<0>] drm_fb_release+0x10c/0x140
+[<0>] drm_file_free+0x27c/0x2bc
+[<0>] drm_release+0xa0/0x164
+[<0>] __fput+0xd0/0x2e0
+[<0>] ____fput+0x14/0x20
+[<0>] task_work_run+0x70/0xe0
+[<0>] do_exit+0x26c/0x910
+[<0>] do_group_exit+0x30/0xa4
+[<0>] get_signal+0x790/0x860
+[<0>] arch_do_signal_or_restart+0x94/0x370
+[<0>] exit_to_user_mode_loop+0x110/0x17c
+[<0>] el0_svc+0xe4/0xe8
+[<0>] el0t_64_sync_handler+0xa0/0xe4
+[<0>] el0t_64_sync+0x198/0x19c
+-- pid=15409 comm=kworker/0:3+events wchan=drm_modeset_lock
+[<0>] drm_modeset_lock+0x40/0xf0
+[<0>] drm_helper_probe_detect_ctx+0x68/0x100
+[<0>] output_poll_execute+0x148/0x2a8
+[<0>] process_one_work+0x150/0x290
+[<0>] worker_thread+0x180/0x2f4
+[<0>] kthread+0x12c/0x204
+[<0>] ret_from_fork+0x10/0x20
+-- pid=15780 comm=cat wchan=drm_modeset_lock
+[<0>] drm_modeset_lock+0x80/0xf0
+[<0>] __drm_state_dump+0x19c/0x274
+[<0>] drm_state_info+0x40/0x70
+[<0>] seq_read_iter+0x100/0x478
+[<0>] seq_read+0xec/0x12c
+[<0>] full_proxy_read+0x64/0xa0
+[<0>] vfs_read+0xc4/0x33c
+[<0>] ksys_read+0x64/0x100
+[<0>] __arm64_sys_read+0x18/0x24
+[<0>] invoke_syscall.constprop.0+0x40/0xf0
+[<0>] el0_svc_common.constprop.0+0x38/0xd8
+[<0>] do_el0_svc+0x1c/0x28
+[<0>] el0_svc+0x34/0xe8
+[<0>] el0t_64_sync_handler+0xa0/0xe4
+[<0>] el0t_64_sync+0x198/0x19c
+-- pid=16310 comm=drm-harness wchan=drm_modeset_lock_all_ctx
+[<0>] drm_modeset_lock_all_ctx+0x48/0x460
+[<0>] drm_mode_obj_get_properties_ioctl+0x100/0x198
+[<0>] drm_ioctl_kernel+0xc0/0x130
+[<0>] drm_ioctl+0x354/0x4c0
+[<0>] __arm64_sys_ioctl+0xa4/0x100
+[<0>] invoke_syscall.constprop.0+0x40/0xf0
+[<0>] el0_svc_common.constprop.0+0x38/0xd8
+[<0>] do_el0_svc+0x1c/0x28
+[<0>] el0_svc+0x34/0xe8
+[<0>] el0t_64_sync_handler+0xa0/0xe4
+[<0>] el0t_64_sync+0x198/0x19c
+-- pid=3077 comm=kworker/0:0+events wchan=drm_modeset_lock
+[<0>] drm_modeset_lock+0x40/0xf0
+[<0>] drm_atomic_get_crtc_state+0x54/0x124
+[<0>] drm_self_refresh_helper_entry_work+0xac/0x1dc
+[<0>] process_one_work+0x150/0x290
+[<0>] worker_thread+0x180/0x2f4
+[<0>] kthread+0x12c/0x204
+[<0>] ret_from_fork+0x10/0x20
+-- pid=655 comm=kworker/u16:2+events_unbound wchan=dma_fence_default_wait
+[<0>] dma_fence_default_wait+0x1b8/0x1e4
+[<0>] dma_fence_wait_timeout+0x60/0xa0
+[<0>] drm_atomic_helper_wait_for_fences+0x148/0x234
+[<0>] commit_tail+0x38/0x1a0
+[<0>] commit_work+0x14/0x20
+[<0>] process_one_work+0x150/0x290
+[<0>] worker_thread+0x180/0x2f4
+[<0>] kthread+0x12c/0x204
+[<0>] ret_from_fork+0x10/0x20
+== end
