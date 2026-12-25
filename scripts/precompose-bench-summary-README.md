@@ -30,12 +30,30 @@ BENCH-END cases=<n>
 - `iterations`: timed iterations per case, at least 1.
 - `case`: `[A-Za-z0-9_.+-]+`, unique in the log.
 - `covered`: pixels the blend writes, at least 1.
-- `path`: `blend` is the blend alone; `blend+sync` includes the cache
-  maintenance / DMA-BUF sync around it; `heap` is the blend over heap
-  memory, the control case with no mapped buffer.
+- `path`: one of three values.
+  - `path=blend`: the blend alone, over the dumb-buffer mapping.
+  - `path=blend+sync`: the same blend plus the cache maintenance / DMA-BUF
+    sync around it.
+  - `path=heap`: the control case. It blends the same `--output`-sized
+    rectangles in ordinary heap memory, with no mapped buffer, to separate
+    the cost of the arithmetic from the cost of the dumb-buffer mapping.
 - `ns_*`: whole nanoseconds per frame, `ns_min <= ns_median <= ns_max`,
   median at least 1.
 - `BENCH-END cases` must equal the number of `BENCH` lines (at least 1).
+
+## Example
+
+One case over the three paths. `case` must be unique in a log, so each path
+gets its own name. The values are illustrative, not a measurement; the format
+is that of `precompose-bench-summary-fixtures/good-heap.log`.
+
+```
+PRECOMPOSE-BENCH v1 date=2026-12-24T10:00:00Z soc=synthetic output=1920x1080 format=XR24 iterations=100
+BENCH case=full-blend dst=1920x1080 src=1920x1080 covered=2073600 path=blend ns_min=9000000 ns_median=10000000 ns_max=12000000
+BENCH case=full-blend-sync dst=1920x1080 src=1920x1080 covered=2073600 path=blend+sync ns_min=9500000 ns_median=10500000 ns_max=12500000
+BENCH case=full-heap dst=1920x1080 src=1920x1080 covered=2073600 path=heap ns_min=2000000 ns_median=2073600 ns_max=3000000
+BENCH-END cases=3
+```
 
 ## Output
 
