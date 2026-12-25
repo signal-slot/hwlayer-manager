@@ -1,0 +1,15 @@
+commit 2f60b1b4e3e23f5549b297817b176fd8697ebe6f
+command: CARGO_PROFILE_RELEASE_OPT_LEVEL=z CARGO_PROFILE_RELEASE_LTO=true CARGO_PROFILE_RELEASE_CODEGEN_UNITS=1 CARGO_PROFILE_RELEASE_STRIP=symbols scripts/cross-aarch64.sh --locked -p composition-drm-harness --bin drm-harness
+toolchain: rustup, target: aarch64-unknown-linux-musl, rustc 1.100.1 (20ddd0171 2026-11-25)
+linker: rust-lld from <rustup toolchain>/lib/rustlib/x86_64-unknown-linux-gnu/bin/rust-lld
+target/aarch64-unknown-linux-musl/release/drm-harness: ELF 64-bit LSB executable, ARM aarch64, version 1 (SYSV), statically linked, stripped
+size 1249096 bytes
+host sha256:
+823ca178b5fe05f7f503b157b3e03d425e84f0fbccb967ec93ba7d604322f27c  drm-harness
+1c56835aa75b82055b14339b22a52eb413784f8e2b2264133c3e048c407fe518  display-guard.sh
+transfer: tar of drm-harness and display-guard.sh, xz -9e, base64 -w 76 (711610 bytes) typed into the serial console with 'cat > pkg.b64' (70.8 s); tarball sha256 13cc41666638d12d2ca39db9cfe611feffe20d214ec4e1e7334eebdec1e7d646 on host and board
+board sha256 after unpacking (observed 2026-12-25):
+823ca178b5fe05f7f503b157b3e03d425e84f0fbccb967ec93ba7d604322f27c  drm-harness
+1c56835aa75b82055b14339b22a52eb413784f8e2b2264133c3e048c407fe518  display-guard.sh
+helper scripts typed the same way (not repository files): sampler.sh 9554f0b9c4445f61de80efe79c23da9c47e977c8f21fdcee51e6b320382b1689, runf.sh 4a27aaa30b301396b8bb5ab9fd0ddd70a7b7d100ec08ec87a4606f54fbb7ab78 (equal on host and board); their text is in board-helpers.txt
+host checks before the copy: see the page (cargo test -p composition-fd, -p composition-drm-harness)
