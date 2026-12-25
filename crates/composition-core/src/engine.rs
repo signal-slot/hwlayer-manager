@@ -68,6 +68,9 @@ pub struct Engine<B: DisplayBackend, T: Trace = NoTrace> {
     generation: u32,
     presentation: Presentation,
     limits: SearchLimits,
+    /// Most compositions a plan may hold, `1..=MAX_COMPOSITIONS`; see
+    /// [`Engine::set_max_compositions`].
+    max_compositions: u8,
     latch_timeout: Option<u64>,
     readiness_timeout: Option<u64>,
     /// Latches no pending submission matched, seen while a commit the
@@ -111,6 +114,7 @@ impl<B: DisplayBackend> Engine<B> {
             generation: 0,
             presentation: Presentation::EMPTY,
             limits: SearchLimits::default(),
+            max_compositions: 1,
             latch_timeout: None,
             readiness_timeout: None,
             unexpected: FixedQueue::empty_filled((OutputId(0), SubmissionId(0))),
@@ -133,6 +137,7 @@ impl<B: DisplayBackend, T: Trace> Engine<B, T> {
             generation: self.generation,
             presentation: self.presentation,
             limits: self.limits,
+            max_compositions: self.max_compositions,
             latch_timeout: self.latch_timeout,
             readiness_timeout: self.readiness_timeout,
             unexpected: self.unexpected,
@@ -182,6 +187,27 @@ impl<B: DisplayBackend, T: Trace> Engine<B, T> {
     /// Replaces the bounds of the planning search.
     pub fn set_search_limits(&mut self, limits: SearchLimits) {
         self.limits = limits;
+    }
+
+    /// Sets how many pre-compositions [`Engine::validate_with`] may plan
+    /// for one frame, clamped to `1..=`[`crate::limits::MAX_COMPOSITIONS`]
+    /// (`docs/precomposition-q10-multi.md`). The default, 1, is the
+    /// behaviour of every caller that never sets it.
+    ///
+    /// With 2, a frame that no single composition places may be planned
+    /// with two disjoint ones ([`crate::planner::plan_with_compose`]);
+    /// a frame one composition places gets the same plan as with 1. The
+    /// commit then blends each composition, bottom first
+    /// ([`Engine::commit_with_blender`]).
+    pub fn set_max_compositions(&mut self, max: usize) {
+        // At most `MAX_LAYERS / 2`: it fits.
+        self.max_compositions = max.clamp(1, crate::limits::MAX_COMPOSITIONS) as u8;
+    }
+
+    /// How many pre-compositions one plan may hold; see
+    /// [`Engine::set_max_compositions`].
+    pub fn max_compositions(&self) -> usize {
+        usize::from(self.max_compositions)
     }
 
     /// Sets how long a submission may wait for its latch before
@@ -466,6 +492,7 @@ impl<B: DisplayBackend, T: Trace> Engine<B, T> {
             &self.presentation,
             self.limits,
             compose,
+            usize::from(self.max_compositions),
             |candidate| {
                 let result = backend.check(frame, candidate);
                 if trace.enabled() {
@@ -567,8 +594,8 @@ impl<B: DisplayBackend, T: Trace> Engine<B, T> {
         if !plan.matches(frame) {
             return Err(Error::PlanMismatch);
         }
-        let blender = match (plan.composition(), blender) {
-            (Some(_), None) => return Err(Error::Blend(BlendError::NoBlender)),
+        let blender = match (plan.compositions().is_empty(), blender) {
+            (false, None) => return Err(Error::Blend(BlendError::NoBlender)),
             (_, blender) => blender,
         };
         let mut buffers: FixedVec<BufferId, MAX_LAYERS> = FixedVec::new();
@@ -597,8 +624,11 @@ impl<B: DisplayBackend, T: Trace> Engine<B, T> {
         let waits = self.backend.waits_for_readiness();
         self.presentation
             .check_submit_with(frame.output, &buffers, replace, waits)?;
-        let mut compose = None;
-        if let Some(composition) = plan.composition() {
+        // Every composition is checked before anything is written
+        // (`docs/precomposition-q10-multi.md`, §1.5, step 2).
+        let mut compose: FixedVec<Composed, { crate::limits::MAX_COMPOSITIONS }> = FixedVec::new();
+        let mut needed_sources: FixedVec<BufferId, MAX_LAYERS> = FixedVec::new();
+        for composition in plan.compositions() {
             let destination = frame.layers[composition.destination_layer()].buffer;
             // The buffer may have been registered again, without the flag,
             // since the plan was made: the plan no longer fits it.
@@ -619,44 +649,103 @@ impl<B: DisplayBackend, T: Trace> Engine<B, T> {
             let needed =
                 self.presentation
                     .check_compose(destination, &sources, plan.fingerprint())?;
-            compose = Some((composition, destination, blended, needed));
-        }
-        // The blend, before the backend sees the frame. Its sources are
-        // free when it returns, whatever the backend does next.
-        let mut pixels = 0u64;
-        let mut blend_time = None;
-        if let (Some((composition, destination, _, true)), Some(blender)) = (compose, blender) {
-            let mut ops: FixedVec<BlendOp, MAX_BLEND_SOURCES> = FixedVec::new();
-            let mut sources: FixedVec<BufferId, MAX_BLEND_SOURCES> = FixedVec::new();
-            for source in composition.sources() {
-                let layer = &frame.layers[source.layer];
-                // A composition has at most this many sources.
-                let _ = ops.push(BlendOp {
-                    src: layer.buffer,
-                    src_rect: source.source,
-                    dst_rect: source.destination,
-                    alpha: layer.alpha,
-                    mode: layer.blend,
-                });
-                let _ = sources.push(layer.buffer);
+            if needed {
+                for source in sources.iter() {
+                    if !needed_sources.contains(source) {
+                        // At most one per layer of the frame: it fits.
+                        let _ = needed_sources.push(*source);
+                    }
+                }
             }
-            // The engine has no clock of its own: the time is the one last
-            // given to `advance_time`, read before and after the blend.
-            let before = self.presentation.now();
-            let result = blender.blend(destination, &ops);
-            let after = self.presentation.now();
-            if self.clock_set {
-                blend_time = Some(after.saturating_sub(before));
+            // At most `MAX_COMPOSITIONS` in a plan: it fits.
+            let _ = compose.push(Composed {
+                destination,
+                blended,
+                needed,
+                pixels: 0,
+                blend_time: None,
+            });
+        }
+        // `check_compose` reserved the releases of its own composition;
+        // with several, the releases of all of them must fit together.
+        if compose.len() > 1 {
+            self.presentation.check_compose_room(needed_sources.len())?;
+        }
+        // The blends, bottom first, before the backend sees the frame. The
+        // first failure stops them: the destinations above it are not
+        // touched. Each is recorded as it returns; the sources of every
+        // blend that ran are released once, after the last of them, so
+        // that a source two compositions share is never released before
+        // the blend that reads it last.
+        if let Some(blender) = blender {
+            let mut failure = None;
+            let mut ran = 0;
+            for (index, composition) in plan.compositions().iter().enumerate() {
+                let entry = &mut compose.as_mut_slice()[index];
+                if !entry.needed {
+                    continue;
+                }
+                let mut ops: FixedVec<BlendOp, MAX_BLEND_SOURCES> = FixedVec::new();
+                let mut sources: FixedVec<BufferId, MAX_BLEND_SOURCES> = FixedVec::new();
+                for source in composition.sources() {
+                    let layer = &frame.layers[source.layer];
+                    // A composition has at most this many sources.
+                    let _ = ops.push(BlendOp {
+                        src: layer.buffer,
+                        src_rect: source.source,
+                        dst_rect: source.destination,
+                        alpha: layer.alpha,
+                        mode: layer.blend,
+                    });
+                    let _ = sources.push(layer.buffer);
+                }
+                // The engine has no clock of its own: the time is the one
+                // last given to `advance_time`, read before and after the
+                // blend.
+                let before = self.presentation.now();
+                let result = blender.blend(entry.destination, &ops);
+                let after = self.presentation.now();
+                if self.clock_set {
+                    entry.blend_time = Some(after.saturating_sub(before));
+                }
+                self.presentation.record_blended(
+                    entry.destination,
+                    &sources,
+                    plan.fingerprint(),
+                    result.is_ok(),
+                );
+                ran = index + 1;
+                match result {
+                    Ok(pixels) => entry.pixels = u64::from(pixels),
+                    Err(error) => {
+                        failure = Some(error);
+                        break;
+                    }
+                }
+            }
+            let mut destinations: FixedVec<BufferId, { crate::limits::MAX_COMPOSITIONS }> =
+                FixedVec::new();
+            let mut released: FixedVec<BufferId, MAX_LAYERS> = FixedVec::new();
+            for (composition, entry) in plan.compositions()[..ran].iter().zip(compose.iter()) {
+                if !entry.needed {
+                    continue;
+                }
+                let _ = destinations.push(entry.destination);
+                for source in composition.sources() {
+                    let buffer = frame.layers[source.layer].buffer;
+                    if !released.contains(&buffer) {
+                        // At most one per layer of the frame: it fits.
+                        let _ = released.push(buffer);
+                    }
+                }
             }
             let start = self.presentation.events_len();
-            self.presentation.record_blend(
-                destination,
-                &sources,
-                plan.fingerprint(),
-                result.is_ok(),
-            );
+            self.presentation
+                .release_blend_sources(&destinations, &released);
             self.trace_events(start, None, DropReason::Replaced);
-            pixels = u64::from(result?);
+            if let Some(error) = failure {
+                return Err(Error::Blend(error));
+            }
         }
         if waits {
             for buffer in buffers.iter() {
@@ -715,15 +804,15 @@ impl<B: DisplayBackend, T: Trace> Engine<B, T> {
             .submit_with(frame.output, &buffers, replace, waits)?;
         self.trace_events(start, None, DropReason::Replaced);
         debug_assert_eq!(recorded, submission);
-        if let Some((composition, _, blended, needed)) = compose {
-            if self.trace.enabled() {
+        if self.trace.enabled() {
+            for (composition, entry) in plan.compositions().iter().zip(compose.iter()) {
                 let event = TraceEvent::Compose {
                     output: frame.output,
                     submission: recorded,
                     destination: composition.destination_layer(),
-                    blended,
-                    pixels,
-                    blend_time: if needed { blend_time } else { None },
+                    blended: entry.blended,
+                    pixels: entry.pixels,
+                    blend_time: if entry.needed { entry.blend_time } else { None },
                 };
                 self.trace.record(self.presentation.now(), event);
             }
@@ -972,4 +1061,18 @@ impl<B: DisplayBackend, T: Trace> Engine<B, T> {
         self.backend.capabilities(&mut self.caps);
         self.generation = self.generation.wrapping_add(1);
     }
+}
+
+/// One composition of a plan on its way through
+/// [`Engine::commit_with_blender`]: checked, then blended if `needed`.
+#[derive(Clone, Copy, Debug, Default)]
+struct Composed {
+    destination: BufferId,
+    /// The blended layers, as the [`TraceEvent::Compose`] mask.
+    blended: u32,
+    /// Whether the blend has to run: `false` for a retry whose destination
+    /// already holds this composition.
+    needed: bool,
+    pixels: u64,
+    blend_time: Option<u64>,
 }

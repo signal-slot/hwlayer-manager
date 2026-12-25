@@ -44,13 +44,33 @@
 //! implements ([`RejectReasons::COMPOSE_FORMAT`]); *D*'s buffer is shown by no
 //! other visible layer of the frame ([`RejectReasons::COMPOSE_ALIAS`]).
 //!
-//! One composition per frame: a frame that needs two separated runs is
-//! refused with [`PlanError::NoPlane`]. The search budget of
-//! [`SearchLimits`] is shared by every plane search of one call.
+//! One composition per frame by default: a frame that needs two separated
+//! runs is refused with [`PlanError::NoPlane`]. A caller that allows two
+//! ([`plan_with_compose`], [`crate::Engine::set_max_compositions`];
+//! `docs/precomposition-q10-multi.md`) gets a third step, taken only when
+//! step 2 found nothing:
+//!
+//! 3. Pairs of disjoint qualifying runs, the lower one entirely beneath the
+//!    destination of the upper one: the total number of blended layers
+//!    ascending, then the lower run's bottom, its length and the upper run's
+//!    bottom ascending. A pair whose remaining layers outnumber the output's
+//!    planes is skipped without a plane search. A frame that one composition
+//!    places is therefore planned exactly as without the allowance.
+//!
+//! *D* is always the lowest layer of its run, in both modes: blending a
+//! layer *under* *D*'s pixels would need a destination-over blend that no
+//! blender implements and is correct only for a premultiplied, opaque-plane
+//! *D* (`docs/precomposition-q10-multi.md`, §2). With two compositions
+//! allowed, a run that fails only because its bottom layer is not
+//! engine-writable while a layer above it is also records
+//! [`RejectReasons::COMPOSE_BELOW`].
+//!
+//! The search budget of [`SearchLimits`] is shared by every plane search of
+//! one call, step 3's included.
 
 use crate::caps::{Capabilities, LayerTraits, PlaneCaps, Zpos};
 use crate::fixed::FixedVec;
-use crate::limits::{MAX_LAYERS, MAX_PLANES, MAX_RESOURCE_GROUPS};
+use crate::limits::{MAX_COMPOSITIONS, MAX_LAYERS, MAX_PLANES, MAX_RESOURCE_GROUPS};
 use crate::types::Rect;
 use crate::types::{
     BlendMode, BufferFlags, BufferId, BufferInfo, Frame, Layer, LayerMask, Modifier, OutputId,
@@ -117,8 +137,13 @@ impl RejectReasons {
     /// Pre-composition: the buffer of the layer beneath the run is also
     /// shown by another layer of the frame.
     pub const COMPOSE_ALIAS: Self = Self(1 << 16);
+    /// Pre-composition: the layer beneath the run cannot be written, but a
+    /// layer of the run above it could; blending under that layer is
+    /// refused (`docs/precomposition-q10-multi.md`, §2.5). Recorded only
+    /// when more than one composition is allowed ([`plan_with_compose`]).
+    pub const COMPOSE_BELOW: Self = Self(1 << 17);
 
-    const NAMES: [(Self, &'static str); 17] = [
+    const NAMES: [(Self, &'static str); 18] = [
         (Self::OUTPUT, "OUTPUT"),
         (Self::FORMAT, "FORMAT"),
         (Self::SCALING, "SCALING"),
@@ -136,6 +161,7 @@ impl RejectReasons {
         (Self::COMPOSE_BOUNDS, "COMPOSE_BOUNDS"),
         (Self::COMPOSE_FORMAT, "COMPOSE_FORMAT"),
         (Self::COMPOSE_ALIAS, "COMPOSE_ALIAS"),
+        (Self::COMPOSE_BELOW, "COMPOSE_BELOW"),
     ];
 
     /// Returns `true` if no reason is set.
@@ -312,13 +338,26 @@ pub const MAX_BLEND_SOURCES: usize = MAX_LAYERS - 1;
 ///
 /// The destination layer itself is shown on a plane and has an
 /// [`Assignment`]; the blended layers have none.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+///
+/// The default is an empty composition into layer 0, which no plan holds;
+/// it exists because [`Plan`] keeps its compositions in a [`FixedVec`].
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Composition {
     destination: usize,
     sources: FixedVec<BlendSource, MAX_BLEND_SOURCES>,
 }
 
 impl Composition {
+    /// An empty composition, as a constant, for [`Plan::EMPTY`].
+    const EMPTY: Self = Self {
+        destination: 0,
+        sources: FixedVec::empty_filled(BlendSource {
+            layer: 0,
+            source: Rect::new(0, 0, 0, 0),
+            destination: Rect::new(0, 0, 0, 0),
+        }),
+    };
+
     /// Index in the frame of the destination layer *D*, whose buffer is
     /// written.
     pub fn destination_layer(&self) -> usize {
@@ -338,7 +377,9 @@ impl Composition {
 }
 
 /// A validated assignment of a frame's layers to hardware planes, and the
-/// composition of layers that do not get one, if any.
+/// compositions of layers that do not get one, if any: at most one unless
+/// the caller allowed more ([`plan_with_compose`]), never more than
+/// [`MAX_COMPOSITIONS`].
 ///
 /// A plan is only meaningful for the frame and the capabilities it was made
 /// from; [`crate::Engine`] enforces both when committing.
@@ -346,7 +387,8 @@ impl Composition {
 pub struct Plan {
     output: OutputId,
     assignments: FixedVec<Assignment, MAX_LAYERS>,
-    composition: Option<Composition>,
+    /// Bottom first, disjoint.
+    compositions: FixedVec<Composition, MAX_COMPOSITIONS>,
     fingerprint: u64,
     pub(crate) generation: u32,
 }
@@ -363,7 +405,7 @@ impl Plan {
             source: Rect::new(0, 0, 0, 0),
             destination: Rect::new(0, 0, 0, 0),
         }),
-        composition: None,
+        compositions: FixedVec::empty_filled(Composition::EMPTY),
         fingerprint: 0,
         generation: 0,
     };
@@ -376,7 +418,7 @@ impl Plan {
     /// Assignments ordered from the bottom layer to the top layer.
     ///
     /// Hardware planes only: layers that are entirely off the output and
-    /// layers blended by the [`Plan::composition`] have no assignment.
+    /// layers blended by the [`Plan::compositions`] have no assignment.
     pub fn assignments(&self) -> &[Assignment] {
         &self.assignments
     }
@@ -387,8 +429,24 @@ impl Plan {
     ///
     /// A backend's check is offered a candidate with its composition set, so
     /// that it can tell blended layers from layers it was not given.
+    ///
+    /// With several compositions ([`plan_with_compose`]) this is the lowest
+    /// one; [`Plan::compositions`] gives all of them.
     pub fn composition(&self) -> Option<&Composition> {
-        self.composition.as_ref()
+        self.compositions.first()
+    }
+
+    /// Every composition of the plan, bottom first: empty, one, or with
+    /// the caller's allowance up to [`MAX_COMPOSITIONS`]. They are disjoint
+    /// and each destination is the lowest layer of its run.
+    pub fn compositions(&self) -> &[Composition] {
+        &self.compositions
+    }
+
+    /// Returns `true` if layer `layer` of the frame is blended by any of
+    /// the plan's compositions.
+    pub fn blends(&self, layer: usize) -> bool {
+        self.compositions.iter().any(|c| c.blends(layer))
     }
 
     /// The fingerprint of the frame the plan was made from; the engine
@@ -477,8 +535,36 @@ pub fn plan_with_mask<L: BufferLookup>(
     compose: LayerMask,
     accept: impl FnMut(&Plan) -> Verdict,
 ) -> Result<Plan, PlanError> {
+    plan_with_compose(frame, caps, buffers, limits, compose, 1, accept)
+}
+
+/// [`plan_with_mask`], allowing up to `max_compositions` compositions,
+/// clamped to `1..=`[`MAX_COMPOSITIONS`] (`docs/precomposition-q10-multi.md`).
+/// With 1 this is exactly [`plan_with_mask`]. With 2, a frame that no
+/// single composition places may be planned with two disjoint ones (step 3
+/// of the module documentation); every frame one composition places gets
+/// the same plan as with 1. [`Plan::compositions`] tells the result.
+#[allow(clippy::too_many_arguments)]
+pub fn plan_with_compose<L: BufferLookup>(
+    frame: &Frame<'_>,
+    caps: &Capabilities,
+    buffers: &L,
+    limits: SearchLimits,
+    compose: LayerMask,
+    max_compositions: usize,
+    accept: impl FnMut(&Plan) -> Verdict,
+) -> Result<Plan, PlanError> {
     let mut plan = Plan::EMPTY;
-    plan_with_mask_into(frame, caps, buffers, limits, compose, accept, &mut plan)?;
+    plan_with_mask_into(
+        frame,
+        caps,
+        buffers,
+        limits,
+        compose,
+        max_compositions,
+        accept,
+        &mut plan,
+    )?;
     Ok(plan)
 }
 
@@ -489,17 +575,20 @@ struct Spent {
     backend_checks: u32,
 }
 
-/// [`plan_with_mask`], writing the plan into `plan` as [`plan_into`] does.
+/// [`plan_with_compose`], writing the plan into `plan` as [`plan_into`]
+/// does.
+#[allow(clippy::too_many_arguments)]
 pub(crate) fn plan_with_mask_into<L: BufferLookup>(
     frame: &Frame<'_>,
     caps: &Capabilities,
     buffers: &L,
     limits: SearchLimits,
     compose: LayerMask,
+    max_compositions: usize,
     mut accept: impl FnMut(&Plan) -> Verdict,
     plan: &mut Plan,
 ) -> Result<(), PlanError> {
-    plan.composition = None;
+    plan.compositions.clear();
     let mut spent = Spent::default();
     let planes_only = plan_planes(
         frame,
@@ -534,6 +623,7 @@ pub(crate) fn plan_with_mask_into<L: BufferLookup>(
         plan,
         error,
         spent,
+        max_compositions.clamp(1, MAX_COMPOSITIONS),
     )
 }
 
@@ -552,6 +642,7 @@ fn compose_search<L: BufferLookup, F: FnMut(&Plan) -> Verdict>(
     plan: &mut Plan,
     planes_error: PlanError,
     mut spent: Spent,
+    max_compositions: usize,
 ) -> Result<(), PlanError> {
     // The planes-only search validated every layer, so lookups and clips
     // succeed here; a lookup that changed its mind keeps the first answer.
@@ -632,7 +723,9 @@ fn compose_search<L: BufferLookup, F: FnMut(&Plan) -> Verdict>(
                     ),
                 });
             }
-            plan.composition = Some(composition);
+            plan.compositions.clear();
+            // Cannot fail: a plan holds at least one composition.
+            let _ = plan.compositions.push(composition);
             let left = SearchLimits {
                 steps: limits.steps.saturating_sub(spent.steps),
                 backend_checks: limits.backend_checks.saturating_sub(spent.backend_checks),
@@ -656,13 +749,40 @@ fn compose_search<L: BufferLookup, F: FnMut(&Plan) -> Verdict>(
                 // every way they do: try the next run.
                 Err(PlanError::NoPlane { .. } | PlanError::BackendRejected { .. }) => {}
                 Err(error) => {
-                    plan.composition = None;
+                    plan.compositions.clear();
                     return Err(error);
                 }
             }
         }
     }
-    plan.composition = None;
+    plan.compositions.clear();
+    if max_compositions >= 2 {
+        let tables = Tables {
+            visible: &visible,
+            infos: &infos,
+            order: &order[..count],
+        };
+        let found = compose_pairs(
+            frame,
+            caps,
+            buffers,
+            limits,
+            compose,
+            accept,
+            plan,
+            &tables,
+            &mut spent,
+            &mut refused,
+        );
+        match found {
+            Ok(true) => return Ok(()),
+            Ok(false) => plan.compositions.clear(),
+            Err(error) => {
+                plan.compositions.clear();
+                return Err(error);
+            }
+        }
+    }
     Err(match planes_error {
         PlanError::NoPlane { layer, reasons } => PlanError::NoPlane {
             layer,
@@ -673,6 +793,165 @@ fn compose_search<L: BufferLookup, F: FnMut(&Plan) -> Verdict>(
         },
         error => error,
     })
+}
+
+/// The clipped layers of a frame, as [`compose_search`] builds them, lent
+/// to [`compose_pairs`] so that they are not on the stack twice.
+struct Tables<'a> {
+    visible: &'a [Layer; MAX_LAYERS],
+    infos: &'a [BufferInfo; MAX_LAYERS],
+    /// Indices of the visible layers, in stacking order.
+    order: &'a [usize],
+}
+
+/// Step 3 of the search in the module documentation: two disjoint
+/// compositions (`docs/precomposition-q10-multi.md`, §1.4). Out of line and
+/// called only after step 2 found nothing, so that a frame needing at most
+/// one composition never takes its stack.
+///
+/// Returns `Ok(true)` with both compositions in `plan` when a pair fits,
+/// `Ok(false)` when none does, and the plane search's error when it is
+/// neither [`PlanError::NoPlane`] nor [`PlanError::BackendRejected`] (an
+/// exhausted budget, a backend that gave up). What the plane searches use
+/// goes to `spent`; reasons found on the way go to `refused`.
+#[inline(never)]
+#[allow(clippy::too_many_arguments)]
+fn compose_pairs<L: BufferLookup, F: FnMut(&Plan) -> Verdict>(
+    frame: &Frame<'_>,
+    caps: &Capabilities,
+    buffers: &L,
+    limits: SearchLimits,
+    compose: LayerMask,
+    accept: &mut F,
+    plan: &mut Plan,
+    tables: &Tables<'_>,
+    spent: &mut Spent,
+    refused: &mut RejectReasons,
+) -> Result<bool, PlanError> {
+    let order = tables.order;
+    let count = order.len();
+    // Bit `len` of entry `b`: the run of `len` layers over the layer at
+    // stacking position `b` qualifies. Each run is checked once here, so
+    // that the pairs cost two lookups each.
+    let mut qualifies = [0u16; MAX_LAYERS];
+    for (bottom, entry) in qualifies.iter_mut().enumerate().take(count) {
+        for run in 1..count - bottom {
+            let d = order[bottom];
+            let ups = &order[bottom + 1..=bottom + run];
+            let failed = composition_refusal(
+                d,
+                ups,
+                order,
+                tables.visible,
+                tables.infos,
+                buffers.buffer_flags(frame.layers[d].buffer),
+                compose,
+            );
+            if failed.is_empty() {
+                *entry |= 1 << run;
+            } else if failed == RejectReasons::COMPOSE_WRITABLE
+                && ups.iter().any(|&u| {
+                    buffers
+                        .buffer_flags(frame.layers[u].buffer)
+                        .contains(BufferFlags::ENGINE_WRITABLE)
+                })
+            {
+                // Only a blend under a layer of the run could use it: the
+                // verdict of the note, §2.5.
+                *refused |= RejectReasons::COMPOSE_BELOW;
+            }
+        }
+    }
+    // Two runs of at least one blended layer each, over their destinations.
+    if count < 4 {
+        return Ok(false);
+    }
+    let planes = match caps.output_index(frame.output) {
+        Some(output_index) => caps
+            .planes
+            .iter()
+            .filter(|p| p.outputs & (1 << output_index) != 0)
+            .count(),
+        None => return Ok(false),
+    };
+    // Two runs of `m` blended layers in all take `m + 2` positions.
+    for total in 2..=count - 2 {
+        // Every other layer, both destinations included, needs a plane.
+        if count - total > planes {
+            continue;
+        }
+        // The upper destination lies above the lower run, and the upper
+        // run ends at the top at the latest.
+        for low in 0..count - total - 1 {
+            for low_run in 1..total {
+                let high_run = total - low_run;
+                if qualifies[low] & (1 << low_run) == 0 {
+                    continue;
+                }
+                let uppers = qualifies
+                    .iter()
+                    .enumerate()
+                    .take(count - high_run)
+                    .skip(low + low_run + 1);
+                for (high, runs) in uppers {
+                    if runs & (1 << high_run) == 0 {
+                        continue;
+                    }
+                    plan.compositions.clear();
+                    let mut blended = LayerMask::EMPTY;
+                    for (bottom, run) in [(low, low_run), (high, high_run)] {
+                        // Cannot fail: a plan holds two compositions here
+                        // (`max_compositions >= 2` was clamped to the
+                        // capacity), and a run has at most `count - 1`
+                        // layers.
+                        let _ = plan.compositions.push(Composition::EMPTY);
+                        let last = plan.compositions.len() - 1;
+                        let composition = &mut plan.compositions.as_mut_slice()[last];
+                        let d = order[bottom];
+                        composition.destination = d;
+                        let base = &tables.visible[d];
+                        for &u in &order[bottom + 1..=bottom + run] {
+                            blended = blended.with(u);
+                            let shown = &tables.visible[u];
+                            let _ = composition.sources.push(BlendSource {
+                                layer: u,
+                                source: shown.source,
+                                destination: Rect::new(
+                                    shown.destination.x - base.destination.x + base.source.x,
+                                    shown.destination.y - base.destination.y + base.source.y,
+                                    shown.destination.width,
+                                    shown.destination.height,
+                                ),
+                            });
+                        }
+                    }
+                    let left = SearchLimits {
+                        steps: limits.steps.saturating_sub(spent.steps),
+                        backend_checks: limits.backend_checks.saturating_sub(spent.backend_checks),
+                    };
+                    let mut used = Spent::default();
+                    let result = plan_planes(
+                        frame,
+                        caps,
+                        buffers,
+                        left,
+                        &mut *accept,
+                        plan,
+                        blended,
+                        &mut used,
+                    );
+                    spent.steps = spent.steps.saturating_add(used.steps);
+                    spent.backend_checks = spent.backend_checks.saturating_add(used.backend_checks);
+                    match result {
+                        Ok(()) => return Ok(true),
+                        Err(PlanError::NoPlane { .. } | PlanError::BackendRejected { .. }) => {}
+                        Err(error) => return Err(error),
+                    }
+                }
+            }
+        }
+    }
+    Ok(false)
 }
 
 /// The first condition of `docs/precomposition-design.md` §4.2 that the run
@@ -751,7 +1030,7 @@ pub(crate) fn plan_into<L: BufferLookup>(
     accept: impl FnMut(&Plan) -> Verdict,
     plan: &mut Plan,
 ) -> Result<(), PlanError> {
-    plan.composition = None;
+    plan.compositions.clear();
     plan_planes(
         frame,
         caps,

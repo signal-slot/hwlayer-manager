@@ -235,7 +235,10 @@ fn bound<T>(name: &str, max: usize) {
 #[test]
 fn main_types_stay_under_size_bounds() {
     // Measured on x86_64: 920, 24, 9376, 7320, 16824 bytes.
-    bound::<Plan>("Plan", 2 * 1024);
+    // Plan: 1544 before and 2160 after room for a second composition
+    // (`docs/precomposition-q10-multi.md`, option B with MAX_COMPOSITIONS
+    // = 2), measured on x86_64 2026-12-25; the bound moved from 2 KiB.
+    bound::<Plan>("Plan", 3 * 1024);
     bound::<Frame<'static>>("Frame", 64);
     bound::<Capabilities>("Capabilities", 20 * 1024);
     bound::<Presentation>("Presentation", 16 * 1024);
