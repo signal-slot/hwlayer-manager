@@ -1,0 +1,20 @@
+# build, observed 2026-12-25 (task machine, then the board)
+commit 2f60b1b4e3e23f5549b297817b176fd8697ebe6f (tip of main when the item started; no code change)
+command: bash scripts/cross-aarch64.sh --locked -p composition-drm-harness --bin drm-harness
+  with CARGO_PROFILE_RELEASE_OPT_LEVEL=z CARGO_PROFILE_RELEASE_LTO=true
+  CARGO_PROFILE_RELEASE_CODEGEN_UNITS=1 CARGO_PROFILE_RELEASE_STRIP=symbols in the environment
+  (as on the 2026-12-24 Nano page, to shorten the console transfer; no repository file changed)
+toolchain: rustup, target: aarch64-unknown-linux-musl, rustc 1.100.1 (20ddd0171 2026-11-25)
+linker: rust-lld (from the stable toolchain)
+file: ELF 64-bit LSB executable, ARM aarch64, version 1 (SYSV), statically linked, stripped
+size: 1249096 bytes
+sha256 host and board (sha256sum -c on the board after unpacking):
+  823ca178b5fe05f7f503b157b3e03d425e84f0fbccb967ec93ba7d604322f27c  drm-harness
+  1c56835aa75b82055b14339b22a52eb413784f8e2b2264133c3e048c407fe518  display-guard.sh
+  5159e77289e3c2f1684f0132958cc648bb5e1d76a2246fd0e9c9f14b4d71f3f4  kill-run.sh
+transfer: the three files as one tar | xz -9e stream (528560 bytes, sha256
+  a047f1bca4abfc810ea7a2ea8b955f7a2da59830974ecc8eb2e9e6c3dd9c4cfd), base64 (714021 bytes),
+  typed into `cat > x.b64` on the serial console with echo off, paced at about 9 kB/s (79.4 s);
+  the decoded archive's sha256 on the board equalled the host's.
+evidence back: tar | xz -9 of the work directory, printed as base64 on the console, decoded on the
+  host; archive sha256 efa89416d91623571717d76e89bd2ac23fa70ab0aa4f406c400bfceae09ad3c3 on both sides.
