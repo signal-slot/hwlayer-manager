@@ -1,0 +1,24 @@
+## sampler.sh
+# sampler.sh OUT PID : sample plane 33 of the imx-drm debugfs state every 0.2 s while PID lives
+out=$1; pid=$2
+while kill -0 "$pid" 2>/dev/null; do
+  t=$(cut -d' ' -f1 /proc/uptime)
+  l=$(sed -n '/^plane\[33\]/,/^crtc\[/p' /sys/kernel/debug/dri/1/state | grep -E '^	fb=|allocated by' | tr -d '\t' | tr '\n' ' ')
+  echo "uptime=$t $l" >> "$out"
+  sleep 0.2
+done
+
+## runf.sh
+# runf.sh NAME CMD... : run CMD in background with plane-33 sampler, full state dumps at +2.5 s and after
+name=$1; shift
+D=$(pwd)
+echo "start $(date -u +%T) uptime=$(cut -d' ' -f1 /proc/uptime) dmesg=$(dmesg | wc -l)" > $D/$name.meta
+"$@" > $D/$name.log 2>&1 &
+P=$!
+sh $D/sampler.sh $D/$name.samples $P &
+S=$!
+sleep 2.5; { echo "uptime=$(cut -d' ' -f1 /proc/uptime)"; cat /sys/kernel/debug/dri/1/state; } > $D/$name.state-during
+wait $P; rc=$?
+wait $S
+{ echo "uptime=$(cut -d' ' -f1 /proc/uptime)"; cat /sys/kernel/debug/dri/1/state; } > $D/$name.state-after
+echo "end $(date -u +%T) uptime=$(cut -d' ' -f1 /proc/uptime) exit=$rc dmesg=$(dmesg | wc -l)" >> $D/$name.meta

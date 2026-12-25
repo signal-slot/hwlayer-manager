@@ -1,0 +1,28 @@
+# runbook 7.3 kill -9 recovery check, preflight form (no display commit), weston running, observed 2026-12-25
+Fri Dec 25 00:16:15 UTC 2026
+[1] 5269
+harness version=0.1.0 scenario=fence-source-check args="--fence-source galcore --hold 2 --hold-ms 60000"
+FENCE-SOURCE galcore reason=opened
+GALCORE-SOURCE abi=nxp-6.4.11 version=6.4.11 build=1190909 hw_type=2 release_ms=0.039
+galcore_fence point=1 signal_id=1610
+galcore_fence point=2 signal_id=1611
+fence_hold held=2 hold_ms=60000 pid=5269
+holder_pid=5269
+ls: cannot access '/proc/5269': No such file or directory
+holder_wait=137
+Fri Dec 25 00:16:19 UTC 2026
+end rc=0
+
+# release by id of the two ids of the killed holder (ids from scripts/galcore-orphan-ids.sh --command on the holder log), then a repeat
+$ sh scripts/galcore-orphan-ids.sh --command holder.log   (host)
+drm-harness galcore-release --signal-id 1610 --signal-id 1611
+Fri Dec 25 00:16:29 UTC 2026
+galcore_release signal_id=1610 result=set
+galcore_release signal_id=1611 result=set
+exit=0
+Fri Dec 25 00:16:29 UTC 2026
+galcore_release signal_id=1610 result=failed step=signal status=-19
+galcore_release signal_id=1611 result=failed step=signal status=-19
+exit_repeat=1
+737
+end rc=0

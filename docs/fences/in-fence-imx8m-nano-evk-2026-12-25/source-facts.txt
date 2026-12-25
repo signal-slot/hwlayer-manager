@@ -1,0 +1,50 @@
+# read-only board facts, serial console as root, observed 2026-12-25 (board date -u 00:10:22Z to 00:14:00Z)
+# boot id shown as <boot-id>; the same value was read at the start and at the end
+$ date -u; uptime; cat /proc/sys/kernel/random/boot_id; systemctl is-active weston.service; uname -r
+Fri Dec 25 00:10:22 UTC 2026
+ 00:10:22 up  4:37,  2 users,  load average: 0.08, 0.03, 0.05
+<boot-id>
+active
+6.18.20-2.0.0-gb096ce610e95
+
+$ date -u; uname -r; uname -m; boot_id; uptime seconds; ls -l /dev/galcore /dev/dri/; drivers; connectors; config; lsmod; dmesg | wc -l; units; ls debugfs dri
+Fri Dec 25 00:13:44 UTC 2026
+6.18.20-2.0.0-gb096ce610e95
+aarch64
+<boot-id>
+16846.47
+crw-rw-rw- 1 root video 199, 0 Dec 24 19:22 /dev/galcore
+
+/dev/dri/:
+total 0
+drwxr-xr-x 2 root root        100 Dec 24 19:21 by-path
+crw-rw---- 1 root video  226,   0 Dec 24 23:36 card0
+crw-rw---- 1 root video  226,   1 Dec 24 23:36 card1
+crw-rw-rw- 1 root render 226, 128 Dec 24 19:21 renderD128
+/sys/class/drm/card0 galcore
+/sys/class/drm/card1 imx-drm
+/sys/class/drm/card1-HDMI-A-1 connected enabled
+# CONFIG_DRM_VGEM is not set
+CONFIG_SYNC_FILE=y
+# CONFIG_SW_SYNC is not set
+CONFIG_DEBUG_FS=y
+ls: cannot access '/sys/kernel/debug/sync': No such file or directory
+lsmod md5 9391c33386349d9f62cd7a308b4827c4
+modules: Module fsl_jr_uio caam_jr caamkeyblob_desc caamhash_desc caamalg_desc crypto_engine authenc libdes polyval_ce snd_soc_spdif_tx snd_soc_spdif_rx snd_soc_fsl_asoc_card snd_soc_imx_audmux imx_mipi_csis snd_soc_imx_card ov5640 secvio caam error snd_soc_fsl_easrc snd_soc_fsl_spdif snd_soc_fsl_micfil snd_soc_fsl_asrc snd_soc_fsl_sai imx_pcm_dma snd_soc_fsl_utils overlay gpio_ir_recv rc_core moal mlan fuse
+dmesg lines: 737
+weston.service active
+weston.socket active
+seatd.service active
+/sys/kernel/debug/dri/: 0  128  bridges  client-22  1  40000000.imx8_gpu_ss  client-1  display-subsystem
+
+$ cat /sys/kernel/debug/dri/{0,1,128}/name; holders of /dev/galcore and /dev/dri/* (from /proc/*/fd); display-guard.sh detect
+dri/0: vivante dev=40000000.imx8_gpu_ss unique=40000000.imx8_gpu_ss
+dri/1: imx-drm dev=display-subsystem unique=display-subsystem
+dri/128: vivante dev=40000000.imx8_gpu_ss unique=40000000.imx8_gpu_ss
+      1 seatd /dev/dri/card1
+      2 weston /dev/dri/card1
+      1 weston /dev/galcore
+      1 weston-desktop- /dev/galcore
+      1 weston-keyboard /dev/galcore
+weston.service
+# galcore's debugfs was not read (runbook section 1); only the DRM debugfs name and state files were read
