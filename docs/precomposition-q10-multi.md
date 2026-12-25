@@ -26,38 +26,38 @@ The question has two parts:
   separated runs refused with `NoPlane`, one `SearchLimits` budget shared by
   every plane search of a call (`crates/composition-core/src/planner.rs:47`).
 - `SearchLimits` has two public fields, `steps` (default 20 000) and
-  `backend_checks` (default 32) (`crates/composition-core/src/planner.rs:259`).
+  `backend_checks` (default 32) (`crates/composition-core/src/planner.rs:289`).
   Many callers build it as a struct literal without `..Default::default()`,
   for example `crates/composition-fake/tests/sow6_unmet_report.rs:501` and
   `tools/liftoff-crosscheck/src/real.rs:1148`. A new field would break them.
-- `MAX_BLEND_SOURCES = MAX_LAYERS - 1` (`crates/composition-core/src/planner.rs:308`),
+- `MAX_BLEND_SOURCES = MAX_LAYERS - 1` (`crates/composition-core/src/planner.rs:334`),
   with `MAX_LAYERS = 16` (`crates/composition-core/src/limits.rs:13`).
 - `Composition` holds a destination index and a
-  `FixedVec<BlendSource, MAX_BLEND_SOURCES>` (`crates/composition-core/src/planner.rs:316`).
+  `FixedVec<BlendSource, MAX_BLEND_SOURCES>` (`crates/composition-core/src/planner.rs:347`).
   It derives `Clone, Copy, Debug, PartialEq, Eq` but not `Default`, and
   `FixedVec<T, N>` requires `T: Default` (`crates/composition-core/src/fixed.rs:12`).
-- `Plan` stores `composition: Option<Composition>` (`crates/composition-core/src/planner.rs:349`).
-  `Plan::composition()` returns `Option<&Composition>` (`crates/composition-core/src/planner.rs:390`).
+- `Plan` stores `composition: Option<Composition>` (`crates/composition-core/src/planner.rs:391`).
+  `Plan::composition()` returns `Option<&Composition>` (`crates/composition-core/src/planner.rs:435`).
   Callers rely on that exact type: `tools/drm-harness/src/precompose.rs:258`
   calls `plan.composition().copied()`, and `composition_to` in the FFI takes
-  `Option<&Composition>` (`crates/composition-ffi/src/lib.rs:1788`).
+  `Option<&Composition>` (`crates/composition-ffi/src/lib.rs:1799`).
 - `plan_with_mask_into` first runs the plane search with no composition. It
   calls `compose_search` only for a non-empty mask and a `NoPlane` or
-  `BackendRejected` error (`crates/composition-core/src/planner.rs:493`).
+  `BackendRejected` error (`crates/composition-core/src/planner.rs:262`).
 - `compose_search` is `#[inline(never)]` so that its tables use stack only
-  for a frame that needs a composition (`crates/composition-core/src/planner.rs:541`).
+  for a frame that needs a composition (`crates/composition-core/src/planner.rs:548`).
   It keeps `visible`, `infos` and `order` tables of `MAX_LAYERS` entries
-  (`crates/composition-core/src/planner.rs:563`). It tries run lengths
-  `1..count` (`crates/composition-core/src/planner.rs:596`) and, for each
+  (`crates/composition-core/src/planner.rs:635`). It tries run lengths
+  `1..count` (`crates/composition-core/src/planner.rs:687`) and, for each
   length, every bottom position from the lowest up
-  (`crates/composition-core/src/planner.rs:597`). Each candidate is built as a
-  local `Composition` (`crates/composition-core/src/planner.rs:615`), moved
-  into the plan (`crates/composition-core/src/planner.rs:635`), and then a
+  (`crates/composition-core/src/planner.rs:688`). Each candidate is built as a
+  local `Composition` (`crates/composition-core/src/planner.rs:706`), moved
+  into the plan (`crates/composition-core/src/planner.rs:728`), and then a
   plane search runs on what is left of the budget.
 - `composition_refusal` checks the §4.2 conditions of one run
-  (`crates/composition-core/src/planner.rs:681`). The last condition is
+  (`crates/composition-core/src/planner.rs:960`). The last condition is
   `COMPOSE_ALIAS`: *D*'s buffer may not be shown by any other visible layer
-  of the frame (`crates/composition-core/src/planner.rs:738`). It checks
+  of the frame (`crates/composition-core/src/planner.rs:1017`). It checks
   nothing about *D*'s own plane alpha or blend mode (see §2.4).
 - The test `two_separated_runs_are_refused`
   (`crates/composition-core/tests/precompose_plan.rs:351`) pins the
@@ -68,27 +68,27 @@ The question has two parts:
 **Engine and buffer states (read from source).**
 
 - `commit_untraced` refuses a plan with a composition and no blender before
-  anything changes (`crates/composition-core/src/engine.rs:571`). It checks
-  the one destination with `check_compose` (`crates/composition-core/src/engine.rs:600`),
-  blends (`crates/composition-core/src/engine.rs:646`), records the blend and
-  so releases the sources (`crates/composition-core/src/engine.rs:652`), then
-  calls the backend (`crates/composition-core/src/engine.rs:667`). It emits one
+  anything changes (`crates/composition-core/src/engine.rs:655`). It checks
+  the one destination with `check_compose` (`crates/composition-core/src/engine.rs:721`),
+  blends (`crates/composition-core/src/engine.rs:776`), records the blend and
+  so releases the sources (`crates/composition-core/src/engine.rs:781`), then
+  calls the backend (`crates/composition-core/src/engine.rs:826`). It emits one
   `TraceEvent::Compose` after the submission is recorded
-  (`crates/composition-core/src/engine.rs:718`).
+  (`crates/composition-core/src/engine.rs:879`).
 - *Blended* is one `u64` per buffer (`crates/composition-core/src/presentation.rs:161`):
   `BLENDED_NO`, `BLENDED_SPOILED` (a failed blend), or a key.
   `blend_key` hashes the **frame-wide** plan fingerprint together with each
-  source's id and write stamp (`crates/composition-core/src/presentation.rs:383`).
+  source's id and write stamp (`crates/composition-core/src/presentation.rs:446`).
 - `check_compose` returns `Ok(false)` when *D* already holds this key (a
   retry), and `AlreadyBlended` for any other blended value
-  (`crates/composition-core/src/presentation.rs:415`). It reserves event
+  (`crates/composition-core/src/presentation.rs:478`). It reserves event
   room for `submit_reserve()` plus the distinct sources of **its own** call
-  (`crates/composition-core/src/presentation.rs:441`).
+  (`crates/composition-core/src/presentation.rs:507`).
 - `record_blend` sets *blended* and emits `Released` at once for every
-  source that is not in use (`crates/composition-core/src/presentation.rs:458`,
-  emit at `:477`).
+  source that is not in use (`crates/composition-core/src/presentation.rs:536`,
+  emit at `:540`).
 - The `Blender` trait has one method, `blend(dst, ops)`, which is
-  source-over only (`crates/composition-core/src/blender.rs:57`).
+  source-over only (`crates/composition-core/src/blender.rs:56`).
 - `TraceEvent::Compose` carries one `destination` and one `blended` mask
   (`crates/composition-core/src/trace.rs:68`).
 
@@ -222,7 +222,7 @@ most `MAX_LAYERS - 1` layers between them.
 lowest positions:
 
 1. Planes only (unchanged).
-2. One composition, exactly today's loop (`planner.rs:596-664`): run length
+2. One composition, exactly today's loop (`planner.rs:687-760`): run length
    ascending, then the lowest *D* first.
 3. Only if step 2 ends in `NoPlane` or `BackendRejected` and the opt-in
    allows two: pairs of disjoint runs. The total number of blended layers
@@ -259,7 +259,7 @@ be C(16, 6) = 8008 (computed, not measured). The work splits as follows:
   step 3, so that step 2 keeps its exact step consumption, and with it its
   `LimitExceeded` behaviour.
 - **Budget.** Each plane search draws on the same `SearchLimits` as today
-  (`planner.rs:636-652`). The worst-case number of plane-search steps is
+  (`planner.rs:635-652`). The worst-case number of plane-search steps is
   therefore still `limits.steps`, and backend checks are still at most
   `limits.backend_checks`. The pair enumeration outside the plane search is
   at most 1820 table lookups for *n* = 16 and uses no steps (inferred).
@@ -271,14 +271,14 @@ qualification table (32 bytes), the two chosen runs, and the `visible`,
 `infos` and `order` tables, which are passed by reference from
 `compose_search` and not copied. The compositions are built in place in
 `plan.compositions`, not as a local `Composition` (548 bytes on thumbv7em)
-moved in as `planner.rs:615/635` does. **Not measured**; the measurement is
+moved in as `planner.rs:706/728` does. **Not measured**; the measurement is
 `scripts/measure-ffi-stack-armv7r.sh` on a node with nightly and
 `llvm-readobj`.
 
 ### 1.5 The blended rule with several destinations
 
 Destinations are distinct buffers, and no destination is the source of
-another composition. `COMPOSE_ALIAS` (`planner.rs:738`) already forbids
+another composition. `COMPOSE_ALIAS` (`planner.rs:1017`) already forbids
 *D*'s buffer to any other visible layer, the other compositions' layers
 included (inferred). A source buffer may appear in two compositions, for
 example one overlay buffer shown twice.
@@ -291,7 +291,7 @@ Commit order, extending design note §5:
    gives `needed_i`. One more check covers all compositions together: event
    room for `submit_reserve()` plus the distinct sources of every
    composition that is needed. Today's per-call reserve
-   (`presentation.rs:441`) counts one composition only. Any failure
+   (`presentation.rs:507`) counts one composition only. Any failure
    returns with nothing written and nothing released.
 3. Blend the needed compositions bottom first, and record each with
    *blended* set or spoiled, **without** releasing. On the first failed
@@ -319,7 +319,7 @@ Commit order, extending design note §5:
   identical, the key of the destination that was not redrawn still matches,
   and only the redrawn one is blended. **If anything in the frame changes**
   (a layer moves, another overlay is redrawn), the frame-wide fingerprint in
-  `blend_key` (`presentation.rs:383`) changes. Every *D* that was not
+  `blend_key` (`presentation.rs:446`) changes. Every *D* that was not
   redrawn is then refused with `AlreadyBlended`, even one whose own
   composition did not change. That is correct, because it never blends
   twice, but it is strict: with two destinations, one stopped producer
@@ -337,7 +337,7 @@ pins its behaviour in a test, and leaves the per-composition key to the
 ### 1.6 Trace
 
 One `TraceEvent::Compose` per composition, unchanged in form, bottom first,
-emitted after the submission is recorded, as at `engine.rs:718`. `pixels`
+emitted after the submission is recorded, as at `engine.rs:879`. `pixels`
 and `blend_time` are per composition; a composition with `needed = false`
 (a retry) has no time, as today. The CETRACE `compose` line
 (`crates/composition-trace/src/format.rs:102`) is unchanged. A reader that
@@ -386,7 +386,7 @@ trait is unchanged: it is called once per destination that needs a blend.
   `#define CE_MAX_COMPOSITIONS 2` goes in the header, with
   `const CE_MAX_COMPOSITIONS: usize = 2` and
   `assert!(CE_MAX_COMPOSITIONS == MAX_COMPOSITIONS)` beside the other limit
-  asserts (`lib.rs:280-313`). The header's `ce_blender.blend` comment says
+  asserts (`lib.rs:288-327`). The header's `ce_blender.blend` comment says
   it is called once per composition.
   - ABI check: no new structure, so `ce_abi_check`, `ce_abi_check_precompose`
     and their macros are unchanged. `CE_ENGINE_SIZE` stays 28672 as long as
@@ -452,7 +452,7 @@ under all of these conditions (inferred from the algebra):
 5. *B* is in the mask, untransformed and unscaled, and in a blender format,
    as for *A* today.
 6. The blender implements destination-over, which no blender does today.
-   `Blender::blend` is source-over only (`blender.rs:57`), and so are
+   `Blender::blend` is source-over only (`blender.rs:56`), and so are
    `composition-blend` and `DrmBlender`.
 
 ### 2.3 The options
@@ -491,7 +491,7 @@ is what the code does today. The screen shows `p·(A over D)` for a *D* with
 plane alpha *p*, while the required output is `A over p·D`. And a *D* that
 is `ARGB8888` with `Coverage` and pixels at α < 1 gets the
 non-renormalised straight-alpha colour of §2.2. `composition_refusal`
-checks neither *D*'s alpha nor its blend mode (`planner.rs:681-743`), and
+checks neither *D*'s alpha nor its blend mode (`planner.rs:960-1022`), and
 `plane_alpha_is_allowed` (`precompose_plan.rs:587`) accepts a *D* with
 alpha `0xC000`. No test compares such a frame with a flat rendering; the
 vkms CRC test's scenes are not checked here. This note only reports it; see
@@ -538,9 +538,9 @@ needed, at the cost of a view type for `compositions()`.
      `compositions.first()`. Add
      `pub fn compositions(&self) -> &[Composition]` (bottom first, disjoint)
      and `pub fn blends(&self, layer) -> bool` across all compositions.
-   - Every `plan.composition = None` (`planner.rs:502, 659, 665, 754`)
+   - Every `plan.composition = None` (`planner.rs:591, 726, 758, 1033`)
      becomes `plan.compositions.clear()`, and the `Some(composition)` at
-     `planner.rs:635` becomes a clear and a push.
+     `planner.rs:728` becomes a clear and a push.
    - Add `pub fn plan_with_compose(…, compose, max_compositions, accept)`.
      `plan_with_mask` calls it with 1, and `plan_with_mask_into` takes
      `max_compositions`.
