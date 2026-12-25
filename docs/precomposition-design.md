@@ -142,7 +142,7 @@ the run, not a buffer the caller provides.
 
 One composition per frame in the first implementation. A frame with two
 separated runs is refused (`NoPlane`), as `advise()` refuses a promoted layer
-between two composed ones.
+between two composed ones. (Opt-in: up to two, see `docs/precomposition-q10-multi.md`.)
 
 ### 4.2 Conditions
 
@@ -417,14 +417,28 @@ with the covered pixels (inferred).
   run-to-run spread, pinned governors and temperature, and the i.MX 8M Nano
   figures against the new heap path.
 
-## 10. Open questions
+## 10. Questions that were open
 
-- Whether the client should get the composition back from `validate` before
-  committing, to draw something else instead (today's `advise()` answers a
-  similar question without a plan).
-- What the engine does when the overlay changes and the producer of *D* has
-  stopped: §5 refuses the blend. A client that wants the overlay to stay
-  live then presents a frame whose *D* is a buffer of its own, filled with a
-  background. Whether the engine should offer that fill is open.
-- More than one composition per frame, and blends into a layer other than
-  the lowest of a run.
+Decision notes, host tests only; nothing here is a board or milestone result.
+
+- **`validate` returns the composition before commit?** Yes, already; no
+  code change. `Engine::validate_with` gives `Plan::compositions()` and
+  `ce_validate_mask` writes a `ce_composition`. Whether the blend is accepted
+  is `Engine::buffer_blended`; validate does not apply the blended rule.
+  Folding it into `advise()` was rejected (changes `ce_advice`, unchecked by
+  the backend). `docs/precomposition-q10-validate.md`.
+- **Overlay changes while the producer of *D* has stopped.** §5 still
+  refuses; the engine offers a fill: `Engine::fill_buffer(spare, background,
+  blender)` copies a background into a spare with one `Opaque` `BlendOp`
+  (`Presentation::check_fill`, `record_fill`); a failed fill spoils the
+  spare. The client presents the spare as *D*, two spares alternating
+  *(inferred)*. No C entry point and no trace event yet.
+  `docs/precomposition-q10-stopped-producer.md`.
+- **Several compositions per frame; blends into a layer other than the
+  lowest.** Two per frame, opt-in: `Engine::set_max_compositions`,
+  `plan_with_compose`, `Plan::compositions()`, `MAX_COMPOSITIONS = 2`; in C
+  `ce_set_max_compositions`, `ce_validate_multi`, `ce_present_multi`,
+  `CE_REJECT_COMPOSE_BELOW`; `ce_abi_check` and `CE_ENGINE_SIZE` unchanged.
+  Blending into a layer other than the lowest of a run stays refused. The
+  thumbv7em stack of `ce_present_multi` and a C test are not measured.
+  `docs/precomposition-q10-multi.md`.

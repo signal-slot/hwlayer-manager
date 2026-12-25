@@ -49,6 +49,9 @@ and [`sow-traceability.md`](sow-traceability.md).
 - [`platform-capabilities.md`](platform-capabilities.md): what is known about each target and how (vkms / source / inferred), plus the planned tools.
 - [`porting-checklist-non-nxp.md`](porting-checklist-non-nxp.md): Porting checklist: bringing the DRM backend up on a new non-NXP SoC.
 - [`precomposition-design.md`](precomposition-design.md): pre-composition fallback: blending layers in place into the layer beneath when planes run out (design; implemented 2026-12-24, first A53 blend time observed on the Armadillo-X2, other §9 items not measured).
+- [`precomposition-q10-validate.md`](precomposition-q10-validate.md): decision note for §10 (a), whether `validate` returns the composition before commit (no code change).
+- [`precomposition-q10-stopped-producer.md`](precomposition-q10-stopped-producer.md): decision note for §10 (b), overlay changes while the producer of the destination has stopped; `Engine::fill_buffer`.
+- [`precomposition-q10-multi.md`](precomposition-q10-multi.md): decision note for §10 (c), two compositions per frame (opt-in) and the refusal of blends into a layer other than the lowest of a run.
 - [`composition-blend-thumbv7em-codegen.md`](composition-blend-thumbv7em-codegen.md): composition-blend inner loop on thumbv7em-none-eabihf: code size, instruction mix, inferred (not measured) cycles per pixel.
 - [`imx8mp-dumb-buffer-cpu-access-source.md`](imx8mp-dumb-buffer-cpu-access-source.md): CPU mapping of i.MX8M Plus LCDIF dumb buffers and DMA-BUFs (write-combine, no sync maintenance) and what it means for the blend, read from Linux v6.12 source, not measured.
 - [`priority-vs-ownership.md`](priority-vs-ownership.md): Requested priority versus enforced ownership (SoW §7, safety paragraph).

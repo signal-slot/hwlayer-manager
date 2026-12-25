@@ -16,36 +16,36 @@ background. Should the engine offer that fill?
 
 - A blend marks the destination *blended* with a key: a hash of the plan
   fingerprint and of each source's id and write stamp
-  (`crates/composition-core/src/presentation.rs:379-392`, `blend_key`).
-  Only `begin_write` clears the mark (`presentation.rs:352-368`, line 366).
-- `check_compose` (`presentation.rs:415-445`) returns `Ok(false)` only when
+  (`crates/composition-core/src/presentation.rs:446-458`, `blend_key`).
+  Only `begin_write` clears the mark (`presentation.rs:358-371`, line 370).
+- `check_compose` (`presentation.rs:478-512`) returns `Ok(false)` only when
   the destination's mark equals the key of this plan and these sources
-  (line 435: the retry of a commit that failed after its blend). Any other
-  non-clear mark returns `AlreadyBlended(destination)` (line 436).
+  (line 498: the retry of a commit that failed after its blend). Any other
+  non-clear mark returns `AlreadyBlended(destination)` (line 499).
 - A redrawn *U* gets a new write stamp, so its key differs even for an
   unchanged fingerprint. A stopped *D* producer therefore means: first
   frame blends, any later frame with a changed overlay is refused. The
   mark is also `BLENDED_SPOILED` after a failed blend
-  (`record_blend`, `presentation.rs:458-473`), which no key equals.
+  (`record_blend`, `presentation.rs:521-545`), which no key equals.
 - The engine does it in `commit_untraced`
-  (`crates/composition-core/src/engine.rs:~565-660`): `check_submit_with`,
-  then the `ENGINE_WRITABLE` check of *D* (~line 590), `check_compose`
+  (`crates/composition-core/src/engine.rs:655-790`): `check_submit_with`,
+  then the `ENGINE_WRITABLE` check of *D* (line 708), `check_compose`
   (~line 605), then the blend (~line 612-645), `record_blend`, then the
   backend commit. The failed checks write nothing. A failed blend fails the
   commit with `Error::Blend` after `record_blend(.., ok=false)`.
 - The planner only picks a *D* with `ENGINE_WRITABLE`, linear
   XRGB8888/ARGB8888, not aliased by another shown layer
-  (`crates/composition-core/src/planner.rs:681-745`, `composition_refusal`:
+  (`crates/composition-core/src/planner.rs:960-1021`, `composition_refusal`:
   `COMPOSE_WRITABLE`, `COMPOSE_ALIAS`, `COMPOSE_FORMAT`). A spare buffer
   that meets those conditions is an ordinary *D* to the planner.
   `Plan::fingerprint` hashes buffer ids, rectangles, z, alpha, blend and
-  transform (`planner.rs:406-429`), so a frame naming the spare is a
+  transform (`planner.rs:464-488`), so a frame naming the spare is a
   different plan from one naming the original *D*.
 - The blender contract is one method,
   `Blender::blend(&mut self, dst, ops: &[BlendOp]) -> Result<u32, BlendError>`
-  (`crates/composition-core/src/blender.rs:51-55`), synchronous;
+  (`crates/composition-core/src/blender.rs:56-59`), synchronous;
   `BlendOp` has `src`, `src_rect`, `dst_rect` (same size), `alpha`, `mode`
-  (`blender.rs:21-34`). A `BlendMode::Opaque` op at full alpha is a
+  (`blender.rs:20-32`). A `BlendMode::Opaque` op at full alpha is a
   copy of the source rectangle (`crates/composition-blend/src/lib.rs:99`,
   `:433`: the "no blend needed" predicate) *(inferred: I read the doc and the
   predicate, not a pixel test of an Opaque copy over an ARGB destination)*.
@@ -53,8 +53,8 @@ background. Should the engine offer that fill?
   (`crates/composition-ffi/src/lib.rs:~607-612`), `CBlender::blend`
   marshals at most `MAX_BLEND_SOURCES` ops on the stack
   (`lib.rs:~642-668`, `MaybeUninit` array), `ce_set_blender` checks the
-  size (`lib.rs:2010-2022`), and `ce_abi_check_precompose` compares
-  `size_of::<ce_blender>()` (`lib.rs:1213-1223`).
+  size (`lib.rs:2210-2222`), and `ce_abi_check_precompose` compares
+  `size_of::<ce_blender>()` (`lib.rs:1224-1234`).
 - `DrmBlender` implements `Blender::blend` only
   (`crates/composition-drm/src/blend.rs:539`); reference only here.
 - `Frame` is `{ output, layers }` (`crates/composition-core/src/types.rs:253`)
@@ -74,7 +74,7 @@ Two facts shape every option:
    the background from somewhere else.
 2. *D* in the previous frame is submitted or scanned out, so a spare cannot
    be written while it is the one on screen (`check_compose` returns
-   `BufferInUse`, `presentation.rs:441-443`). A live overlay needs at least
+   `BufferInUse`, `presentation.rs:503-505`). A live overlay needs at least
    two spares that alternate *(inferred)*.
 
 ## 3. Options
@@ -122,7 +122,7 @@ Two ways to express the fill:
   - C ABI: `ce_blender` would need a second function pointer. That changes
     `size_of::<ce_blender>()`, so `ce_abi_check_precompose` and the header
     change, and an old caller built with the old header is refused by
-    `ce_set_blender` (size check, `lib.rs:2020`) *(inferred)*. A way
+    `ce_set_blender` (size check, `lib.rs:2220`) *(inferred)*. A way
     around it is a second table `ce_filler` and `ce_set_filler`, leaving
     `ce_blender` as it is.
   - no_std: a defaulted method has no cost; the C side adds one more
@@ -138,7 +138,7 @@ Both: the engine-side bookkeeping is the same.
   fill the spare is `Ready`, mark cleared; after a failed fill it is marked
   `BLENDED_SPOILED`-like (call it *dirty*: refused as a *D* until filled
   again or redrawn). This is the same discipline as `record_blend`'s failure
-  branch (`presentation.rs:465-469`), so no new state is needed: reuse
+  branch (`presentation.rs:528-531`), so no new state is needed: reuse
   `BLENDED_SPOILED` *(inferred)*.
 - Traces: a new `TraceEvent::Fill { buffer, pixels }` (the trace enum is
   `crates/composition-core/src/trace.rs`; `Compose` is at line 68), recorded
@@ -168,7 +168,7 @@ composition and put the overlay on a plane if one is free.
 
 - Planner effect: `plan_with_mask` already tries planes first, so this only
   helps when a plane is free; the composition exists *because* there was
-  none (`planner.rs:681`, composition is the fallback). With no free plane
+  none (`planner.rs:635`, composition is the fallback). With no free plane
   the fallback has nothing to offer, so it does not answer the question; it
   is an optimisation for frames that did not need a composition at all.
 - C ABI, no_std, traces, blend, drm: none, it is the existing planner.

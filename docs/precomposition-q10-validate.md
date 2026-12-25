@@ -11,38 +11,38 @@ measured* here; no board was used and no milestone is claimed.
 
 - `Engine::validate_with(frame, mask)` returns a `Plan`
   (`crates/composition-core/src/engine.rs:417`); `validate` is the same with
-  an empty mask (`engine.rs:400`). It runs `plan_frame` (`engine.rs:443`)
+  an empty mask (`engine.rs:496`). It runs `plan_frame` (`engine.rs:539`)
   which asks the backend `check` for each candidate and writes nothing to
   `Presentation`: no buffer state, no blended mark, no event. Only the trace
-  gets a `Validate` and `Check` entries (`engine.rs:432`, `:472`).
-- `Plan::composition()` (`planner.rs:390`) gives the `Composition`: the
-  destination layer (`planner.rs:324`) and the sources, each with layer index,
-  source and destination rectangle (`planner.rs:293-334`). `Plan::assignments()`
-  (`planner.rs:380`) holds the planes only. So the client sees, before commit,
+  gets a `Validate` and `Check` entries (`engine.rs:528`, `:569`).
+- `Plan::composition()` (`planner.rs:435`) gives the `Composition`: the
+  destination layer (`planner.rs:346`) and the sources, each with layer index,
+  source and destination rectangle (`planner.rs:322-347`). `Plan::assignments()`
+  (`planner.rs:422`) holds the planes only. So the client sees, before commit,
   which layers are blended and into which layer's buffer.
-- A plan is bound to its frame by fingerprint (`planner.rs:401`, `:410`) and
+- A plan is bound to its frame by fingerprint (`planner.rs:454`, `:460`) and
   to the capabilities by `generation`; `commit_untraced` refuses a stale plan
-  or another frame (`engine.rs:565-568`).
+  or another frame (`engine.rs:661-665`).
 - The *blended* rule is **not** applied at validate. It is applied at commit
-  by `check_compose` (`presentation.rs:415`), which refuses a destination
+  by `check_compose` (`presentation.rs:478`), which refuses a destination
   blended for another plan (`AlreadyBlended`), not ready, or on screen. The
-  client can read `Engine::buffer_blended` (`engine.rs:392`) beforehand; there
+  client can read `Engine::buffer_blended` (`engine.rs:424`) beforehand; there
   is no C getter for it (grep of `crates/composition-ffi/src/lib.rs` finds
-  none; `ce_buffer_state` is at `lib.rs:1359`).
+  none; `ce_buffer_state` is at `lib.rs:1370`).
 
-**C.** `ce_validate_mask` (`crates/composition-ffi/src/lib.rs:1888`) calls
-`validate_with` and writes a `ce_composition` (`lib.rs:582`, filled by
-`composition_to`, `lib.rs:1788`; header `composition_engine.h:818-827`) on
-`CE_OK`, before any commit. `ce_present_mask` (`lib.rs:1942`) validates and
+**C.** `ce_validate_mask` (`crates/composition-ffi/src/lib.rs:1901`) calls
+`validate_with` and writes a `ce_composition` (`lib.rs:593`, filled by
+`composition_to`, `lib.rs:1799`; header `composition_engine.h:818-827`) on
+`CE_OK`, before any commit. `ce_present_mask` (`lib.rs:1957`) validates and
 commits in one call and writes the same structure afterwards.
-`ce_abi_check_precompose` (`lib.rs:1213`) pins the sizes.
+`ce_abi_check_precompose` (`lib.rs:1224`) pins the sizes.
 
 **`advise()`** (`crates/composition-core/src/advise.rs:344`;
 `advise_with_memory`, `advise_stateful.rs:817`) is the other direction: it
 returns no `Plan`, is "not accepted for a commit" (`advise.rs:97`), assumes the
 *client* draws one contiguous run into a `ComposeTarget` buffer
-(`advise.rs:8-16`, `:40`) and reports per layer a `Placement` and `Blocker`
-(`advise.rs:60-84`). It models client-side composition; it does not know
+(`advise.rs:9-17`, `:40`) and reports per layer a `Placement` and `Blocker`
+(`advise.rs:51-91`). It models client-side composition; it does not know
 about engine-writable buffers, the compose mask or the blender.
 
 ## 2. What the client cannot yet do
@@ -76,8 +76,8 @@ does.
   Declining leaves no state to undo (tests above).
 - C ABI: no change. `ce_composition`, `ce_abi_check_precompose` stay.
 - no_std / thumbv7em: no change. `Plan` is `Copy` with `FixedVec`s, no
-  allocation (`planner.rs:346`); `Composition` holds
-  `FixedVec<BlendSource, 15>` on the stack (`planner.rs:308-319`).
+  allocation (`planner.rs:387`); `Composition` holds
+  `FixedVec<BlendSource, 15>` on the stack (`planner.rs:345-348`).
 
 ### B. A veto / redraw path: the client re-validates with a smaller mask
 
@@ -98,7 +98,7 @@ does.
   skipping `backend.check`. The result would be unverified by the backend, so
   a client could draw for a composition that `validate_with` then refuses
   (the backend check runs per candidate inside the search,
-  `engine.rs:458-480`). It would be a second, weaker answer to a question
+  `engine.rs:565-585`). It would be a second, weaker answer to a question
   `validate_with` answers fully.
 - C ABI: a new function and, to be useful, a new or reused `ce_composition`;
   every new function is a new symbol to keep. `ce_abi_check_precompose`
@@ -111,7 +111,7 @@ does.
 
 - Behaviour: `advise` would report "composed by the engine, into layer k" in
   place of `Compose`. But `advise` is stateless and deliberately returns no
-  `Plan` (`advise.rs:4-6`); it takes `BufferLookup`, not engine state, so it
+  `Plan` (`advise.rs:4-7`); it takes `BufferLookup`, not engine state, so it
   cannot know the `ENGINE_WRITABLE` flag unless `BufferInfo` or the lookup
   trait grows it, and it would have to run the backend's `check`, which
   `advise` takes as a caller closure. It would duplicate `compose_search`
@@ -120,7 +120,7 @@ does.
   different client models: client draws (advise) versus engine draws
   (plan).
 - C ABI: `ce_layer_advice`, `ce_advice` and `ce_compose_target` change
-  (`composition_engine.h:615-658`), so `ce_abi_check_advise` changes and
+  (`composition_engine.h:608-660`), so `ce_abi_check_advise` changes and
   every existing C client rebuilds.
 - no_std: `Advice` is `Copy` with `FixedVec`s; extra fields add stack; no
   allocation. Cost of the doubled search: not measured.
@@ -141,7 +141,7 @@ required to close §10 a:
 1. A C getter for the blended mark (`ce_buffer_blended(engine, buffer) ->
    int32`, new symbol, no structure and no `ce_abi_check` change), so a C
    client can see before commit what Rust sees with `buffer_blended`
-   (`engine.rs:392`). Wording of §10 can then say: "the composition is
+   (`engine.rs:424`). Wording of §10 can then say: "the composition is
    returned by `validate_with`; whether the blend will be accepted is
    `buffer_blended`/`buffer_state`".
 2. Docs: say in §3.3/§10 that validate does not apply the blended rule.

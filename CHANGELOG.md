@@ -139,6 +139,7 @@ release, rename **Unreleased** to the version and date and open a new empty one.
 
 ### Documentation
 
+- docs: decision notes closing §10 of the pre-composition design (`docs/precomposition-q10-validate.md`, `docs/precomposition-q10-stopped-producer.md`, `docs/precomposition-q10-multi.md`); §10 now states each decision and the API that implements it; host tests only, nothing measured on a board.
 - docs: `platform-capabilities.md` and the sources under `docs/observed/`: topologies read from source for VC4/HVS (BCM2711, BCM2712, rpi-6.18.y), RK3588 VOP2 (vendor kernel) and STM32MP257 LTDC (ST kernel, partial), each tagged **source** (2026-11-28).
 - docs: observed display topology on 2026-11-28 for BCM2712 (Raspberry Pi 5), BCM2711 (CM4, reTerminal) and RK3588 (NanoPC-T6), tagged **observed**; two-plane runs recorded for BCM2711 (CM4), BCM2712 and STM32MP257F-DK (STM32MP257F-DK observed 2026-11-27, re-run 2026-11-28). Physical output was not verified on the BCM2711 and BCM2712 boards (no KVM) (`docs/observed/`).
 - docs: i.MX95 DPU driver read from NXP lf-6.6.52-2.2.2 and compared with the 6.18 reading, tagged **source** (`docs/imx95-dpu-source-6.6.md`).
