@@ -1,0 +1,47 @@
+# precompose-bench-runs.py
+
+Median and spread over repeated `drm-harness precompose-bench` runs
+(`docs/precomposition-design.md` §9). Takes 2 or more logs, one per run, each in
+the PRECOMPOSE-BENCH v1 format described in `precompose-bench-summary-README.md`.
+
+```
+python3 -I scripts/precompose-bench-runs.py RUN1.log RUN2.log [RUN3.log ...]
+```
+
+Exit 0: table printed. 1: input refused, reason on stderr, nothing on stdout.
+2: usage (fewer than 2 logs, an option argument) or read error. Test:
+`sh scripts/precompose-bench-runs.test.sh`. The fixtures in
+`precompose-bench-runs-fixtures/` are SYNTHETIC (`soc=synthetic`, made-up
+numbers), not a board run.
+
+## Accepted
+
+Paths `blend`, `blend+sync`, `heap`, `shadow-blend`, `shadow-copy`, `shadow`;
+any other path is refused. A case is keyed by (case, path), so one case name may
+carry several paths. A log may lack some paths, but every log must have the same
+(case, path) set and the same covered pixels.
+
+## Refused (exit 1)
+
+Headers that disagree on `soc`, `output`, `format` or `iterations` (`date` may
+differ); a malformed log (missing header or `BENCH-END`, bad line, duplicate
+(case, path), `ns_min <= ns_median <= ns_max` violated, `cases=` mismatch, no
+cases); a (case, path) present in some logs but not others.
+
+## Output
+
+```
+Table: precompose-bench over N runs, observed <first date> to <last date>
+
+| case | path | covered px | runs | median ms | min-max ms | spread % | ns/covered px | shadow : blend+sync | heap : blend+sync |
+...
+Verdict: OK, N runs, M cases
+```
+
+Per row, over the per-run `ns_median` values: `median ms` is their median,
+`min-max ms` their range, `spread %` is `(max-min)/median`, `ns/covered px` is
+the median over `covered`. The two ratio columns are the medians of the case's
+`shadow` and `heap` rows divided by its `blend+sync` median (same for all rows
+of the case); `n/a` when either path is missing for that case. They only fill in
+when the paths share a case name. Dates are the header dates, one value when all
+are equal.

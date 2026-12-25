@@ -1,0 +1,41 @@
+#!/bin/sh
+# Self-test for precompose-bench-runs.py. Run: sh scripts/precompose-bench-runs.test.sh
+# ALL FIXTURES ARE SYNTHETIC: made-up numbers, not a board run.
+here=$(cd "$(dirname "$0")" && pwd)
+tool=$here/precompose-bench-runs.py
+fx=$here/precompose-bench-runs-fixtures
+root=$(mktemp -d "${TMPDIR:-/tmp}/precompose-bench-runs-test.XXXXXX") || exit 2
+trap 'rm -rf "$root"' EXIT HUP INT TERM
+fail=0
+ok() { echo "ok: $1"; }
+bad() { echo "FAIL: $1"; fail=1; }
+py() { python3 -I "$@"; }
+
+py "$tool" "$fx/good-1.log" "$fx/good-2.log" "$fx/good-3.log" > "$root/out" 2> "$root/err"; rc=$?
+[ $rc -eq 0 ] && ok "good set exits 0" || bad "good set rc $rc"
+grep -q '^Table: precompose-bench over 3 runs, observed 2026-12-25T10:01:00Z to 2026-12-25T10:03:00Z' "$root/out" \
+    && ok "caption" || bad "caption"
+grep -q '| full | blend+sync | 2073600 | 3 | 10.000 | 9.800-10.400 | 6.00 | 4.82 | n/a | 0.25 |' "$root/out" \
+    && ok "blend+sync row" || bad "blend+sync row"
+grep -q '^Verdict: OK, 3 runs, 1 cases$' "$root/out" && ok "verdict" || bad "verdict"
+
+py "$tool" "$fx/good-shadow-1.log" "$fx/good-shadow-2.log" > "$root/out" 2> "$root/err"; rc=$?
+[ $rc -eq 0 ] && ok "shadow set exits 0" || bad "shadow set rc $rc"
+grep -q '| full | shadow | 2073600 | 2 | 5.100 | 5.000-5.200 | 3.92 | 2.46 | 0.50 | 0.25 |' "$root/out" \
+    && ok "shadow row" || bad "shadow row"
+
+for pair in mismatch:"differs from" missing:"appears in only one" path:"unknown path" malformed:"malformed BENCH line"; do
+    n=${pair%%:*}; why=${pair#*:}
+    py "$tool" "$fx/bad-$n-a.log" "$fx/bad-$n-b.log" > "$root/out" 2> "$root/err"; rc=$?
+    if [ $rc -eq 1 ] && grep -q "$why" "$root/err" && [ ! -s "$root/out" ]; then
+        ok "bad-$n refused: $why"
+    else
+        bad "bad-$n (rc $rc)"
+    fi
+done
+py "$tool" "$fx/good-1.log" > /dev/null 2>&1; [ $? -eq 2 ] && ok "one log exits 2" || bad "one log"
+py "$tool" > /dev/null 2>&1; [ $? -eq 2 ] && ok "usage exits 2" || bad "usage"
+py "$tool" "$fx/good-1.log" "$root/nonexistent" > /dev/null 2>&1; [ $? -eq 2 ] && ok "missing file exits 2" || bad "missing file"
+
+[ $fail -eq 0 ] && echo "all passed" || echo "FAILED"
+exit $fail
