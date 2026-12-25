@@ -20,9 +20,14 @@ grep -q '| quarter | 960x540 | 960x540 | 518400 | blend+sync | 2592000 | 2000000
     && ok "quarter row" || bad "quarter row"
 grep -q '^Verdict: OK, 2 cases' "$root/out" && ok "verdict line" || bad "verdict line"
 
+py "$tool" "$fx/good-heap.log" > "$root/out" 2> "$root/err"; rc=$?
+[ $rc -eq 0 ] && ok "heap input exits 0" || bad "heap input rc $rc"
+grep -q '| full-heap | 1920x1080 | 1920x1080 | 2073600 | heap | 2073600 | 2000000-3000000 | 1.00 |' "$root/out" \
+    && ok "heap row" || bad "heap row"
+
 for pair in no-header:"missing PRECOMPOSE-BENCH header" no-end:"missing BENCH-END" \
     duplicate:"duplicate case" zero-covered:"zero covered" non-numeric:"malformed BENCH line" \
-    count:"BENCH-END cases=3" order:"ns_min <= ns_median"; do
+    count:"BENCH-END cases=3" order:"ns_min <= ns_median" path:"malformed BENCH line"; do
     n=${pair%%:*}; why=${pair#*:}
     py "$tool" "$fx/bad-$n.log" > "$root/out" 2> "$root/err"; rc=$?
     if [ $rc -eq 1 ] && grep -q "$why" "$root/err" && [ ! -s "$root/out" ]; then
