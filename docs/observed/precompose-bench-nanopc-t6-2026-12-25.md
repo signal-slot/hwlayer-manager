@@ -113,7 +113,7 @@ BENCH case=1920x1080-opaque-heap dst=1920x1080 src=1920x1080 covered=2073600 pat
   is at the limit; 1920x120 (60.9-61.2 ms) and full screen are not. In heap, every case except full screen is under
   6.1 ms on both cores; full screen is 19.0-20.9 ms on the A76 and 50.1-55.1 ms on the A55 (opaque and premul100),
   premul25 full screen 7.0 and 19.0 ms. Whether the board-scenarios overlay sizes fit is for the §9 update
-  (plan item \`s9-update\`). (computed from the table, inferred)
+  (plan item `s9-update`). (computed from the table, inferred)
 - **Not measured:** cache-maintenance cost separate from the blend on this board (the sync brackets are free here,
   which is consistent with an uncached or write-combined mapping but is not proof); a repeat run; the governor at
   `performance`; temperature; the cache attribute of the mapping (`docs/dumb-buffer-mapping-cache-source.md` is a
