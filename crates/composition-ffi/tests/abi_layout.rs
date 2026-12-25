@@ -438,9 +438,9 @@ fn blend_op_layout() {
 
 #[test]
 fn blender_layout() {
-    size_align::<Blender, ffi::ce_blender>("ce_blender", 2 * P, P); // header lines 842-857
+    size_align::<Blender, ffi::ce_blender>("ce_blender", 2 * P, P); // header lines 842-858
     offset!(Blender, user, 0); // header line 843
-    offset!(Blender, blend, P); // header line 856
+    offset!(Blender, blend, P); // header line 857
 }
 
 // ---- Constants and enum discriminants ---------------------------------------
@@ -487,6 +487,20 @@ fn precompose_constants_match_the_header() {
     assert_eq!(ffi::CE_COMPOSE_MASK_ALL, 0xFFFF); // header line 805
     assert_eq!(ffi::CE_MAX_BLEND_SOURCES, 15); // header line 808
     assert_eq!(ffi::CE_MAX_BLEND_SOURCES, MAX_LAYERS - 1);
+}
+
+#[test]
+fn multi_composition_constants_match_the_header() {
+    assert_eq!(ffi::CE_MAX_COMPOSITIONS, 2); // header line 945
+    assert_eq!(
+        ffi::CE_MAX_COMPOSITIONS,
+        composition_core::limits::MAX_COMPOSITIONS
+    );
+    assert_eq!(ffi::CE_REJECT_COMPOSE_BELOW, 1 << 17); // header line 953
+    assert_eq!(
+        ffi::CE_REJECT_COMPOSE_BELOW,
+        composition_core::RejectReasons::COMPOSE_BELOW.bits()
+    );
 }
 
 #[test]

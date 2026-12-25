@@ -159,3 +159,103 @@ fn the_first_two_checks_keep_their_signatures() {
     let advise: extern "C" fn(usize, usize, usize, usize, usize) -> bool = ce_abi_check_advise;
     let _ = (check, advise);
 }
+
+// ---- several compositions per frame ------------------------------------------
+//
+// `docs/precomposition-q10-multi.md`, Recommendation (ii): no new structure,
+// so `ce_abi_check` and `ce_abi_check_precompose` keep their arguments and
+// accept the same sizes; `CE_MAX_COMPOSITIONS` agrees on both sides.
+
+#[test]
+fn multi_compositions_leave_both_size_checks_unchanged() {
+    // The header's sizes of the first check, written out as before.
+    assert!(abi(good()));
+    assert_eq!(CE_ENGINE_SIZE, 28672);
+    let p = size_of::<usize>();
+    assert!(precompose([36, 556, 40, 2 * p]));
+}
+
+#[test]
+fn max_compositions_agrees_with_the_header_and_the_engine() {
+    assert_eq!(header_define("CE_MAX_COMPOSITIONS"), CE_MAX_COMPOSITIONS);
+    assert_eq!(
+        CE_MAX_COMPOSITIONS,
+        composition_core::limits::MAX_COMPOSITIONS
+    );
+    let text = HEADER.split_whitespace().collect::<Vec<_>>().join(" ");
+    assert!(text.contains("#define CE_REJECT_COMPOSE_BELOW (1u << 17)"));
+    assert_eq!(
+        CE_REJECT_COMPOSE_BELOW,
+        composition_core::RejectReasons::COMPOSE_BELOW.bits()
+    );
+}
+
+#[test]
+fn multi_declarations_match_the_rust_signatures() {
+    let text = HEADER.split_whitespace().collect::<Vec<_>>().join(" ");
+    for declaration in [
+        "ce_status ce_set_max_compositions(ce_engine *engine, uint32_t n);",
+        "ce_status ce_validate_multi(ce_engine *engine, const ce_frame *frame, \
+         uint32_t compose_mask, ce_composition *out, size_t out_count, uint32_t *written, \
+         ce_error_info *info);",
+        "ce_status ce_present_multi(ce_engine *engine, const ce_frame *frame, \
+         uint32_t compose_mask, uint64_t *submission, ce_composition *out, \
+         size_t out_count, uint32_t *written, ce_error_info *info);",
+        // The single-composition calls keep their arguments.
+        "ce_status ce_validate_mask(ce_engine *engine, const ce_frame *frame, \
+         uint32_t compose_mask, ce_composition *composition, ce_error_info *info);",
+        "ce_status ce_present_mask(ce_engine *engine, const ce_frame *frame, \
+         uint32_t compose_mask, uint64_t *submission, ce_composition *composition, \
+         ce_error_info *info);",
+    ] {
+        assert!(text.contains(declaration), "header lacks {declaration}");
+    }
+    type SetMax = unsafe extern "C" fn(*mut ce_engine, u32) -> ce_status;
+    type ValidateMulti = unsafe extern "C" fn(
+        *mut ce_engine,
+        *const ce_frame,
+        u32,
+        *mut ce_composition,
+        usize,
+        *mut u32,
+        *mut ce_error_info,
+    ) -> ce_status;
+    type PresentMulti = unsafe extern "C" fn(
+        *mut ce_engine,
+        *const ce_frame,
+        u32,
+        *mut u64,
+        *mut ce_composition,
+        usize,
+        *mut u32,
+        *mut ce_error_info,
+    ) -> ce_status;
+    type ValidateMask = unsafe extern "C" fn(
+        *mut ce_engine,
+        *const ce_frame,
+        u32,
+        *mut ce_composition,
+        *mut ce_error_info,
+    ) -> ce_status;
+    type PresentMask = unsafe extern "C" fn(
+        *mut ce_engine,
+        *const ce_frame,
+        u32,
+        *mut u64,
+        *mut ce_composition,
+        *mut ce_error_info,
+    ) -> ce_status;
+    let _: (
+        SetMax,
+        ValidateMulti,
+        PresentMulti,
+        ValidateMask,
+        PresentMask,
+    ) = (
+        ce_set_max_compositions,
+        ce_validate_multi,
+        ce_present_multi,
+        ce_validate_mask,
+        ce_present_mask,
+    );
+}
