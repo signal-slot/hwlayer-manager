@@ -16,7 +16,7 @@ HEADER = re.compile(
     r"soc=(\S+) output=(" + DIM + r") format=(\S+) iterations=(\d+)$")
 CASE = re.compile(
     r"BENCH case=([A-Za-z0-9_.+-]+) dst=(" + DIM + r") src=(" + DIM + r") "
-    r"covered=(\d+) path=(blend\+sync|blend) "
+    r"covered=(\d+) path=(blend\+sync|blend|heap) "
     r"ns_min=(\d+) ns_median=(\d+) ns_max=(\d+)$")
 END = re.compile(r"BENCH-END cases=(\d+)$")
 

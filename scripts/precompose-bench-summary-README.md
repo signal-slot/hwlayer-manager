@@ -20,7 +20,7 @@ is refused.
 
 ```
 PRECOMPOSE-BENCH v1 date=<UTC ISO> soc=<str> output=<WxH> format=<fourcc> iterations=<n>
-BENCH case=<name> dst=<WxH> src=<WxH> covered=<pixels> path=<blend|blend+sync> ns_min=<n> ns_median=<n> ns_max=<n>
+BENCH case=<name> dst=<WxH> src=<WxH> covered=<pixels> path=<blend|blend+sync|heap> ns_min=<n> ns_median=<n> ns_max=<n>
 BENCH-END cases=<n>
 ```
 
@@ -31,7 +31,8 @@ BENCH-END cases=<n>
 - `case`: `[A-Za-z0-9_.+-]+`, unique in the log.
 - `covered`: pixels the blend writes, at least 1.
 - `path`: `blend` is the blend alone; `blend+sync` includes the cache
-  maintenance / DMA-BUF sync around it.
+  maintenance / DMA-BUF sync around it; `heap` is the blend over heap
+  memory, the control case with no mapped buffer.
 - `ns_*`: whole nanoseconds per frame, `ns_min <= ns_median <= ns_max`,
   median at least 1.
 - `BENCH-END cases` must equal the number of `BENCH` lines (at least 1).

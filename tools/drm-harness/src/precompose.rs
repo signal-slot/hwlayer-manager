@@ -40,7 +40,14 @@
 //!   two dumb buffers, mapped once outside the timing; or
 //! - `path=blend+sync`: [`DrmBlender::blend`] over the same buffers exported
 //!   as DMA-BUFs (mapped once when bound), so each blend includes its
-//!   `DMA_BUF_IOCTL_SYNC` brackets and the coverage map.
+//!   `DMA_BUF_IOCTL_SYNC` brackets and the coverage map; or
+//! - `path=heap`: the control case. The same rectangles, coverage map and
+//!   `blend_once` over the base and the overlay held in ordinary heap
+//!   `Vec<u32>` memory (no mapped buffer, no DRM device access), allocated
+//!   and filled outside the timing. It separates the cost of the blend
+//!   arithmetic from the cost of reading and writing a mapped buffer. The
+//!   default run prints the three paths per case, in the order `blend`,
+//!   `blend+sync`, `heap` (heap last).
 
 use std::fs::OpenOptions;
 use std::os::fd::{AsFd, OwnedFd};
@@ -385,16 +392,19 @@ pub enum Path {
     Blend,
     /// [`DrmBlender`] over DMA-BUFs: the blend with its sync brackets.
     BlendSync,
+    /// The control case: the blend over ordinary heap memory.
+    Heap,
 }
 
 impl Path {
-    /// Both paths, in the order the bench runs them.
-    pub const ALL: [Path; 2] = [Path::Blend, Path::BlendSync];
+    /// All paths, in the order the bench runs them (heap last).
+    pub const ALL: [Path; 3] = [Path::Blend, Path::BlendSync, Path::Heap];
 
     fn name(self) -> &'static str {
         match self {
             Path::Blend => "blend",
             Path::BlendSync => "blend+sync",
+            Path::Heap => "heap",
         }
     }
 
@@ -458,14 +468,15 @@ pub fn bench_usage() -> String {
     format!(
         "Usage: drm-harness precompose-bench [--device <PATH>] [--connector <NAME>]\n\
          \x20      [--output <WxH>] [--iterations <N>] [--soc <NAME>] [--sizes <WxH,...>]\n\
-         \x20      [--paths <blend,blend+sync>]\n\
+         \x20      [--paths <blend,blend+sync,heap>]\n\
          \n\
          Times the CPU pre-composition blend (docs/precomposition-design.md section 9):\n\
          overlays of each size (clipped to the output, centred), as opaque XRGB8888, as\n\
          premultiplied translucent ARGB8888 covering all rows and covering the top quarter,\n\
          blended over a dumb buffer at the output size. path=blend times the coverage map\n\
          and the blend on dumb buffers mapped once; path=blend+sync times DrmBlender over\n\
-         the same buffers exported as DMA-BUFs (sync brackets included). CLOCK_MONOTONIC.\n\
+         the same buffers exported as DMA-BUFs (sync brackets included); path=heap is the\n\
+         control case, the same blend over ordinary heap memory (no mapped buffer). CLOCK_MONOTONIC.\n\
          Prints only the PRECOMPOSE-BENCH v1 lines (scripts/precompose-bench-summary-README.md);\n\
          commits nothing, needs no DRM master. Timings only, never a display result.\n\
          \x20 --device <PATH>      DRM device node [default: /dev/dri/card0]\n\
@@ -477,7 +488,7 @@ pub fn bench_usage() -> String {
          \x20 --soc <NAME>         soc= of the header [default: the last devicetree compatible,\n\
          \x20                      else unknown]\n\
          \x20 --sizes <WxH,...>    overlay sizes [default: 64x64,256x256,1920x120,1920x1080]\n\
-         \x20 --paths <LIST>       blend, blend+sync or both [default: both]\n\
+         \x20 --paths <LIST>       blend, blend+sync, heap, or a comma list [default: all three]\n\
          Exit 0 if every case ran, 1 if the device failed, 2 on a usage error.\n"
     )
 }
@@ -745,9 +756,8 @@ fn time_blends<E>(
     Ok((covered, samples))
 }
 
-/// `path=blend` of one case on host memory (the base and the overlay as
-/// word vectors): for the tests, and the same code the device run times.
-#[cfg(test)]
+/// `path=heap` of one case: the same blend on host memory (the base and
+/// the overlay as word vectors allocated and filled outside the timing).
 pub fn host_case(
     output: (u32, u32),
     size: (u32, u32),
@@ -777,11 +787,11 @@ pub fn host_case(
     })
     .map_err(|e| format!("blend: {e:?}"))?;
     Ok(CaseResult {
-        name: case_name(size, kind, Path::Blend),
+        name: case_name(size, kind, Path::Heap),
         dst: (w, h),
         src: (w, h),
         covered,
-        path: Path::Blend,
+        path: Path::Heap,
         ns: summary(&mut samples).ok_or("no samples")?,
     })
 }
@@ -932,6 +942,13 @@ fn bench_device(o: &BenchOptions) -> Result<Vec<String>, String> {
             let params = bench_params(kind);
             for &path in &o.paths {
                 let (covered, mut samples) = match path {
+                    Path::Heap => {
+                        let result = host_case(output, size, kind, o.iterations)
+                            .map_err(|e| format!("{}: {e}", case_name(size, kind, path)))?;
+                        lines.push(case_line(&result));
+                        cases += 1;
+                        continue;
+                    }
                     Path::Blend => {
                         let mut dmap = card
                             .map_dumb_buffer(base.get())
@@ -1218,7 +1235,7 @@ mod tests {
         assert_eq!(o, BenchOptions::default());
         let o = parse_bench(&args(
             "--device /dev/dri/card1 --output 1024x768 --iterations 5 --soc fsl,imx8mp \
-             --sizes 64x64,1920x120 --paths blend+sync",
+             --sizes 64x64,1920x120 --paths blend+sync,heap",
         ))
         .unwrap()
         .unwrap();
@@ -1227,7 +1244,13 @@ mod tests {
         assert_eq!(o.iterations, 5);
         assert_eq!(o.soc.as_deref(), Some("fsl,imx8mp"));
         assert_eq!(o.sizes, vec![(64, 64), (1920, 120)]);
-        assert_eq!(o.paths, vec![Path::BlendSync]);
+        assert_eq!(o.paths, vec![Path::BlendSync, Path::Heap]);
+        assert_eq!(
+            parse_bench(&args("")).unwrap().unwrap().paths,
+            vec![Path::Blend, Path::BlendSync, Path::Heap]
+        );
+        assert!(parse_bench(&args("--paths heap")).unwrap().is_some());
+        assert!(parse_bench(&args("--paths heap,bogus")).is_err());
         assert!(parse_bench(&args("--help")).unwrap().is_none());
         for bad in [
             "--iterations 0",
@@ -1341,6 +1364,19 @@ mod tests {
             "BENCH case=64x64-premul25-blend+sync dst=64x64 src=64x64 covered=1024 \
              path=blend+sync ns_min=1 ns_median=2 ns_max=3"
         );
+        let heap = CaseResult {
+            name: case_name((1920, 1080), Kind::Opaque, Path::Heap),
+            dst: (1920, 1080),
+            src: (1920, 1080),
+            covered: 2073600,
+            path: Path::Heap,
+            ns: (1, 2, 3),
+        };
+        assert_eq!(
+            case_line(&heap),
+            "BENCH case=1920x1080-opaque-heap dst=1920x1080 src=1920x1080 covered=2073600 \
+             path=heap ns_min=1 ns_median=2 ns_max=3"
+        );
         assert_eq!(end_line(24), "BENCH-END cases=24");
     }
 
@@ -1358,14 +1394,18 @@ mod tests {
         let mut n = 0;
         for size in [(64, 64), (256, 256), (1920, 120), (1920, 1080)] {
             for kind in Kind::ALL {
-                lines.push(case_line(&host_case(output, size, kind, 3).unwrap()));
-                n += 1;
-                // The other path's line, with the same shape: the summary
-                // accepts both path names.
-                let mut sync = host_case(output, size, kind, 3).unwrap();
-                sync.path = Path::BlendSync;
-                sync.name = case_name(size, kind, Path::BlendSync);
-                lines.push(case_line(&sync));
+                // The heap case is real; the two mapped-buffer paths' lines
+                // have the same shape: the summary accepts all path names.
+                let heap = host_case(output, size, kind, 3).unwrap();
+                assert_eq!(heap.path, Path::Heap);
+                for path in [Path::Blend, Path::BlendSync] {
+                    let mut mapped = heap.clone();
+                    mapped.path = path;
+                    mapped.name = case_name(size, kind, path);
+                    lines.push(case_line(&mapped));
+                    n += 1;
+                }
+                lines.push(case_line(&heap));
                 n += 1;
             }
         }
@@ -1402,9 +1442,13 @@ mod tests {
             out.status,
             String::from_utf8_lossy(&out.stderr)
         );
-        assert!(stdout.contains("Verdict: OK, 24 cases"), "{stdout}");
+        assert!(stdout.contains("Verdict: OK, 36 cases"), "{stdout}");
         assert!(
             stdout.contains("| 64x64-premul25-blend+sync | 64x64 | 64x64 | 1024 |"),
+            "{stdout}"
+        );
+        assert!(
+            stdout.contains("| 64x64-premul25-heap | 64x64 | 64x64 | 1024 | heap |"),
             "{stdout}"
         );
     }
