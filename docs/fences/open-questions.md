@@ -184,7 +184,7 @@ Answer: **answered for `tidss` (one `pvr-sw` fence) and for the STM32 LTDC (`stm
 
 ## Q7. Are `galcore` user signals orphaned after `kill -9`, and is release by signal id enough?
 
-Answer: **observed yes to both on the Armadillo-X2 and the STM32MP257F-DK (2026-12-22): after `kill -9` the signal ids stayed in the driver's table and `drm-harness galcore-release --signal-id` set them from a second process. Whether the display recovers after a kill during a display run is not measured.**
+Answer: **observed yes to both on the Armadillo-X2 and the STM32MP257F-DK (2026-12-22): after `kill -9` the signal ids stayed in the driver's table and `drm-harness galcore-release --signal-id` set them from a second process. Whether the display recovers after a kill during a display run is not measured on those two boards. On the i.MX 8M Nano EVK (2026-12-25) the kill was sent during a display hold: the commit path stayed stuck until `galcore-release --signal-id` released the id, then recovered with no reboot.**
 
 | Part | Answer | Tag | Source |
 |---|---|---|---|
@@ -195,16 +195,20 @@ Answer: **observed yes to both on the Armadillo-X2 and the STM32MP257F-DK (2026-
 | Orphan on a board | a holder with two fences was killed with SIGKILL; the ids were still in the driver's signal table 7 s (X2, ids 105, 106) and 10 s (STM32, ids 167, 168) later, so the kernel had not freed them on exit | observed 2026-12-22 | [X2 page](in-fence-armadillo-x2-2026-12-22.md), [STM32 preflight](in-fence-stm32mp257f-dk-2026-12-22.md) |
 | Release by id on a board | `galcore-release --signal-id` (command printed by `scripts/galcore-orphan-ids.sh --command` from the holder's log) gave `result=set`, exit 0, for both ids on both boards; no reboot; a repeat gave `status=-19`, the answer for an id already released | observed 2026-12-22 | same pages |
 | Whether the display recovers | not measured: no kill was sent during a display run (F1–F4 ran with no kill on the STM32 and on the X2), so whether a release by id unblocks a stuck commit is open | not measured | |
+| i.MX 8M Nano EVK, orphan | a harness killed with SIGKILL during a display hold left its galcore id (1841) in the driver; the killed process sat in `D` state in `drm_release` -> `drm_fb_release` for 62.6 s until the release, the commit worker in `dma_fence_default_wait`, and a second commit and the debugfs `state` reads blocked on modeset locks | observed 2026-12-25 | [Nano kill page](kill-recovery-imx8m-nano-evk-2026-12-25.md) |
+| i.MX 8M Nano EVK, release by id | `galcore-release --signal-id 1841` from a second process gave `result=set`, exit 0, 62.6 s after the kill; no reboot, no power cycle (same boot id) | observed 2026-12-25 | [Nano kill page](kill-recovery-imx8m-nano-evk-2026-12-25.md) |
+| i.MX 8M Nano EVK, display recovery | stuck until released; after the release all blocked tasks moved within 3 s; a fresh process committed and latched (`VERDICT fence-hold PASS`); weston restored and active. A second client started while the harness was still being released became DRM master and passed once unblocked (the X2 failed it `not DRM master`; why is not measured). One run, one id, one plane; screen not watched | observed 2026-12-25 | [Nano kill page](kill-recovery-imx8m-nano-evk-2026-12-25.md) |
 | `pvr-sw` | not affected by this: closing the timeline fd signals everything | read from source | [design](vendor-gpu-fence-sources-design.md) §3.5, §7 |
 
 ## Q8. Which `galcore` ABI does each board's driver have?
 
-Answer: **answered on both boards: the probe detected `Nxp6_4_11` on the Armadillo-X2 (`VERSION` 6.4.11 build 1190909, `hw_type=2`) and `St6_4_21` on the STM32MP257F-DK (6.4.21 build 1058597, `hw_type=2`), as the design expected (observed 2026-12-22).**
+Answer: **answered on both boards: the probe detected `Nxp6_4_11` on the Armadillo-X2 (`VERSION` 6.4.11 build 1190909, `hw_type=2`) and `St6_4_21` on the STM32MP257F-DK (6.4.21 build 1058597, `hw_type=2`), as the design expected (observed 2026-12-22). The i.MX 8M Nano EVK also detected `Nxp6_4_11` (`VERSION` 6.4.11 build 1190909, `hw_type=2`, observed 2026-12-25).**
 
 | Part | Answer | Tag | Source |
 |---|---|---|---|
 | Armadillo-X2 | galcore 6.4.11.p4 built into kernel 6.12.105; `gcsHAL_INTERFACE` has a `devIndex` and `devCtxt`, 64-byte `VERSION` form with the union at offset 40 | read from source (versions, fields); inferred (offsets on the board build) | [design](vendor-gpu-fence-sources-design.md) §4.1, §4.3 |
 | STM32MP257F-DK | galcore 6.4.21 out of tree on kernel 6.6.129; no `devIndex` or `devCtxt`, union at offset 32, `sizeof` 376, both ioctl sizes must equal it | read from source (versions, fields); inferred (offsets on the board build) | [design](vendor-gpu-fence-sources-design.md) §5.1, §5.3 |
+| i.MX 8M Nano EVK | galcore 6.4.11.p4.1190909 built into kernel 6.18.20 (NXP vendor tree); the probe detected `GALCORE-SOURCE abi=nxp-6.4.11 version=6.4.11 build=1190909 hw_type=2`, no `galcore-abi-unknown`, self-test `release_ms=0.040`; the same ABI as the Armadillo-X2 | observed 2026-12-25 | [Nano F1-F4 page](in-fence-imx8m-nano-evk-2026-12-25.md), [Nano F5 page](readiness-latch-imx8m-nano-evk-2026-12-25.md) |
 | Probe order | send the NXP form first. The ST build refuses it on size before dispatch. Only then send the ST form. A reply that matches no table entry is `galcore-abi-unknown` and nothing else is sent. The reverse order is unsafe, because the NXP build would accept a 376-byte buffer and misread it | inferred | [design](vendor-gpu-fence-sources-design.md) §5.3 |
 | Probe on the boards | the NXP-first probe order picked the right ABI on both boards and the self-test passed on both; the X2 `release_ms` was 0.027 to 0.030 and the STM32's 0.036 to 0.041 | observed 2026-12-22 and 2026-12-23 | [X2 page](in-fence-armadillo-x2-2026-12-22.md), [STM32 preflight](in-fence-stm32mp257f-dk-2026-12-22.md) |
 | That the ST build refuses the NXP form without side effects | not separated: the run only shows the final ABI was detected and the fences worked | not measured | |
