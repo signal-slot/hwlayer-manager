@@ -58,6 +58,7 @@ drm-harness [OPTIONS] <SCENARIO>
 | `fence-error`  | F3a, a fence that signals with an error. Only `--fence-source panthor` (the GPU group is destroyed while the fence's wait job waits, which ends the fence with an error) and `--fence-source v3d` (the job's control list is made to spin, the kernel's hang check resets the GPU and ends the fence with `ECANCELED`) can make one; then frame A is shown, frame B is committed with that fence, and B must not be shown and A's buffers must not be released. Neither `sw_sync`, `vgem`, `kbase-kcpu`, `pvr-sw` nor `galcore` can signal an error, so with any of them it is BLOCKED `no fence source that can signal an error`, and `no fence source` without a source. It is never faked by closing a descriptor. Not run by `all`. |
 | `fence-badfd`  | F3b, needs no fence source. With frame A shown: frame B's buffers with a token whose descriptor is a memfd (not a `sync_file`) through the engine (`validate` must refuse it), then `IN_FENCE_FD` = -2 and = a closed descriptor number through an atomic `TEST_ONLY` request that sets only that property on a plane A uses. All three must be refused, frame A must stay, and B's buffers must then show unfenced. Not run by `all`. |
 | `fence-timeout`| F4. Twice, with the engine's latch timeout (`Engine::set_latch_timeout`) below and then above `--hold-ms`: frame A, fenced frame B held `--hold-ms`, signal. Records whether `latch_timeout` was reported during the hold (a result, not a failure), and fails if B was dropped, did not latch after the signal, or a second `latch_timeout` came after it. Not run by `all`. |
+| `precompose-fill` | The stopped-producer row of CPU pre-composition; implies `--precompose`. See [Stopped producer and two compositions](#stopped-producer-and-two-compositions-cpu-pre-composition). Not run by `all`. |
 | `fences`       | The five fence scenarios in the order above on one engine session, then `SUMMARY`. Not run by `all`. |
 | `readiness-latch` | F5 of `docs/fences/readiness-latch-design.md`: the engine's readiness timeout R (`Engine::set_readiness_timeout`) against its latch timeout L on a commit the display holds on a fence. Three cases, each with fresh frames A and B, B fenced and held `--hold-ms` H, then signalled: `below-latch` (R < L < H), `above-latch` (L < R < H), `above-hold` (R > H). L is the first `--latch-timeout-ms` value (default H/2), R comes from `--readiness-timeout-ms`. Prints the `FENCE-SOURCE` line as F1-F4, one `readiness_latch` record per case (the note's §9 fields: ticks and times of `finish_write_pending`, the submission, `LatchTimeout`, the drop, the signal, `Presented` or `UnexpectedLatch`, the kernel flip; `latch_timeout_reported`, `dropped`, `latched_after_signal`, `kernel_flip`) and one `VERDICT readiness-latch-<case> PASS\|FAIL\|BLOCKED <reason>` per case, judged by the note's §8 (PASS means the board did what the note reads from source, not that it is right). BLOCKED without a source, over the source's hold limit, when (H, L, R) breaks a §7 margin (nothing committed), when the fence had ended before the signal, and when the previous case's commit is still held. Runs by name only: not in `fences`, not run by `all`. |
 
@@ -75,6 +76,7 @@ drm-harness [OPTIONS] <SCENARIO>
 | `--lease <NAME>` | | `dlm`: lease name; the socket is `<dir>/<NAME>` |
 | `--dlm-dir <DIR>` | `$DLM_RUNTIME_PATH`, else `/var/run/drm-lease-manager` | `dlm`: socket directory |
 | `--producers local\|external` | `local` | who allocates and draws the buffers, see [Producers](#producers) |
+| `--max-compositions 1\|2` | 1 | with `--precompose` or `precompose-fill` only: how many compositions the engine may plan for one frame (`Engine::set_max_compositions`); with 2 the `VERDICT` reason adds the per-frame counts. See [Stopped producer and two compositions](#stopped-producer-and-two-compositions-cpu-pre-composition) |
 | `--trace <FILE>` | off | write the engine's structured trace to FILE, see [Trace](#trace) |
 | `--fence-source auto\|sw_sync\|vgem\|panthor\|v3d\|kbase-kcpu\|pvr-sw\|galcore\|none` | `auto` | fence scenarios: where fences come from, see [In-fence scenarios](#in-fence-scenarios) |
 | `--hold-ms <N>` | 5000 | `fence-hold`, `fence-timeout`: how long the fence stays unsignalled (1 to 86400000) |
@@ -330,6 +332,50 @@ the module documentation of `src/producer.rs`.
 Every scenario runs with every source and both producer modes, except
 `revoke`, which needs `--source kernel-lease`, and `recovery --loss master`,
 which needs `--source master`.
+
+## Stopped producer and two compositions (CPU pre-composition)
+
+Two follow-ups of `docs/precomposition-design.md` §10, in
+`src/precompose_rows.rs`. Both are **CPU pre-composition, not hardware
+composition**: a filled or composed frame is a framebuffer the CPU wrote,
+and no run of them counts toward M1, M2 or M3.
+
+- `--max-compositions 2` (with `--precompose`, or with `precompose-fill`):
+  the session calls `Engine::set_max_compositions(2)`
+  (`docs/precomposition-q10-multi.md`), on its first engine and on one it
+  reopens. The `VERDICT` reason then ends with `max-compositions 2: 1
+  composition in A frames, 2 in B frames` (or `no frame composed`), counted
+  over the committed composed frames of the scenario. Rows A1-A6 and
+  `precompose-fill` have a single engine-writable layer (layer 0), so B is
+  0 there: a second composition needs a second destination, which none of
+  these frames has. The `compose` record still names the first composition
+  of a plan only. `--max-compositions 1` is the default and adds no note.
+- `precompose-fill` (`docs/precomposition-q10-stopped-producer.md` §5):
+  the producer of the bottom layer *D* presents one frame (blue, white
+  edge) with an overlay (red, yellow edge), then stops. For `--frames`
+  frames (default 120) the engine fills one of two alternating
+  engine-writable spares from a registered background (green, white edge;
+  never blended into) with `Engine::fill_buffer`, the overlay is redrawn
+  with a white band that moves 8 pixels a frame, and the frame is presented
+  with the spare as *D*. Records: `fill spare= background= pixels= fill_us=
+  result=` per fill, `commit step=precompose-fill-live` for the producer's
+  frame and `commit step=precompose-fill ... compositions=N` per frame, a
+  `producer_stopped` record, and a closing `precompose-fill frames= fills=
+  fill_pixels= composed= compositions= planes_last=` record before the hold.
+  It fails if a fill fails or writes other than the spare's pixel count, if
+  a filled spare is still marked blended, if a frame does not present, or if
+  a composed frame is not layer 1 into layer 0 with layer 0 alone on a
+  plane. The `VERDICT` reason: `stopped producer: F frames from filled
+  spares S1,S2 (background G); fills F (P pixels); composed C frames (K
+  compositions)`, then the `--precompose` note (`composed N (...)` counts
+  the producer's frame too). On an output with enough planes nothing is
+  composed and the spare is shown on its own plane; to force one plane use
+  `--source kernel-lease --planes=` (the lease then holds the primary
+  plane only). External producers and `--provoke` are refused.
+
+`scripts/board-scenarios.sh` passes both through (`--max-compositions N`,
+`--precompose-fill`, `--fill-frames N`); see
+`scripts/board-scenarios-README.md`.
 
 ## On vkms
 

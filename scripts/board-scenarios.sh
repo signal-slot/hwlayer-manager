@@ -118,6 +118,41 @@
 #                   `precompose: composed=N` and `trace: compose=N`. A
 #                   composed frame is a CPU-flattened framebuffer, never
 #                   hardware composition and never M1-M3 evidence.
+#   --max-compositions N
+#                   opt in, needs --precompose or --precompose-fill: 1 or 2
+#                   (default: not passed, the harness's 1); every
+#                   --precompose run, and the FILL run, gets
+#                   `--max-compositions N` (Engine::set_max_compositions,
+#                   docs/precomposition-q10-multi.md). With N=2 each such
+#                   VERDICT must then carry the harness's `max-compositions
+#                   N: 1 composition in A frames, 2 in B frames` (or `no
+#                   frame composed`), else the row FAILs; evidence:
+#                   `precompose: max-compositions=N one=A two=B`. Rows A1-A6
+#                   have one engine-writable layer, so B is 0 there. CPU
+#                   pre-composition, not hardware composition.
+#   --precompose-fill
+#                   opt in, off by default: after the rows (and the provoked
+#                   runs), one more run `precompose-fill --source master
+#                   --seconds N` [--frames F] (the stopped-producer row:
+#                   the producer of the bottom layer stops, the engine fills
+#                   one of two spares from a background each frame with
+#                   Engine::fill_buffer, the moving overlay is presented
+#                   over it; docs/precomposition-q10-stopped-producer.md).
+#                   Reported as row FILL (`FILL precompose-fill RESULT
+#                   host_start=..`, OUT/FILL/result.txt and
+#                   OUT/FILL/precompose-fill.log); independent of --rows.
+#                   PASS: exit 0, VERDICT PASS, the `precompose-fill`
+#                   record's frames and fills both equal the `step`
+#                   record's frames (>= 1), every `commit` latched, and the
+#                   VERDICT says `composed N` with N >= 1 (as a --precompose
+#                   row, §6.5: a run that composed nothing is not a variant
+#                   run); with --trace, trace-check parses the trace and
+#                   its `compose` count equals that N. Evidence:
+#                   `fill: frames=F fills=F composed=C compositions=K`.
+#                   With --hook: ROW FILL, hold-start at the `hold` record
+#                   after the frames, hold-end at the exit. CPU writes, not
+#                   hardware composition, never M1-M3 evidence.
+#   --fill-frames N frames of the FILL run (default: the harness's, 120)
 #   --device PATH, --connector NAME, --profile NAME
 #                   passed to the harness unchanged when given
 #   --palette NAME  scene colours, passed unchanged to every harness run of
@@ -239,6 +274,9 @@ prov_caps=
 prov_only=
 palette=
 precompose=
+max_comp=
+fill=
+fill_frames=
 while [ $# -gt 0 ]; do
 	case $1 in
 	--out) shift; out=${1:-} ;;
@@ -259,6 +297,9 @@ while [ $# -gt 0 ]; do
 	--provoke-caps-changed) prov_caps=1 ;;
 	--provoke-only) prov_only=1 ;;
 	--precompose) precompose=1 ;;
+	--max-compositions) shift; max_comp=${1:-} ;;
+	--precompose-fill) fill=1 ;;
+	--fill-frames) shift; fill_frames=${1:-} ;;
 	--device) shift; common="$common --device ${1:-}" ;;
 	--connector) shift; common="$common --connector ${1:-}" ;;
 	--profile) shift; common="$common --profile ${1:-}" ;;
@@ -283,6 +324,16 @@ done
 for r in $(echo "$rows" | tr ',' ' '); do
 	case $r in A1|A2|A3|A4|A5|A6) ;; *) echo "unknown row: $r" >&2; exit 2 ;; esac
 done
+case $max_comp in
+'') ;;
+1|2) [ -n "$precompose$fill" ] || { echo "--max-compositions needs --precompose or --precompose-fill" >&2; exit 2; } ;;
+*) echo "--max-compositions: 1 or 2, not $max_comp" >&2; exit 2 ;;
+esac
+case $fill_frames in
+'') ;;
+*[!0-9]*|0) echo "--fill-frames: not a positive number: $fill_frames" >&2; exit 2 ;;
+*) [ -n "$fill" ] || { echo "--fill-frames needs --precompose-fill" >&2; exit 2; } ;;
+esac
 case $modeset_compare in ''|changed|drawing) ;; *) echo "unknown modeset compare: $modeset_compare" >&2; exit 2 ;; esac
 case $loss in ''|master|disable) ;; *) echo "unknown loss: $loss" >&2; exit 2 ;; esac
 [ -n "$frames" ] || frames=$((hold * fps))
@@ -322,7 +373,31 @@ fail() { bad="$bad$*
 targ() { [ -z "$trace" ] || printf '%s\n' --trace "${1%.log}.trace"; }
 
 # pcarg: the harness argument of --precompose (rows A1-A6 only).
-pcarg() { [ -z "$precompose" ] || printf '%s\n' --precompose; }
+pcarg() {
+	[ -z "$precompose" ] || printf '%s\n' --precompose
+	[ -z "$precompose" ] || mcarg
+}
+
+# mcarg: the harness arguments of --max-compositions (with --precompose and
+# the FILL run only).
+mcarg() { [ -z "$max_comp" ] || printf '%s\n' --max-compositions "$max_comp"; }
+
+# check_max_comp LOG NAME: with --max-compositions, the VERDICT line must
+# carry the harness's per-frame composition counts.
+check_max_comp() {
+	# 1 is the harness's default: it adds no note then.
+	case $max_comp in '' | 1) return 0 ;; esac
+	mv=$(grep "^VERDICT $2 " "$1" | tail -n 1)
+	case $mv in
+	*"max-compositions $max_comp: no frame composed"*)
+		note "precompose: max-compositions=$max_comp one=0 two=0" ;;
+	*"max-compositions $max_comp: 1 composition in "*)
+		m1=$(printf '%s\n' "$mv" | sed -n "s/.*max-compositions $max_comp: 1 composition in \([0-9][0-9]*\) frames, 2 in \([0-9][0-9]*\) frames.*/\1/p")
+		m2=$(printf '%s\n' "$mv" | sed -n "s/.*max-compositions $max_comp: 1 composition in \([0-9][0-9]*\) frames, 2 in \([0-9][0-9]*\) frames.*/\2/p")
+		note "precompose: max-compositions=$max_comp one=${m1:-?} two=${m2:-?}" ;;
+	*) fail "$2: no \`max-compositions $max_comp:\` note in the VERDICT line" ;;
+	esac
+}
 
 # composed_of LOG NAME: N of `composed N` in LOG's last `VERDICT NAME`
 # line; empty if there is none.
@@ -512,6 +587,7 @@ check_verdict() {
 		note "$v"
 		case $v in "VERDICT $2 PASS"*) ;; *) fail "$2: $v" ;; esac
 		check_composed "$1" "$2"
+		[ -z "$precompose" ] || check_max_comp "$1" "$2"
 	fi
 }
 
@@ -981,4 +1057,68 @@ case $sel in
 			--source master --seconds "$seconds" --provoke caps-changed
 	fi ;;
 esac
+
+# The FILL run (--precompose-fill): see the usage above.
+row_fill() {
+	f=$out/FILL/precompose-fill.log
+	mkdir -p "$out/FILL"
+	hmark='^hold step=precompose-fill'
+	# shellcheck disable=SC2086
+	run_held FILL "" hold-start hold-end "$f" \
+		"$harness" $common --source master --seconds "$seconds" \
+		${fill_frames:+--frames "$fill_frames"} $(mcarg) $(targ "$f") precompose-fill
+	note "-- precompose-fill --source master"
+	note "exit=$rc"
+	[ "$rc" -eq 0 ] || fail "precompose-fill: exit status $rc"
+	v=$(grep '^VERDICT precompose-fill ' "$f" | tail -n 1)
+	if [ -z "$v" ]; then fail "precompose-fill: no VERDICT line"; else
+		note "$v"
+		case $v in "VERDICT precompose-fill PASS"*) ;; *) fail "precompose-fill: $v" ;; esac
+		# The fill row is a --precompose row of its own (§6.5).
+		pc_was=$precompose precompose=1
+		check_composed "$f" precompose-fill
+		precompose=$pc_was
+		check_max_comp "$f" precompose-fill
+	fi
+	want=$(fld "$f" step frames)
+	got=$(fld "$f" precompose-fill frames)
+	fills=$(fld "$f" precompose-fill fills)
+	note "fill: frames=${got:-none} fills=${fills:-none} composed=$(fld "$f" precompose-fill composed) compositions=$(fld "$f" precompose-fill compositions)"
+	if ! is_num "$want" || [ "$want" -lt 1 ]; then
+		fail "no \`step label=precompose-fill frames=N\` record"
+	elif ! is_num "$got" || ! is_num "$fills"; then
+		fail "no \`precompose-fill frames= fills=\` record"
+	else
+		[ "$got" -eq "$want" ] || fail "frames=$got, expected $want"
+		[ "$fills" -eq "$want" ] || fail "fills=$fills, expected $want"
+	fi
+	check_commits "$f"
+	if [ -n "$trace" ]; then
+		tf=${f%.log}.trace tcout=${f%.log}.trace-check
+		if [ ! -s "$tf" ]; then fail "trace: no trace file written"; else
+			"$harness" trace-check "$tf" > "$tcout" 2> "$tcout.err"
+			trc=$?
+			if [ "$trc" -ne 0 ]; then
+				fail "trace: trace-check exit $trc: $(sed -n 1p "$tcout.err")"
+			else
+				tco=$(tget compose)
+				note "trace: compose=${tco:-none} lines=$(tget lines)"
+				texpect compose "${tco:-none}" "$(composed_of "$f" precompose-fill)"
+			fi
+		fi
+	fi
+}
+
+if [ -n "$fill" ]; then
+	ev= bad= forced= tbad=
+	host_now; h_start=$h_iso; s_epoch=$h_epoch
+	row_fill
+	host_now; h_end=$h_iso; h_secs=$((h_epoch - s_epoch))
+	[ "$h_secs" -ge 0 ] || h_secs=0
+	finish FILL precompose-fill
+	case $res_FILL in
+	PASS) ;;
+	*) overall=1 ;;
+	esac
+fi
 exit "$overall"
