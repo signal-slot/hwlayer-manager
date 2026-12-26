@@ -1,0 +1,209 @@
+# Board regression run: i.MX 8M Nano EVK (imx-drm, LCDIF) with CPU pre-composition, rows A1-A6, observed 2026-12-26
+
+This run repeats rows A1-A6 of [`board-regression-imx8m-nano-evk-2026-12-24.md`](board-regression-imx8m-nano-evk-2026-12-24.md)
+with `--precompose` (the one-plane variants of [`board-scenarios.md`](board-scenarios.md) §6, design:
+[`precomposition-design.md`](precomposition-design.md)), as the Armadillo-X2 run of
+[`board-regression-armadillo-x2-precompose-2026-12-24.md`](board-regression-armadillo-x2-precompose-2026-12-24.md) did.
+Plan #491, item `precompose-a1a6`. Method and pass rule: [`board-regression.md`](board-regression.md).
+
+**Log and trace PASS in all six rows, and every row meets the two composed-evidence checks of board-scenarios.md
+§6.5. The runner printed PASS for every row (exit 0).** On 2026-12-24 the same rows stopped at
+`Plan(NoPlane { layer: 1, .. })` before their first commit. **The picture leg did not run:** the board's HDMI output
+was not connected to the NanoKVM in this session. The sink was a 800x800 display (EDID monitor name `WSD034`), and
+every `cube_screenshot` call failed. The judge therefore prints `picture=NOT-RUN` and `row=NOT-RUN` for every row (judge
+exit 3). The rows also ran at 800x800, not at the 1920x1080 of 2026-12-24.
+
+## Portability evidence only
+
+This run is SoW §5.3 / §10 portability evidence. It never counts toward M1, M2 or M3; no row of this page satisfies
+an acceptance condition of those milestones. **A composed frame is a CPU-flattened framebuffer, not hardware
+composition.** The LCDIF scanned out one plane (primary 33). The engine had already blended the upper layer into that
+plane's buffer on the CPU. SoW §9 M1 criterion 3 says a flattened or composited single framebuffer does not count (read
+from source: board-scenarios.md §6.1). Nothing here shows that the LCDIF composes two planes.
+
+Tags: **observed 2026-12-26** (seen in this session; board `date -u`), **read from source** (file named),
+**inferred** (reasoned from observed values), **not measured**. Board identifiers (host name, addresses, serial
+numbers, UART path, machine and boot ids) are not written here.
+
+## Session
+
+| Item | Value | Tag |
+| --- | --- | --- |
+| Tested commit | `179e25262cef` (tip of `main` this item started from); no code or script changed | observed 2026-12-26 |
+| Harness | `scripts/cross-aarch64.sh --locked -p composition-drm-harness --bin drm-harness` (exit 0, 75 s; `toolchain: rustup, target: aarch64-unknown-linux-musl`, rustc 1.100.1, `rust-lld`), with `CARGO_PROFILE_RELEASE_OPT_LEVEL=z`, `_LTO=true`, `_CODEGEN_UNITS=1`, `_STRIP=symbols` in the environment to shorten the console transfer (no repository file changed); static aarch64 musl, stripped, 1257496 bytes, sha256 `6bd10e42…dad621d`, the same on the board ([`binaries.sha256`](board-regression/imx8m-nano-evk-precompose-2026-12-26/binaries.sha256)) | observed 2026-12-26 |
+| Board scripts | `board-scenarios.sh` (sha256 `aaa3dfb0…5f3912`) and `display-guard.sh` (`1c56835a…fe518`) of the same commit, plus two helpers that are not repository files (`mark-hook.sh`, `run.sh`, text in [`board-helpers.txt`](board-regression/imx8m-nano-evk-precompose-2026-12-26/board-helpers.txt)); `sha256sum -c` on the board printed `OK` for all five | observed 2026-12-26 |
+| Access, transfer | serial console only (no ssh). The five files went to one `mktemp -d /tmp/pc.XXXXXX` directory (`<W>`) as one tar, `xz -9e`, base64 stream (732891 bytes) typed into `cat > x.b64` with echo off, paced at 9000 bytes/s (81.4 s); archive and file sha256 equal on host and board. The results came back as one `tar \| xz -9` archive printed as base64 on the console (81584 bytes, sha256 equal on both sides) | observed 2026-12-26 |
+| Board / kernel | NXP i.MX Distro with Wayland and XWayland `6.18-wrynose`, `Linux 6.18.20-2.0.0-gb096ce610e95 aarch64` (`uname -srm`) | observed 2026-12-26 |
+| Boot | The board booted once at about 07:17 UTC, after the lease began and before this session typed anything. The console showed U-Boot and the kernel boot, and uptime was 225 s at 07:21:06. This session did not call the power switch; its tool server did not connect in this session. What restarted the board is not known (not measured). No further reboot: uptime rose steadily to 1568 s at 07:43:29 | observed 2026-12-26 |
+| Clock | `systemd-journald` logged `Time jumped backwards` at uptime 1213 s (about 07:37), before the run. All run times below are after that step | observed 2026-12-26 |
+| DRM device | `/dev/dri/card1` (`imx-drm`, `driver=imx-drm profile=generic`); `card0` is galcore's node and was not used | observed 2026-12-26 |
+| Output | `HDMI-A-1` connector 37, CRTC 35, plane 33 (primary, zpos fixed 0, no alpha, no scaling), no overlay (`overlays=- objects=3` in the A1 lease). Mode **800x800@60** (59400 kHz), 6 modes: `800x800 1280x720 1280x720 720x480 720x480 640x480` | observed 2026-12-26 |
+| Sink | EDID 256 bytes, monitor name descriptor `WSD034`; the boot log also named a `Waveshare-034-HD` USB input device. On 2026-12-24 the same connector listed 14 modes with 1920x1080 first (the NanoKVM). That the HDMI cable now goes to a 3.4-inch 800x800 HDMI display and not to the NanoKVM is inferred from the EDID, the mode list and the KVM's failures ([`kvm-attempts.txt`](board-regression/imx8m-nano-evk-precompose-2026-12-26/kvm-attempts.txt)) | observed 2026-12-26 (EDID, modes); inferred (cabling) |
+| Capture | NanoKVM `cube_screenshot`, five calls from about 07:18 to 07:43 UTC: one connect timeout, then `failed to capture screenshot` every time. No picture, so no `pictures.log`. The KVM lag of 2026-12-24 could not be seen or measured | observed 2026-12-26 |
+| Command | `board-scenarios.sh --out <W>/scen --precompose --trace --seconds 10 --frames 600 --pause 10 --modeset-compare drawing --device /dev/dri/card1 --connector HDMI-A-1 --hook <W>/mark-hook.sh <W>/drm-harness`, started with `setsid` from `run.sh`. The hook appended `MARK <utc> ROW PHASE [LABEL]` to `marks.log` and echoed it to the console. The holds were kept short (`--seconds 10`) because with no picture path there was nothing to wait for | observed 2026-12-26 |
+| Run | board time 07:38:57 to 07:41:50 UTC (173 s); `runner exit status: 0` | observed 2026-12-26 |
+| cpufreq | governor `ondemand`, 1400000 kHz just before the run (not changed) | observed 2026-12-26 |
+
+No package installed, no module loaded, no reboot or power cycle by this session, no boot-chain, command-line, DRM,
+udev or seat configuration changed, no connector forced, no mode forced. — observed 2026-12-26.
+
+## Display service (display-guard)
+
+- Before the stop, `weston.service` and `weston.socket` were active, and `weston` and `seatd` held `/dev/dri/card1`
+  (`/proc/*/fd`). — observed 2026-12-26.
+- Stop line (`guard-stop.txt`), 07:38:50 UTC:
+
+  ```
+  Stopping 'weston.service', but its triggering units are still active:
+  weston.socket
+  DISPLAY-GUARD stopped weston.service
+  stop exit=0
+  ```
+
+  Afterwards `weston.service` was `inactive`, `weston.socket` `active`, and no process held `card1`. — observed 2026-12-26.
+- Restore line (`guard-restore.txt`), 07:42:00 UTC, after the run:
+
+  ```
+  DISPLAY-GUARD restored weston.service active
+  restore exit=0
+  active
+  ```
+
+  Afterwards `weston` and `seatd` hold `card1` again, `weston`, `weston-keyboard` and `weston-desktop-shell` run, and
+  debugfs shows plane 33 scanning out a framebuffer (`fb=44`, `crtc-pos=800x800+0+0`). `weston.service` was still
+  `active` at 07:43:29. **Weston could not be confirmed on the KVM**, because the KVM had no picture (above). — observed 2026-12-26.
+
+## Results
+
+The judge's per-row verdicts, verbatim (`judge.txt`), observed 2026-12-26:
+
+```
+$ sh scripts/board-regression.sh judge RUNDIR --board imx8m-nano-evk --commit 179e25262cef --date 2026-12-26 \
+    --source board --capture kvm --width 800 --height 800 --out summary.txt
+ROW A1 log=PASS picture=NOT-RUN trace=PASS row=NOT-RUN
+ROW A2 log=PASS picture=NOT-RUN trace=PASS row=NOT-RUN
+ROW A3 log=PASS picture=NOT-RUN trace=PASS row=NOT-RUN
+ROW A4 log=PASS picture=NOT-RUN trace=PASS row=NOT-RUN
+ROW A5 log=PASS picture=NOT-RUN trace=PASS row=NOT-RUN
+ROW A6 log=PASS picture=NOT-RUN trace=PASS row=NOT-RUN
+judge exit 3
+```
+
+`summary.txt` gives the reason `WHY A<n> picture no pictures.log` for every row. The recorded run is the
+`--capture kvm` one, because the board's capture path is the KVM and its reason text is accurate. The `--capture none`
+judge (`judge-capture-none.txt`, `summary-capture-none.txt`) prints the same ROW lines and exit 3, with the reason "no
+capture path on this board". — observed 2026-12-26.
+
+The runner summary, verbatim (`runner.txt`), observed 2026-12-26:
+
+```
+A1 startup PASS host_start=2026-12-26T07:38:57Z host_end=2026-12-26T07:39:18Z host_seconds=21
+A2 steady-state PASS host_start=2026-12-26T07:39:18Z host_end=2026-12-26T07:39:58Z host_seconds=40
+A3 stop-restart PASS host_start=2026-12-26T07:39:58Z host_end=2026-12-26T07:41:00Z host_seconds=62
+A4 lease-loss PASS host_start=2026-12-26T07:41:00Z host_end=2026-12-26T07:41:18Z host_seconds=18
+A5 modeset PASS host_start=2026-12-26T07:41:18Z host_end=2026-12-26T07:41:29Z host_seconds=11
+A6 display-recovery PASS host_start=2026-12-26T07:41:29Z host_end=2026-12-26T07:41:50Z host_seconds=21
+runner exit status: 0
+```
+
+`runner.err` holds one line, the shell's `Killed` notice for A3's SIGKILLed run (expected). — observed 2026-12-26.
+
+### Per row, with the §6.5 composed evidence
+
+The VERDICT lines are quoted from each row's `result.txt`. `precompose: composed=N` and `trace: compose=N` are the
+runner's §6.5 checks. Every successful `validate` line of the ten traces names one plane for two layers
+(`layers=2 n=1`, 1149 lines, `assign=0:33:...` only). The three `validate` lines without an assignment are the expected
+loss lines of A4 (`backend.device_lost`, `plan.unknown_output`) and A6 (`backend.platform errno=13`). All observed 2026-12-26.
+
+| Row | log (VERDICT) | §6.5 evidence | picture | trace (trace-check) | row |
+| --- | --- | --- | --- | --- | --- |
+| A1 startup | PASS: master and kernel-lease each `VERDICT two-planes PASS 2 buffers on planes 33 (bottom,top); composed 1 (layer 1 into layer 0, 160000 pixels)`; the lease held connector 37, CRTC 35, primary 33, `overlays=- objects=3` | composed=1 and compose=1 for each run | NOT-RUN: no pictures.log (KVM had no picture) | PASS: 2 files, 7 lines each: commit 1, compose 1, latched 1, released 1 | NOT-RUN |
+| A2 steady-state | PASS: `VERDICT rotate PASS 600 frames, 3 buffers per plane, 1199 releases in order, 0 dropped, 1794 missed vblanks; composed 600 (layer 1 into layer 0, 96000000 pixels)` | composed=600 = presented 600; `composed=600 blend_releases=600`; trace compose=600 | NOT-RUN: as A1 | PASS: 4200 lines: commit 600, compose 600, latched 600, released 1199 | NOT-RUN |
+| A3 stop-restart | PASS: TERM exit 0 `stopped by SIGTERM or SIGINT during the hold, buffers released; composed 1 (...)`; KILL exit 137 after 1 commit; both restarts `VERDICT two-planes PASS ...; composed 1 (...)` | composed=1 on TERM and both restarts; compose=1 in all four traces, the KILL one included | NOT-RUN: as A1 | PASS: 4 files, 7 lines each | NOT-RUN |
+| A4 lease-loss | PASS: `VERDICT revoke PASS 60 frames on planes 33, then revoked: DeviceLost once, buffers 1 released; composed 106 (...)`; `lease_revoked=1 first_attempt=Err(Backend(DeviceLost)) device_lost_events=1 still_busy=- outputs_after=0 planes_after=0`, `commit-like records after before_revoke=0` | composed=106 = commits 106 (60 frames plus the frames of the `--pre-revoke-ms 3000` hold, inferred); compose=106 | NOT-RUN: as A1 | PASS: 747 lines: commit 106, compose 106, latched 106, released 212, device_lost 1 | NOT-RUN |
+| A5 modeset | PASS: `VERDICT modeset PASS 800x800@60 -> 1280x720@60: 16 commits latched before, 120 after the switch; 800x800@60 restored; composed 136 (...)`, `modes=6` | composed=136 = commits 136; compose=136 | NOT-RUN: as A1 | PASS: 951 lines: commit 136, compose 136, latched 136, released 270 | NOT-RUN |
+| A6 display-recovery | PASS: `VERDICT recovery PASS master loss reported as error:validate:Backend(Platform(13)) after 0 ms; no buffer held beyond the last latched frame (7); a new run latched 150 commits; composed 300 (...)`; `second=error:commit:Backend(Rejected)`, `relatched=150 crtc_active_end=true` | composed=300 (150 before and 150 after); compose=300 | NOT-RUN: as A1 | PASS: 2105 lines: commit 300, compose 300, latched 300, released 599 | NOT-RUN |
+
+- **A6, the commit that failed after its blend (board-scenarios.md §6.4).** The harness log has 301 `compose` records.
+  One of them is `compose submission=- destination=0 destination_buffer=3 blended=1 pixels=160000 blend_us=47590 result=Backend(Rejected)`:
+  the blend ran, then the commit was refused while the display was lost. The trace has 300 `compose` lines, as on the
+  X2 (1200 there), and the VERDICT's `composed 300` leaves this blend out too. — observed 2026-12-26.
+- **No `AlreadyBlended`, no blended destination reused.** No row printed `AlreadyBlended`. A2 releases are 1199 =
+  599 + 600 `blend_releases`, as the runner's `--precompose` count expects. — observed 2026-12-26.
+- **A5 had a mode to switch to.** The 800x800 sink offers 1280x720@60, and the harness switched to it, latched 120
+  commits there and restored 800x800@60. — observed 2026-12-26.
+- **The scene is smaller than on 2026-12-24.** At 800x800 the upper layer covers 400x400 = 160000 pixels (640x360 =
+  230400 after A5's switch to 1280x720), against 960x540 on a 1920x1080 output. The per-pixel cost below can be
+  compared with the bench, but the frame rate cannot be compared with a 1920x1080 run (inferred).
+- **Frame rate.** A2's 600 frames took 40 s, about 67 ms per frame (15 fps), with 1794 missed vblanks, 3 per frame.
+  A blend of about 48 ms plus the wait for the next vblank covers 4 periods of 16.7 ms (inferred from the
+  `blend_us` values and the miss count).
+
+### Per-frame blend time inside the rows
+
+`blend_us` from the harness's `compose` records. It times the whole `DrmBlender` call around `commit_with_blender` on dumb
+buffers, so a CPU map per blend is included (as the X2 page describes the same harness record). The
+overlay is XRGB8888, `Opaque`. The CETRACE `compose` lines carry `blend_dur=0` (the engine has no clock). — observed 2026-12-26.
+
+| Row run | compose records | covered pixels | blend_us min | blend_us median | blend_us max | median per covered pixel |
+| --- | --- | --- | --- | --- | --- | --- |
+| A1 master | 1 | 160000 | 48394 | 48394 | 48394 | 302.5 ns |
+| A1 kernel-lease | 1 | 160000 | 48362 | 48362 | 48362 | 302.3 ns |
+| A2 rotate | 600 | 160000 | 47722 | 48480 | 55974 | 303.0 ns |
+| A3 TERM / KILL | 1 / 1 | 160000 | 48037 / 47913 | — | — | 300.2 / 299.5 ns |
+| A4 revoke | 106 | 160000 | 47902 | 48747 | 52027 | 304.7 ns |
+| A5 before the switch | 16 | 160000 | 48172 | 48374 | 50325 | 302.3 ns |
+| A5 after the switch (1280x720) | 120 | 230400 | 69271 | 69903 | 70458 | 303.4 ns |
+| A6 recovery (incl. the rejected one) | 301 | 160000 | 47590 | 48608 | 51670 | 303.8 ns |
+
+The rows' opaque blends cost 300-305 ns per covered pixel. That matches the 304 ns of the 256x256 opaque cases of
+[`precompose-bench-imx8m-nano-evk-2026-12-24.md`](precompose-bench-imx8m-nano-evk-2026-12-24.md), and stays below
+its 364 ns for the 1920-wide overlays (inferred comparison: separate builds and sessions, one run each).
+
+### Compare against the 2026-12-24 baseline
+
+```
+$ sh scripts/board-regression.sh compare docs/board-regression/imx8m-nano-evk-precompose-2026-12-26/summary.txt docs/board-regression/imx8m-nano-evk-2026-12-24.baseline
+CHANGED CAPTURE: baseline=none run=kvm
+CHANGED A1 log: baseline=FAIL run=PASS
+CHANGED A1 trace: baseline=FAIL run=PASS
+CHANGED A1 row: baseline=FAIL run=NOT-RUN
+...  (the same three lines for A2-A6)
+DIFFERENT: 19 change(s) against the baseline
+compare exit 1
+```
+
+Observed 2026-12-26 (`compare.txt` has every line). The changes are the expected effect of `--precompose`. The rows now
+commit, so the log and trace legs run and pass. The picture leg stays NOT-RUN, now for a different reason (no picture
+from the KVM, not "no commit"). No leg got worse. The 2026-12-24 baseline stays as it is, because a run without
+`--precompose` would still stop at NoPlane (inferred). No new baseline is written: with the picture leg NOT-RUN, this
+run is not the reference a later precompose run should be compared against (inferred).
+
+## State after
+
+At 07:42:10 UTC (`board-after.txt`): `weston.service` and `weston.socket` `active`, `card1-HDMI-A-1` `connected` /
+`enabled` with the same 6 modes, no `drm-harness` process, the same kernel; the kernel log had 548 lines and no DRM or
+display line after boot (the `dmesg` tail shows boot-time lines, one `rc rc0` line at uptime 763 s and the journald
+clock-step line at 1213 s, all before the run). The work directory (64 files) was removed; `ls -a /tmp` afterwards lists only system entries. The serial console
+was left at a root shell prompt. The devices were given back at about 07:44 UTC. — observed 2026-12-26.
+
+## Files
+
+[`board-regression/imx8m-nano-evk-precompose-2026-12-26/`](board-regression/imx8m-nano-evk-precompose-2026-12-26/):
+`summary.txt`, `judge.txt` (the `--capture kvm` judge), `summary-capture-none.txt`, `judge-capture-none.txt`,
+`compare.txt`, `runner.txt`, `runner.err`, `marks.log`, `palette`, `guard-stop.txt`, `guard-restore.txt`, `board-after.txt`,
+`binaries.sha256`, `board-helpers.txt`, `kvm-attempts.txt`, and per row `A1`…`A6/result.txt` and `*.trace-check`.
+
+**No KVM pictures:** none could be taken (`kvm-attempts.txt`). Not committed, under the 2026-12-21 rule that keeps raw
+board evidence out of `docs/` ([`README.md`](README.md), "Removed material"), as on the X2 precompose page: the harness
+logs and traces of every row. Their sha256 and line counts are in `omitted-files.sha256.txt`. No `bundle` was made,
+because `board-regression.sh bundle --soc` has no `imx8mn` value (read from source: its usage line).
+
+## Open
+
+- **The picture leg of A1-A6 `--precompose` on this board is still to be run.** It needs the board's HDMI output on the
+  NanoKVM again, so that the sink is the KVM's (1920x1080) and `cube_screenshot` returns frames. Then a rerun with long
+  holds (e.g. `--seconds 200`; the 2026-12-24 KVM lag was 1-2.5 min) and the pictures judged with `--capture kvm`
+  would give the picture verdicts. Who changed the cabling, and whether the 800x800 display is meant to stay, is not known.
+- Whether the rows pass at 1920x1080 is not measured. The cost per pixel suggests a 960x540 overlay takes about 157 ms
+  per frame (518400 px at about 303 ns), close to the X2's 124 ms (inferred).

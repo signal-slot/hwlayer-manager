@@ -1,0 +1,21 @@
+# Board-side helpers of the 2026-12-26 run (not repository files), observed 2026-12-26
+
+## mark-hook.sh
+#!/bin/sh
+# marker hook: ROW PHASE [LABEL] -> marks.log and the console
+d=$(dirname "$0")
+l="MARK $(date -u +%Y-%m-%dT%H:%M:%SZ) $*"
+echo "$l" >> "$d/marks.log"
+echo "$l" > /dev/console 2>/dev/null
+exit 0
+
+## run.sh (started as: setsid sh <W>/run.sh <W> 10 600)
+#!/bin/sh
+# run.sh W SECONDS FRAMES: board-scenarios.sh --precompose into W/scen
+W=$1; S=$2; F=$3
+cd "$W" || exit 2
+sh "$W/board-scenarios.sh" --out "$W/scen" --precompose --trace --seconds "$S" --frames "$F" \
+  --pause 10 --modeset-compare drawing --device /dev/dri/card1 --connector HDMI-A-1 \
+  --hook "$W/mark-hook.sh" "$W/drm-harness" > "$W/runner.txt" 2> "$W/runner.err"
+echo "runner exit status: $?" >> "$W/runner.txt"
+echo "RUNDONE $(date -u +%Y-%m-%dT%H:%M:%SZ)" > /dev/console
