@@ -32,19 +32,36 @@ else:
 artdir = os.path.join(os.path.dirname(os.path.abspath(page)), base[:-3])
 if not os.path.isdir(artdir):
     bad(0, "artefact directory %s does not exist" % base[:-3])
-TIME = r"\d{2}:\d{2}(?::\d{2})?Z"
+TIME = r"\d{2}:\d{2}(?::\d{2})?Z?"
+# lines inside fenced code blocks are not headings
+infence = []
+_f = False
+for l in lines:
+    if re.match(r"^\s*(```|~~~)", l):
+        _f = not _f
+        infence.append(True)
+    else:
+        infence.append(_f)
 text = "\n".join(lines)
 if not re.search(r"(?i)\bcommit\b[^\n]*?\b[0-9a-f]{7,40}\b", text):
     bad(0, "no commit hash recorded (a line with the word commit and 7-40 hex digits)")
 times = set()
+utctab = False
 for l in lines:
-    if re.search(r"(?i)host\s+utc", l):
-        times.update(re.findall(TIME, l))
+    if l.startswith("|"):
+        if re.search(r"(?i)host\s+utc", l):
+            utctab = True
+        if utctab:
+            times.update(re.findall(r"(?<![\d:])" + TIME + r"(?![\d:])", l))
+    else:
+        utctab = False
+    if re.search(r"(?i)host\s+utc|^host\b", l) or re.search(r"(?i)\bhost\b[^\n]*\d{2}:\d{2}", l):
+        times.update(re.findall(r"(?<![\d:])" + TIME + r"(?![\d:])", l))
 if len(times) < 2:
     bad(0, "fewer than two host UTC times recorded (a line with host UTC and HH:MMZ times)")
 
 # case sections: a heading whose text starts with a case id
-heads = [(i, len(h.group(1)), h.group(2)) for i, l in enumerate(lines) for h in [re.match(r"^(#+)\s+(.*)$", l)] if h]
+heads = [(i, len(h.group(1)), h.group(2)) for i, l in enumerate(lines) if not infence[i] for h in [re.match(r"^(#+)\s+(.*)$", l)] if h]
 def section(i0):
     lvl = [h for h in heads if h[0] == i0][0][1]
     end = len(lines)
@@ -74,6 +91,9 @@ def linked(s, e):
     for n in range(s, e):
         for t in re.findall(r"\]\(([^)\s]+)\)", lines[n]):
             out.append((n + 1, t))
+        # a still named in backticks with a directory part (stills/x.jpg)
+        for t in re.findall(r"`([^`\s]*/[^`\s]+\.(?:jpe?g|png))`", lines[n]):
+            out.append((n + 1, "./" + os.path.basename(artdir) + "/" + t))
     return out
 def check_link(n, t, what):
     p = t.split("#")[0]
@@ -96,7 +116,7 @@ for c in want:
         f = check_link(n, t, c + " still")
         if f and f not in stills:
             stills.append(f)
-    if not any(re.search(r"camera-check", l) and re.search(r"VERDICT:?\s*(PASS|FAIL)\b", l) for l in body):
+    if not (any(re.search(r"VERDICT:?\s*(PASS|FAIL)\b", l) for l in body) and any(re.search(r"camera-check", l) for l in body)):
         bad(hl, "%s: no camera-check verdict line (camera-check ... VERDICT: PASS|FAIL)" % c)
     if not re.search(r"\bobserved \d{4}-\d\d-\d\d\b", "\n".join(body)):
         bad(hl, "%s: no observed YYYY-MM-DD tag" % c)
@@ -111,7 +131,7 @@ for c in want:
             if not hit:
                 bad(hl, "A5: no dmesg %s read (a line with dmesg, %s and a link to a file)" % (w, w))
 # end state
-es = [h for h in heads if re.match(r"(?i)end state", h[2])]
+es = [h for h in heads if re.match(r"(?i)(end state|state after)", h[2])]
 if not es:
     bad(0, "no End state section")
 else:

@@ -30,6 +30,7 @@ os.makedirs(d, exist_ok=True)
 for n in open(lst).read().split():
     meta = ".meta." in n
     data = png(meta) if n.endswith(".png") else jpg(meta) if n.endswith(".jpg") else b"dmesg line\n"
+    os.makedirs(os.path.dirname(os.path.join(d, n)), exist_ok=True)
     open(os.path.join(d, n), "wb").write(data)
 PY
 }
@@ -55,6 +56,7 @@ case_() {
 case_ good-q01-q02 0 ''
 case_ good-q03-q05 0 ''
 case_ good-scenarios 0 ''
+case_ good-realformat 0 ''
 case_ bad-no-commit 1 'no commit hash'
 case_ bad-one-time 1 'fewer than two host UTC times'
 case_ bad-no-camera 1 'Q-03: no camera-check verdict'
