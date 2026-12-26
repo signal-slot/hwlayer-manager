@@ -658,6 +658,67 @@ on a usage error. That the driver lets a second process set a killed
 process's id is inferred from source and not measured; if it fails, reboot
 the board.
 
+    drm-harness galcore-abi-probe [--device /dev/galcore] [--checks LIST] [--max-size N]
+
+is a read-only probe of the galcore uAPI for the board-build facts that
+design §9 leaves `not measured`: the board build's
+`sizeof(gcsHAL_INTERFACE)`, the `hardwareType` that answers, and whether
+the ST build refuses the NXP-form `VERSION` without side effects. It opens
+the device read-write (root on the X2) without the open-time probes,
+opens no DRM card, takes no DRM master and commits nothing. It sends only
+`VERSION` and `USER_SIGNAL` `CREATE`/`DESTROY`: no GPU command, no native
+fence, no galcore debugfs. Every line starts `galcore_abi_probe`:
+
+    galcore_abi_probe check=version form=<abi> size=<n> ret=-1 errno=<e>
+    galcore_abi_probe check=version form=<abi> size=<n> ret=0 status=<s> version=<maj.min.patch> build=<b>
+    galcore_abi_probe check=version result=<nxp-6.4.11|st-6.4.21|abi-unknown>
+
+The `VERSION` probe always runs, in the order of the fence sources (the
+NXP form, 64 bytes; the ST form, 376 bytes, only if the NXP form was
+refused), with one line per form sent. An unknown ABI ends the probe:
+nothing more is sent. Then the checks of `--checks` (comma-separated
+`refusal`, `size-scan`, `hw-type` or `all`, the default), in this order:
+
+- `refusal`, ST build only (on the NXP build `result=not-applicable`, and
+  the ST form is never sent to it): the ST form (`step=st-before`), the NXP
+  form (`step=nxp-form`) between the markers `mark=dmesg-before-nxp-form`
+  and `mark=dmesg-after-nxp-form`, the ST form again (`step=st-after`), then
+  `result=no-side-effect|side-effect|not-refused refused=<yes|no>
+  same_reply=<yes|no> usable=<yes|no>`: the NXP form was refused, the two
+  ST replies are identical, and the fd still answers the ST form with the
+  known version. The harness does not read the kernel log: to count dmesg
+  lines around the refusal, run `--checks refusal` alone and count `dmesg`
+  lines before and after the command (that run sends the NXP form twice,
+  once in the `VERSION` probe and once between the markers; the size scan
+  sends many refused sizes, so leave it out of that run).
+- `size-scan`: `VERSION` with buffers of 64 to N bytes (`--max-size`, a
+  multiple of 8 up to 4096, default 512) in 8-byte steps, plus 376 and 384
+  always; one line `size=<n> ret=...` per size, the reply read at the
+  found ABI's offsets, then
+
+      galcore_abi_probe check=size-scan result=done sizes=<count> accepted=<runs> inference=<...>
+
+  with `inference=exact sizeof=<n>` (one size accepted: the ST rule, which
+  refuses every size but its own), `upper-bound sizeof=<n>` (every size up
+  to `n` accepted, none above: the NXP rule, any size up to the full
+  struct), `open-ended` (accepted up to the last size: raise `--max-size`),
+  `irregular` or `none`. **The `sizeof` is an inference from the accepted
+  sizes, not a reading of the struct.** The bytes sent are the same for
+  both layouts (`command` and `hardwareType`, zeros elsewhere; the
+  `VERSION` member is output only), the buffer is allocated at the size
+  sent, and the kernel is told exactly its length.
+- `hw-type`: a `USER_SIGNAL` `CREATE`/`DESTROY` pair with `hardwareType` 3D
+  (2), then 3D2D (1), both always tried; one line per type
+  (`hw_type=<n> create=ok signal_id=<id> destroy=ok|failed ...` or
+  `create=failed step=create status=<s>|errno=<e>`), then `result=answered
+  answered=<first that answered, as the fence source picks it>
+  answering=<list>` or `result=none`. Every created signal is destroyed.
+
+The last line is `galcore_abi_probe result=done|failed abi=<abi|unknown>`,
+or `galcore_abi_probe result=open-failed errno=<e>` alone. Exit status 0 if
+the ABI is known and every check run passed (no side effect, a type
+answered, every destroy succeeded), 1 if not, 2 on a usage error.
+
 `drm-harness v3d-probe [--hold-ms N] [--checks LIST] [--render-node PATH]`
 runs the board checks of design §8 on the v3d render node alone, in this
 order: `ident`, `calibrate`, `hold`, `cpu-release`, `progress` (a hold of

@@ -41,6 +41,13 @@
 //!    `DESTROY` pair with `gcvHARDWARE_3D` (2), then, if that failed, with
 //!    `gcvHARDWARE_3D2D` (1).
 //!
+//! For the read-only `drm-harness galcore-abi-probe` the same calls are
+//! also here one by one: [`probe_abi_with`] (the `VERSION` probe, handing
+//! each form's raw [`VersionReply`] to the caller), [`send_version`] and
+//! [`send_version_sized`] (one `VERSION` call in one form or of one buffer
+//! size) and [`try_hw_type`] (one `CREATE`/`DESTROY` pair). They send only
+//! `VERSION` and `USER_SIGNAL` `CREATE`/`DESTROY`.
+//!
 //! Order rule for a caller (design §4.2, §5.2): make the native fence while
 //! the signal is still unset, and only one fence per signal. A second fence
 //! on the same signal detaches the first on the NXP build, which then never
@@ -427,7 +434,19 @@ struct Interface {
 
 impl Interface {
     fn new<M: Member>(abi: Abi, command: u32, hardware_type: u32, member: &M) -> Interface {
-        let mut buf = vec![0u8; abi.buffer_size()];
+        Interface::sized(abi, command, hardware_type, member, abi.buffer_size())
+    }
+
+    /// As [`Interface::new`] with a buffer of exactly `size` bytes; `size`
+    /// must hold the header and the member.
+    fn sized<M: Member>(
+        abi: Abi,
+        command: u32,
+        hardware_type: u32,
+        member: &M,
+        size: usize,
+    ) -> Interface {
+        let mut buf = vec![0u8; size];
         put_u32(&mut buf, abi.command_offset(), command);
         put_u32(&mut buf, abi.hardware_type_offset(), hardware_type);
         // devIndex, coreIndex, engine, ignoreTLS, commitMutex, devCtxt and
@@ -723,29 +742,174 @@ fn command<T: Ioctl, M: Member>(
 /// (`G/k/gc_hal_kernel.c:5593`, `K/gc_hal_kernel.c:5754`; design §4.3).
 const VERSION_HW_TYPE: u32 = HARDWARE_3D;
 
+/// The smallest buffer [`send_version_sized`] sends: the larger header
+/// (NXP, 40 bytes) and `gcsHAL_VERSION` (16 bytes).
+pub const VERSION_MIN_SIZE: usize = 56;
+
+/// The largest buffer [`send_version_sized`] sends (a bound of this module,
+/// far above both known `sizeof(gcsHAL_INTERFACE)`).
+pub const VERSION_MAX_SIZE: usize = 4096;
+
+/// The raw reply to one `VERSION` call, with the fields a probe reports:
+/// the ioctl's return, its errno, the interface `status` and the version
+/// numbers, the last two read at one ABI's offsets.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum VersionReply {
+    /// The ioctl returned -1: the kernel refused the buffer. `errno` is the
+    /// raw OS error (`None` for a transport error without one), `kind` its
+    /// kind.
+    Refused {
+        /// The raw OS error.
+        errno: Option<i32>,
+        /// Its kind.
+        kind: io::ErrorKind,
+    },
+    /// The ioctl returned 0: `status` and the union as the ABI reads them.
+    Answered {
+        /// The interface `status` (0 OK, negative failure).
+        status: i32,
+        /// The `gcsHAL_VERSION` numbers.
+        version: Version,
+    },
+}
+
+impl VersionReply {
+    /// Whether the ioctl accepted the buffer (whatever the `status`).
+    pub fn accepted(&self) -> bool {
+        matches!(self, VersionReply::Answered { .. })
+    }
+
+    /// Whether the reply is `abi`'s exact version with an OK status.
+    pub fn is_version_of(&self, abi: Abi) -> bool {
+        matches!(self, VersionReply::Answered { status, version }
+            if *status >= 0 && *version == abi.expected_version())
+    }
+}
+
+impl From<VersionReply> for ProbeReply {
+    fn from(reply: VersionReply) -> ProbeReply {
+        match reply {
+            VersionReply::Refused {
+                errno: Some(errno), ..
+            } => ProbeReply::Refused(io::Error::from_raw_os_error(errno)),
+            VersionReply::Refused { errno: None, kind } => ProbeReply::Refused(kind.into()),
+            VersionReply::Answered { status, .. } if status < 0 => ProbeReply::Status(status),
+            VersionReply::Answered { version, .. } => ProbeReply::Version(version),
+        }
+    }
+}
+
+/// One `VERSION` call in `abi`'s form ([`Abi::buffer_size`] bytes).
+pub fn send_version<T: Ioctl>(dev: &T, abi: Abi) -> VersionReply {
+    send_version_sized(dev, abi, abi.buffer_size()).expect("both forms are in range")
+}
+
+/// One `VERSION` call with a buffer of exactly `size` bytes, its reply read
+/// at `abi`'s offsets; the size scan of `drm-harness galcore-abi-probe`.
+/// The bytes sent do not depend on `abi`: `command` (1) at 0,
+/// `hardwareType` (3D) at 4, zeros elsewhere (the `VERSION` member is
+/// output only), so the call is the same request on either build and only
+/// its size differs. The buffer is allocated with `size` bytes and
+/// [`Device`] passes its length, so the kernel is never told a size larger
+/// than the buffer. `InvalidInput`, with nothing sent, when `size` is
+/// outside [`VERSION_MIN_SIZE`]`..=`[`VERSION_MAX_SIZE`].
+pub fn send_version_sized<T: Ioctl>(dev: &T, abi: Abi, size: usize) -> io::Result<VersionReply> {
+    if !(VERSION_MIN_SIZE..=VERSION_MAX_SIZE).contains(&size) {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidInput,
+            format!(
+                "galcore: VERSION size {size} is outside {VERSION_MIN_SIZE}..={VERSION_MAX_SIZE}"
+            ),
+        ));
+    }
+    let mut iface = Interface::sized(
+        abi,
+        HAL_VERSION,
+        VERSION_HW_TYPE,
+        &HalVersion::default(),
+        size,
+    );
+    Ok(match dev.call(&mut iface.buf) {
+        Err(e) => VersionReply::Refused {
+            errno: e.raw_os_error(),
+            kind: e.kind(),
+        },
+        Ok(()) => VersionReply::Answered {
+            status: iface.status(),
+            version: iface.member::<HalVersion>().into(),
+        },
+    })
+}
+
+/// What one `hardwareType` attempt of [`try_hw_type`] got.
+#[derive(Debug)]
+pub struct HwTypeAttempt {
+    /// The `hardwareType` sent.
+    pub hw_type: u32,
+    /// `USER_SIGNAL` `CREATE`: the new id, or why it failed.
+    pub create: Result<i32, GalcoreError>,
+    /// `USER_SIGNAL` `DESTROY` of that id; `None` when `CREATE` failed.
+    pub destroy: Option<Result<(), GalcoreError>>,
+}
+
+impl HwTypeAttempt {
+    /// Whether `CREATE` and `DESTROY` both answered OK.
+    pub fn answered(&self) -> bool {
+        self.create.is_ok() && matches!(self.destroy, Some(Ok(())))
+    }
+}
+
+/// One `hardwareType` probe on `dev` in `abi`'s form: `USER_SIGNAL`
+/// `CREATE` (manual reset) with `hw_type`, then, if it gave an id,
+/// `DESTROY` of that id with the same `hw_type`. No fence is made, so a
+/// failed destroy leaves only a signal the driver destroys at close.
+pub fn try_hw_type<T: Ioctl>(dev: &T, abi: Abi, hw_type: u32) -> HwTypeAttempt {
+    let signal = |member: HalUserSignal, step: Step| {
+        command(dev, abi, HAL_USER_SIGNAL, hw_type, &member, step)
+    };
+    let create = signal(
+        HalUserSignal {
+            command: USER_SIGNAL_CREATE,
+            manual_reset: 1,
+            ..HalUserSignal::default()
+        },
+        Step::Create,
+    )
+    .map(|out| out.id);
+    let destroy = create.as_ref().ok().map(|&id| {
+        signal(
+            HalUserSignal {
+                command: USER_SIGNAL_DESTROY,
+                id,
+                ..HalUserSignal::default()
+            },
+            Step::Destroy,
+        )
+        .map(drop)
+    });
+    HwTypeAttempt {
+        hw_type,
+        create,
+        destroy,
+    }
+}
+
 /// The `VERSION` probe of design §5.3 on `dev`: the NXP form, then the ST
 /// form only if the NXP form was refused. Returns the ABI and its version.
 pub fn probe_abi<T: Ioctl>(dev: &T) -> Result<(Abi, Version), GalcoreError> {
-    let send = |abi: Abi| -> ProbeReply {
-        match command(
-            dev,
-            abi,
-            HAL_VERSION,
-            VERSION_HW_TYPE,
-            &HalVersion::default(),
-            Step::Version,
-        ) {
-            Ok(v) => ProbeReply::Version(v.into()),
-            Err(GalcoreError {
-                cause: Cause::Os(e),
-                ..
-            }) => ProbeReply::Refused(e),
-            Err(GalcoreError {
-                cause: Cause::Status(s),
-                ..
-            }) => ProbeReply::Status(s),
-            Err(_) => unreachable!("command fails only on Os or Status"),
-        }
+    probe_abi_with(dev, |_, _| {})
+}
+
+/// [`probe_abi`], handing every form sent and its raw reply to `seen`, in
+/// order (the NXP form, then the ST form if it was sent).
+pub fn probe_abi_with<T: Ioctl>(
+    dev: &T,
+    mut seen: impl FnMut(Abi, &VersionReply),
+) -> Result<(Abi, Version), GalcoreError> {
+    let mut send = |abi: Abi| -> ProbeReply {
+        let reply = send_version(dev, abi);
+        seen(abi, &reply);
+        reply.into()
     };
     let nxp = send(Abi::Nxp6_4_11);
     match nxp {
@@ -1520,6 +1684,110 @@ mod tests {
         }
         assert_eq!(io::Error::from(err).kind(), io::ErrorKind::Unsupported);
         std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn version_sizes_outside_the_bounds_are_not_sent() {
+        let dev = Fake::nxp();
+        for size in [0, 8, VERSION_MIN_SIZE - 1, VERSION_MAX_SIZE + 1] {
+            let err = send_version_sized(&dev, Abi::Nxp6_4_11, size).expect_err("out of range");
+            assert_eq!(err.kind(), io::ErrorKind::InvalidInput, "{size}");
+        }
+        assert!(dev.sent().is_empty());
+        assert!(send_version_sized(&dev, Abi::Nxp6_4_11, VERSION_MIN_SIZE)
+            .unwrap()
+            .accepted());
+        assert!(!send_version_sized(&dev, Abi::Nxp6_4_11, VERSION_MAX_SIZE)
+            .unwrap()
+            .accepted());
+    }
+
+    #[test]
+    fn the_size_scan_bytes_do_not_depend_on_the_abi() {
+        for size in [VERSION_MIN_SIZE, 64, 376, 384, 512] {
+            let v = HalVersion::default();
+            let a = Interface::sized(Abi::Nxp6_4_11, HAL_VERSION, VERSION_HW_TYPE, &v, size);
+            let b = Interface::sized(Abi::St6_4_21, HAL_VERSION, VERSION_HW_TYPE, &v, size);
+            assert_eq!(a.buf, b.buf, "{size}");
+            assert_eq!(a.buf.len(), size);
+        }
+    }
+
+    #[test]
+    fn the_st_build_accepts_only_376_and_the_nxp_build_up_to_384() {
+        let st = Fake::st();
+        let nxp = Fake::nxp();
+        for size in (64..=512).step_by(8) {
+            let r = send_version_sized(&st, Abi::St6_4_21, size).unwrap();
+            assert_eq!(r.accepted(), size == 376, "st {size}");
+            if size == 376 {
+                assert!(r.is_version_of(Abi::St6_4_21));
+            } else {
+                assert_eq!(
+                    r,
+                    VersionReply::Refused {
+                        errno: Some(EINVAL),
+                        kind: io::ErrorKind::InvalidInput
+                    }
+                );
+            }
+            let r = send_version_sized(&nxp, Abi::Nxp6_4_11, size).unwrap();
+            assert_eq!(r.accepted(), size <= 384, "nxp {size}");
+            assert_eq!(r.is_version_of(Abi::Nxp6_4_11), size <= 384);
+        }
+        assert!(st.sent().iter().all(|s| s.len == 376));
+        assert_eq!(st.sent().len(), 1);
+        assert_eq!(nxp.sent().len(), (64..=384).step_by(8).count());
+    }
+
+    #[test]
+    fn probe_abi_with_reports_every_form_sent() {
+        let mut seen = vec![];
+        let (abi, _) = probe_abi_with(&Fake::st(), |a, r| seen.push((a, *r))).unwrap();
+        assert_eq!(abi, Abi::St6_4_21);
+        assert_eq!(seen.len(), 2);
+        assert_eq!(seen[0].0, Abi::Nxp6_4_11);
+        assert!(!seen[0].1.accepted());
+        assert_eq!(seen[1].0, Abi::St6_4_21);
+        assert!(seen[1].1.is_version_of(Abi::St6_4_21));
+
+        let mut seen = vec![];
+        let (abi, _) = probe_abi_with(&Fake::nxp(), |a, r| seen.push((a, *r))).unwrap();
+        assert_eq!(abi, Abi::Nxp6_4_11);
+        assert_eq!(seen.len(), 1, "the NXP build never sees the ST form");
+        assert_eq!(
+            seen[0],
+            (
+                Abi::Nxp6_4_11,
+                VersionReply::Answered {
+                    status: 0,
+                    version: Abi::Nxp6_4_11.expected_version()
+                }
+            )
+        );
+    }
+
+    #[test]
+    fn try_hw_type_creates_and_destroys_or_reports_the_failure() {
+        let mut fake = Fake::st();
+        fake.hw_types = vec![HARDWARE_3D2D];
+        let a = try_hw_type(&fake, Abi::St6_4_21, HARDWARE_3D);
+        assert!(!a.answered());
+        assert_eq!(a.create.as_ref().unwrap_err().status(), Some(-13));
+        assert!(a.destroy.is_none());
+        let b = try_hw_type(&fake, Abi::St6_4_21, HARDWARE_3D2D);
+        assert!(b.answered());
+        assert_eq!(*b.create.as_ref().unwrap(), 100);
+        let subs: Vec<_> = fake.sent().iter().map(|s| (s.hw_type, s.sub)).collect();
+        assert_eq!(
+            subs,
+            vec![
+                (HARDWARE_3D, Some((USER_SIGNAL_CREATE, 0))),
+                (HARDWARE_3D2D, Some((USER_SIGNAL_CREATE, 0))),
+                (HARDWARE_3D2D, Some((USER_SIGNAL_DESTROY, 100))),
+            ]
+        );
+        assert!(fake.sent().iter().all(|s| s.len == 376));
     }
 
     /// Real kernel round trip. Needs `/dev/galcore` that the user can open;
