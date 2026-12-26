@@ -51,7 +51,7 @@ if [ "$1" = trace-check ]; then
 		/ ev=commit / && / result=ok/ { c++ }
 		/ ev=latched / { la++ } / ev=released / { r++ } / ev=dropped / { d++ }
 		/ ev=dropped / && / reason=replaced/ { drp++ } / ev=commit / && !/ result=ok/ { ce++ }
-		/ ev=caps_changed/ { cc++ }
+		/ ev=caps_changed/ { cc++ } / ev=fill / { fi++ }
 		/ ev=device_lost/ { dl++ } / ev=latch_timeout/ { lt++ } / ev=compose / { co++ }
 		/ ev=dropped / && / reason=device_lost/ { ddl++ }
 		END { print "TRACE lines " l + 0; print "TRACE commit_ok " c + 0
@@ -59,7 +59,7 @@ if [ "$1" = trace-check ]; then
 			print "TRACE dropped " d + 0; print "TRACE device_lost " dl + 0
 			print "TRACE dropped_device_lost " ddl + 0; print "TRACE latch_timeout " lt + 0
 			print "TRACE dropped_replaced " drp + 0; print "TRACE commit_err " ce + 0
-			print "TRACE caps_changed " cc + 0; print "TRACE compose " co + 0 }' "$2"
+			print "TRACE caps_changed " cc + 0; print "TRACE compose " co + 0; print "TRACE fill " fi + 0 }' "$2"
 	exit 0
 fi
 for a; do scen=$a; done
@@ -381,6 +381,7 @@ if [ "$tm" != nofile ]; then
 		function kv(s, k,   i, v) { for (i = 2; i <= NF; i++) if (index($i, k "=") == 1) v = substr($i, length(k) + 2); return v }
 		$1 == "commit" { co(); ev("commit seq=" n " t=1 at=0 out=0 result=ok sub=" kv($0, "submission"))
 			if ($0 ~ /latency_us=/) ev("latched seq=" n " t=1 at=0 out=0 sub=" kv($0, "submission")) }
+		$1 == "fill" && ENVIRON["MOCK_FILLTR"] != "none" { if (ENVIRON["MOCK_FILLTR"] == "short" && ++nf == 1) next; ev("fill seq=" n " t=1 at=0 spare=1 result=ok") }
 		$1 == "rotate_result" { p = kv($0, "presented") + 0; dr = kv($0, "dropped") + 0; rel = kv($0, "releases") + 0
 			for (i = 0; i < p; i++) { co(); ev("commit seq=" n " t=1 at=0 out=0 result=ok sub=1"); ev("latched seq=" n " t=1 at=0 out=0 sub=1") }
 			for (i = 0; i < dr; i++) { co(); ev("dropped seq=" n " t=1 at=0 out=0 sub=1 reason=replaced") }
@@ -1152,6 +1153,10 @@ E="MOCK_MC=missing"; t "max-compositions note missing" A1 "SCENARIO startup FAIL
 has A1 "two-planes: no \`max-compositions 2:\` note"
 E="MOCK_PC=none"; t "max-compositions nothing composed" A1 "SCENARIO startup FAIL" 1 --precompose --max-compositions 2
 has A1 "precompose: max-compositions=2 one=0 two=0"
+t "max-compositions A5" A5 "SCENARIO modeset PASS" 0 --precompose --max-compositions 2
+has A5 "precompose: max-compositions=2 one="
+E="MOCK_MC=missing"; t "max-compositions A5 note missing" A5 "SCENARIO modeset FAIL" 1 --precompose --max-compositions 2
+has A5 "modeset: no \`max-compositions 2:\` note"
 t "max-compositions 1" A1 "SCENARIO startup PASS" 0 --precompose --max-compositions 1
 rm -f "$T/args.log"; rm -rf "$T/out"
 MOCK_ARGLOG=$T/args.log sh "$script" --out "$T/out" --seconds 0 --stop-wait "${SW:-30}" --frames 12 --precompose --max-compositions 2 --provoke "$T/harness" > "$T/stdout" 2>&1
@@ -1199,6 +1204,7 @@ grep -q -- '--source master --seconds 0 precompose-fill$' "$T/args.log" && ok ||
 grep -- 'two-planes$' "$T/args.log" | grep -q -- '--precompose' && bad "fill: --precompose given to A1" || ok
 tfill "fill frames trace" "SCENARIO precompose-fill PASS" 0 --fill-frames 6 --trace
 has FILL "fill: frames=6 fills=6"
+has FILL "trace: fill=6"
 has FILL "trace: compose=7"
 grep -q -- '--frames 6 --trace .*precompose-fill$' "$T/args.log" && ok || { bad "fill: --frames/--trace not passed"; cat "$T/args.log" >&2; }
 tfill "fill max-compositions" "SCENARIO precompose-fill PASS" 0 --fill-frames 4 --max-compositions 2
@@ -1206,6 +1212,10 @@ has FILL "precompose: max-compositions=2 one=5 two=0"
 grep -q -- '--max-compositions 2 precompose-fill$' "$T/args.log" && ok || { bad "fill: --max-compositions not passed"; cat "$T/args.log" >&2; }
 grep -- 'two-planes$' "$T/args.log" | grep -q -- '--max-compositions' && bad "fill: --max-compositions given to A1 without --precompose" || ok
 E="MOCK_MC=missing"; tfill "fill max-compositions note missing" "SCENARIO precompose-fill FAIL" 1 --fill-frames 4 --max-compositions 2
+E="MOCK_FILLTR=short"; tfill "fill trace count short" "SCENARIO precompose-fill FAIL" 1 --fill-frames 4 --trace
+has FILL "trace: fill=3 but the harness's records say 4"
+E="MOCK_FILLTR=none"; tfill "fill trace count none" "SCENARIO precompose-fill FAIL" 1 --fill-frames 4 --trace
+has FILL "trace: fill=0 but the harness's records say 4"
 E="MOCK_FILL=none"; tfill "fill not composed" "SCENARIO precompose-fill FAIL" 1 --fill-frames 4
 has FILL "precompose-fill: not composed"
 E="MOCK_FILL=short"; tfill "fill short" "SCENARIO precompose-fill FAIL" 1 --fill-frames 4

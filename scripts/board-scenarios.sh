@@ -830,6 +830,7 @@ row_a5() {
 	"VERDICT modeset PASS"*)
 		[ "$rc" -eq 0 ] || fail "modeset: exit status $rc"
 		check_composed "$f" modeset
+		[ -z "$precompose" ] || check_max_comp "$f" modeset
 		;;
 	*)
 		fail "modeset: $v"
@@ -1104,6 +1105,9 @@ row_fill() {
 				tco=$(tget compose)
 				note "trace: compose=${tco:-none} lines=$(tget lines)"
 				texpect compose "${tco:-none}" "$(composed_of "$f" precompose-fill)"
+				tfi=$(tget fill)
+				note "trace: fill=${tfi:-none}"
+				texpect fill "${tfi:-none}" "${fills:-none}"
 			fi
 		fi
 	fi
