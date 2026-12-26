@@ -422,7 +422,7 @@ tget() { awk -v n="$1" '$1 == "TRACE" && $2 == n { print $3 }' "$tcout"; }
 
 # texpect NAME GOT WANT: a count that must equal the harness's own.
 texpect() {
-	[ "$2" = "$3" ] || fail "trace: $1=$2 but the harness's records say $3"
+	[ "$2" = "$3" ] || fail "trace: $1=$2 but the harness's records say ${3:-no composed record}"
 }
 
 # check_trace LOG KIND: with --trace, parse LOG's trace file strictly and
@@ -531,7 +531,8 @@ runhook() {
 # it, then call the hook END. Sets rc to its exit status. A2 and A4 print no
 # `commit` record, so they set hmark to their `step` record, which the
 # harness prints just before the hold. If the record never comes, the hook
-# fires after --stop-wait and that is noted.
+# fires after --stop-wait and that is noted. With hprogress set (FILL) the
+# wait restarts at every new record: it is a silence limit, not a total.
 run_held() {
 	hrow=$1 hlab=$2 hs=$3 he=$4 hlog=$5
 	shift 5
@@ -554,14 +555,20 @@ run_held() {
 		runhook "$hrow" "$hpre" "$hlab"
 		hpre=
 	fi
-	t=0
+	t=0 hsz=0
 	while ! grep -Eq "${hmark:-^commit }" "$hlog" && kill -0 "$hpid" 2>/dev/null \
 		&& ! grep -q '^VERDICT ' "$hlog" \
 		&& [ "$t" -lt $((start_wait * 10)) ]; do
 		sleep 0.1; t=$((t + 1))
+		# hprogress: the wait runs out only after start_wait seconds
+		# with no new record, so a long run of frames is not a timeout.
+		if [ -n "${hprogress:-}" ]; then
+			nsz=$(wc -c < "$hlog")
+			[ "$nsz" -eq "$hsz" ] || { hsz=$nsz; t=0; }
+		fi
 	done
 	[ "$t" -lt $((start_wait * 10)) ] || note "$hrow: no start record in ${start_wait}s, hook $hs fired on the timeout"
-	hmark=
+	hmark= hprogress=
 	runhook "$hrow" "$hs" "$hlab"
 	wait "$hpid"
 	rc=$?
@@ -1063,6 +1070,9 @@ row_fill() {
 	f=$out/FILL/precompose-fill.log
 	mkdir -p "$out/FILL"
 	hmark='^hold step=precompose-fill'
+	# The `hold` record comes only after all the frames (about 0.5 s each
+	# on a board), so the start wait counts silence, not total time.
+	hprogress=1
 	# shellcheck disable=SC2086
 	run_held FILL "" hold-start hold-end "$f" \
 		"$harness" $common --source master --seconds "$seconds" \
