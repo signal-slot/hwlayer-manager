@@ -45,9 +45,27 @@
 //!   `blend_once` over the base and the overlay held in ordinary heap
 //!   `Vec<u32>` memory (no mapped buffer, no DRM device access), allocated
 //!   and filled outside the timing. It separates the cost of the blend
-//!   arithmetic from the cost of reading and writing a mapped buffer. The
-//!   default run prints the three paths per case, in the order `blend`,
-//!   `blend+sync`, `heap` (heap last).
+//!   arithmetic from the cost of reading and writing a mapped buffer; or
+//! - `path=shadow` (design §9.5, a cached shadow buffer plus copy): the
+//!   same coverage map and `blend_once`, with the mapped overlay dumb
+//!   buffer as the source, into a heap `Vec<u32>` shadow of the whole
+//!   output (allocated once per case and filled from the mapped base,
+//!   outside the timing), then a row-by-row copy of the overlay's
+//!   destination rectangle from the shadow into the base dumb buffer,
+//!   mapped once with no `DMA_BUF_IOCTL_SYNC` brackets. Each iteration
+//!   reads the clock three times (before the blend, between blend and copy,
+//!   after the copy) and the case prints three lines from the same
+//!   iterations: `path=shadow-blend` (the blend into the shadow),
+//!   `path=shadow-copy` (the copy into the mapping) and `path=shadow` (both,
+//!   per iteration, not the sum of the two summaries). Their `covered` is
+//!   the pixels the blend wrote, as on the other paths; the copy moves the
+//!   whole destination rectangle (`dst`), which for `premul25` is more. After
+//!   the timing the bench checks that the mapping equals the shadow over
+//!   the rectangle.
+//!
+//! The default run prints, per case, `blend`, `blend+sync`, `heap`,
+//! `shadow-blend`, `shadow-copy`, `shadow`. The header and the line shape
+//! stay `PRECOMPOSE-BENCH v1`: the shadow paths only add `path=` values.
 
 use std::fs::OpenOptions;
 use std::os::fd::{AsFd, OwnedFd};
@@ -394,22 +412,51 @@ pub enum Path {
     BlendSync,
     /// The control case: the blend over ordinary heap memory.
     Heap,
+    /// The blend part of [`Path::Shadow`]: into the cached heap shadow.
+    ShadowBlend,
+    /// The copy part of [`Path::Shadow`]: the destination rectangle from the
+    /// shadow into the mapped base.
+    ShadowCopy,
+    /// Blend into a cached heap shadow plus the copy into the mapped base,
+    /// timed together in each iteration.
+    Shadow,
 }
 
 impl Path {
-    /// All paths, in the order the bench runs them (heap last).
-    pub const ALL: [Path; 3] = [Path::Blend, Path::BlendSync, Path::Heap];
+    /// All paths, in the order the bench prints them.
+    pub const ALL: [Path; 6] = [
+        Path::Blend,
+        Path::BlendSync,
+        Path::Heap,
+        Path::ShadowBlend,
+        Path::ShadowCopy,
+        Path::Shadow,
+    ];
+    /// The three lines of one shadow measurement, in their order.
+    pub const SHADOW: [Path; 3] = [Path::ShadowBlend, Path::ShadowCopy, Path::Shadow];
 
     fn name(self) -> &'static str {
         match self {
             Path::Blend => "blend",
             Path::BlendSync => "blend+sync",
             Path::Heap => "heap",
+            Path::ShadowBlend => "shadow-blend",
+            Path::ShadowCopy => "shadow-copy",
+            Path::Shadow => "shadow",
         }
     }
 
-    fn parse(text: &str) -> Option<Self> {
-        Self::ALL.into_iter().find(|p| p.name() == text)
+    /// The paths a `--paths` item selects: `shadow` selects its three
+    /// lines (they come from the same iterations); `shadow-blend` and
+    /// `shadow-copy` are not selectable alone.
+    fn parse_selection(text: &str) -> Option<&'static [Path]> {
+        match text {
+            "blend" => Some(&[Path::Blend]),
+            "blend+sync" => Some(&[Path::BlendSync]),
+            "heap" => Some(&[Path::Heap]),
+            "shadow" => Some(&Path::SHADOW),
+            _ => None,
+        }
     }
 }
 
@@ -468,7 +515,7 @@ pub fn bench_usage() -> String {
     format!(
         "Usage: drm-harness precompose-bench [--device <PATH>] [--connector <NAME>]\n\
          \x20      [--output <WxH>] [--iterations <N>] [--soc <NAME>] [--sizes <WxH,...>]\n\
-         \x20      [--paths <blend,blend+sync,heap>]\n\
+         \x20      [--paths <blend,blend+sync,heap,shadow>]\n\
          \n\
          Times the CPU pre-composition blend (docs/precomposition-design.md section 9):\n\
          overlays of each size (clipped to the output, centred), as opaque XRGB8888, as\n\
@@ -476,7 +523,13 @@ pub fn bench_usage() -> String {
          blended over a dumb buffer at the output size. path=blend times the coverage map\n\
          and the blend on dumb buffers mapped once; path=blend+sync times DrmBlender over\n\
          the same buffers exported as DMA-BUFs (sync brackets included); path=heap is the\n\
-         control case, the same blend over ordinary heap memory (no mapped buffer). CLOCK_MONOTONIC.\n\
+         control case, the same blend over ordinary heap memory (no mapped buffer).\n\
+         path=shadow blends the mapped overlay into a cached heap shadow of the output, then\n\
+         copies the overlay's rectangle row by row into the base dumb buffer, mapped once,\n\
+         no sync brackets; it prints three lines from the same iterations: path=shadow-blend\n\
+         (the blend), path=shadow-copy (the copy) and path=shadow (both). CLOCK_MONOTONIC.\n\
+         Per case the lines come in the order blend, blend+sync, heap, shadow-blend,\n\
+         shadow-copy, shadow.\n\
          Prints only the PRECOMPOSE-BENCH v1 lines (scripts/precompose-bench-summary-README.md);\n\
          commits nothing, needs no DRM master. Timings only, never a display result.\n\
          \x20 --device <PATH>      DRM device node [default: /dev/dri/card0]\n\
@@ -488,7 +541,8 @@ pub fn bench_usage() -> String {
          \x20 --soc <NAME>         soc= of the header [default: the last devicetree compatible,\n\
          \x20                      else unknown]\n\
          \x20 --sizes <WxH,...>    overlay sizes [default: 64x64,256x256,1920x120,1920x1080]\n\
-         \x20 --paths <LIST>       blend, blend+sync, heap, or a comma list [default: all three]\n\
+         \x20 --paths <LIST>       blend, blend+sync, heap, shadow (its three lines), or a comma\n\
+         \x20                      list [default: all four]\n\
          Exit 0 if every case ran, 1 if the device failed, 2 on a usage error.\n"
     )
 }
@@ -590,10 +644,12 @@ pub fn parse_bench(args: &[String]) -> Result<Option<BenchOptions>, String> {
                 let text = value(key)?;
                 let mut paths = Vec::new();
                 for p in text.split(',') {
-                    let path = Path::parse(p)
+                    let selected = Path::parse_selection(p)
                         .ok_or_else(|| format!("precompose-bench: --paths: unknown path {p}"))?;
-                    if !paths.contains(&path) {
-                        paths.push(path);
+                    for &path in selected {
+                        if !paths.contains(&path) {
+                            paths.push(path);
+                        }
                     }
                 }
                 o.paths = paths;
@@ -796,6 +852,153 @@ pub fn host_case(
     })
 }
 
+/// Copies the `size` rectangle at `pos` from `shadow` (rows of
+/// `shadow_stride` words) into `dst`, the bytes of a mapping whose rows are
+/// `pitch` bytes apart, row by row with `copy_from_slice`. The caller
+/// guarantees the rectangle lies inside both.
+pub fn copy_rect(
+    shadow: &[u32],
+    shadow_stride: usize,
+    dst: &mut [u8],
+    pitch: usize,
+    pos: (u32, u32),
+    size: (u32, u32),
+) {
+    let (x, w) = (pos.0 as usize, size.0 as usize);
+    for y in pos.1 as usize..(pos.1 + size.1) as usize {
+        let row = &shadow[y * shadow_stride + x..y * shadow_stride + x + w];
+        let at = y * pitch + x * 4;
+        dst[at..at + w * 4].copy_from_slice(bytemuck::cast_slice(row));
+    }
+}
+
+/// Whether `dst` (rows `pitch` bytes apart) equals `shadow` (rows of
+/// `shadow_stride` words) over the `size` rectangle at `pos`.
+pub fn rect_matches(
+    shadow: &[u32],
+    shadow_stride: usize,
+    dst: &[u8],
+    pitch: usize,
+    pos: (u32, u32),
+    size: (u32, u32),
+) -> bool {
+    let (x, w) = (pos.0 as usize, size.0 as usize);
+    (pos.1 as usize..(pos.1 + size.1) as usize).all(|y| {
+        let row = &shadow[y * shadow_stride + x..y * shadow_stride + x + w];
+        let at = y * pitch + x * 4;
+        dst[at..at + w * 4] == *bytemuck::cast_slice::<u32, u8>(row)
+    })
+}
+
+/// `path=shadow` of one case: `src` (the overlay, `kind`'s of the clipped
+/// `size`) blended into a heap shadow of the whole `output`, then the
+/// overlay's rectangle copied into `base`, the base's mapping (rows `pitch`
+/// bytes apart). The shadow is allocated and filled from `base` once,
+/// outside the timing, and reused by every iteration. Returns the
+/// `shadow-blend`, `shadow-copy` and `shadow` results, in that order, all
+/// from the same iterations; refuses a case whose blend wrote no pixel or
+/// whose `base` differs from the shadow over the rectangle afterwards.
+pub fn shadow_case(
+    output: (u32, u32),
+    size: (u32, u32),
+    kind: Kind,
+    iterations: u32,
+    src: &Surface,
+    base: &mut [u8],
+    pitch: usize,
+) -> Result<[CaseResult; 3], String> {
+    let ((w, h), pos) = placement(size, output);
+    let width = output.0 as usize;
+    let row_bytes = width * 4;
+    if pitch < row_bytes || base.len() < pitch * (output.1 as usize).saturating_sub(1) + row_bytes {
+        return Err("the base mapping is smaller than the output".into());
+    }
+    let mut shadow = vec![0u32; width * output.1 as usize];
+    for (y, row) in shadow.chunks_exact_mut(width).enumerate() {
+        bytemuck::cast_slice_mut::<u32, u8>(row)
+            .copy_from_slice(&base[y * pitch..y * pitch + row_bytes]);
+    }
+    let params = bench_params(kind);
+    let mut words = Vec::new();
+    let mut covered = 0u64;
+    let mut samples: [Vec<u64>; 3] =
+        std::array::from_fn(|_| Vec::with_capacity(iterations as usize));
+    for i in 0..iterations {
+        let t0 = now_ns();
+        let pixels = {
+            let mut dst = SurfaceMut {
+                pixels: &mut shadow,
+                width: output.0,
+                height: output.1,
+                stride: output.0,
+            };
+            blend_once(&mut dst, pos, src, &params, &mut words)
+                .map_err(|e| format!("blend: {e:?}"))?
+        };
+        let t1 = now_ns();
+        copy_rect(&shadow, width, base, pitch, pos, (w, h));
+        let t2 = now_ns();
+        samples[0].push(t1.saturating_sub(t0));
+        samples[1].push(t2.saturating_sub(t1));
+        samples[2].push(t2.saturating_sub(t0));
+        if i == 0 {
+            covered = u64::from(pixels);
+        }
+    }
+    let name = case_name(size, kind, Path::Shadow);
+    if covered == 0 {
+        return Err(format!("{name}: the blend wrote no pixel"));
+    }
+    if !rect_matches(&shadow, width, base, pitch, pos, (w, h)) {
+        return Err(format!("{name}: the mapping differs from the shadow"));
+    }
+    let mut results = Vec::with_capacity(3);
+    for (path, samples) in Path::SHADOW.into_iter().zip(samples.iter_mut()) {
+        results.push(CaseResult {
+            name: case_name(size, kind, path),
+            dst: (w, h),
+            src: (w, h),
+            covered,
+            path,
+            ns: summary(samples).ok_or("no samples")?,
+        });
+    }
+    results
+        .try_into()
+        .map_err(|_| "three shadow results".to_string())
+}
+
+/// [`shadow_case`] on host memory: the overlay and a stand-in for the
+/// mapping (rows `pitch` bytes apart, filled with the base colour) in heap
+/// vectors. Returns the results and the stand-in after the run.
+#[cfg(test)]
+fn host_shadow_case(
+    output: (u32, u32),
+    size: (u32, u32),
+    kind: Kind,
+    iterations: u32,
+    pitch: usize,
+) -> Result<([CaseResult; 3], Vec<u8>), String> {
+    let ((w, h), _) = placement(size, output);
+    let mut overlay = vec![0u32; w as usize * h as usize];
+    fill_overlay(&mut overlay, w as usize, w, h, kind);
+    let src = Surface {
+        pixels: &overlay,
+        width: w,
+        height: h,
+        stride: w,
+    };
+    let mut base = vec![0u8; pitch * output.1 as usize];
+    for row in base.chunks_exact_mut(pitch) {
+        let used = (output.0 as usize * 4).min(pitch);
+        for px in row[..used].chunks_exact_mut(4) {
+            px.copy_from_slice(&BASE.to_ne_bytes());
+        }
+    }
+    let results = shadow_case(output, size, kind, iterations, &src, &mut base, pitch)?;
+    Ok((results, base))
+}
+
 /// The output size of the bench on `card`: `--output`, else the mode of
 /// the connector asked for (or of the first connected one).
 fn output_size(card: &Card, o: &BenchOptions) -> Result<(u32, u32), String> {
@@ -947,6 +1150,36 @@ fn bench_device(o: &BenchOptions) -> Result<Vec<String>, String> {
                             .map_err(|e| format!("{}: {e}", case_name(size, kind, path)))?;
                         lines.push(case_line(&result));
                         cases += 1;
+                        continue;
+                    }
+                    // Printed with path=shadow-blend: one measurement.
+                    Path::ShadowCopy | Path::Shadow => continue,
+                    Path::ShadowBlend => {
+                        let mut dmap = card
+                            .map_dumb_buffer(base.get())
+                            .map_err(|e| os("map the base", e))?;
+                        let mut smap = card
+                            .map_dumb_buffer(overlay.get())
+                            .map_err(|e| os("map an overlay", e))?;
+                        let src = Surface {
+                            pixels: mapped_words(smap.as_mut())?,
+                            width: w,
+                            height: h,
+                            stride: pitch / 4,
+                        };
+                        let results = shadow_case(
+                            output,
+                            size,
+                            kind,
+                            o.iterations,
+                            &src,
+                            dmap.as_mut(),
+                            base_pitch as usize,
+                        )?;
+                        for result in &results {
+                            lines.push(case_line(result));
+                            cases += 1;
+                        }
                         continue;
                     }
                     Path::Blend => {
@@ -1247,9 +1480,34 @@ mod tests {
         assert_eq!(o.paths, vec![Path::BlendSync, Path::Heap]);
         assert_eq!(
             parse_bench(&args("")).unwrap().unwrap().paths,
-            vec![Path::Blend, Path::BlendSync, Path::Heap]
+            vec![
+                Path::Blend,
+                Path::BlendSync,
+                Path::Heap,
+                Path::ShadowBlend,
+                Path::ShadowCopy,
+                Path::Shadow
+            ]
         );
         assert!(parse_bench(&args("--paths heap")).unwrap().is_some());
+        // `shadow` selects its three lines, once, in their order.
+        assert_eq!(
+            parse_bench(&args("--paths shadow")).unwrap().unwrap().paths,
+            Path::SHADOW.to_vec()
+        );
+        assert_eq!(
+            parse_bench(&args("--paths=heap,shadow,blend,shadow"))
+                .unwrap()
+                .unwrap()
+                .paths,
+            vec![
+                Path::Heap,
+                Path::ShadowBlend,
+                Path::ShadowCopy,
+                Path::Shadow,
+                Path::Blend
+            ]
+        );
         assert!(parse_bench(&args("--paths heap,bogus")).is_err());
         assert!(parse_bench(&args("--help")).unwrap().is_none());
         for bad in [
@@ -1258,6 +1516,9 @@ mod tests {
             "--output 0x5",
             "--sizes 64x64,64x64",
             "--paths sync",
+            "--paths shadow-blend",
+            "--paths shadow-copy",
+            "--paths shadow+copy",
             "--soc",
             "extra",
         ] {
@@ -1377,7 +1638,127 @@ mod tests {
             "BENCH case=1920x1080-opaque-heap dst=1920x1080 src=1920x1080 covered=2073600 \
              path=heap ns_min=1 ns_median=2 ns_max=3"
         );
+        for (path, text) in [
+            (Path::ShadowBlend, "shadow-blend"),
+            (Path::ShadowCopy, "shadow-copy"),
+            (Path::Shadow, "shadow"),
+        ] {
+            let shadow = CaseResult {
+                name: case_name((256, 256), Kind::Premul100, path),
+                dst: (256, 256),
+                src: (256, 256),
+                covered: 65536,
+                path,
+                ns: (4, 5, 6),
+            };
+            assert_eq!(
+                case_line(&shadow),
+                format!(
+                    "BENCH case=256x256-premul100-{text} dst=256x256 src=256x256 covered=65536 \
+                     path={text} ns_min=4 ns_median=5 ns_max=6"
+                )
+            );
+        }
         assert_eq!(end_line(24), "BENCH-END cases=24");
+    }
+
+    #[test]
+    fn the_copy_writes_the_rectangle_into_a_pitched_mapping() {
+        // An 6x4 shadow, a stand-in mapping of 4 rows of 32 bytes (24 of
+        // pixels, 8 of padding), the 3x2 rectangle at (2, 1).
+        let shadow: Vec<u32> = (0..24).map(|i| 0x0100_0000 + i).collect();
+        let mut dst = vec![0xEEu8; 32 * 4];
+        assert!(!rect_matches(&shadow, 6, &dst, 32, (2, 1), (3, 2)));
+        copy_rect(&shadow, 6, &mut dst, 32, (2, 1), (3, 2));
+        assert!(rect_matches(&shadow, 6, &dst, 32, (2, 1), (3, 2)));
+        for y in 0..4usize {
+            for x in 0..8usize {
+                let at = y * 32 + x * 4;
+                let got = u32::from_ne_bytes(dst[at..at + 4].try_into().unwrap());
+                let inside = (1..3).contains(&y) && (2..5).contains(&x);
+                let want = if inside {
+                    shadow[y * 6 + x]
+                } else {
+                    0xEEEE_EEEE
+                };
+                assert_eq!(got, want, "({x}, {y})");
+            }
+        }
+    }
+
+    #[test]
+    fn the_shadow_path_blends_into_the_shadow_and_copies_into_the_mapping() {
+        // 16x8 output, a pitch with 16 bytes of padding per row, an 8x4
+        // overlay centred at (4, 2).
+        let (output, pitch) = ((16, 8), 16 * 4 + 16);
+        let pixel = |base: &[u8], x: usize, y: usize| {
+            let at = y * pitch + x * 4;
+            u32::from_ne_bytes(base[at..at + 4].try_into().unwrap())
+        };
+        let (results, base) = host_shadow_case(output, (8, 4), Kind::Opaque, 3, pitch).unwrap();
+        let paths: Vec<Path> = results.iter().map(|r| r.path).collect();
+        assert_eq!(paths, Path::SHADOW.to_vec());
+        let names: Vec<&str> = results.iter().map(|r| r.name.as_str()).collect();
+        assert_eq!(
+            names,
+            [
+                "8x4-opaque-shadow-blend",
+                "8x4-opaque-shadow-copy",
+                "8x4-opaque-shadow"
+            ]
+        );
+        for r in &results {
+            assert_eq!((r.dst, r.src, r.covered), ((8, 4), (8, 4), 32));
+            assert!(r.ns.0 <= r.ns.1 && r.ns.1 <= r.ns.2 && r.ns.1 >= 1);
+        }
+        for y in 0..8 {
+            for x in 0..16 {
+                let inside = (2..6).contains(&y) && (4..12).contains(&x);
+                assert_eq!(pixel(&base, x, y), if inside { OPAQUE } else { BASE });
+            }
+            // The padding is never written.
+            assert!(base[y * pitch + 64..(y + 1) * pitch]
+                .iter()
+                .all(|b| *b == 0));
+        }
+        // Premultiplied alpha 0x80 over the base, the top quarter covered:
+        // the copy moves the whole rectangle, the blend writes one row. The
+        // shadow is reused, so two iterations blend twice (as path=heap and
+        // path=blend do on their base).
+        let (results, base) = host_shadow_case(output, (8, 4), Kind::Premul25, 2, pitch).unwrap();
+        assert_eq!(results[0].covered, 8);
+        let mut want = vec![BASE; 16 * 8];
+        let overlay = vec![TRANSLUCENT; 8];
+        let src = Surface {
+            pixels: &overlay,
+            width: 8,
+            height: 1,
+            stride: 8,
+        };
+        let mut dst = SurfaceMut {
+            pixels: &mut want,
+            width: 16,
+            height: 8,
+            stride: 16,
+        };
+        for _ in 0..2 {
+            blend_once(
+                &mut dst,
+                (4, 2),
+                &src,
+                &bench_params(Kind::Premul25),
+                &mut Vec::new(),
+            )
+            .unwrap();
+        }
+        assert_ne!(want[2 * 16 + 4], BASE);
+        for y in 0..8 {
+            for x in 0..16 {
+                assert_eq!(pixel(&base, x, y), want[y * 16 + x], "({x}, {y})");
+            }
+        }
+        // A mapping smaller than the output is refused.
+        assert!(host_shadow_case(output, (8, 4), Kind::Opaque, 1, 60).is_err());
     }
 
     /// A bench log made of host cases (real timings of the blend on host
@@ -1407,6 +1788,13 @@ mod tests {
                 }
                 lines.push(case_line(&heap));
                 n += 1;
+                // The shadow lines are real too (a heap stand-in for the
+                // mapping), in the order the bench prints them.
+                let (shadow, _) = host_shadow_case(output, size, kind, 3, 640 * 4).unwrap();
+                for result in &shadow {
+                    lines.push(case_line(result));
+                    n += 1;
+                }
             }
         }
         lines.push(end_line(n));
@@ -1442,7 +1830,7 @@ mod tests {
             out.status,
             String::from_utf8_lossy(&out.stderr)
         );
-        assert!(stdout.contains("Verdict: OK, 36 cases"), "{stdout}");
+        assert!(stdout.contains("Verdict: OK, 72 cases"), "{stdout}");
         assert!(
             stdout.contains("| 64x64-premul25-blend+sync | 64x64 | 64x64 | 1024 |"),
             "{stdout}"
@@ -1451,5 +1839,13 @@ mod tests {
             stdout.contains("| 64x64-premul25-heap | 64x64 | 64x64 | 1024 | heap |"),
             "{stdout}"
         );
+        for path in ["shadow-blend", "shadow-copy", "shadow"] {
+            assert!(
+                stdout.contains(&format!(
+                    "| 64x64-premul25-{path} | 64x64 | 64x64 | 1024 | {path} |"
+                )),
+                "{stdout}"
+            );
+        }
     }
 }

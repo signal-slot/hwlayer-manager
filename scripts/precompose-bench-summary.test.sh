@@ -25,6 +25,24 @@ py "$tool" "$fx/good-heap.log" > "$root/out" 2> "$root/err"; rc=$?
 grep -q '| full-heap | 1920x1080 | 1920x1080 | 2073600 | heap | 2073600 | 2000000-3000000 | 1.00 |' "$root/out" \
     && ok "heap row" || bad "heap row"
 
+py "$tool" "$fx/good-shadow.log" > "$root/out" 2> "$root/err"; rc=$?
+[ $rc -eq 0 ] && ok "shadow input exits 0" || bad "shadow input rc $rc"
+grep -q '| 256x256-opaque-shadow-blend | 256x256 | 256x256 | 65536 | shadow-blend | 1310720 | 1200000-1800000 | 20.00 |' "$root/out" \
+    && ok "shadow-blend row" || bad "shadow-blend row"
+grep -q '| 256x256-opaque-shadow-copy | 256x256 | 256x256 | 65536 | shadow-copy | 2621440 | 2500000-3000000 | 40.00 |' "$root/out" \
+    && ok "shadow-copy row" || bad "shadow-copy row"
+grep -q '| 256x256-opaque-shadow | 256x256 | 256x256 | 65536 | shadow | 3932160 | 3800000-4700000 | 60.00 |' "$root/out" \
+    && ok "shadow row" || bad "shadow row"
+grep -q '^Verdict: OK, 5 cases' "$root/out" && ok "shadow verdict line" || bad "shadow verdict line"
+# Only the three shadow names are accepted: a near miss is refused.
+sed 's/path=shadow-copy /path=shadow+copy /' "$fx/good-shadow.log" > "$root/near.log"
+py "$tool" "$root/near.log" > "$root/out" 2> "$root/err"; rc=$?
+if [ $rc -eq 1 ] && grep -q "malformed BENCH line" "$root/err" && [ ! -s "$root/out" ]; then
+    ok "path=shadow+copy refused"
+else
+    bad "path=shadow+copy (rc $rc)"
+fi
+
 for pair in no-header:"missing PRECOMPOSE-BENCH header" no-end:"missing BENCH-END" \
     duplicate:"duplicate case" zero-covered:"zero covered" non-numeric:"malformed BENCH line" \
     count:"BENCH-END cases=3" order:"ns_min <= ns_median" path:"malformed BENCH line"; do

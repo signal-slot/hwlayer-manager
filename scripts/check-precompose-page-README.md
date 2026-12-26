@@ -3,8 +3,15 @@
 Mechanical check of the dated Armadillo-X2 pre-composition board page,
 `docs/board-regression-armadillo-x2-precompose-<YYYY-MM-DD>.md`.
 
+A second page shape, chosen by the file name, is
+`docs/observed/precompose-bench-<board>-<YYYY-MM-DD>.md` (`<board>` is `[a-z0-9-]+`):
+one board's `drm-harness precompose-bench` run with the blend, heap and shadow
+paths (`docs/precomposition-design.md` §9). Its checks are listed under
+"The precompose-bench shape" below.
+
 ```
 sh scripts/check-precompose-page.sh docs/board-regression-armadillo-x2-precompose-<YYYY-MM-DD>.md
+sh scripts/check-precompose-page.sh docs/observed/precompose-bench-<board>-<YYYY-MM-DD>.md
 sh scripts/check-precompose-page.test.sh   # self-test, fixtures in check-precompose-page-fixtures/
 ```
 
@@ -24,7 +31,37 @@ Exit 0 ok, 1 fail, 2 usage error. POSIX sh plus grep.
    and pixel or frame.
 5. Privacy rule: no IPv4 address, no `*.local` or `*.ts.net` host name, no `/dev/tty*` path.
 
+## The precompose-bench shape
+
+For a file named `precompose-bench-<board>-<YYYY-MM-DD>.md` the checks are:
+
+- The title date, as in item 1: the first `# ` title contains the file name's date
+  and no other date.
+- The sentence `never counts toward M1, M2 or M3` (the first half of item 3).
+- The blend-time caption of item 4: a line starting with `Table` that names blend
+  and carries `observed <YYYY-MM-DD>` or `not measured`.
+- The privacy rule of item 5, unchanged.
+- The page uses each tag somewhere: `observed <YYYY-MM-DD>`, `inferred`, `not measured`.
+- A table line (starting `|`) naming `shadow` (the `path=shadow`, `shadow-blend` or
+  `shadow-copy` results), or, for a board with no DRM output, a line naming shadow
+  that says `not measured`.
+- A line naming the cpufreq `governor` with a value (a governor name such as
+  `performance`, `ondemand`, `schedutil`, `powersave`, or a `` `quoted` `` value) or
+  `not measured`.
+- A line naming the SoC `temperature` with a value (a number with `°C`, `C`, `degC`
+  or `millidegree`, or a `` `quoted` `` value) or `not measured`.
+- A line naming the dumb-buffer `mapping attribute` with a value (`write-combine`,
+  `uncached`, `cached`, `cacheable`, or a `` `quoted` `` value) or `not measured`.
+
+Not checked for this shape: the ROW A1-A6 lines of item 2, the composed-frame
+statement of item 3 and the table row of item 4. A board without a DRM output has
+no results table, only `not measured`. The pages under `docs/observed/` dated
+2026-12-24 and 2026-12-25 predate this shape and are not required to pass it.
+A file name of neither shape fails (and is then checked as the X2 shape).
+
+A minimal page of this shape: `check-precompose-page-fixtures/good-bench/` (synthetic).
+
 It does not call `check-board-regression-page.sh`: that one needs an A1-A6 table, a
-baseline file and a commit/kernel line, which this page shape does not have.
+baseline file and a commit/kernel line, which these page shapes do not have.
 Not in the default list of `check-board-scripts-posix.sh`; run
 `sh scripts/check-board-scripts-posix.sh scripts/check-precompose-page.sh scripts/check-precompose-page.test.sh`.
