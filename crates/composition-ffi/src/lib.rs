@@ -2231,6 +2231,86 @@ pub unsafe extern "C" fn ce_set_blender(
     CE_OK
 }
 
+/// Fills `spare` with the whole of `background` through `*blender`, so that
+/// `spare` can be the destination of a composition while the producer of
+/// the usual destination has stopped (`Engine::fill_buffer`;
+/// `docs/precomposition-q10-stopped-producer.md`, §5). The blender is
+/// called once, with one opaque op copying all of `background` into
+/// `spare`; it is this call's table, not the one of `ce_set_blender`.
+///
+/// Refused with nothing changed (the spare keeps its state and the blender
+/// is not called), in this order:
+/// - `CE_ERR_INVALID_ARGUMENT`: `engine` or `pixels` null, or a `blender`
+///   whose `blend` is null;
+/// - the buffer checks, `ce_error_info.buffer` naming the buffer:
+///   `CE_ERR_UNKNOWN_BUFFER` (either not registered),
+///   `CE_ERR_DUPLICATE_BUFFER` (`spare == background`),
+///   `CE_ERR_BUFFER_NOT_WRITABLE` (`spare` not registered
+///   `CE_BUFFER_FLAG_ENGINE_WRITABLE`), `CE_ERR_BUFFER_IN_USE` (`spare`
+///   submitted or on screen), `CE_ERR_BUFFER_NOT_READY` (either being drawn
+///   or waiting for a readiness token);
+/// - `CE_ERR_BLEND_UNSUPPORTED`: the two buffers differ in size;
+/// - `CE_ERR_NO_BLENDER`: `blender` null.
+///
+/// Otherwise the blender runs. On success `*pixels` is the count it
+/// returned and the spare is a fresh frame: ready, not blended. If it fails
+/// the call returns its `CE_ERR_BLEND_*` (as for `ce_present_mask`) and the
+/// spare is spoiled: refused as the destination of a composition with
+/// `CE_ERR_ALREADY_BLENDED` until it is filled again or redrawn. `*pixels`
+/// is written on `CE_OK` only; `*info` (if not null) always.
+///
+/// # Safety
+///
+/// `engine` must come from `ce_engine_init` or be null. `blender` must be
+/// valid or null, with this library's layout (`CE_ABI_CHECK_PRECOMPOSE`),
+/// and its function safe to call with its `user` during this call.
+/// `pixels` must be valid for writes or null, `info` valid for writes or
+/// null.
+#[no_mangle]
+pub unsafe extern "C" fn ce_fill_buffer(
+    engine: *mut ce_engine,
+    spare: u32,
+    background: u32,
+    blender: *const ce_blender,
+    pixels: *mut u32,
+    info: *mut ce_error_info,
+) -> ce_status {
+    let report = |details: ce_error_info| {
+        // SAFETY: `info` is valid for writes or null per the contract.
+        if let Some(info) = unsafe { info.as_mut() } {
+            *info = details;
+        }
+        details.status
+    };
+    // SAFETY: per the contract.
+    let Some(engine) = (unsafe { engine.as_mut() }) else {
+        return report(INVALID);
+    };
+    if pixels.is_null() {
+        return report(INVALID);
+    }
+    // SAFETY: per the contract `blender` is valid when not null.
+    let mut table = match unsafe { blender.as_ref() } {
+        None => None,
+        Some(table) if table.blend.is_some() => Some(CBlender(*table)),
+        // As `ce_set_blender` refuses it; checked before anything changes,
+        // because `CBlender` would report it as a failed blend.
+        Some(_) => return report(INVALID),
+    };
+    let used = table.as_mut().map(|b| b as &mut dyn Blender);
+    match engine
+        .0
+        .fill_buffer(BufferId(spare), BufferId(background), used)
+    {
+        Ok(count) => {
+            // SAFETY: not null, and valid for writes per the contract.
+            unsafe { pixels.write(count) };
+            report(ce_error_info::default())
+        }
+        Err(error) => report(describe(error)),
+    }
+}
+
 /// The caller's buffer table of `ce_advise`; the first entry of an id wins.
 struct CBuffers<'a>(&'a [ce_buffer_entry]);
 

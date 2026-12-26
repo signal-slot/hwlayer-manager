@@ -259,3 +259,36 @@ fn multi_declarations_match_the_rust_signatures() {
         ce_present_mask,
     );
 }
+
+// ---- the fill of a spare -----------------------------------------------------
+//
+// `docs/precomposition-q10-stopped-producer.md`, §5: `ce_fill_buffer` takes
+// scalars, the existing `ce_blender` table and out pointers; no structure is
+// added or changed, so both size checks and `CE_ENGINE_SIZE` stay as they are.
+
+#[test]
+fn fill_buffer_declaration_matches_the_rust_signature() {
+    let text = HEADER.split_whitespace().collect::<Vec<_>>().join(" ");
+    let declaration = "ce_status ce_fill_buffer(ce_engine *engine, uint32_t spare, \
+         uint32_t background, const ce_blender *blender, uint32_t *pixels, \
+         ce_error_info *info);";
+    assert!(text.contains(declaration), "header lacks {declaration}");
+    type Fill = unsafe extern "C" fn(
+        *mut ce_engine,
+        u32,
+        u32,
+        *const ce_blender,
+        *mut u32,
+        *mut ce_error_info,
+    ) -> ce_status;
+    let _: Fill = ce_fill_buffer;
+}
+
+#[test]
+fn fill_buffer_leaves_both_size_checks_unchanged() {
+    assert!(abi(good()));
+    assert_eq!(CE_ENGINE_SIZE, 28672);
+    assert_eq!(header_define("CE_ENGINE_SIZE"), CE_ENGINE_SIZE);
+    let p = size_of::<usize>();
+    assert!(precompose([36, 556, 40, 2 * p]));
+}
