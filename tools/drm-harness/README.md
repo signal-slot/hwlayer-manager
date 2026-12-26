@@ -681,12 +681,14 @@ nothing more is sent. Then the checks of `--checks` (comma-separated
 
 - `refusal`, ST build only (on the NXP build `result=not-applicable`, and
   the ST form is never sent to it): the ST form (`step=st-before`), the NXP
-  form (`step=nxp-form`) between the markers `mark=dmesg-before-nxp-form`
-  and `mark=dmesg-after-nxp-form`, the ST form again (`step=st-after`), then
+  form with `status` preset to a sentinel (`step=nxp-form ...
+  untouched=<yes|no>`, whether the buffer came back byte for byte as sent)
+  between the markers `mark=dmesg-before-nxp-form` and
+  `mark=dmesg-after-nxp-form`, the ST form again (`step=st-after`), then
   `result=no-side-effect|side-effect|not-refused refused=<yes|no>
-  same_reply=<yes|no> usable=<yes|no>`: the NXP form was refused, the two
-  ST replies are identical, and the fd still answers the ST form with the
-  known version. The harness does not read the kernel log: to count dmesg
+  same_reply=<yes|no> usable=<yes|no> untouched=<yes|no>`: the NXP form was
+  refused and left its buffer untouched, the two ST replies are identical,
+  and the fd still answers the ST form with the known version. The harness does not read the kernel log: to count dmesg
   lines around the refusal, run `--checks refusal` alone and count `dmesg`
   lines before and after the command (that run sends the NXP form twice,
   once in the `VERSION` probe and once between the markers; the size scan
@@ -710,9 +712,14 @@ nothing more is sent. Then the checks of `--checks` (comma-separated
 - `hw-type`: a `USER_SIGNAL` `CREATE`/`DESTROY` pair with `hardwareType` 3D
   (2), then 3D2D (1), both always tried; one line per type
   (`hw_type=<n> create=ok signal_id=<id> destroy=ok|failed ...` or
-  `create=failed step=create status=<s>|errno=<e>`), then `result=answered
+  `create=failed step=create status=<s>|errno=<e>|cause=untouched
+  field=status|id`), then `result=answered
   answered=<first that answered, as the fence source picks it>
   answering=<list>` or `result=none`. Every created signal is destroyed.
+  Both calls preset `status` (and `CREATE` the `id`) to non-zero
+  sentinels, because the driver rejects a bad type with `ret = 0` and
+  writes nothing back ([galcore-size-check-source.md](../../docs/fences/galcore-size-check-source.md)
+  §2.2): a call that leaves a sentinel is `cause=untouched`, not an answer.
 
 The last line is `galcore_abi_probe result=done|failed abi=<abi|unknown>`,
 or `galcore_abi_probe result=open-failed errno=<e>` alone. Exit status 0 if

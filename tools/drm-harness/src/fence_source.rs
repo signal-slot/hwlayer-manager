@@ -3143,6 +3143,7 @@ pub fn galcore_error_fields(error: &composition_fd::galcore::GalcoreError) -> St
         },
         Cause::AbiUnknown { .. } => "cause=abi-unknown".to_string(),
         Cause::NoDescriptor => "cause=no-descriptor".to_string(),
+        Cause::Untouched(field) => format!("cause=untouched field={field}"),
     };
     format!("step={} {why}", error.step.as_str())
 }
@@ -3355,10 +3356,12 @@ pub fn galcore_size_runs(sizes: &[usize], accepted: &[bool]) -> String {
 ///    `result=abi-unknown`, which ends the probe (nothing more is sent).
 /// 2. `check=refusal` (ST build only; `result=not-applicable` on the NXP
 ///    build, which is never sent the ST form): the ST form (`step=st-before`),
-///    the marker `mark=dmesg-before-nxp-form`, the NXP form
-///    (`step=nxp-form`), `mark=dmesg-after-nxp-form`, the ST form again
-///    (`step=st-after`), then `result=no-side-effect|side-effect|not-refused
-///    refused=<yes|no> same_reply=<yes|no> usable=<yes|no>`.
+///    the marker `mark=dmesg-before-nxp-form`, the NXP form with the
+///    `status` sentinel preset (`step=nxp-form ... untouched=<yes|no>`,
+///    whether the buffer came back as sent), `mark=dmesg-after-nxp-form`,
+///    the ST form again (`step=st-after`), then
+///    `result=no-side-effect|side-effect|not-refused refused=<yes|no>
+///    same_reply=<yes|no> usable=<yes|no> untouched=<yes|no>`.
 /// 3. `check=size-scan`: one `size=<n>` line per size of
 ///    [`galcore_scan_sizes`], the reply read at the found ABI's offsets;
 ///    then `result=done sizes=<count> accepted=<runs>` and
@@ -3366,7 +3369,8 @@ pub fn galcore_size_runs(sizes: &[usize], accepted: &[bool]) -> String {
 /// 4. `check=hw-type`: one line per `hardwareType` of
 ///    [`composition_fd::galcore::HW_TYPE_PROBE_ORDER`] (both are tried),
 ///    `hw_type=<n> create=ok signal_id=<id> destroy=ok|failed ...` or
-///    `create=failed ...`; then `result=answered answered=<first that
+///    `create=failed ...` (`cause=untouched field=status|id` when the
+///    driver left a preset sentinel: a silent rejection); then `result=answered answered=<first that
 ///    answered> answering=<list>` or `result=none`. Every created signal is
 ///    destroyed.
 ///
@@ -3434,7 +3438,15 @@ pub fn run_galcore_abi_probe<T: composition_fd::galcore::Ioctl>(
             };
             let before = send("st-before", Abi::St6_4_21, out);
             out(&format!("{P} check=refusal mark=dmesg-before-nxp-form"));
-            let nxp = send("nxp-form", Abi::Nxp6_4_11, out);
+            // The NXP form with the status sentinel preset: a refusal must
+            // leave the whole buffer as sent.
+            let (nxp, untouched) = gc::send_version_preset(&dev, Abi::Nxp6_4_11);
+            out(&format!(
+                "{P} check=refusal step=nxp-form size={} {} untouched={}",
+                Abi::Nxp6_4_11.buffer_size(),
+                galcore_reply_fields(&nxp),
+                yes(untouched)
+            ));
             out(&format!("{P} check=refusal mark=dmesg-after-nxp-form"));
             let after = send("st-after", Abi::St6_4_21, out);
             let refused = !nxp.accepted();
@@ -3442,17 +3454,19 @@ pub fn run_galcore_abi_probe<T: composition_fd::galcore::Ioctl>(
             let usable = after.is_version_of(Abi::St6_4_21);
             let result = if !refused {
                 "not-refused"
-            } else if same && usable {
+            } else if same && usable && untouched {
                 "no-side-effect"
             } else {
                 "side-effect"
             };
             ok &= result == "no-side-effect";
             out(&format!(
-                "{P} check=refusal result={result} refused={} same_reply={} usable={}",
+                "{P} check=refusal result={result} refused={} same_reply={} usable={} \
+                 untouched={}",
                 yes(refused),
                 yes(same),
-                yes(usable)
+                yes(usable),
+                yes(untouched)
             ));
         } else {
             out(&format!(
