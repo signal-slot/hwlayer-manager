@@ -565,7 +565,9 @@ mod tests {
         FormatModifier, Frame, Modifier, OutputCaps, OutputId, PixelFormat, PlaneCaps, PlaneId,
         PlaneKind, Zpos,
     };
+    use composition_core::{NoTrace, Trace, TraceEvent};
     use composition_fake::{FakeBackend, HostBlender, HostImage};
+    use composition_trace::LineTrace;
 
     const OUT: OutputId = OutputId(0);
     const SIZE: Size = Size::new(64, 48);
@@ -590,13 +592,58 @@ mod tests {
     /// An engine on the fake backend with `planes` XRGB planes, the
     /// buffers of [`layout`] registered (the spares engine-writable) and a
     /// host blender holding their pictures.
-    struct Fake {
-        engine: Engine<FakeBackend>,
+    struct Fake<T: Trace = NoTrace> {
+        engine: Engine<FakeBackend, T>,
         blender: HostBlender,
     }
 
     impl Fake {
         fn new(planes: u32, max_compositions: usize) -> Self {
+            Self::with_trace(planes, max_compositions, NoTrace)
+        }
+    }
+
+    /// A line sink the test can switch off, as `--trace` being absent.
+    struct Gate {
+        on: bool,
+        line: LineTrace<String, fn() -> u64>,
+    }
+
+    impl Trace for Gate {
+        fn enabled(&self) -> bool {
+            self.on
+        }
+        fn record(&mut self, at: u64, event: TraceEvent<'_>) {
+            self.line.record(at, event);
+        }
+    }
+
+    impl Fake<Gate> {
+        fn traced(planes: u32, max_compositions: usize, on: bool) -> Self {
+            let clock: fn() -> u64 = || 77;
+            Self::with_trace(
+                planes,
+                max_compositions,
+                Gate {
+                    on,
+                    line: LineTrace::new(String::new(), clock),
+                },
+            )
+        }
+
+        fn events(&self) -> Vec<&str> {
+            self.engine
+                .trace()
+                .line
+                .writer()
+                .lines()
+                .filter_map(|l| l.split(' ').find_map(|f| f.strip_prefix("ev=")))
+                .collect()
+        }
+    }
+
+    impl<T: Trace> Fake<T> {
+        fn with_trace(planes: u32, max_compositions: usize, trace: T) -> Self {
             let mut caps = Capabilities::default();
             caps.outputs
                 .push(OutputCaps {
@@ -624,7 +671,7 @@ mod tests {
                     .unwrap();
                 caps.planes.push(plane).unwrap();
             }
-            let mut engine = Engine::new(FakeBackend::new(caps));
+            let mut engine = Engine::new(FakeBackend::new(caps)).with_trace(trace);
             engine.set_max_compositions(max_compositions);
             let mut blender = HostBlender::new();
             let l = layout();
@@ -653,7 +700,7 @@ mod tests {
         }
     }
 
-    impl FillHost for Fake {
+    impl<T: Trace> FillHost for Fake<T> {
         fn idle(&mut self, id: BufferId) -> Result<(), String> {
             self.drain();
             match self.engine.buffer_state(id) {
@@ -742,6 +789,61 @@ mod tests {
         );
         assert!(fill_reason(&l, &counts).contains("fills 50"));
         assert!(fill_reason(&l, &counts).contains("composed 50 frames (50 compositions)"));
+    }
+
+    /// With tracing on, every frame's `ev=fill` comes before the compose
+    /// and commit lines of that frame; with it off, nothing is written.
+    fn fill_trace_events(planes: u32, max: usize, on: bool) -> Vec<String> {
+        let mut fake = Fake::traced(planes, max, on);
+        let counts = run_stopped_producer(&mut fake, &layout(), 3).unwrap();
+        assert!(counts.failures.is_empty(), "{:?}", counts.failures);
+        assert_eq!(counts.fills, 3);
+        fake.events().into_iter().map(String::from).collect()
+    }
+
+    #[test]
+    fn tracing_on_writes_fill_before_compose_and_commit_of_each_frame() {
+        for max in [1, 2] {
+            let events = fill_trace_events(1, max, true);
+            assert_eq!(
+                events.iter().filter(|e| *e == "fill").count(),
+                3,
+                "{events:?}"
+            );
+            // Split into frames at each fill.
+            let mut frames: Vec<Vec<&str>> = Vec::new();
+            for e in &events {
+                if e == "fill" {
+                    frames.push(Vec::new());
+                }
+                frames.last_mut().expect("fill comes first").push(e);
+            }
+            assert_eq!(frames.len(), 3);
+            for (n, frame) in frames.iter().enumerate() {
+                let at = |name: &str| frame.iter().position(|e| *e == name);
+                let (compose, commit) = (at("compose"), at("commit"));
+                assert_eq!(frame[0], "fill", "max {max} frame {n}: {frame:?}");
+                assert!(compose.is_some(), "max {max} frame {n}: {frame:?}");
+                assert!(commit.is_some(), "max {max} frame {n}: {frame:?}");
+                assert!(compose < commit, "max {max} frame {n}: {frame:?}");
+            }
+        }
+    }
+
+    #[test]
+    fn tracing_on_with_planes_to_spare_still_writes_fill_before_commit() {
+        let events = fill_trace_events(2, 2, true);
+        let fill = events.iter().position(|e| e == "fill").unwrap();
+        let commit = events.iter().position(|e| e == "commit").unwrap();
+        assert!(fill < commit, "{events:?}");
+        assert!(!events.iter().any(|e| e == "compose"), "{events:?}");
+    }
+
+    #[test]
+    fn tracing_off_writes_no_fill_line() {
+        for max in [1, 2] {
+            assert_eq!(fill_trace_events(1, max, false), Vec::<String>::new());
+        }
     }
 
     #[test]
