@@ -306,6 +306,7 @@ precompose-fill)
 	i=0
 	while [ "$i" -lt "$ff" ]; do
 		i=$((i + 1))
+		[ -z "${MOCK_FILL_GAP:-}" ] || sleep "$MOCK_FILL_GAP"
 		echo "fill spare=$((3 + i % 2)) background=2 pixels=2073600 fill_us=900 result=ok"
 		echo "commit step=precompose-fill submission=$((i + 1)) destination_buffer=$((3 + i % 2)) compositions=1 validate_us=1 commit_us=1 latency_us=16700"
 	done
@@ -317,7 +318,9 @@ precompose-fill)
 	echo "hold step=precompose-fill seconds=$secs"
 	[ "$mode" = exit1 ] && { verdict precompose-fill FAIL "frame 3: fill of buffer 3: x"; exit 1; }
 	pcn=$((ff + 1))
-	verdict precompose-fill PASS "stopped producer: $ff frames from filled spares 3,4 (background 2); fills $fl ($((fl * 2073600)) pixels); composed $co frames ($co compositions)"
+	cv="; composed $co frames ($co compositions)"
+	[ "$mode" != nocomposed ] || { pc=; cv=; }
+	verdict precompose-fill PASS "stopped producer: $ff frames from filled spares 3,4 (background 2); fills $fl ($((fl * 2073600)) pixels)$cv"
 	;;
 recovery)
 	# Records as the real harness prints them on vkms.
@@ -1214,6 +1217,20 @@ E="MOCK_FILL=exit1"; tfill "fill exit 1" "SCENARIO precompose-fill FAIL" 1 --fil
 has FILL "precompose-fill: exit status 1"
 E="MOCK_PC=tracemiss"; tfill "fill trace without compose" "SCENARIO precompose-fill FAIL" 1 --fill-frames 4 --trace
 has FILL "trace: compose=0 but the harness's records say 5"
+# A VERDICT without `composed N`: the trace cross-check names the missing
+# record instead of printing an empty value.
+E="MOCK_FILL=nocomposed"; tfill "fill no composed record" "SCENARIO precompose-fill FAIL" 1 --fill-frames 4 --trace
+has FILL "trace: compose=5 but the harness's records say no composed record"
+grep -q "records say \$" "$T/out/FILL/result.txt" && bad "fill: empty value in the trace failure" || ok
+has FILL "precompose-fill: not composed"
+# The start wait counts silence: 6 frames 0.5 s apart take longer than a 1 s
+# wait, but a record arrives in every second, so no timeout note.
+E="MOCK_FILL_GAP=0.5 BOARD_SCENARIOS_START_WAIT=1"; tfill "fill slow frames" "SCENARIO precompose-fill PASS" 0 --fill-frames 6 --hook "$T/hookf"
+grep -q "no start record" "$T/out/FILL/result.txt" && bad "fill: start wait timed out on a slow run" || ok
+# A run that goes silent still times out, and the hook fires.
+E="MOCK_FILL_GAP=3 BOARD_SCENARIOS_START_WAIT=1"; tfill "fill silent" "SCENARIO precompose-fill PASS" 0 --fill-frames 1
+has FILL "FILL: no start record in 1s, hook hold-start fired on the timeout"
+E=
 # With --precompose as well: both the rows and FILL.
 tfill "fill with precompose rows" "SCENARIO precompose-fill PASS" 0 --fill-frames 4 --precompose
 grep -q '^SCENARIO startup PASS' "$T/out/A1/result.txt" && ok || bad "fill: A1 with --precompose"
