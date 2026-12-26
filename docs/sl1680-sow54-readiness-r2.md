@@ -1,7 +1,7 @@
 # SL1680 (Synaptics Astra): readiness against SoW §5.4 and the porting checklist, revision 2
 
 Written 2026-12-03, host only. **No board and no KVM was touched by this page.** It re-reads three merged pages and states
-nothing that is not on them. It revises `3ec4792b:docs/sl1680-sow54-readiness.md` ("r1", not edited).
+nothing that is not on them (the update of 2026-12-26 adds R, a board check made by another item). It revises `3ec4792b:docs/sl1680-sow54-readiness.md` ("r1", not edited).
 
 **Scope.** SL1680 is **not listed in SoW §5.4**. This page counts toward **none of M1, M2 or M3**. It **makes no backend
 decision** (section "No backend decision"). It ticks porting-checklist steps only where a dated observed line meets that
@@ -14,6 +14,7 @@ Inputs, with the short names used below:
 - **L** = [`sl1680-display-source-limits.md`](sl1680-display-source-limits.md): constants and scaler limits read from the pinned vendor source.
 - **DS** = [`sl1680-display-source.md`](sl1680-display-source.md): desk source evaluation. Checklist: [`porting-checklist-non-nxp.md`](porting-checklist-non-nxp.md).
 - KVM page: [`docs/platform-capabilities.md` (SL1680 section)](platform-capabilities.md#synaptics-sl1680-luna) (screenshots only).
+- **R** = [`observed/sl1680-board-scenarios-2026-12-26.md`](observed/sl1680-board-scenarios-2026-12-26.md): board state after session B, checked over ssh and KVM on 2026-12-26 (added 2026-12-26).
 
 States: **observed (date)** with a link to the observed page that carries the dated line; **read from source** with a link
 to L (or DS); **inferred**; **open**. All board facts are the Torizon-based image of 2026-11-30 and 2026-12-01 (kernel 6.12.11), not
@@ -52,7 +53,7 @@ synchronization semantics and a testable board configuration, documented before 
 | zpos | observed (2026-12-01, ssh) | mutable 0..=2 on all three planes; a commit with Primary (40) at zpos 1 over Overlay (32) at 0 latched ([B](platform-capabilities.md#synaptics-sl1680-luna)). Source agrees ([L §3.2](sl1680-display-source-limits.md)) |
 | Framebuffer memory accessibility | observed (2026-11-30, ssh), partly | [A](platform-capabilities.md#synaptics-sl1680-luna) Q8: CMA 512000 kB, `cma=` on the command line, eight root-only `/dev/dma_heap` nodes, scanout fb is an XR24 GEM object; vendor allocator and non-contiguous scanout: open (inferred only) |
 | Synchronization semantics | observed (2026-12-01, ssh), partly; open | `IN_FENCE_FD` on all planes and `OUT_FENCE_PTR` on both CRTCs present; flip events latched at the frame period (121 of 121, median 16618 us) ([B](platform-capabilities.md#synaptics-sl1680-luna), Q7). Fence **waiting and signalling not measured**. Source reading (no fence wait in the commit tail, software vblank thread, [DS §9](sl1680-display-source.md)) stays read from source, untested |
-| Testable board configuration | observed (2026-12-01, ssh), partly | a DRM probe and harness run on this board with the stop/restore recipe `docker stop keyhole` / `docker start keyhole`, restore confirmed over ssh and KVM ([B](platform-capabilities.md#synaptics-sl1680-luna), [A](platform-capabilities.md#synaptics-sl1680-luna) Q9). Not complete: A1-A6 are blocked (§2 step 15), and the owner's application changed look across the session |
+| Testable board configuration | observed (2026-12-01, ssh), partly | a DRM probe and harness run on this board with the stop/restore recipe `docker stop keyhole` / `docker start keyhole`, restore confirmed over ssh and KVM ([B](platform-capabilities.md#synaptics-sl1680-luna), [A](platform-capabilities.md#synaptics-sl1680-luna) Q9). Not complete: A1-A6 are blocked (§2 step 15). Plane properties back at their pre-harness values; on 2026-12-26 the owner had stopped `keyhole` and disabled its new boot unit `keyhole-app.service` (observed (2026-12-26, ssh), [R](observed/sl1680-board-scenarios-2026-12-26.md)) |
 | Any observed evidence | observed (2026-12-01, ssh) | the two board pages above; the earlier screenshot is on the KVM page (2026-11-29) |
 
 ## 2. Porting checklist steps
@@ -100,9 +101,26 @@ they do not say SL1680 is a supported target.
 | 10 Engine DRM probe | **answered** | PASS, `KEPT primary=40 overlay=32 cursor=-` (observed (2026-12-01, ssh), [B](platform-capabilities.md#synaptics-sl1680-luna)) |
 | 11 A1-A6 | **open** (all BLOCKED) | BLOCKED by the harness frames against one RGB plane per HDMI CRTC; needs harness scenarios with a YUV second layer ([B](platform-capabilities.md#synaptics-sl1680-luna)). One NV12-under-ARGB sequence latched 121 of 121 |
 
-**New open questions from the board pages:** the leftover plane 32 and 40 zpos and alpha values after the harness runs, the
-changed look of the owner's application after its rebuild during session B, and the pre-session kernel WARNING in
-`syna_atomic_commit_tail` (all in [B](platform-capabilities.md#synaptics-sl1680-luna)); the 1-or-2-CRTC mode (`disp-mode`).
+**New open questions from the board pages:** the pre-session kernel WARNING in `syna_atomic_commit_tail`
+([B](platform-capabilities.md#synaptics-sl1680-luna)); the 1-or-2-CRTC mode (`disp-mode`).
+
+**Board state after the session (update 2026-12-26, [R](observed/sl1680-board-scenarios-2026-12-26.md)).** Two points B left
+open are settled or replaced:
+
+- **Plane 32 and 40 zpos/alpha: closed.** Read again over ssh with `props` (read only): plane 32 zpos 2 / alpha 4095, plane 37
+  zpos 1, plane 40 zpos 0 / alpha 8191, equal to the values B read before any harness run; B had left plane 32 zpos 0 / alpha
+  8191 and plane 40 zpos 1 (observed (2026-12-26, ssh)). The board had rebooted on 2026-12-25, which reset them (inferred).
+  Nothing was restored because nothing differed.
+- **The owner's application (`keyhole`): replaced by a new open point.** The look B saw can no longer be checked: the container
+  is a new one (created 2026-12-25 by the owner's boot unit `keyhole-app.service`, restart `on-failure`; same image name
+  `keyhole-qmg:dev` as A). At 2026-12-26 11:00:54 UTC, minutes before the check, the owner's side ran
+  `systemctl disable --now keyhole-app`; the container was `Exited (1)` and the screen black when the check started, and both
+  were left so (observed (2026-12-26, ssh and KVM)). **Open, for the owner:** whether keyhole should run on this board; and
+  A's stop/restore recipe (`docker stop`/`docker start keyhole`) now has a boot unit beside it that a future session must
+  account for.
+
+This update ticks no checklist step and changes no §5.4 row. SL1680 is still not in SoW §5.4 and this page still counts toward
+none of M1, M2 or M3.
 
 ## Rows other pages need
 
