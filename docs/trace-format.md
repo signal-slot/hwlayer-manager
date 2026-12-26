@@ -204,8 +204,8 @@ defines but not on this kind of line (or not with this `result=`) is
 
 ```
 line      = "CETRACE" SP "v=" uint SP "ev=" name { SP field } [ CR LF | LF ] ;
-name      = "hdr" | "check" | "validate" | "commit" | "compose" | "latched"
-          | "released"
+name      = "hdr" | "check" | "validate" | "commit" | "compose" | "fill"
+          | "latched" | "released"
           | "dropped" | "latch_timeout" | "device_lost" | "caps_changed" ;
 field     = key "=" value ;
 key       = lower { lower | digit | "_" } ;
@@ -247,7 +247,7 @@ fields below, never `-0`. A value past the range of its type is refused
 
 ### 3.3 Fields and their types
 
-These are all 33 keys of version 1. A line may carry only the keys 3.4
+These are all 35 keys of version 1. A line may carry only the keys 3.4
 allows for its `ev=`.
 
 | Key | Type (range) | Meaning |
@@ -276,8 +276,10 @@ allows for its `ev=`.
 | `err_sub` | u64 | Submission named by `present.unexpected_latch`. |
 | `dst` | usize | Destination layer index *D* of a `compose` (3.4). |
 | `blended` | layer list | `compose` only: the layers blended into *D*, as ascending decimal indices joined by `;` (`1;4`), or `-` for none. Each index is below 16 (`MAX_LAYERS`); an unsorted list, a repeat or an index at or above 16 is `BadValue`. |
-| `pixels` | u64 | Pixels the blend wrote (`compose`). |
-| `blend_dur` | u64, optional | Time the blend took, in the unit of the time given to `Engine::advance_time` (the unit of `at`); absent when the client set no clock. Only `compose` may carry it. |
+| `pixels` | u64 | Pixels the blend wrote (`compose`, and `fill` with `result=ok`). |
+| `spare` | u32 | `BufferId` of the spare a `fill` writes. |
+| `bg` | u32 | `BufferId` of the background a `fill` copies. |
+| `blend_dur` | u64, optional | Time the blend took, in the unit of the time given to `Engine::advance_time` (the unit of `at`); absent when the client set no clock, and on a `fill` when the blender was not called. Only `compose` and `fill` may carry it. |
 | `src`, `clock`, `freq_hz`, `t0`, `at_unit`, `build`, `board` | | `hdr` only, see 3.5. |
 
 `usize` is the target's pointer width. `u32` ranges to 4294967295 and
@@ -285,7 +287,7 @@ allows for its `ev=`.
 
 ### 3.4 Events
 
-Event names are exactly the eleven of the grammar, lower case; any other name
+Event names are exactly the twelve of the grammar, lower case; any other name
 is `UnknownEvent`, and it is refused before the line's other fields are
 read. Every event except `hdr` carries `seq`, `t` and `at`. Fields after
 `ev=NAME seq= t= at=`:
@@ -297,6 +299,7 @@ read. Every event except `hdr` carries `seq`, `t` and `at`. Fields after
 | `validate` | `Validate` | `out`, `layers`, then `n` and `assign=` followed by `result=ok`, or `result=<code>` and the code's extra fields (no `n` or `assign` then); optional `dur` |
 | `commit` | `Commit` | `out`, then `result=ok` with `sub=<id>`, or `result=<code>` and extras (no `sub` then); optional `dur` |
 | `compose` | `Compose` | `out`, `sub`, `dst`, `blended`, `pixels`; optional `blend_dur`. One per commit that pre-composed (`docs/precomposition-design.md` section 7); `sub` is the submission the composed frame was accepted as. No `dur` or `tev` (the blend time is `blend_dur`). Example: `CETRACE v=1 ev=compose seq=4 t=1000300000 at=1000200000 out=0 sub=1 dst=2 blended=0;3 pixels=2304000 blend_dur=41000` |
+| `fill` | `Fill` | `spare`, `bg`, then `result=ok` with `pixels=<n>`, or `result=<code>` and the code's extra fields (3.7; no `pixels` then); optional `blend_dur`. One per `Engine::fill_buffer` call, traced when it returns, refusals included (`docs/precomposition-q10-stopped-producer.md` section 5): a refusal carries no `blend_dur`, a blender failure (`result=blend.platform`) carries it when the client set a clock. No `dur` or `tev`. Example: `CETRACE v=1 ev=fill seq=3 t=1000250000 at=1000200000 spare=3 bg=5 result=ok pixels=2304000 blend_dur=38000` |
 | `latched` | `Latched` | `out`, `sub`; optional `tev` |
 | `released` | `Released` | `buf`, `sub` (`-` for device loss) |
 | `dropped` | `Dropped` | `out`, `sub`, `reason=replaced` or `reason=device_lost`; no other reason is accepted (`BadValue`) |

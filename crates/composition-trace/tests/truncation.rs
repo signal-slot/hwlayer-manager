@@ -185,6 +185,36 @@ fn lines() -> Vec<(&'static str, String)> {
             },
         ),
         (
+            "fill ok blend_dur",
+            stamp(3),
+            TraceEvent::Fill {
+                spare: BufferId(21),
+                background: BufferId(20),
+                result: Ok(2_304_000),
+                blend_time: Some(41_000),
+            },
+        ),
+        (
+            "fill ok no blend_dur",
+            stamp(3),
+            TraceEvent::Fill {
+                spare: BufferId(21),
+                background: BufferId(20),
+                result: Ok(2_304_000),
+                blend_time: None,
+            },
+        ),
+        (
+            "fill refused",
+            stamp(3),
+            TraceEvent::Fill {
+                spare: BufferId(21),
+                background: BufferId(20),
+                result: Err(Error::Present(PresentError::BufferInUse(BufferId(21)))),
+                blend_time: None,
+            },
+        ),
+        (
             "latched tev",
             Stamp {
                 tev: Some(1_016_667_000),
@@ -275,6 +305,7 @@ fn every_variant_is_in_the_sweep() {
         TraceEvent::Validate { .. } => "ev=validate",
         TraceEvent::Commit { .. } => "ev=commit",
         TraceEvent::Compose { .. } => "ev=compose",
+        TraceEvent::Fill { .. } => "ev=fill",
         TraceEvent::Latched { .. } => "ev=latched",
         TraceEvent::Released { .. } => "ev=released",
         TraceEvent::Dropped { .. } => "ev=dropped",
@@ -288,6 +319,7 @@ fn every_variant_is_in_the_sweep() {
         "validate",
         "commit",
         "compose",
+        "fill",
         "latched",
         "released",
         "dropped",

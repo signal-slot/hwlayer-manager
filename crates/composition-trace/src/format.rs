@@ -128,6 +128,21 @@ pub fn write_event<W: Write + ?Sized>(
                 write!(w, " blend_dur={t}")?;
             }
         }
+        TraceEvent::Fill {
+            spare,
+            background,
+            result,
+            blend_time,
+        } => {
+            write!(w, " spare={} bg={}", spare.0, background.0)?;
+            match result {
+                Ok(pixels) => write!(w, " result=ok pixels={pixels}")?,
+                Err(e) => write_error(w, e)?,
+            }
+            if let Some(t) = blend_time {
+                write!(w, " blend_dur={t}")?;
+            }
+        }
         TraceEvent::Latched { output, submission } => {
             write!(w, " out={} sub={}", output.0, submission.0)?;
         }
@@ -170,6 +185,7 @@ pub(crate) fn name(event: &TraceEvent<'_>) -> &'static str {
         TraceEvent::Validate { .. } => "validate",
         TraceEvent::Commit { .. } => "commit",
         TraceEvent::Compose { .. } => "compose",
+        TraceEvent::Fill { .. } => "fill",
         TraceEvent::Latched { .. } => "latched",
         TraceEvent::Released { .. } => "released",
         TraceEvent::Dropped { .. } => "dropped",

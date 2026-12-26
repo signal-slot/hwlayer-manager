@@ -91,7 +91,7 @@ It checks `ev=` only to count. The events `commit` (with `result=ok`),
 `latched`, `dropped`, `released` and `latch_timeout` are counted into `M-3.*`
 (`M-3.released`, `unit=events`, is 0 when the log has none), and
 `validate` gives `M-5.plane`. The other known event types (`hdr`, `check`,
-`device_lost`, `caps_changed`) are accepted and not counted. An unknown or
+`compose`, `fill`, `device_lost`, `caps_changed`) are accepted and not counted. An unknown or
 missing `ev=` is exit 2 (see Event names below), and so is a non-`hdr` line
 without `seq=` and `t=`. The strict event-type
 rules are in [`docs/trace-format.md`](../docs/trace-format.md).

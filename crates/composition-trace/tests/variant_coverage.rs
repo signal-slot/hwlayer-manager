@@ -4,8 +4,8 @@
 //! compiling until the crate and `docs/trace-format.md` handle it.
 
 use composition_core::{
-    Assignment, BackendError, BufferId, DropReason, Error, OutputId, PlaneId, Rect, SubmissionId,
-    TraceEvent,
+    Assignment, BackendError, BlendError, BufferId, DropReason, Error, OutputId, PlaneId, Rect,
+    SubmissionId, TraceEvent,
 };
 use composition_trace::{parse_line, write_event, Record, Stamp};
 
@@ -17,6 +17,7 @@ fn slot(event: &TraceEvent<'_>) -> usize {
         TraceEvent::Commit { .. } => 2,
         TraceEvent::Latched { .. } => 3,
         TraceEvent::Compose { .. } => 9,
+        TraceEvent::Fill { .. } => 10,
         TraceEvent::Released { .. } => 4,
         TraceEvent::Dropped { .. } => 5,
         TraceEvent::LatchTimeout { .. } => 6,
@@ -24,7 +25,7 @@ fn slot(event: &TraceEvent<'_>) -> usize {
         TraceEvent::CapabilitiesChanged => 8,
     }
 }
-const EVENT_VARIANTS: usize = 10;
+const EVENT_VARIANTS: usize = 11;
 
 /// The index of each `DropReason`. No wildcard arm.
 fn drop_slot(reason: DropReason) -> usize {
@@ -105,6 +106,24 @@ fn every_variant_round_trips() {
             destination: 0,
             blended: 0,
             pixels: 0,
+            blend_time: None,
+        },
+        TraceEvent::Fill {
+            spare: BufferId(8),
+            background: BufferId(9),
+            result: Ok(1920 * 1200),
+            blend_time: Some(120),
+        },
+        TraceEvent::Fill {
+            spare: BufferId(8),
+            background: BufferId(9),
+            result: Err(Error::Blend(BlendError::Platform(5))),
+            blend_time: Some(3),
+        },
+        TraceEvent::Fill {
+            spare: BufferId(8),
+            background: BufferId(9),
+            result: Err(Error::Blend(BlendError::NoBlender)),
             blend_time: None,
         },
     ];

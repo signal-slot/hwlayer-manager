@@ -63,6 +63,7 @@ impl Trace for Recorder {
             } => Ev::Dropped(submission, reason),
             TraceEvent::LatchTimeout { submission, .. } => Ev::LatchTimeout(submission),
             TraceEvent::Compose { .. } => panic!("the engine does not compose yet"),
+            TraceEvent::Fill { .. } => panic!("these tests fill no spare"),
             TraceEvent::DeviceLost => Ev::DeviceLost,
             TraceEvent::CapabilitiesChanged => Ev::CapabilitiesChanged,
         };

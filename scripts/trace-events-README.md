@@ -34,9 +34,9 @@ output, and lines with anything in front of `CETRACE`.
 
 The event name is the value of the first ` ev=` field of the line (up to the
 next space). If it is one of the five kinds, that kind is counted. Any other
-known event type counts as `other`: `hdr`, `check`, `latch_timeout`,
-`device_lost` and `caps_changed`. The ten known types are the `EVENTS` list in
-`crates/composition-trace/src/parse.rs`.
+known event type counts as `other`: `hdr`, `check`, `compose`, `fill`,
+`latch_timeout`, `device_lost` and `caps_changed`. The twelve known types are
+the `EVENTS` list in `crates/composition-trace/src/parse.rs`.
 
 Any other name, and a `CETRACE` line with no `ev=` field (empty name), is an
 error: stderr gets `trace-events.sh: <file>:<line>: unknown event "<name>"`
@@ -91,5 +91,5 @@ the harness' own trace check by the caller.
 `TMPDIR` must name an existing directory (else exit 2). Fixtures are
 generated inline in a directory under it, removed on exit. The test covers
 counts, `SEEN`/`MISSING`, `--require` (met, missing, union over two logs),
-CRLF, a log with no trace lines, all ten known types accepted, unknown
+CRLF, a log with no trace lines, all twelve known types accepted, unknown
 event names (plain, CRLF, with `--require`, missing `ev=`), and the exit-2 cases.

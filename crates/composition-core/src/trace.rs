@@ -13,8 +13,8 @@
 //! Lifecycle events are traced when the engine records them, not when the
 //! client polls them, so the trace shows the order in which things
 //! happened. An operation's own entry ([`TraceEvent::Validate`],
-//! [`TraceEvent::Commit`]) is traced when the operation returns, after the
-//! entries of what happened during it.
+//! [`TraceEvent::Commit`], [`TraceEvent::Fill`]) is traced when the
+//! operation returns, after the entries of what happened during it.
 
 use crate::backend::BackendError;
 use crate::engine::Error;
@@ -81,6 +81,30 @@ pub enum TraceEvent<'a> {
         /// How long the blend took, in the unit of the time given to
         /// [`crate::Engine::advance_time`]. `None` when the client set no
         /// clock.
+        blend_time: Option<u64>,
+    },
+    /// [`crate::Engine::fill_buffer`] was asked to fill a spare with a
+    /// background, so that the spare can stand in for the destination of a
+    /// composition whose producer has stopped
+    /// (`docs/precomposition-q10-stopped-producer.md`, §5, Option 2a).
+    ///
+    /// Traced when the fill returns, refused or not, so a client that fills,
+    /// validates and commits sees `Fill`, then `Validate`, then `Compose`
+    /// and `Commit`.
+    Fill {
+        /// The spare buffer the fill writes.
+        spare: BufferId,
+        /// The background buffer copied into it.
+        background: BufferId,
+        /// Pixels the blender wrote, or why the fill was refused or failed.
+        /// A refusal ([`crate::PresentError`],
+        /// [`crate::BlendError::Unsupported`] for a size mismatch,
+        /// [`crate::BlendError::NoBlender`]) wrote nothing; an
+        /// [`Error::Blend`] from the blender left the spare spoiled.
+        result: Result<u32, Error>,
+        /// How long the blender took, in the unit of the time given to
+        /// [`crate::Engine::advance_time`]. `None` when the client set no
+        /// clock or the blender was not called (a refusal).
         blend_time: Option<u64>,
     },
     /// The hardware latched a submission; it is on screen.

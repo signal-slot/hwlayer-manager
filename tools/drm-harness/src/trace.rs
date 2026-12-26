@@ -128,6 +128,7 @@ pub struct Counts {
     pub commit_ok: u64,
     pub commit_err: u64,
     pub compose: u64,
+    pub fill: u64,
     pub latched: u64,
     pub released: u64,
     pub dropped_replaced: u64,
@@ -140,7 +141,7 @@ pub struct Counts {
 impl Counts {
     /// The `TRACE <type> <count>` lines, in a fixed order, zeros included.
     pub fn lines_text(&self) -> String {
-        let rows: [(&str, u64); 16] = [
+        let rows: [(&str, u64); 17] = [
             ("lines", self.lines),
             ("hdr", self.hdr),
             ("check", self.check),
@@ -149,6 +150,7 @@ impl Counts {
             ("commit_ok", self.commit_ok),
             ("commit_err", self.commit_err),
             ("compose", self.compose),
+            ("fill", self.fill),
             ("latched", self.latched),
             ("released", self.released),
             ("dropped", self.dropped_replaced + self.dropped_device_lost),
@@ -233,6 +235,9 @@ pub fn count_bytes(bytes: &[u8]) -> Result<Counts, String> {
                 // One per commit of a plan with a composition
                 // (`--precompose`).
                 Event::Compose { .. } => c.compose += 1,
+                // One per `Engine::fill_buffer` call, refused or not (a
+                // stopped producer's spare).
+                Event::Fill { .. } => c.fill += 1,
                 Event::Latched { .. } => c.latched += 1,
                 Event::Released { .. } => c.released += 1,
                 Event::Dropped { reason, .. } => match reason {
@@ -464,6 +469,20 @@ mod tests {
                 pixels: 0,
                 blend_time: None,
             },
+            TraceEvent::Fill {
+                spare: BufferId(5),
+                background: BufferId(6),
+                result: Ok(2048),
+                blend_time: Some(2),
+            },
+            TraceEvent::Fill {
+                spare: BufferId(5),
+                background: BufferId(6),
+                result: Err(Error::Present(composition_core::PresentError::BufferInUse(
+                    BufferId(5),
+                ))),
+                blend_time: None,
+            },
             TraceEvent::Latched {
                 output: out,
                 submission: sub,
@@ -527,6 +546,7 @@ mod tests {
         assert_eq!(c.hdr, 1);
         assert_eq!(c.check, 2);
         assert_eq!(c.compose, 2);
+        assert_eq!(c.fill, 2);
         assert_eq!(c.released, 2);
         assert_eq!(c.dropped_replaced, 1);
         assert_eq!(c.dropped_device_lost, 1);

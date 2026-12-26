@@ -124,6 +124,7 @@ fn engine_trace_lines_parse_and_count() {
                         "commit"
                     }
                     Event::Compose { .. } => "compose",
+                    Event::Fill { .. } => "fill",
                     Event::Latched { .. } => "latched",
                     Event::Released { .. } => "released",
                     Event::Dropped { .. } => "dropped",
