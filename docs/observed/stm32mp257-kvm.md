@@ -520,3 +520,46 @@ not used; ssh worked throughout.
 This is portability evidence only and counts toward none of M1, M2 or M3.
 
 Verdict: **capture fails** (twelfth attempt overall). Board left unchanged.
+
+## KVM rehearsal 2026-12-26 06:13 UTC (thirteenth overall)
+
+Numbering: this is the twelfth section in this file and the **thirteenth** attempt
+overall (the previous one is "KVM rehearsal 2026-12-14 05:09 UTC (twelfth overall)").
+
+Host UTC time of the attempt: 2026-12-26 06:13 (`date -u` on the host). It is the first
+step of the session-E plan.
+
+Access path: the NanoKVM's MCP server leased for this item
+(`target:stm32mp257f-dk-display`), its own screenshot tool (`cube_screenshot`, default
+arguments). The server connected this time. The same tool took the first working stills
+on the board, in
+[`fences/in-fence-stm32mp257f-dk-2026-12-23.md`](../fences/in-fence-stm32mp257f-dk-2026-12-23.md)
+(2026-12-23) and
+[`fences/kill-recovery-stm32mp257f-dk-2026-12-24.md`](../fences/kill-recovery-stm32mp257f-dk-2026-12-24.md)
+(2026-12-24). — observed 2026-12-26.
+
+Captured (nothing stopped, no DRM commit, board untouched except one read-only
+`uname -r; date -u` over ssh): the Weston launcher ("Python GTK launcher", six icons on
+a light-grey field, navy side bar on the right, yellow task bar at the bottom).
+Stills under [`stm32mp257-kvm-2026-12-26/`](stm32mp257-kvm-2026-12-26/):
+
+- `kvm-frameA.jpg`: first still, 1920x1080, baseline JPEG, 3 components.
+- `kvm-frameB.jpg`: second still, same size and format, taken a few seconds later.
+  Visible change: the task-bar clock text. In frame B it reads "Fri Dec 25, 12:02 PM"
+  (board clock, which is not synchronised; ssh `date -u` on the board read
+  Fri Dec 25 12:02 UTC at the same time). Frame A's clock reads "11:53 AM", i.e. the
+  first frame showed a clock text about nine minutes old (the launcher redraws its
+  clock rarely); only that text differs.
+
+Strip: `python3 scripts/strip-photo-meta.py` removed one metadata segment from each still;
+`--check` on both prints `CLEAN` for both.
+
+Camera-check: `python3 scripts/camera-check.py kvm-frameA.jpg EXPECT.json --compare
+kvm-frameB.jpg --rotation 0 --panel full` with my own EXPECT of three regions, only to
+show the host chain works: light-grey field left (measured 215.5,209.9,215.6, distance
+18.5), navy side bar (22,49,78, distance 1.4), yellow task bar (230.2,204.2,19.8,
+distance 2.3). All PASS, `VERDICT: PASS`. This judges no picture case.
+
+This is portability evidence only and counts toward none of M1, M2 or M3.
+
+Verdict: **capture works** (thirteenth attempt overall). Board left unchanged.
