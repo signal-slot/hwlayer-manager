@@ -10,7 +10,8 @@ root=$(cd "$here/.." && pwd)
 
 if [ "$#" -eq 0 ]; then
     set -- scripts/proc-sample.sh scripts/drm-info.sh scripts/display-state.sh \
-        scripts/board-metrics-run.sh scripts/drm-holders.sh scripts/cpu-clock-context.sh
+        scripts/board-metrics-run.sh scripts/drm-holders.sh scripts/cpu-clock-context.sh \
+        scripts/check-precompose-observed-page.sh
     default=1
 else
     default=0
