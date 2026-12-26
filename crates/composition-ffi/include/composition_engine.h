@@ -852,6 +852,7 @@ typedef struct ce_blender {
 	 * Called from within ce_present_mask and ce_present_multi only, once
 	 * per composition, bottom first, with 1 to CE_MAX_BLEND_SOURCES ops
 	 * valid for the call; the sources are no longer read once it returns.
+	 * ce_fill_buffer also calls it, once, with one CE_BLEND_OPAQUE op.
 	 * It must not call the engine.
 	 */
 	int64_t (*blend)(void *user, uint32_t dst, const ce_blend_op *ops, size_t op_count);
@@ -926,6 +927,47 @@ ce_status ce_present_mask(ce_engine *engine, const ce_frame *frame, uint32_t com
 ce_status ce_set_blender(ce_engine *engine, const ce_blender *blender, size_t blender_size);
 #define CE_SET_BLENDER(engine, blender) \
 	ce_set_blender((engine), (blender), sizeof(ce_blender))
+
+/*
+ * Fills spare with the whole of background through *blender, so that spare
+ * can be the destination of a composition while the producer of the usual
+ * destination has stopped (docs/precomposition-q10-stopped-producer.md,
+ * §5). spare must be registered CE_BUFFER_FLAG_ENGINE_WRITABLE; background
+ * is a buffer of the same size the client owns (a copy of the destination
+ * taken before its first blend, or a solid colour). Two spares, used in
+ * turn: the one on screen cannot be filled. blender is this call's table,
+ * not the one of ce_set_blender (which may be the same); its blend is
+ * called once, with dst = spare and one op: src = background, src_rect =
+ * dst_rect = the whole buffer, CE_ALPHA_OPAQUE, CE_BLEND_OPAQUE.
+ *
+ * Refused with nothing changed (spare keeps its state, blend is not
+ * called), checked in this order:
+ *   CE_ERR_INVALID_ARGUMENT     engine or pixels is NULL, or blender->blend
+ *                               is NULL.
+ *   CE_ERR_UNKNOWN_BUFFER       spare or background is not registered
+ *                               (info->buffer names it).
+ *   CE_ERR_DUPLICATE_BUFFER     spare equals background.
+ *   CE_ERR_BUFFER_NOT_WRITABLE  spare is not engine-writable.
+ *   CE_ERR_BUFFER_IN_USE        spare is submitted or on screen.
+ *   CE_ERR_BUFFER_NOT_READY     spare or background is being drawn or
+ *                               waits for a readiness token (info->buffer
+ *                               names it).
+ *   CE_ERR_BLEND_UNSUPPORTED    the two buffers differ in size.
+ *   CE_ERR_NO_BLENDER           blender is NULL.
+ *
+ * Otherwise blend runs. On CE_OK *pixels is the count it returned and spare
+ * is a fresh frame: ready, not blended, a valid destination of the next
+ * composition (with the layer showing it in the frame in place of the
+ * stopped destination). If blend fails, its error is returned as by
+ * ce_present_mask (CE_ERR_BLEND_UNKNOWN_BUFFER with info->buffer = spare,
+ * CE_ERR_BLEND_UNSUPPORTED, CE_ERR_BLEND_PLATFORM with info->platform) and
+ * spare is spoiled: a composition into it is refused with
+ * CE_ERR_ALREADY_BLENDED until it is filled again or redrawn
+ * (ce_begin_write). *pixels is written on CE_OK only; *info (if not NULL)
+ * always, with status equal to the return value. The fill emits no event.
+ */
+ce_status ce_fill_buffer(ce_engine *engine, uint32_t spare, uint32_t background,
+			 const ce_blender *blender, uint32_t *pixels, ce_error_info *info);
 
 /*
  * Several pre-compositions per frame (docs/precomposition-q10-multi.md),
