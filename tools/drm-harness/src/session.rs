@@ -65,6 +65,10 @@ pub struct Options {
     /// `--precompose`: the bottom layer's buffers are engine-writable, the
     /// layers above it may be blended into them (see `precompose.rs`).
     pub precompose: bool,
+    /// `--max-compositions` (with `--precompose` only): how many
+    /// compositions the engine may plan for one frame
+    /// ([`Engine::set_max_compositions`]); 1 unless the option says 2.
+    pub max_compositions: usize,
 }
 
 /// Who allocates and draws the buffers.
@@ -151,6 +155,8 @@ pub struct Session {
     pending: VecDeque<DisplayEvent>,
     /// Driver profile, for a backend reopened on the same descriptor.
     profile: DriverProfile,
+    /// `--max-compositions`, for a backend reopened on the same descriptor.
+    max_compositions: usize,
     /// Producer processes, with `--producers external`.
     producers: Option<Producers>,
     /// Keeps the descriptor valid (lessor, lease-manager connection).
@@ -335,6 +341,7 @@ impl Session {
         if options.provoke == Provoke::LatchTimeout {
             engine.set_latch_timeout(Some(provoke::LATCH_TIMEOUT_MS));
         }
+        engine.set_max_compositions(options.max_compositions);
         let caps = engine.capabilities();
         let mut selected = None;
         let names: Vec<String> = caps
@@ -471,6 +478,7 @@ impl Session {
             expire_pending: options.provoke == Provoke::LatchTimeout,
             pending: VecDeque::new(),
             profile: options.profile,
+            max_compositions: options.max_compositions,
             producers: match &options.producers {
                 ProducerMode::Local => None,
                 ProducerMode::External { device } => {
@@ -524,6 +532,7 @@ impl Session {
         if self.expire_pending {
             engine.set_latch_timeout(Some(provoke::LATCH_TIMEOUT_MS));
         }
+        engine.set_max_compositions(self.max_compositions);
         let out = engine
             .capabilities()
             .outputs
@@ -893,10 +902,17 @@ impl Session {
 
     /// `Engine::commit`, or with `--precompose` `Engine::commit_with_blender`
     /// with the session's blender (prints a `compose` record for a plan
-    /// with a composition).
+    /// with a composition; a committed one is counted for the
+    /// `--max-compositions` note, `precompose_rows.rs`).
     pub fn commit_frame(&mut self, frame: &Frame<'_>, plan: &Plan) -> Result<SubmissionId, Error> {
         match self.precompose.as_mut() {
-            Some(precompose) => precompose.commit(&mut self.engine, frame, plan),
+            Some(precompose) => {
+                let result = precompose.commit(&mut self.engine, frame, plan);
+                if result.is_ok() {
+                    crate::precompose_rows::count_frame(plan.compositions().len());
+                }
+                result
+            }
             None => self.engine.commit(frame, plan),
         }
     }

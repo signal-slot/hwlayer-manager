@@ -40,6 +40,9 @@ It runs where the board's DRM device is, so it is copied there and run there.
 | `--provoke-only` | Skips every row A1-A6 (no `ROW` lines, `--rows` ignored) and runs only the provoked runs asked for with `--provoke`, `--provoke-replaced` and `--provoke-caps-changed`, each as if its row were selected. Results, trace checks and `--hook` calls are as for those flags; a FAIL still makes the exit status 1. Exit 2 with a message if none of the three is given. |
 | `--provoke-replaced`, `--provoke-caps-changed` | Opt-in, off by default, independent of `--provoke`. With row A1 selected, one extra `--source master --trace F --provoke replaced two-planes` or `--provoke caps-changed two-planes` run each (the harness's wrapper-injected triggers). `replaced` follows the harness's `provoke trigger=replaced outcome=` record: `dropped_replaced` needs a `dropped` line with reason `replaced`; `commit_err_busy` (a board refusing the second commit) is PASS, noted as observed (`note: observed: ...` in `result.txt`), and needs a `commit_err`; any other outcome without a `dropped_replaced` line FAILs. `caps-changed` needs at least one `caps_changed` line. Reporting is as for `--provoke` (`PROVOKE replaced|caps-changed ...`, `VERDICT provoke-replaced|provoke-caps-changed`, `OUT/PROVOKE-NAME/`). With `--hook` the ROW is `provoke-replaced` or `provoke-caps-changed`; phases `hold-start` (first `commit` record) and `hold-end`, no `after`. A picture verdict needs `ROW.json` EXPECT files with those names. |
 | `--precompose` | Opt-in, off by default: the one-plane pre-composition variants of rows A1-A6 ([`docs/board-scenarios.md`](../docs/board-scenarios.md) §6). Every harness run of rows A1-A6 (the A3 restarts included) gets `--precompose`; the provoked runs do not (the harness refuses `--precompose` with `--provoke`). The rows are judged as without it, plus the log and trace evidence of §6.5: see [Pre-composition](#pre-composition---precompose). Without the option the harness is called as before. |
+| `--max-compositions N` | Opt-in, needs `--precompose` or `--precompose-fill`: `1` or `2`. Every `--precompose` run of rows A1-A6, and the FILL run, gets `--max-compositions N` (`Engine::set_max_compositions`). With `2` each such `VERDICT` must carry the harness's `max-compositions 2: 1 composition in A frames, 2 in B frames` (or `no frame composed`), else the row FAILs; evidence `precompose: max-compositions=2 one=A two=B`. See [Pre-composition](#pre-composition---precompose). |
+| `--precompose-fill` | Opt-in, off by default, independent of `--rows`: after the rows and the provoked runs, one `precompose-fill --source master --seconds N` run (the stopped-producer row), reported as row `FILL`. See [Stopped producer](#stopped-producer---precompose-fill). |
+| `--fill-frames N` | With `--precompose-fill` only: frames of the FILL run (`--frames N` to the harness; default the harness's 120). |
 | `--device PATH` | Passed to the harness unchanged. |
 | `--connector NAME` | Passed to the harness unchanged. |
 | `--profile NAME` | Passed to the harness unchanged (`generic`, `imx95`, `imx8mp`). |
@@ -104,6 +107,33 @@ row that passes this way is portability evidence only and never counts toward
 M1, M2 or M3. The picture leg of `board-regression.sh` cannot tell a
 flattened frame from a two-plane one; these log and trace checks can. A host
 (vkms) run is never a hardware result.
+
+With `--max-compositions 2` as well, the engine may plan two compositions for
+one frame. Rows A1-A6 have one engine-writable layer, so their frames get at
+most one; the check only requires that the harness reports the counts
+(`two=0` is the expected evidence for these rows, not a failure).
+
+### Stopped producer (`--precompose-fill`)
+
+One more harness run after the rows: `precompose-fill --source master
+--seconds N [--frames F] [--max-compositions N] [--trace FILE]`
+(`tools/drm-harness/README.md`). The producer of the bottom layer stops after
+one frame; for F frames the engine fills one of two spares from a background
+with `Engine::fill_buffer` and the moving overlay is presented over the
+spare. Reported as row `FILL`: `FILL precompose-fill PASS|FAIL host_start=..
+host_end=.. host_seconds=..` on standard output, `OUT/FILL/result.txt` and
+`OUT/FILL/precompose-fill.log`. PASS needs exit 0, `VERDICT precompose-fill
+PASS`, the `precompose-fill` record's `frames=` and `fills=` equal to the
+`step` record's `frames=` (at least 1), every `commit` latched, and `composed
+N` with N >= 1 in the `VERDICT` (as for a `--precompose` row: a run that
+composed nothing is not a variant run); with `--trace`, `trace-check`'s
+`compose` count must equal N. Evidence: `fill: frames=F fills=F composed=C
+compositions=K`. A FAIL makes the exit status 1. With `--hook` the ROW is
+`FILL`: `hold-start` at the `hold step=precompose-fill` record (after the
+frames), `hold-end` at the exit. On an output with enough planes for both
+layers nothing is composed and the row FAILs `not composed`, as rows A1-A6
+do with `--precompose`. Like them it is CPU pre-composition, not hardware
+composition, and never M1-M3 evidence.
 
 ### Trace check (`--trace`)
 

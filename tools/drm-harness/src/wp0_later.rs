@@ -1820,6 +1820,7 @@ mod tests {
             early_release: false,
             palette: Palette::HARNESS,
             precompose: false,
+            max_compositions: 1,
         }
     }
 

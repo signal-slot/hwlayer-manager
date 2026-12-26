@@ -25,6 +25,11 @@
 #                 composed: `precompose: no composition`) | tracemiss (no
 #                 compose line in the trace) | blendrel (one blend release
 #                 short)
+#   MOCK_MC       a run given --max-compositions N: ok (VERDICT adds
+#                 `max-compositions N: 1 composition in P frames, 2 in 0
+#                 frames`) | missing (no such note)
+#   MOCK_FILL     precompose-fill (implies --precompose): ok | none (nothing
+#                 composed) | short (one fill fewer than frames) | exit1
 
 here=$(cd "$(dirname "$0")" && pwd)
 script=$here/board-scenarios.sh
@@ -58,10 +63,13 @@ if [ "$1" = trace-check ]; then
 	exit 0
 fi
 for a; do scen=$a; done
-src=master; secs=5; tf=; prov=; pc=
+src=master; secs=5; tf=; prov=; pc=; mc=
 prev=
+[ "$scen" = precompose-fill ] && pc=${MOCK_PC:-ok}
+[ "$scen" = precompose-fill ] && [ "${MOCK_FILL:-}" = none ] && pc=none
 for a; do
 	[ "$a" = --precompose ] && pc=${MOCK_PC:-ok}
+	[ "$prev" = --max-compositions ] && mc=$a
 	[ "$prev" = --provoke ] && prov=$a
 	[ "$prev" = --source ] && src=$a
 	[ "$prev" = --seconds ] && secs=$a
@@ -78,10 +86,17 @@ echo "output index=0 id=31 connector=${MOCK_CONN:-HDMI-A-1} width=1920 height=10
 # pcn is the number of composed commits of the scenario.
 pcn=0
 verdict() {
+	mcn=
+	if [ -n "$mc" ] && [ "$mc" != 1 ] && [ "${MOCK_MC:-ok}" = ok ]; then
+		case $pc in
+		none) mcn="; max-compositions $mc: no frame composed" ;;
+		*) mcn="; max-compositions $mc: 1 composition in $pcn frames, 2 in 0 frames" ;;
+		esac
+	fi
 	case $pc in
 	'') echo "VERDICT $1 $2 $3" ;;
-	none) echo "VERDICT $1 $2 $3; precompose: no composition, the frames fit the planes" ;;
-	*) echo "VERDICT $1 $2 $3; composed $pcn (layer 1 into layer 0, $((pcn * 518400)) pixels)" ;;
+	none) echo "VERDICT $1 $2 $3; precompose: no composition, the frames fit the planes$mcn" ;;
+	*) echo "VERDICT $1 $2 $3; composed $pcn (layer 1 into layer 0, $((pcn * 518400)) pixels)$mcn" ;;
 	esac
 }
 # linger: stay alive after the `step` record. With MOCK_ORDER, poll for the
@@ -279,6 +294,30 @@ modeset)
 	[ "$mode" = exit1 ] && { verdict modeset FAIL "no latch after the switch to 1920x1080@50"; exit 1; }
 	pcn=$((2 + ac))
 	verdict modeset PASS "1920x1080@60 -> 1920x1080@50: 2 commits latched before, $al after the switch; 1920x1080@60 restored"
+	;;
+precompose-fill)
+	# The stopped-producer row: one live frame, then F frames from filled
+	# spares, then the hold.
+	mode=${MOCK_FILL:-ok}
+	ff=120; prev=
+	for a; do [ "$prev" = --frames ] && ff=$a; prev=$a; done
+	echo "step label=precompose-fill frames=$ff background=2 spares=3,4 expect=\"green\""
+	echo "commit step=precompose-fill-live submission=1 destination_buffer=1 compositions=1 validate_us=1 commit_us=1 latency_us=16700"
+	i=0
+	while [ "$i" -lt "$ff" ]; do
+		i=$((i + 1))
+		echo "fill spare=$((3 + i % 2)) background=2 pixels=2073600 fill_us=900 result=ok"
+		echo "commit step=precompose-fill submission=$((i + 1)) destination_buffer=$((3 + i % 2)) compositions=1 validate_us=1 commit_us=1 latency_us=16700"
+	done
+	fl=$ff
+	[ "$mode" = short ] && fl=$((ff - 1))
+	co=$ff
+	[ "$mode" = none ] && co=0
+	echo "precompose-fill frames=$ff fills=$fl fill_pixels=$((fl * 2073600)) composed=$co compositions=$co planes_last=50"
+	echo "hold step=precompose-fill seconds=$secs"
+	[ "$mode" = exit1 ] && { verdict precompose-fill FAIL "frame 3: fill of buffer 3: x"; exit 1; }
+	pcn=$((ff + 1))
+	verdict precompose-fill PASS "stopped producer: $ff frames from filled spares 3,4 (background 2); fills $fl ($((fl * 2073600)) pixels); composed $co frames ($co compositions)"
 	;;
 recovery)
 	# Records as the real harness prints them on vkms.
@@ -1102,6 +1141,94 @@ rm -f "$T/args.log"; rm -rf "$T/out"
 MOCK_ARGLOG=$T/args.log sh "$script" --out "$T/out" --seconds 0 --stop-wait "${SW:-30}" --frames 12 "$T/harness" > "$T/stdout" 2>&1
 grep -q -- '--precompose' "$T/args.log" && bad "precompose: passed without being asked" || ok
 grep -q 'precompose' "$T/out"/A*/result.txt && bad "precompose: evidence without the option" || ok
+
+# ---- --max-compositions: passed with --precompose, judged by its note
+t "max-compositions A1" A1 "SCENARIO startup PASS" 0 --precompose --max-compositions 2
+has A1 "precompose: max-compositions=2 one=1 two=0"
+has A1 "max-compositions 2: 1 composition in 1 frames, 2 in 0 frames"
+t "max-compositions A2" A2 "SCENARIO steady-state PASS" 0 --frames 12 --precompose --max-compositions 2 --trace
+has A2 "precompose: max-compositions=2 one=12 two=0"
+E="MOCK_MC=missing"; t "max-compositions note missing" A1 "SCENARIO startup FAIL" 1 --precompose --max-compositions 2
+has A1 "two-planes: no \`max-compositions 2:\` note"
+E="MOCK_PC=none"; t "max-compositions nothing composed" A1 "SCENARIO startup FAIL" 1 --precompose --max-compositions 2
+has A1 "precompose: max-compositions=2 one=0 two=0"
+t "max-compositions 1" A1 "SCENARIO startup PASS" 0 --precompose --max-compositions 1
+rm -f "$T/args.log"; rm -rf "$T/out"
+MOCK_ARGLOG=$T/args.log sh "$script" --out "$T/out" --seconds 0 --stop-wait "${SW:-30}" --frames 12 --precompose --max-compositions 2 --provoke "$T/harness" > "$T/stdout" 2>&1
+rc=$?
+[ "$rc" -eq 0 ] && ok || { bad "max-compositions all rows: rc=$rc"; cat "$T/stdout" >&2; }
+[ "$(grep -c -- '--precompose --max-compositions 2 ' "$T/args.log")" -eq 10 ] && ok || {
+	bad "max-compositions: $(grep -c -- '--max-compositions 2' "$T/args.log") calls, want the 10 --precompose ones"
+	cat "$T/args.log" >&2
+}
+grep -- '--provoke' "$T/args.log" | grep -q -- '--max-compositions' && bad "max-compositions: passed to a provoked run" || ok
+# Usage errors: no harness call is made.
+for bad_args in "--max-compositions 2" "--precompose --max-compositions 3" \
+	"--precompose --max-compositions x" "--precompose-fill --fill-frames 0" \
+	"--fill-frames 5" "--precompose --fill-frames 5"; do
+	rm -f "$T/args.log"
+	# shellcheck disable=SC2086
+	MOCK_ARGLOG=$T/args.log sh "$script" --out "$T/out" $bad_args "$T/harness" > /dev/null 2>&1
+	[ $? -eq 2 ] && [ ! -s "$T/args.log" ] && ok || bad "usage error not refused: $bad_args"
+done
+
+# ---- --precompose-fill: the stopped-producer row, reported as row FILL
+# tfill NAME WANT_FIRST_LINE WANT_EXIT [script options...]: rows A1 and FILL.
+tfill() {
+	name=$1 want=$2 wantrc=$3
+	shift 3
+	rm -rf "$T/out"; rm -f "$T/args.log"
+	# shellcheck disable=SC2086
+	env $E MOCK_ARGLOG="$T/args.log" sh "$script" --out "$T/out" --rows A1 --seconds 0 --stop-wait "${SW:-30}" --precompose-fill "$@" "$T/harness" > "$T/stdout" 2>&1
+	rc=$?
+	E=
+	got=$(sed -n 1p "$T/out/FILL/result.txt" 2>/dev/null)
+	if [ "$got" = "$want" ] && [ "$rc" -eq "$wantrc" ]; then ok; else
+		bad "$name: got '$got' rc=$rc, want '$want' rc=$wantrc"
+		cat "$T/stdout" >&2
+	fi
+}
+tfill "fill pass" "SCENARIO precompose-fill PASS" 0
+has FILL "fill: frames=120 fills=120 composed=120 compositions=120"
+has FILL "precompose: composed=121"
+has FILL "commits=121 latched=121"
+has FILL "host_seconds="
+grep -q '^FILL precompose-fill PASS host_start=' "$T/stdout" && ok || bad "fill: no FILL summary line"
+grep -q -- '--source master --seconds 0 precompose-fill$' "$T/args.log" && ok || { bad "fill: harness call"; cat "$T/args.log" >&2; }
+# The A rows do not get --precompose from --precompose-fill.
+grep -- 'two-planes$' "$T/args.log" | grep -q -- '--precompose' && bad "fill: --precompose given to A1" || ok
+tfill "fill frames trace" "SCENARIO precompose-fill PASS" 0 --fill-frames 6 --trace
+has FILL "fill: frames=6 fills=6"
+has FILL "trace: compose=7"
+grep -q -- '--frames 6 --trace .*precompose-fill$' "$T/args.log" && ok || { bad "fill: --frames/--trace not passed"; cat "$T/args.log" >&2; }
+tfill "fill max-compositions" "SCENARIO precompose-fill PASS" 0 --fill-frames 4 --max-compositions 2
+has FILL "precompose: max-compositions=2 one=5 two=0"
+grep -q -- '--max-compositions 2 precompose-fill$' "$T/args.log" && ok || { bad "fill: --max-compositions not passed"; cat "$T/args.log" >&2; }
+grep -- 'two-planes$' "$T/args.log" | grep -q -- '--max-compositions' && bad "fill: --max-compositions given to A1 without --precompose" || ok
+E="MOCK_MC=missing"; tfill "fill max-compositions note missing" "SCENARIO precompose-fill FAIL" 1 --fill-frames 4 --max-compositions 2
+E="MOCK_FILL=none"; tfill "fill not composed" "SCENARIO precompose-fill FAIL" 1 --fill-frames 4
+has FILL "precompose-fill: not composed"
+E="MOCK_FILL=short"; tfill "fill short" "SCENARIO precompose-fill FAIL" 1 --fill-frames 4
+has FILL "fills=3, expected 4"
+E="MOCK_FILL=exit1"; tfill "fill exit 1" "SCENARIO precompose-fill FAIL" 1 --fill-frames 4
+has FILL "precompose-fill: exit status 1"
+E="MOCK_PC=tracemiss"; tfill "fill trace without compose" "SCENARIO precompose-fill FAIL" 1 --fill-frames 4 --trace
+has FILL "trace: compose=0 but the harness's records say 5"
+# With --precompose as well: both the rows and FILL.
+tfill "fill with precompose rows" "SCENARIO precompose-fill PASS" 0 --fill-frames 4 --precompose
+grep -q '^SCENARIO startup PASS' "$T/out/A1/result.txt" && ok || bad "fill: A1 with --precompose"
+# The hook: ROW FILL, hold-start then hold-end.
+printf '#!/bin/sh\necho "hook $*" >> "%s"\n' "$T/hookf.log" > "$T/hookf"
+chmod +x "$T/hookf"
+rm -f "$T/hookf.log"
+tfill "fill hook" "SCENARIO precompose-fill PASS" 0 --fill-frames 2 --hook "$T/hookf"
+[ "$(grep '^hook FILL' "$T/hookf.log" | tr '\n' ' ')" = "hook FILL hold-start hook FILL hold-end " ] && ok || {
+	bad "fill: hook calls"; cat "$T/hookf.log" >&2; }
+# Not given: no FILL run, no FILL directory.
+rm -f "$T/args.log"; rm -rf "$T/out"
+MOCK_ARGLOG=$T/args.log sh "$script" --out "$T/out" --rows A1 --seconds 0 "$T/harness" > "$T/stdout" 2>&1
+grep -q 'precompose-fill' "$T/args.log" && bad "fill: run without being asked" || ok
+[ ! -e "$T/out/FILL" ] && ok || bad "fill: FILL directory without the option"
 
 if [ "$fails" -eq 0 ]; then
 	echo "board-scenarios.test.sh: $n checks passed"

@@ -22,6 +22,7 @@ mod modeset;
 mod outfence_timing;
 mod panthor_probe;
 mod precompose;
+mod precompose_rows;
 mod producer;
 mod provoke;
 mod provoked_backend;
@@ -137,7 +138,10 @@ fn usage() -> String {
     {
         text.push_str(&format!("  {name:<14}{help}\n"));
     }
-    for (name, _, help) in wp0_later::SCENARIOS.iter() {
+    for (name, _, help) in wp0_later::SCENARIOS
+        .iter()
+        .chain(precompose_rows::SCENARIOS.iter())
+    {
         text.push_str(&format!("  {name:<16}{help}\n"));
     }
     text.push_str(&format!(
@@ -210,6 +214,12 @@ fn usage() -> String {
          \x20                       `compose` record per composed commit, and the VERDICT reason\n\
          \x20                       ends with `composed N (...)` or `precompose: no composition`.\n\
          \x20                       A composed frame is not hardware composition\n\
+         \x20 --max-compositions <N>\n\
+         \x20                       with --precompose (or precompose-fill) only: 1 or 2\n\
+         \x20                       [default: 1]; how many compositions the engine may plan\n\
+         \x20                       for one frame (Engine::set_max_compositions). The VERDICT\n\
+         \x20                       reason adds `max-compositions N: 1 composition in A frames,\n\
+         \x20                       2 in B frames`. CPU pre-composition, not hardware composition\n\
          \x20 --profile <PROFILE>   driver profile: generic, imx95 or imx8mp [default: generic]\n\
          \x20 --palette <NAME>      scene colours: harness or camera (below full scale, for a\n\
          \x20                       camera that clips) [default: harness]\n\
@@ -515,6 +525,7 @@ fn parse(args: &[String]) -> Result<Command, String> {
     let mut once = false;
     let mut early_release = false;
     let mut precompose = false;
+    let mut max_compositions = 1;
     let mut palette = Palette::HARNESS;
     let mut trace = None;
     let mut check_file = None;
@@ -566,6 +577,9 @@ fn parse(args: &[String]) -> Result<Command, String> {
                     return Err("--precompose takes no value".into());
                 }
                 precompose = true;
+            }
+            "--max-compositions" if mode == "run" => {
+                max_compositions = precompose_rows::parse_max_compositions(&value(key)?)?
             }
             "--layer" if mode == "producer" => {
                 let n = number(key, value(key)?)?;
@@ -731,6 +745,7 @@ fn parse(args: &[String]) -> Result<Command, String> {
         .chain(LEASE_SCENARIOS.iter())
         .chain(MODE_SCENARIOS.iter())
         .chain(wp0_later::SCENARIOS.iter())
+        .chain(precompose_rows::SCENARIOS.iter())
         .any(|(name, _, _)| *name == scenario);
     let fenced = fences::is_fence_scenario(&scenario)
         || implicit_sync::is_implicit_scenario(&scenario)
@@ -795,7 +810,11 @@ fn parse(args: &[String]) -> Result<Command, String> {
             "--provoke {name} is for the two-planes scenario, not {scenario}"
         ));
     }
-    if precompose {
+    precompose_rows::check_options(&scenario, precompose, max_compositions, &producers, provoke)?;
+    if precompose_rows::is_scenario(&scenario) {
+        // The fill row is a `--precompose` row of its own.
+        precompose = true;
+    } else if precompose {
         precompose::check_options(&scenario, &producers, provoke)?;
     }
     let options = Box::new(Options {
@@ -812,6 +831,7 @@ fn parse(args: &[String]) -> Result<Command, String> {
         early_release,
         palette,
         precompose,
+        max_compositions,
     });
     if fenced {
         let fence_options = fences::FenceOptions::new(
@@ -901,6 +921,11 @@ fn run(options: &Options, scenario: &str, args: &[String]) -> ExitCode {
     } else {
         &wp0_later::SCENARIOS
     };
+    let precompose_rows: &[(&str, Scenario, &str)] = if scenario == "all" {
+        &[]
+    } else {
+        &precompose_rows::SCENARIOS
+    };
     let mut passed = 0;
     let mut failed = 0;
     let mut blocked = 0;
@@ -909,6 +934,7 @@ fn run(options: &Options, scenario: &str, args: &[String]) -> ExitCode {
         .chain(lease_scenarios.iter())
         .chain(mode_scenarios.iter())
         .chain(wp0_scenarios.iter())
+        .chain(precompose_rows.iter())
     {
         if scenario != "all" && scenario != *name {
             continue;
@@ -918,6 +944,7 @@ fn run(options: &Options, scenario: &str, args: &[String]) -> ExitCode {
         let usage = Usage::now();
         if options.precompose {
             precompose::reset();
+            precompose_rows::reset();
         }
         let mut stopped = false;
         let mut was_blocked = false;
@@ -951,6 +978,10 @@ fn run(options: &Options, scenario: &str, args: &[String]) -> ExitCode {
         };
         if options.precompose {
             reason = format!("{reason}; {}", precompose::verdict_note());
+            if options.max_compositions > 1 {
+                let note = precompose_rows::verdict_note(options.max_compositions);
+                reason = format!("{reason}; {note}");
+            }
         }
         // The session, and with it the producers, ended with the scenario.
         let problems = producer::PROBLEMS.load(Ordering::Relaxed) - problems_before;
@@ -1564,6 +1595,65 @@ mod tests {
         ] {
             assert!(parse(&args(bad)).is_err(), "{bad}");
         }
+    }
+
+    #[test]
+    fn max_compositions_parses_with_precompose_only() {
+        let (o, _) = options("--precompose rotate");
+        assert_eq!(o.max_compositions, 1);
+        for scenario in precompose::SCENARIOS {
+            let (o, _) = options(&format!("--precompose --max-compositions 2 {scenario}"));
+            assert_eq!(o.max_compositions, 2, "{scenario}");
+            assert!(o.precompose, "{scenario}");
+        }
+        let (o, _) = options("--max-compositions=2 --precompose two-planes");
+        assert_eq!(o.max_compositions, 2);
+        let (o, _) = options("--precompose --max-compositions 1 two-planes");
+        assert_eq!(o.max_compositions, 1);
+        let (o, _) = options("--max-compositions 2 precompose-fill");
+        assert_eq!(o.max_compositions, 2);
+        for bad in [
+            "--max-compositions 2 two-planes",
+            "--max-compositions 2 rotate",
+            "--max-compositions 2 all",
+            "--precompose --max-compositions 0 rotate",
+            "--precompose --max-compositions 3 rotate",
+            "--precompose --max-compositions two rotate",
+            "--precompose --max-compositions rotate",
+            "--precompose --max-compositions 2 move",
+            "--precompose --max-compositions 2 all",
+            "--max-compositions 2 fence-hold",
+            "lessor --lease x --dlm-dir /tmp --max-compositions 2",
+        ] {
+            assert!(parse(&args(bad)).is_err(), "{bad}");
+        }
+    }
+
+    #[test]
+    fn precompose_fill_implies_precompose_and_is_not_in_all() {
+        let (o, scenario) = options("precompose-fill");
+        assert_eq!(scenario, "precompose-fill");
+        assert!(o.precompose);
+        assert_eq!(o.max_compositions, 1);
+        let (o, _) = options("--precompose --frames 30 precompose-fill");
+        assert!(o.precompose);
+        assert_eq!(o.frames, Some(30));
+        let (o, _) = options("--source kernel-lease --planes= precompose-fill");
+        assert!(o.precompose);
+        for bad in [
+            "--producers external precompose-fill",
+            "--provoke latch-timeout precompose-fill",
+            "--provoke replaced precompose-fill",
+            "--precompose --precompose-fill",
+        ] {
+            assert!(parse(&args(bad)).is_err(), "{bad}");
+        }
+        assert!(!SCENARIOS
+            .iter()
+            .chain(LEASE_SCENARIOS.iter())
+            .any(|(name, _, _)| precompose_rows::is_scenario(name)));
+        assert!(usage().contains("precompose-fill"));
+        assert!(usage().contains("--max-compositions"));
     }
 
     #[test]
