@@ -1,0 +1,38 @@
+# DATE 2026-12-26T10:13:35Z (host UTC)
+# STEP 5: ./twoplane /dev/dri/card0 --frames 1200 --plane-alpha 32768
+DATE 2026-12-25T16:02:51Z
+KERNEL 6.6.129
+DEVICE /dev/dri/card0
+DRIVER stm version 1.0.0 date 20170330 desc STMicroelectronics SoC DRM
+PROFILE Generic
+MODE 1920x1080@60.000Hz output 0 (crtc 41) of 1
+PLANE index 0 id 34 Primary zpos 0..=2 plane-alpha true blend [premultiplied] scaling none transforms 0x0 formats AR24 XR24 AB24 XB24 RA24 RX24 BA24 BX24 RG16 BG16 RG24 BG24 AR15 XR15 AR12 XR12 C8?? YUYV YVYU UYVY VYUY
+PLANE index 1 id 42 Overlay zpos 0..=2 plane-alpha true blend [premultiplied] scaling none transforms 0x0 formats AR24 XR24 AB24 XB24 RA24 RX24 BA24 BX24 RG16 BG16 RG24 BG24 AR15 XR15 AR12 XR12 C8?? YUYV YVYU UYVY VYUY NV12 NV21 YU12 YV12
+PLANE index 2 id 49 Overlay zpos 0..=2 plane-alpha true blend [premultiplied] scaling none transforms 0x0 formats AR24 XR24 AB24 XB24 RA24 RX24 BA24 BX24 RG16 BG16 RG24 BG24 AR15 XR15 AR12 XR12 C8??
+BUFFERS 3 per layer: background XR24 1920x1080, overlay AR24 384x540
+GEOMETRY output 1920x1080
+GEOMETRY background layer 0 dst 0,0 1920x1080 format XR24 rgb #202020
+GEOMETRY block red 192,135 384x540 rgb #ff0000
+GEOMETRY block green 768,135 384x540 rgb #00ff00
+GEOMETRY block blue 1344,135 384x540 rgb #0000ff
+GEOMETRY bar strip 0,864 1920x162 bar 48x162 rgb #ffffff moving 16 px per frame
+GEOMETRY overlay layer 1 dst 960,270 384x540 format AR24 blend premultiplied plane-alpha 0x8000
+GEOMETRY overlay opaque 960,270 384x270 colour #ffff00 pixel-alpha 0xff
+GEOMETRY overlay translucent 960,540 384x270 colour #ff00ff pixel-alpha 0x80
+GEOMETRY overlay counter 8 squares of 16x16 from 1156,274 step 20 px, most significant bit left, white #ffffff = 1, black #000000 = 0
+PLAN from frame 0:
+  layer 0 (background) -> plane 34 Primary zpos 0 src 0,0 1920x1080 dst 0,0 1920x1080
+  layer 1 (overlay) -> plane 42 Overlay zpos 1 src 0,0 384x540 dst 960,270 384x540
+EXPECT phase=normal "background" x=96 y=756 fx=0.0500 fy=0.7000 rgb=#202020
+EXPECT phase=normal "red block" x=384 y=405 fx=0.2000 fy=0.3750 rgb=#ff0000
+EXPECT phase=normal "blue block" x=1536 y=405 fx=0.8000 fy=0.3750 rgb=#0000ff
+EXPECT phase=normal "green block uncovered" x=864 y=405 fx=0.4500 fy=0.3750 rgb=#00ff00
+EXPECT phase=normal "overlay opaque over green" x=1056 y=405 fx=0.5500 fy=0.3750 rgb=#80ff00
+EXPECT phase=normal "overlay opaque over background" x=1248 y=405 fx=0.6500 fy=0.3750 rgb=#909010
+EXPECT phase=normal "overlay translucent over green" x=1056 y=607 fx=0.5500 fy=0.5620 rgb=#40bf40
+EXPECT phase=normal "overlay translucent over background" x=1248 y=675 fx=0.6500 fy=0.6250 rgb=#581858
+RESULT frames=1200 committed=1200 latched=1200 released=2398 dropped=0 late=0 period_ms=16.667 latch_interval_mean_ms=16.667 latch_interval_max_ms=18.869 elapsed_s=19.998
+RELEASE after the run: released 2400 of 2400 buffer uses, 0 still on screen
+VERDICT twoplane: PASS 1200 frames on two planes, 1200 latched, 2398 released, 0 late, driver stm mode 1920x1080@60.000Hz, swapz=off
+CMD-EXIT=0
+# END 2026-12-26T10:13:55Z (host UTC)
