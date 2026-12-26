@@ -1,0 +1,10 @@
+# A6 display recovery on the STM32MP257F-DK: one board command per line, run by
+# scripts/stm32mp257-session-run.sh --cmds (comments and blank lines skipped).
+# "# PICTURE-HOOK" lines are host markers read by run-scenario.sh: at AT
+# seconds after the step starts, take a KVM still, judge it with
+# scripts/camera-check.py, strip it with scripts/strip-photo-meta.py.
+# AT values are chosen, not measured; correct them from the bscen-hook logger
+# lines on the first board run.
+# PICTURE-HOOK ROW=A6 PHASE=hold-start AT=20 LABEL=before-loss
+# PICTURE-HOOK ROW=A6 PHASE=hold-start AT=45 LABEL=after-recovery
+sh ./board-scenarios.sh --out OUT-A6 --rows A6 --seconds 25 --trace --hook "logger -t bscen-hook" ./drm-harness
