@@ -402,6 +402,18 @@ fn usage() -> String {
          \x20 harness's log: another client has its own. Exit 0 if every id was set, 1 if\n\
          \x20 one failed or the device did not open, 2 on a usage error.\n\
          \n\
+         Galcore ABI probe: drm-harness galcore-abi-probe [--device <PATH>]\n\
+         \x20       [--checks <LIST>] [--max-size <N>]\n\
+         \x20 Read-only: opens the galcore device (default /dev/galcore; root on the X2), no\n\
+         \x20 DRM card, no DRM master, commits nothing, sends only VERSION and USER_SIGNAL\n\
+         \x20 CREATE/DESTROY. Prints `galcore_abi_probe check=<C> ...` lines: the VERSION\n\
+         \x20 reply of each form tried (always), then the checks of LIST (default all):\n\
+         \x20 refusal (ST build: the ST reply before and after the refused NXP form, with\n\
+         \x20 dmesg markers), size-scan (VERSION at 64..=N bytes in 8-byte steps, N default\n\
+         \x20 512, plus 376 and 384; which sizes are accepted) and hw-type (which\n\
+         \x20 hardwareType answers a USER_SIGNAL CREATE/DESTROY pair). Exit 0 if the ABI is\n\
+         \x20 known and every check passed, 1 if not, 2 on a usage error.\n\
+         \n\
          Lessor: drm-harness lessor --lease <NAME> --dlm-dir <DIR> [--device <PATH>]\n\
          \x20       [--connector <NAME>] [--planes <IDS>] [--once]\n\
          \x20 A small leaser: opens the device as DRM master and serves <DIR>/<NAME> with\n\
@@ -1083,6 +1095,92 @@ fn galcore_release_main(args: &[String]) -> ExitCode {
     galcore_release_status(all_set)
 }
 
+/// Parses the arguments after `galcore-abi-probe`: `[--device <PATH>]
+/// [--checks <LIST>] [--max-size <N>]`. `Ok(None)` for `--help`.
+fn parse_galcore_abi_probe(
+    args: &[String],
+) -> Result<Option<fence_source::GalcoreAbiProbe>, String> {
+    let mut probe = fence_source::GalcoreAbiProbe {
+        device: PathBuf::from(composition_fd::galcore::DEV_GALCORE),
+        checks: fence_source::GalcoreProbeChecks::ALL,
+        max_size: fence_source::GALCORE_SCAN_DEFAULT_MAX,
+    };
+    let mut i = 0;
+    while i < args.len() {
+        let value = |name: &str| {
+            args.get(i + 1)
+                .ok_or(format!("galcore-abi-probe: {name} needs a value"))
+        };
+        match args[i].as_str() {
+            "-h" | "--help" => return Ok(None),
+            "--device" => probe.device = PathBuf::from(value("--device")?),
+            "--checks" => {
+                probe.checks = fence_source::GalcoreProbeChecks::parse(value("--checks")?)?
+            }
+            "--max-size" => {
+                let text = value("--max-size")?;
+                let max = text.parse::<usize>().ok().filter(|n| {
+                    (fence_source::GALCORE_SCAN_MIN..=composition_fd::galcore::VERSION_MAX_SIZE)
+                        .contains(n)
+                        && n % fence_source::GALCORE_SCAN_STEP == 0
+                });
+                probe.max_size = max.ok_or(format!(
+                    "galcore-abi-probe: --max-size: expected a multiple of {} from {} to {}, got '{text}'",
+                    fence_source::GALCORE_SCAN_STEP,
+                    fence_source::GALCORE_SCAN_MIN,
+                    composition_fd::galcore::VERSION_MAX_SIZE
+                ))?;
+            }
+            other => return Err(format!("galcore-abi-probe: unknown argument '{other}'")),
+        }
+        i += 2;
+    }
+    Ok(Some(probe))
+}
+
+/// The usage of `galcore-abi-probe`.
+fn galcore_abi_probe_usage() -> &'static str {
+    "Usage: drm-harness galcore-abi-probe [--device <PATH>] [--checks <LIST>] [--max-size <N>]\n\
+     \n\
+     Read-only galcore uAPI probe: sends only VERSION and USER_SIGNAL CREATE/DESTROY\n\
+     (every created signal is destroyed); no GPU command, no native fence, no debugfs,\n\
+     no DRM card or master. The VERSION probe (NXP form, then the ST form only if the\n\
+     NXP form was refused) always runs; an unknown ABI ends the probe.\n\
+     \x20 --device <PATH>   the galcore device [default: /dev/galcore]\n\
+     \x20 --checks <LIST>   comma-separated refusal, size-scan, hw-type or all\n\
+     \x20                   [default: all]\n\
+     \x20 --max-size <N>    last size of the VERSION size scan, a multiple of 8 from 64 to\n\
+     \x20                   4096 [default: 512]; 376 and 384 are always scanned\n\
+     Exit 0 if the ABI is known and every check passed, 1 if not, 2 on a usage error.\n"
+}
+
+/// `drm-harness galcore-abi-probe`: [`fence_source::run_galcore_abi_probe`]
+/// on the real device, opened without any probe.
+fn galcore_abi_probe_main(args: &[String]) -> ExitCode {
+    let probe = match parse_galcore_abi_probe(args) {
+        Ok(Some(probe)) => probe,
+        Ok(None) => {
+            print!("{}", galcore_abi_probe_usage());
+            return ExitCode::SUCCESS;
+        }
+        Err(message) => {
+            eprintln!("drm-harness: {message}\n");
+            eprint!("{}", galcore_abi_probe_usage());
+            return ExitCode::from(2);
+        }
+    };
+    let ok = fence_source::run_galcore_abi_probe(
+        &probe,
+        |path| {
+            composition_fd::galcore::Device::open(path).inspect_err(|e| {
+                eprintln!("drm-harness: galcore-abi-probe: {}: {e}", path.display());
+            })
+        },
+        &mut |line| println!("{line}"),
+    );
+    galcore_release_status(ok)
+}
+
 /// The usage of `fence-source-check`.
 fn fence_source_check_usage() -> &'static str {
     "Usage: drm-harness fence-source-check --fence-source <pvr-sw|galcore> [--hold <N>]\n\
@@ -1168,6 +1266,9 @@ fn main() -> ExitCode {
     }
     if args.first().map(String::as_str) == Some("galcore-release") {
         return galcore_release_main(&args[1..]);
+    }
+    if args.first().map(String::as_str) == Some("galcore-abi-probe") {
+        return galcore_abi_probe_main(&args[1..]);
     }
     if args.first().map(String::as_str) == Some("fence-source-check") {
         return fence_source_check_main(&args[1..]);
@@ -1962,6 +2063,75 @@ mod tests {
             ExitCode::from(2)
         );
         assert_eq!(galcore_release_main(&args("--help")), ExitCode::SUCCESS);
+    }
+
+    fn abi_probe(text: &str) -> Result<Option<fence_source::GalcoreAbiProbe>, String> {
+        parse_galcore_abi_probe(&args(text))
+    }
+
+    #[test]
+    fn galcore_abi_probe_parses_its_options() {
+        use fence_source::{GalcoreAbiProbe, GalcoreProbeChecks};
+        assert_eq!(
+            abi_probe("").unwrap(),
+            Some(GalcoreAbiProbe {
+                device: PathBuf::from("/dev/galcore"),
+                checks: GalcoreProbeChecks::ALL,
+                max_size: 512,
+            })
+        );
+        assert_eq!(
+            abi_probe("--device /dev/gc --checks refusal,hw-type --max-size 1024").unwrap(),
+            Some(GalcoreAbiProbe {
+                device: PathBuf::from("/dev/gc"),
+                checks: GalcoreProbeChecks {
+                    refusal: true,
+                    size_scan: false,
+                    hw_type: true,
+                },
+                max_size: 1024,
+            })
+        );
+        assert_eq!(
+            abi_probe("--checks size-scan").unwrap().unwrap().checks,
+            GalcoreProbeChecks {
+                refusal: false,
+                size_scan: true,
+                hw_type: false,
+            }
+        );
+        assert_eq!(abi_probe("--help").unwrap(), None);
+        for (bad, message) in [
+            ("--device", "--device needs a value"),
+            ("--checks", "--checks needs a value"),
+            (
+                "--checks fence",
+                "expected refusal, size-scan, hw-type or all",
+            ),
+            ("--checks refusal,", "got ''"),
+            ("--max-size 60", "--max-size: expected a multiple of 8"),
+            ("--max-size 100", "got '100'"),
+            ("--max-size 4104", "got '4104'"),
+            ("--max-size x", "got 'x'"),
+            ("--commit", "unknown argument '--commit'"),
+        ] {
+            let e = abi_probe(bad).unwrap_err();
+            assert!(e.starts_with("galcore-abi-probe: "), "{bad}: {e}");
+            assert!(e.contains(message), "{bad}: {e}");
+        }
+        let text = galcore_abi_probe_usage();
+        assert!(text.contains("no GPU command"), "{text}");
+        assert!(text.contains("no DRM card or master"), "{text}");
+        assert!(usage().contains("drm-harness galcore-abi-probe [--device <PATH>]"));
+        assert_eq!(
+            galcore_abi_probe_main(&args("--device /nonexistent/galcore")),
+            ExitCode::FAILURE
+        );
+        assert_eq!(
+            galcore_abi_probe_main(&args("--checks nope")),
+            ExitCode::from(2)
+        );
+        assert_eq!(galcore_abi_probe_main(&args("--help")), ExitCode::SUCCESS);
     }
 
     #[test]

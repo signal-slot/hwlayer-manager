@@ -3191,6 +3191,349 @@ pub fn run_galcore_release<D: GalcoreDevice>(
     all
 }
 
+// --- galcore-abi-probe (design §4.3, §5.3, §9): read-only ---
+
+/// The first size of the `galcore-abi-probe` size scan.
+pub const GALCORE_SCAN_MIN: usize = 64;
+/// The step of the size scan (both known `sizeof(gcsHAL_INTERFACE)` are
+/// multiples of 8: the struct holds `u64` members).
+pub const GALCORE_SCAN_STEP: usize = 8;
+/// The default last size of the size scan.
+pub const GALCORE_SCAN_DEFAULT_MAX: usize = 512;
+/// Sizes always scanned, whatever `--max-size`: the ST host-compile
+/// `sizeof` and the NXP host-compile full size (design §4.3, §5.3).
+pub const GALCORE_SCAN_CANDIDATES: [usize; 2] = [376, 384];
+
+/// Which checks of `galcore-abi-probe` run after the `VERSION` probe,
+/// which always runs (every other check needs its ABI).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct GalcoreProbeChecks {
+    /// The NXP-form refusal side-effect check (ST build only).
+    pub refusal: bool,
+    /// The `VERSION` size scan.
+    pub size_scan: bool,
+    /// The `hardwareType` report.
+    pub hw_type: bool,
+}
+
+impl GalcoreProbeChecks {
+    /// Every check.
+    pub const ALL: GalcoreProbeChecks = GalcoreProbeChecks {
+        refusal: true,
+        size_scan: true,
+        hw_type: true,
+    };
+
+    /// Parses a `--checks` list: comma-separated `refusal`, `size-scan`,
+    /// `hw-type` or `all`; at least one.
+    pub fn parse(list: &str) -> Result<GalcoreProbeChecks, String> {
+        let mut checks = GalcoreProbeChecks {
+            refusal: false,
+            size_scan: false,
+            hw_type: false,
+        };
+        for name in list.split(',') {
+            match name {
+                "all" => checks = GalcoreProbeChecks::ALL,
+                "refusal" => checks.refusal = true,
+                "size-scan" => checks.size_scan = true,
+                "hw-type" => checks.hw_type = true,
+                other => {
+                    return Err(format!(
+                        "galcore-abi-probe: --checks: expected refusal, size-scan, hw-type or all, got '{other}'"
+                    ))
+                }
+            }
+        }
+        Ok(checks)
+    }
+}
+
+/// What `drm-harness galcore-abi-probe` was asked for.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct GalcoreAbiProbe {
+    /// The galcore device.
+    pub device: std::path::PathBuf,
+    /// The checks after the `VERSION` probe.
+    pub checks: GalcoreProbeChecks,
+    /// The last size of the stepped size scan.
+    pub max_size: usize,
+}
+
+/// The sizes the scan sends, ascending, each once:
+/// [`GALCORE_SCAN_MIN`]`..=max` in [`GALCORE_SCAN_STEP`] steps, plus
+/// [`GALCORE_SCAN_CANDIDATES`].
+pub fn galcore_scan_sizes(max: usize) -> Vec<usize> {
+    let mut sizes: Vec<usize> = (GALCORE_SCAN_MIN..=max)
+        .step_by(GALCORE_SCAN_STEP)
+        .collect();
+    sizes.extend(GALCORE_SCAN_CANDIDATES);
+    sizes.sort_unstable();
+    sizes.dedup();
+    sizes
+}
+
+/// `ret=-1 errno=<n>` (or `error=<kind>`) for a refused call; `ret=0
+/// status=<n> version=<maj.min.patch> build=<n>` for an answered one.
+pub fn galcore_reply_fields(reply: &composition_fd::galcore::VersionReply) -> String {
+    use composition_fd::galcore::VersionReply;
+    match reply {
+        VersionReply::Refused {
+            errno: Some(errno), ..
+        } => format!("ret=-1 errno={errno}"),
+        VersionReply::Refused { errno: None, kind } => {
+            format!("ret=-1 error={}", format!("{kind:?}").to_lowercase())
+        }
+        VersionReply::Answered { status, version } => format!(
+            "ret=0 status={status} version={}.{}.{} build={}",
+            version.major, version.minor, version.patch, version.build
+        ),
+    }
+}
+
+/// What the accepted sizes of a scan say about `sizeof(gcsHAL_INTERFACE)`,
+/// an inference from accepted sizes, not a reading of the struct:
+/// `inference=none` (nothing accepted), `inference=exact sizeof=<n>` (one
+/// size accepted: the ST rule, exactly the sizeof), `inference=upper-bound
+/// sizeof=<n>` (every scanned size up to `n` accepted and none above, `n`
+/// below the scan's last size: the NXP rule, any size up to the sizeof),
+/// `inference=open-ended` (accepted up to the scan's last size: raise
+/// `--max-size`) or `inference=irregular` (any other pattern).
+pub fn galcore_scan_inference(sizes: &[usize], accepted: &[bool]) -> String {
+    let taken: Vec<usize> = sizes
+        .iter()
+        .zip(accepted)
+        .filter(|(_, &a)| a)
+        .map(|(&s, _)| s)
+        .collect();
+    // Accepted exactly the first `taken.len()` scanned sizes.
+    let prefix = accepted.iter().take(taken.len()).all(|&a| a);
+    match taken.as_slice() {
+        [] => "inference=none".to_string(),
+        _ if taken.len() == sizes.len() => "inference=open-ended".to_string(),
+        [one] => format!("inference=exact sizeof={one}"),
+        [.., last] if prefix => format!("inference=upper-bound sizeof={last}"),
+        _ => "inference=irregular".to_string(),
+    }
+}
+
+/// The accepted sizes as runs of scanned sizes [`GALCORE_SCAN_STEP`]
+/// apart: `376`, `64..=384`, `64..=256,376..=384`; `-` when none.
+pub fn galcore_size_runs(sizes: &[usize], accepted: &[bool]) -> String {
+    let mut runs: Vec<(usize, usize)> = Vec::new();
+    for (&size, _) in sizes.iter().zip(accepted).filter(|(_, &a)| a) {
+        match runs.last_mut() {
+            Some((_, end)) if size - *end == GALCORE_SCAN_STEP => *end = size,
+            _ => runs.push((size, size)),
+        }
+    }
+    if runs.is_empty() {
+        return "-".to_string();
+    }
+    runs.iter()
+        .map(|&(a, b)| {
+            if a == b {
+                a.to_string()
+            } else {
+                format!("{a}..={b}")
+            }
+        })
+        .collect::<Vec<_>>()
+        .join(",")
+}
+
+/// `drm-harness galcore-abi-probe` (design §4.3, §5.3, §9): opens the
+/// device at `options.device` with `open` (no probe; on the board
+/// [`composition_fd::galcore::Device::open`]) and measures, read-only, what
+/// design §9 leaves `not measured`. It sends only `VERSION` and
+/// `USER_SIGNAL` `CREATE`/`DESTROY`: no GPU command, no native fence, no
+/// debugfs, no DRM device. Every line starts `galcore_abi_probe`; in order:
+///
+/// 1. `check=version`: one line per form sent (`form=<abi> size=<n>` and
+///    [`galcore_reply_fields`]) in the probe order of design §5.3 (the ST
+///    form only if the NXP form was refused), then `result=<abi>` or
+///    `result=abi-unknown`, which ends the probe (nothing more is sent).
+/// 2. `check=refusal` (ST build only; `result=not-applicable` on the NXP
+///    build, which is never sent the ST form): the ST form (`step=st-before`),
+///    the marker `mark=dmesg-before-nxp-form`, the NXP form
+///    (`step=nxp-form`), `mark=dmesg-after-nxp-form`, the ST form again
+///    (`step=st-after`), then `result=no-side-effect|side-effect|not-refused
+///    refused=<yes|no> same_reply=<yes|no> usable=<yes|no>`.
+/// 3. `check=size-scan`: one `size=<n>` line per size of
+///    [`galcore_scan_sizes`], the reply read at the found ABI's offsets;
+///    then `result=done sizes=<count> accepted=<runs>` and
+///    [`galcore_scan_inference`].
+/// 4. `check=hw-type`: one line per `hardwareType` of
+///    [`composition_fd::galcore::HW_TYPE_PROBE_ORDER`] (both are tried),
+///    `hw_type=<n> create=ok signal_id=<id> destroy=ok|failed ...` or
+///    `create=failed ...`; then `result=answered answered=<first that
+///    answered> answering=<list>` or `result=none`. Every created signal is
+///    destroyed.
+///
+/// The last line is `galcore_abi_probe result=done abi=<abi>` or
+/// `result=failed abi=<abi|unknown>` (or `result=open-failed ...` alone).
+/// True when the ABI is known, the refusal check (if run) saw no side
+/// effect, a `hardwareType` answered (if run) and every destroy succeeded.
+pub fn run_galcore_abi_probe<T: composition_fd::galcore::Ioctl>(
+    options: &GalcoreAbiProbe,
+    open: impl FnOnce(&std::path::Path) -> io::Result<T>,
+    out: &mut dyn FnMut(&str),
+) -> bool {
+    use composition_fd::galcore::{self as gc, Abi};
+    const P: &str = "galcore_abi_probe";
+    let dev = match open(&options.device) {
+        Ok(dev) => dev,
+        Err(e) => {
+            let why = match e.raw_os_error() {
+                Some(errno) => format!("errno={errno}"),
+                None => format!("error={}", format!("{:?}", e.kind()).to_lowercase()),
+            };
+            out(&format!("{P} result=open-failed {why}"));
+            return false;
+        }
+    };
+
+    // 1. VERSION, in the probe order of design §5.3.
+    let mut lines = Vec::new();
+    let found = gc::probe_abi_with(&dev, |abi, reply| {
+        lines.push(format!(
+            "{P} check=version form={} size={} {}",
+            abi.name(),
+            abi.buffer_size(),
+            galcore_reply_fields(reply)
+        ));
+    });
+    for line in &lines {
+        out(line);
+    }
+    let abi = match found {
+        Ok((abi, _)) => {
+            out(&format!("{P} check=version result={}", abi.name()));
+            abi
+        }
+        Err(_) => {
+            out(&format!("{P} check=version result=abi-unknown"));
+            out(&format!("{P} result=failed abi=unknown"));
+            return false;
+        }
+    };
+    let mut ok = true;
+    let yes = |b: bool| if b { "yes" } else { "no" };
+
+    // 2. The NXP-form refusal, ST build only.
+    if options.checks.refusal {
+        if abi == Abi::St6_4_21 {
+            let send = |step: &str, form: Abi, out: &mut dyn FnMut(&str)| {
+                let reply = gc::send_version(&dev, form);
+                out(&format!(
+                    "{P} check=refusal step={step} size={} {}",
+                    form.buffer_size(),
+                    galcore_reply_fields(&reply)
+                ));
+                reply
+            };
+            let before = send("st-before", Abi::St6_4_21, out);
+            out(&format!("{P} check=refusal mark=dmesg-before-nxp-form"));
+            let nxp = send("nxp-form", Abi::Nxp6_4_11, out);
+            out(&format!("{P} check=refusal mark=dmesg-after-nxp-form"));
+            let after = send("st-after", Abi::St6_4_21, out);
+            let refused = !nxp.accepted();
+            let same = before == after;
+            let usable = after.is_version_of(Abi::St6_4_21);
+            let result = if !refused {
+                "not-refused"
+            } else if same && usable {
+                "no-side-effect"
+            } else {
+                "side-effect"
+            };
+            ok &= result == "no-side-effect";
+            out(&format!(
+                "{P} check=refusal result={result} refused={} same_reply={} usable={}",
+                yes(refused),
+                yes(same),
+                yes(usable)
+            ));
+        } else {
+            out(&format!(
+                "{P} check=refusal result=not-applicable abi={}",
+                abi.name()
+            ));
+        }
+    }
+
+    // 3. The size scan.
+    if options.checks.size_scan {
+        let sizes = galcore_scan_sizes(options.max_size);
+        let mut accepted = Vec::with_capacity(sizes.len());
+        for &size in &sizes {
+            match gc::send_version_sized(&dev, abi, size) {
+                Ok(reply) => {
+                    out(&format!(
+                        "{P} check=size-scan size={size} {}",
+                        galcore_reply_fields(&reply)
+                    ));
+                    accepted.push(reply.accepted());
+                }
+                Err(_) => {
+                    // Out of composition-fd's bounds: not sent.
+                    out(&format!("{P} check=size-scan size={size} not-sent"));
+                    accepted.push(false);
+                }
+            }
+        }
+        out(&format!(
+            "{P} check=size-scan result=done sizes={} accepted={} {}",
+            sizes.len(),
+            galcore_size_runs(&sizes, &accepted),
+            galcore_scan_inference(&sizes, &accepted)
+        ));
+    }
+
+    // 4. The hardwareType that answers USER_SIGNAL.
+    if options.checks.hw_type {
+        let mut answering = Vec::new();
+        for hw_type in gc::HW_TYPE_PROBE_ORDER {
+            let attempt = gc::try_hw_type(&dev, abi, hw_type);
+            let line = match (&attempt.create, &attempt.destroy) {
+                (Ok(id), Some(Ok(()))) => format!("create=ok signal_id={id} destroy=ok"),
+                (Ok(id), Some(Err(e))) => {
+                    ok = false;
+                    format!(
+                        "create=ok signal_id={id} destroy=failed {}",
+                        galcore_error_fields(e)
+                    )
+                }
+                (Ok(id), None) => {
+                    ok = false;
+                    format!("create=ok signal_id={id} destroy=not-sent")
+                }
+                (Err(e), _) => format!("create=failed {}", galcore_error_fields(e)),
+            };
+            if attempt.answered() {
+                answering.push(hw_type.to_string());
+            }
+            out(&format!("{P} check=hw-type hw_type={hw_type} {line}"));
+        }
+        if let Some(first) = answering.first() {
+            out(&format!(
+                "{P} check=hw-type result=answered answered={first} answering={}",
+                answering.join(",")
+            ));
+        } else {
+            ok = false;
+            out(&format!("{P} check=hw-type result=none"));
+        }
+    }
+
+    out(&format!(
+        "{P} result={} abi={}",
+        if ok { "done" } else { "failed" },
+        abi.name()
+    ));
+    ok
+}
+
 /// A simulated galcore driver for the host tests of [`GalcoreSource`] and
 /// `galcore-release`: every [`fake_galcore::FakeGalcore`] is one client of
 /// the shared [`fake_galcore::Sim`], whose signal ids are global as the
