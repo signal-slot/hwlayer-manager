@@ -1,0 +1,15 @@
+./props /dev/dri/card0
+grep -E "transfer_error|fifo_underrun" /sys/kernel/debug/dri/0/state; dmesg | tail -5
+./plane_commit --device /dev/dri/card0 --hold-ms 20000 --layer plane=34,format=XR24,src=1920x1080,dst=0,0,1920x1080,zpos=0,pattern=quadrants --layer plane=42,format=XR24,src=640x480,dst=640,300,640x480,zpos=1,alpha=65535,pattern=quadrants,rotation=reflect-x
+./plane_commit --device /dev/dri/card0 --hold-ms 20000 --layer plane=34,format=XR24,src=1920x1080,dst=0,0,1920x1080,zpos=0,pattern=quadrants --layer plane=42,format=XR24,src=640x480,dst=640,300,640x480,zpos=1,alpha=65535,pattern=quadrants,rotation=reflect-y
+./plane_commit --device /dev/dri/card0 --hold-ms 20000 --layer plane=34,format=XR24,src=1920x1080,dst=0,0,1920x1080,zpos=0,pattern=quadrants --layer plane=42,format=XR24,src=640x480,dst=640,300,640x480,zpos=1,alpha=65535,pattern=quadrants,rotation=reflect-x+reflect-y
+./plane_commit --device /dev/dri/card0 --hold-ms 20000 --layer plane=34,format=XR24,src=1920x1080,dst=0,0,1920x1080,zpos=0,pattern=quadrants --layer plane=49,format=XR24,src=320x240,dst=800,420,320x240,zpos=2,alpha=65535,pattern=quadrants,rotation=reflect-x
+./plane_commit --device /dev/dri/card0 --hold-ms 20000 --layer plane=34,format=XR24,src=1920x1080,dst=0,0,1920x1080,zpos=0,pattern=quadrants --layer plane=49,format=XR24,src=320x240,dst=800,420,320x240,zpos=2,alpha=65535,pattern=quadrants,rotation=reflect-y
+./plane_commit --device /dev/dri/card0 --hold-ms 20000 --layer plane=34,format=XR24,src=1920x1080,dst=0,0,1920x1080,zpos=0,pattern=quadrants --layer plane=49,format=XR24,src=320x240,dst=800,420,320x240,zpos=2,alpha=65535,pattern=quadrants,rotation=reflect-x+reflect-y
+./plane_commit --device /dev/dri/card0 --hold-ms 20000 --layer plane=34,format=XR24,src=1920x1080,dst=0,0,1920x1080,zpos=0,pattern=quadrants --layer plane=42,format=NV12,src=640x480,dst=640,300,640x480,zpos=1,alpha=65535,pattern=quadrants
+./plane_commit --device /dev/dri/card0 --hold-ms 20000 --layer plane=34,format=XR24,src=1920x1080,dst=0,0,1920x1080,zpos=0 --layer plane=42,format=NV12,src=640x480,dst=640,300,640x480,zpos=1,alpha=65535
+./plane_commit --device /dev/dri/card0 --hold-ms 20000 --layer plane=34,format=XR24,src=960x540,dst=0,0,1920x1080
+grep -E "transfer_error|fifo_underrun" /sys/kernel/debug/dri/0/state; dmesg | tail -5
+./plane_commit --device /dev/dri/card0 --hold-ms 20000 --layer plane=34,format=XR24,src=960x540,dst=0,0,1920x1080,pattern=quadrants
+grep -E "transfer_error|fifo_underrun" /sys/kernel/debug/dri/0/state; dmesg | tail -5
+./props /dev/dri/card0

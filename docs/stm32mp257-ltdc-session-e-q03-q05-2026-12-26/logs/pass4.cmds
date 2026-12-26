@@ -1,0 +1,5 @@
+./props /dev/dri/card0
+./plane_commit --device /dev/dri/card0 --test-only-only --layer plane=34,format=XR24,src=1920x1080,dst=0,0,1920x1080,zpos=0,pattern=quadrants,rotation=reflect-x+reflect-y --layer plane=42,format=NV12,src=640x480,dst=640,300,640x480,zpos=1,alpha=65535,pattern=quadrants
+./plane_commit --device /dev/dri/card0 --hold-ms 20000 --layer plane=34,format=XR24,src=1920x1080,dst=0,0,1920x1080,zpos=0,pattern=quadrants,rotation=reflect-x+reflect-y --layer plane=42,format=NV12,src=640x480,dst=640,300,640x480,zpos=1,alpha=65535,pattern=quadrants
+grep -E "transfer_error|fifo_underrun" /sys/kernel/debug/dri/0/state
+./props /dev/dri/card0

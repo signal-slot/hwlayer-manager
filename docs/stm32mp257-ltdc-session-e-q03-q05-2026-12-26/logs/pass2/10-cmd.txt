@@ -1,0 +1,26 @@
+# DATE 2026-12-26T11:20:24Z (host UTC)
+# STEP 10: ./plane_commit --device /dev/dri/card0 --hold-ms 20000 --layer plane=34,format=XR24,src=1920x1080,dst=0,0,1920x1080,zpos=0 --layer plane=42,format=NV12,src=640x480,dst=640,300,640x480,zpos=1,alpha=65535
+DATE 2026-12-25T17:09:40Z
+KERNEL 6.6.129
+DEVICE /dev/dri/card0
+DRIVER stm version 1.0.0 date 20170330 desc STMicroelectronics SoC DRM
+MODE 1920x1080@60Hz connector 32 crtc 41
+PLANE id 34 Primary possible_on_crtc true zpos 0 rotation 1 alpha 65535 formats AR24,XR24,AB24,XB24,RA24,RX24,BA24,BX24,RG16,BG16,RG24,BG24,AR15,XR15,AR12,XR12,C8,YUYV,YVYU,UYVY,VYUY
+PLANE id 42 Overlay possible_on_crtc true zpos 1 rotation 1 alpha 32768 formats AR24,XR24,AB24,XB24,RA24,RX24,BA24,BX24,RG16,BG16,RG24,BG24,AR15,XR15,AR12,XR12,C8,YUYV,YVYU,UYVY,VYUY,NV12,NV21,YU12,YV12
+PLANE id 49 Overlay possible_on_crtc true zpos 2 rotation 1 alpha 65535 formats AR24,XR24,AB24,XB24,RA24,RX24,BA24,BX24,RG16,BG16,RG24,BG24,AR15,XR15,AR12,XR12,C8
+START crtc_active=0 primary=34 primary_fb=0
+LAYER plane=34 format=XR24 src=1920x1080 dst=0,0,1920x1080 zpos=0 rotation=none alpha=none
+LAYER plane=42 format=NV12 src=640x480 dst=640,300,640x480 zpos=1 rotation=none alpha=65535
+TEST_ONLY ok
+COMMIT ok
+EXPECT phase=commit skipped reason=bars-pattern plane=34
+EXPECT phase=commit skipped reason=bars-pattern plane=42
+HOLD ms=20000
+STATE plane=34 fb=57 zpos=0 rotation=0x1 alpha=65535
+STATE plane=42 fb=58 zpos=1 rotation=0x1 alpha=65535
+CRTC active=1
+RECOVER ok
+RESTORE ok
+VERDICT plane_commit: DONE
+CMD-EXIT=0
+# END 2026-12-26T11:20:44Z (host UTC)
