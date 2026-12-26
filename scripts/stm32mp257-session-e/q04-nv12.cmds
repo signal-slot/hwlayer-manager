@@ -1,0 +1,12 @@
+# STM32MP257F-DK session E, Q-04 NV12 colours. One command per line, for
+# scripts/stm32mp257-session-run.sh --cmds. Every command runs alone from the
+# board's session directory (the runner stops Weston before and restores it
+# after). Each holds the picture for 20 s: the first NanoKVM still after a
+# change can be stale, so take two or three (about 4 s, 10 s, 16 s after the
+# command started) and judge the last. Portability evidence only.
+# read only: COLOR_ENCODING and COLOR_RANGE of plane 42 (plane_commit sets neither)
+./props /dev/dri/card0
+./plane_commit --device /dev/dri/card0 --test-only-only --layer plane=34,format=XR24,src=1920x1080,dst=0,0,1920x1080 --layer plane=42,format=NV12,src=640x480,dst=640,300,640x480
+# NV12 on plane 42 at 1:1: bars (runbook case) and quadrants (self-describing EXPECT lines)
+./plane_commit --device /dev/dri/card0 --hold-ms 20000 --layer plane=34,format=XR24,src=1920x1080,dst=0,0,1920x1080 --layer plane=42,format=NV12,src=640x480,dst=640,300,640x480
+./plane_commit --device /dev/dri/card0 --hold-ms 20000 --layer plane=34,format=XR24,src=1920x1080,dst=0,0,1920x1080,pattern=quadrants --layer plane=42,format=NV12,src=640x480,dst=640,300,640x480,pattern=quadrants

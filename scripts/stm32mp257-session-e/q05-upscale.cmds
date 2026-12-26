@@ -1,0 +1,11 @@
+# STM32MP257F-DK session E, Q-05 plane 34 upscale. One command per line, for
+# scripts/stm32mp257-session-run.sh --cmds. Every command runs alone from the
+# board's session directory (the runner stops Weston before and restores it
+# after). Each holds the picture for 20 s: the first NanoKVM still after a
+# change can be stale, so take two or three (about 4 s, 10 s, 16 s after the
+# command started) and judge the last. Portability evidence only.
+# source smaller than the 1920x1080 mode, plane 34 alone
+./plane_commit --device /dev/dri/card0 --test-only-only --layer plane=34,format=XR24,src=960x540,dst=0,0,1920x1080
+./plane_commit --device /dev/dri/card0 --hold-ms 20000 --layer plane=34,format=XR24,src=960x540,dst=0,0,1920x1080
+# second factor
+./plane_commit --device /dev/dri/card0 --hold-ms 20000 --layer plane=34,format=XR24,src=1280x720,dst=0,0,1920x1080
