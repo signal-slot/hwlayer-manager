@@ -1,80 +1,50 @@
-# Stack frames of `ce_present_multi` and `ce_fill_buffer`: not measured
+# Stack frames of `ce_present_multi` and `ce_fill_buffer`
 
-Date: 2026-12-26. Plan #497, item ffi-fill.
+Date: 2026-12-26. Plan #497, item ffi-stack-measure (replaces the earlier
+"not measured" version written by item ffi-fill).
 
-This page gives the stack frames of the two pre-composition C entry
-points, `ce_present_multi` (`docs/precomposition-q10-multi.md`) and
-`ce_fill_buffer` (`docs/precomposition-q10-stopped-producer.md` §5, added
-with this page), in a host build of `composition-ffi-staticlib` for
-`armv7r-none-eabihf`, and for `thumbv7em-none-eabihf` if possible. They
-would be **host-build compiler figures** (`-Z emit-stack-sizes`), **not
-board figures**. They say nothing about the real stack use of a thread on
-an R5F or a Cortex-M7.
+These are **host-build compiler figures** (`-Z emit-stack-sizes`) of the
+two pre-composition C entry points, `ce_present_multi`
+(`docs/precomposition-q10-multi.md`) and `ce_fill_buffer`
+(`docs/precomposition-q10-stopped-producer.md` §5), from a host build of
+`composition-ffi-staticlib`. They are **not board figures** and say nothing
+about the real stack use of a thread on an R5F or a Cortex-M7.
 
-## Result
+## Result (2026-12-26)
 
-    STACK ce_present_multi not measured (llvm-readobj and llvm-objdump not on this node)
-    STACK ce_fill_buffer   not measured (llvm-readobj and llvm-objdump not on this node)
+    armv7r-none-eabihf:
+      ce_present_multi  frame=6488 bytes, depth not-bounded (no frame figure for __aeabi_memclr8)
+      ce_fill_buffer    frame=656 bytes,  depth not-bounded (indirect call in ce_fill_buffer)
+    thumbv7em-none-eabihf:
+      ce_present_multi  not measured (2026-12-26): scripts/measure-ffi-stack-armv7r.sh has the target armv7r-none-eabihf built in; no target parameter
+      ce_fill_buffer    not measured (2026-12-26): same reason
 
-No figure for either target.
+`frame` is the compiler's own stack size for the function. `depth` (the
+sum down the call graph) is not bounded for either function, so no depth
+figure is given; the frame figures are lower bounds of the real use.
 
 ## What was run
 
-Node: a task machine of the project's pool. Commit: the commit that adds
-this page and `ce_fill_buffer` (subject "ffi: ce_fill_buffer"), whose parent
-is `5ec29798d027`.
-
-Toolchains in the image: `stable-x86_64-unknown-linux-gnu`, `rustc 1.100.1
-(20ddd0171 2026-11-25)`, with the `armv7r-none-eabihf` and
-`thumbv7em-none-eabihf` targets. There is no nightly, and no `llvm-tools`
-component. There is no `llvm-readobj` or `llvm-objdump` on `PATH` either:
-`/usr/lib/llvm-18/bin` has only `clang`.
+Commit `0ca9ac73`. Toolchain: nightly `rustc 1.103.0-nightly (6f5af70d5
+2026-12-25)` with the `armv7r-none-eabihf` target, and `llvm-readobj` and
+`llvm-objdump` from the `llvm-tools` component. Both were added with
+rustup for the user (`rustup toolchain install nightly --profile minimal -c
+llvm-tools -t armv7r-none-eabihf -t thumbv7em-none-eabihf`); nothing
+system-wide. The stable route gave the same numbers: stable `rustc 1.100.1
+(20ddd0171 2026-11-25)` with `STACK_TOOLCHAIN=stable
+STACK_RUSTC_BOOTSTRAP=1`.
 
     $ RUSTUP_AUTO_INSTALL=0 sh scripts/measure-ffi-stack-armv7r.sh
-    STACK SKIP: toolchain nightly not installed
-    $ STACK_TOOLCHAIN=stable STACK_RUSTC_BOOTSTRAP=1 sh scripts/measure-ffi-stack-armv7r.sh
-    STACK SKIP: llvm-readobj not found
+    # rustc: rustc 1.103.0-nightly (6f5af70d5 2026-12-25)
+    STACK ce_fill_buffer frame=656 depth=not-bounded (indirect call in ce_fill_buffer)
+    STACK ce_present_multi frame=6488 depth=not-bounded (no frame figure for __aeabi_memclr8)
 
-The documented stable route (`STACK_RUSTC_BOOTSTRAP=1`, see
-`scripts/measure-ffi-stack-armv7r-README.md`) gets past the toolchain check
-and stops at the missing `llvm-readobj`. Per the README, nothing was
-installed to work around that.
+`RUSTUP_AUTO_INSTALL=0` stops rustup from auto-installing a nightly on a
+node that lacks one.
 
-A plain `sh scripts/measure-ffi-stack-armv7r.sh`, without
-`RUSTUP_AUTO_INSTALL=0`, made rustup auto-install a nightly
-(`1.103.0-nightly 6f5af70d5 2026-12-25`) when the script ran `rustc
-+nightly -V`. That nightly had no `armv7r-none-eabihf` target, so the
-script printed `STACK SKIP: target armv7r-none-eabihf not installed for
-toolchain nightly`. The nightly was then uninstalled. Anyone running the
-script on a node without nightly should set `RUSTUP_AUTO_INSTALL=0`.
+## thumbv7em
 
-`thumbv7em-none-eabihf`: the script has `target=armv7r-none-eabihf` built
-in, with no parameter to change it, so it cannot measure this target without
-being rewritten. Not measured, for that reason as well as the missing tools.
-
-## What was checked instead
-
-The symbol is exported by the thumbv7em release build that firmware links:
-
-    $ cargo build -p composition-ffi-staticlib --no-default-features \
-        --features panic-handler --target thumbv7em-none-eabihf --release
-    $ nm -g --defined-only \
-        target/thumbv7em-none-eabihf/release/libcomposition_engine.a \
-        | grep -E ' T ce_(fill_buffer|present_multi)$'
-    00000001 T ce_fill_buffer
-    00000001 T ce_present_multi
-
-`ce_fill_buffer` has no layer array or plan on its stack, unlike
-`ce_present_multi`, which builds a `ce_layer` copy of the frame and a
-`Plan`. Its own frame is expected to be small, but that is a reading of the
-source, not a figure.
-
-## To measure
-
-Use a node with a nightly that has the `armv7r-none-eabihf` target and
-with `llvm-readobj` and `llvm-objdump` (or stable with
-`STACK_RUSTC_BOOTSTRAP=1` and those two tools). Run
-`sh scripts/measure-ffi-stack-armv7r.sh` and copy its `ce_present_multi`
-and `ce_fill_buffer` lines here, with the date, the commit and the
-`# rustc:` line. Measuring thumbv7em needs a target parameter added to the
-script first.
+The script cannot take another target, and the contract of this item
+excludes code changes. Measuring `thumbv7em-none-eabihf` needs a target
+parameter added to the script first; the toolchain on this node already
+has that target and the tools.
