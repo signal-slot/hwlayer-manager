@@ -262,6 +262,10 @@ mod abi_probe {
         st: bool,
         version: [u32; 4],
         hw_types: Vec<u32>,
+        /// `USER_SIGNAL` with a type not in `hw_types` returns 0 and
+        /// writes nothing (the silent early returns of
+        /// `gckDEVICE_Dispatch`) instead of status -13.
+        silent_reject: bool,
         fail_destroy: bool,
         /// The refused call (1-based) after which later `VERSION` replies
         /// fail (a side effect of a refusal); `None`: no side effect.
@@ -282,6 +286,7 @@ mod abi_probe {
                 st: true,
                 version: [6, 4, 21, 1_058_597],
                 hw_types: vec![HARDWARE_3D],
+                silent_reject: false,
                 fail_destroy: false,
                 taint_after_refusal: None,
                 refusals: RefCell::new(0),
@@ -338,6 +343,9 @@ mod abi_probe {
                 HAL_USER_SIGNAL => {
                     let sub = get(buf, union);
                     self.signals.borrow_mut().push((buf.len(), hw_type, sub));
+                    if self.silent_reject && !self.hw_types.contains(&hw_type) {
+                        return Ok(());
+                    }
                     if !self.hw_types.contains(&hw_type) {
                         status = -13;
                     } else if sub == USER_SIGNAL_CREATE {
@@ -460,10 +468,10 @@ mod abi_probe {
             [
                 "step=st-before size=376 ret=0 status=0 version=6.4.21 build=1058597",
                 "mark=dmesg-before-nxp-form",
-                "step=nxp-form size=64 ret=-1 errno=22",
+                "step=nxp-form size=64 ret=-1 errno=22 untouched=yes",
                 "mark=dmesg-after-nxp-form",
                 "step=st-after size=376 ret=0 status=0 version=6.4.21 build=1058597",
-                "result=no-side-effect refused=yes same_reply=yes usable=yes",
+                "result=no-side-effect refused=yes same_reply=yes usable=yes untouched=yes",
             ]
         );
         let scan = of(&lines, "size-scan");
@@ -601,6 +609,29 @@ mod abi_probe {
     }
 
     #[test]
+    fn a_silent_rejection_is_not_an_answer() {
+        for build in [Build::st(), Build::nxp()] {
+            let mut build = build;
+            build.silent_reject = true;
+            let (ok, lines) = run(&build, GalcoreProbeChecks::parse("hw-type").unwrap());
+            assert!(ok);
+            assert_eq!(
+                of(&lines, "hw-type"),
+                [
+                    "hw_type=2 create=ok signal_id=7 destroy=ok",
+                    "hw_type=1 create=failed step=create cause=untouched field=status",
+                    "result=answered answered=2 answering=2",
+                ]
+            );
+            build.hw_types = vec![];
+            let (ok, lines) = run(&build, GalcoreProbeChecks::parse("hw-type").unwrap());
+            assert!(!ok);
+            assert_eq!(of(&lines, "hw-type").last().unwrap(), &"result=none");
+            assert!(build.live.borrow().is_empty());
+        }
+    }
+
+    #[test]
     fn a_failed_destroy_fails_the_probe() {
         let mut build = Build::st();
         build.fail_destroy = true;
@@ -642,10 +673,10 @@ mod abi_probe {
             [
                 "step=st-before size=376 ret=0 status=0 version=6.4.21 build=1058597",
                 "mark=dmesg-before-nxp-form",
-                "step=nxp-form size=64 ret=-1 errno=22",
+                "step=nxp-form size=64 ret=-1 errno=22 untouched=yes",
                 "mark=dmesg-after-nxp-form",
                 "step=st-after size=376 ret=0 status=-1 version=6.4.21 build=1058597",
-                "result=side-effect refused=yes same_reply=no usable=no",
+                "result=side-effect refused=yes same_reply=no usable=no untouched=yes",
             ]
         );
         assert_eq!(

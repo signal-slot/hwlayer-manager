@@ -45,7 +45,8 @@
 //! also here one by one: [`probe_abi_with`] (the `VERSION` probe, handing
 //! each form's raw [`VersionReply`] to the caller), [`send_version`] and
 //! [`send_version_sized`] (one `VERSION` call in one form or of one buffer
-//! size) and [`try_hw_type`] (one `CREATE`/`DESTROY` pair). They send only
+//! size), [`send_version_preset`] (one form with the `status` sentinel) and
+//! [`try_hw_type`] (one `CREATE`/`DESTROY` pair). They send only
 //! `VERSION` and `USER_SIGNAL` `CREATE`/`DESTROY`.
 //!
 //! Order rule for a caller (design §4.2, §5.2): make the native fence while
@@ -639,6 +640,13 @@ pub enum Cause {
     },
     /// `CREATE_NATIVE_FENCE` reported OK but returned no descriptor.
     NoDescriptor,
+    /// A probe call returned 0 but left this field as the probe preset it
+    /// ([`PROBE_STATUS_SENTINEL`], [`PROBE_ID_SENTINEL`]): the driver
+    /// rejected the command without writing it back (an early return of
+    /// `gckDEVICE_Dispatch`, `K/gc_hal_kernel.c:5775-5793`,
+    /// `G/k/gc_hal_kernel.c:5614-5632`), which a zero preset would show as
+    /// success. `"status"` or `"id"`.
+    Untouched(&'static str),
 }
 
 /// A failed step and why.
@@ -693,6 +701,13 @@ impl fmt::Display for GalcoreError {
                 }
             }
             Cause::NoDescriptor => write!(f, "{}: no fence descriptor returned", self.step),
+            Cause::Untouched(field) => {
+                write!(
+                    f,
+                    "{}: {field} left as preset (silent rejection)",
+                    self.step
+                )
+            }
         }
     }
 }
@@ -736,6 +751,40 @@ fn command<T: Ioctl, M: Member>(
         });
     }
     Ok(iface.member())
+}
+
+/// The `status` the probe calls ([`try_hw_type`],
+/// [`send_version_preset`]) preset before the ioctl, so that a reply the
+/// driver did not write back is not read as `gcvSTATUS_OK` (0). Not a
+/// `gceSTATUS` either build returns.
+pub const PROBE_STATUS_SENTINEL: i32 = 0x5a5a_5a5a;
+
+/// The `id` [`try_hw_type`] presets in `CREATE`, for the same reason. Not
+/// an id either build hands out (they are small positive handles).
+pub const PROBE_ID_SENTINEL: i32 = 0x7a7a_7a7a;
+
+/// As [`command`], with `status` preset to [`PROBE_STATUS_SENTINEL`]: a
+/// reply that leaves it there is [`Cause::Untouched`]`("status")`.
+fn probe_command<T: Ioctl, M: Member>(
+    dev: &T,
+    abi: Abi,
+    command: u32,
+    hardware_type: u32,
+    member: &M,
+    step: Step,
+) -> Result<M, GalcoreError> {
+    let mut iface = Interface::new(abi, command, hardware_type, member);
+    put_i32(&mut iface.buf, abi.status_offset(), PROBE_STATUS_SENTINEL);
+    dev.call(&mut iface.buf).map_err(GalcoreError::os(step))?;
+    let status = iface.status();
+    let cause = if status == PROBE_STATUS_SENTINEL {
+        Cause::Untouched("status")
+    } else if status < 0 {
+        Cause::Status(status)
+    } else {
+        return Ok(iface.member());
+    };
+    Err(GalcoreError { step, cause })
 }
 
 /// The `hardwareType` sent with `VERSION`, a device-level command
@@ -841,6 +890,28 @@ pub fn send_version_sized<T: Ioctl>(dev: &T, abi: Abi, size: usize) -> io::Resul
     })
 }
 
+/// One `VERSION` call in `abi`'s form with `status` preset to
+/// [`PROBE_STATUS_SENTINEL`]; the second value is whether the buffer came
+/// back byte for byte as sent (the refusal check of `drm-harness
+/// galcore-abi-probe`: a refused call must write nothing). An answered
+/// call that does not write `status` shows the sentinel in the reply.
+pub fn send_version_preset<T: Ioctl>(dev: &T, abi: Abi) -> (VersionReply, bool) {
+    let mut iface = Interface::new(abi, HAL_VERSION, VERSION_HW_TYPE, &HalVersion::default());
+    put_i32(&mut iface.buf, abi.status_offset(), PROBE_STATUS_SENTINEL);
+    let sent = iface.buf.clone();
+    let reply = match dev.call(&mut iface.buf) {
+        Err(e) => VersionReply::Refused {
+            errno: e.raw_os_error(),
+            kind: e.kind(),
+        },
+        Ok(()) => VersionReply::Answered {
+            status: iface.status(),
+            version: iface.member::<HalVersion>().into(),
+        },
+    };
+    (reply, iface.buf == sent)
+}
+
 /// What one `hardwareType` attempt of [`try_hw_type`] got.
 #[derive(Debug)]
 pub struct HwTypeAttempt {
@@ -863,19 +934,32 @@ impl HwTypeAttempt {
 /// `CREATE` (manual reset) with `hw_type`, then, if it gave an id,
 /// `DESTROY` of that id with the same `hw_type`. No fence is made, so a
 /// failed destroy leaves only a signal the driver destroys at close.
+/// Both calls preset `status` to [`PROBE_STATUS_SENTINEL`] and `CREATE`
+/// presets `id` to [`PROBE_ID_SENTINEL`]: a call that leaves either as
+/// preset is a silent rejection ([`Cause::Untouched`]), not an answer.
 pub fn try_hw_type<T: Ioctl>(dev: &T, abi: Abi, hw_type: u32) -> HwTypeAttempt {
     let signal = |member: HalUserSignal, step: Step| {
-        command(dev, abi, HAL_USER_SIGNAL, hw_type, &member, step)
+        probe_command(dev, abi, HAL_USER_SIGNAL, hw_type, &member, step)
     };
     let create = signal(
         HalUserSignal {
             command: USER_SIGNAL_CREATE,
+            id: PROBE_ID_SENTINEL,
             manual_reset: 1,
             ..HalUserSignal::default()
         },
         Step::Create,
     )
-    .map(|out| out.id);
+    .and_then(|out| {
+        if out.id == PROBE_ID_SENTINEL {
+            Err(GalcoreError {
+                step: Step::Create,
+                cause: Cause::Untouched("id"),
+            })
+        } else {
+            Ok(out.id)
+        }
+    });
     let destroy = create.as_ref().ok().map(|&id| {
         signal(
             HalUserSignal {
@@ -1326,6 +1410,11 @@ mod tests {
         version: (i32, i32, i32, u32),
         version_status: i32,
         hw_types: Vec<u32>,
+        /// `USER_SIGNAL` with these types returns 0 and writes nothing
+        /// (the early returns of `gckDEVICE_Dispatch`).
+        silent_types: Vec<u32>,
+        /// `CREATE` writes the status but not the id.
+        create_keeps_id: bool,
         fence_fd_ok: bool,
         fence_status: i32,
         failing_set: Vec<i32>,
@@ -1340,6 +1429,8 @@ mod tests {
                 version: (6, 4, 11, 1190909),
                 version_status: 0,
                 hw_types: vec![HARDWARE_3D],
+                silent_types: vec![],
+                create_keeps_id: false,
                 fence_fd_ok: true,
                 fence_status: 0,
                 failing_set: vec![],
@@ -1400,13 +1491,19 @@ mod tests {
                     let sub = get_u32(buf, union);
                     let id = get_i32(buf, union + 4);
                     sent.sub = Some((sub, id));
+                    if self.silent_types.contains(&hw_type) {
+                        self.sent.borrow_mut().push(sent);
+                        return Ok(());
+                    }
                     if !self.hw_types.contains(&hw_type) {
                         status = -13;
                     } else if sub == USER_SIGNAL_CREATE {
                         assert_eq!(get_i32(buf, union + 8), 1, "manualReset");
-                        let mut next = self.next_id.borrow_mut();
-                        put_i32(buf, union + 4, *next);
-                        *next += 1;
+                        if !self.create_keeps_id {
+                            let mut next = self.next_id.borrow_mut();
+                            put_i32(buf, union + 4, *next);
+                            *next += 1;
+                        }
                     } else if sub == USER_SIGNAL_SIGNAL {
                         assert_eq!(get_i32(buf, union + 16), 1, "state");
                         if self.failing_set.contains(&id) {
@@ -1782,12 +1879,46 @@ mod tests {
         assert_eq!(
             subs,
             vec![
-                (HARDWARE_3D, Some((USER_SIGNAL_CREATE, 0))),
-                (HARDWARE_3D2D, Some((USER_SIGNAL_CREATE, 0))),
+                (HARDWARE_3D, Some((USER_SIGNAL_CREATE, PROBE_ID_SENTINEL))),
+                (HARDWARE_3D2D, Some((USER_SIGNAL_CREATE, PROBE_ID_SENTINEL))),
                 (HARDWARE_3D2D, Some((USER_SIGNAL_DESTROY, 100))),
             ]
         );
         assert!(fake.sent().iter().all(|s| s.len == 376));
+    }
+
+    #[test]
+    fn try_hw_type_sees_a_silent_rejection_through_the_sentinels() {
+        // Status left as preset: a zero preset would read as OK.
+        let mut fake = Fake::nxp();
+        fake.silent_types = vec![HARDWARE_3D];
+        let a = try_hw_type(&fake, Abi::Nxp6_4_11, HARDWARE_3D);
+        assert!(!a.answered());
+        let e = a.create.unwrap_err();
+        assert_eq!(e.step, Step::Create);
+        assert!(matches!(e.cause, Cause::Untouched("status")), "{e}");
+        assert!(a.destroy.is_none());
+        // Status written OK but id left as preset: no id to destroy.
+        let mut fake = Fake::st();
+        fake.create_keeps_id = true;
+        let b = try_hw_type(&fake, Abi::St6_4_21, HARDWARE_3D);
+        assert!(matches!(
+            b.create.unwrap_err().cause,
+            Cause::Untouched("id")
+        ));
+        assert!(b.destroy.is_none());
+        assert_eq!(fake.sent().len(), 1);
+    }
+
+    #[test]
+    fn send_version_preset_reports_an_untouched_refusal() {
+        let st = Fake::st();
+        let (r, untouched) = send_version_preset(&st, Abi::Nxp6_4_11);
+        assert!(!r.accepted());
+        assert!(untouched);
+        let (r, untouched) = send_version_preset(&st, Abi::St6_4_21);
+        assert!(r.is_version_of(Abi::St6_4_21));
+        assert!(!untouched);
     }
 
     /// Real kernel round trip. Needs `/dev/galcore` that the user can open;
