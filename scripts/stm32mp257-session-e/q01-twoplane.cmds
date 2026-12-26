@@ -1,0 +1,12 @@
+# STM32MP257F-DK session E, Q-01 twoplane colours. One command per line, for
+# scripts/stm32mp257-session-run.sh --cmds. Every command runs alone from the
+# board's session directory (the runner stops Weston before and restores it
+# after). Each holds the picture for 20 s: the first NanoKVM still after a
+# change can be stale, so take two or three (about 4 s, 10 s, 16 s after the
+# command started) and judge the last. Portability evidence only.
+# default run: 600 frames (about 10 s), normal phase only
+./twoplane /dev/dri/card0
+# --swap-z: 1200 frames, normal phase until frame 600 (10 s), swapped after; stills at about 4 s and 14 s
+./twoplane /dev/dri/card0 --frames 1200 --swap-z
+# --plane-alpha 32768: overlay at half plane alpha; stills at about 4 s and 14 s
+./twoplane /dev/dri/card0 --frames 1200 --plane-alpha 32768
