@@ -458,14 +458,41 @@ impl<B: DisplayBackend, T: Trace> Engine<B, T> {
     ///    a destination until filled again or redrawn, and the error is
     ///    returned as [`Error::Blend`].
     ///
-    /// Returns the pixels written. The fill emits no display event and,
-    /// for now, no trace entry: [`TraceEvent`] has no variant for it, and
-    /// adding one would break the exhaustive matches of its users.
+    /// Returns the pixels written. The fill emits no display event. It is
+    /// traced as [`TraceEvent::Fill`] when it returns, through the trace
+    /// sink only (nothing with [`crate::NoTrace`] or a sink that is not
+    /// [`Trace::enabled`]): refusals as well as fills, so that a trace
+    /// shows why a spare was not filled. `blend_time` is set when the
+    /// blender ran and the client set a clock. A client that fills,
+    /// validates and commits sees `Fill`, `Validate`, `Compose`, `Commit`.
     pub fn fill_buffer(
         &mut self,
         spare: BufferId,
         background: BufferId,
         blender: Option<&mut dyn Blender>,
+    ) -> Result<u32, Error> {
+        let mut blend_time = None;
+        let result = self.fill_untraced(spare, background, blender, &mut blend_time);
+        if self.trace.enabled() {
+            let event = TraceEvent::Fill {
+                spare,
+                background,
+                result,
+                blend_time,
+            };
+            self.trace.record(self.presentation.now(), event);
+        }
+        result
+    }
+
+    /// [`Engine::fill_buffer`] without its trace entry. `blend_time` is set
+    /// when the blender ran and a clock was set.
+    fn fill_untraced(
+        &mut self,
+        spare: BufferId,
+        background: BufferId,
+        blender: Option<&mut dyn Blender>,
+        blend_time: &mut Option<u64>,
     ) -> Result<u32, Error> {
         self.presentation.check_fill(spare, background)?;
         let size = self
@@ -484,7 +511,13 @@ impl<B: DisplayBackend, T: Trace> Engine<B, T> {
             alpha: ALPHA_OPAQUE,
             mode: BlendMode::Opaque,
         };
+        // As for a composition, the time is the one last given to
+        // `advance_time`, read before and after the blend.
+        let before = self.presentation.now();
         let result = blender.blend(spare, core::slice::from_ref(&op));
+        if self.clock_set {
+            *blend_time = Some(self.presentation.now().saturating_sub(before));
+        }
         self.presentation.record_fill(spare, result.is_ok());
         Ok(result?)
     }

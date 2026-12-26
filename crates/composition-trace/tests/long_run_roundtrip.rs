@@ -50,6 +50,7 @@ struct Counts {
     dropped_device_lost: u64,
     latch_timeout: u64,
     compose: u64,
+    fill: u64,
     device_lost: u64,
     caps_changed: u64,
 }
@@ -72,6 +73,7 @@ impl Counts {
             } => self.dropped_device_lost += 1,
             TraceEvent::LatchTimeout { .. } => self.latch_timeout += 1,
             TraceEvent::Compose { .. } => self.compose += 1,
+            TraceEvent::Fill { .. } => self.fill += 1,
             TraceEvent::DeviceLost => self.device_lost += 1,
             TraceEvent::CapabilitiesChanged => self.caps_changed += 1,
         }

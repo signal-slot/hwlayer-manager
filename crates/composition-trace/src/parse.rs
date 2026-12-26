@@ -146,6 +146,17 @@ pub enum Event {
         /// How long the blend took, when a clock was set.
         blend_time: Option<u64>,
     },
+    /// [`TraceEvent::Fill`].
+    Fill {
+        /// The spare buffer the fill writes.
+        spare: BufferId,
+        /// The background buffer copied into it.
+        background: BufferId,
+        /// Pixels written, or why the fill was refused or failed.
+        result: Result<u32, Error>,
+        /// How long the blender took, when it ran and a clock was set.
+        blend_time: Option<u64>,
+    },
     /// [`TraceEvent::Latched`].
     Latched {
         /// Output it was latched on.
@@ -226,6 +237,17 @@ impl Event {
                 pixels: *pixels,
                 blend_time: *blend_time,
             },
+            Event::Fill {
+                spare,
+                background,
+                result,
+                blend_time,
+            } => TraceEvent::Fill {
+                spare: *spare,
+                background: *background,
+                result: *result,
+                blend_time: *blend_time,
+            },
             Event::Latched { output, submission } => TraceEvent::Latched {
                 output: *output,
                 submission: *submission,
@@ -254,7 +276,7 @@ impl Event {
 }
 
 /// Every key of format version 1.
-const KEYS: [&str; 33] = [
+const KEYS: [&str; 35] = [
     "v",
     "ev",
     "seq",
@@ -281,6 +303,8 @@ const KEYS: [&str; 33] = [
     "blended",
     "pixels",
     "blend_dur",
+    "spare",
+    "bg",
     "src",
     "clock",
     "freq_hz",
@@ -290,12 +314,13 @@ const KEYS: [&str; 33] = [
     "board",
 ];
 
-const EVENTS: [&str; 11] = [
+const EVENTS: [&str; 12] = [
     "hdr",
     "check",
     "validate",
     "commit",
     "compose",
+    "fill",
     "latched",
     "released",
     "dropped",
@@ -502,6 +527,23 @@ fn parse_event<'a>(name: &str, f: &mut Fields<'a>) -> Result<Record<'a>, ParseEr
                 destination,
                 blended,
                 pixels,
+                blend_time,
+            }
+        }
+        "fill" => {
+            let spare = BufferId(f.number("spare")?);
+            let background = BufferId(f.number("bg")?);
+            let (code, at) = f.word("result")?;
+            let result = if code == "ok" {
+                Ok(f.number("pixels")?)
+            } else {
+                Err(engine_error(code, at, f)?)
+            };
+            let blend_time = f.opt_number("blend_dur")?;
+            Event::Fill {
+                spare,
+                background,
+                result,
                 blend_time,
             }
         }

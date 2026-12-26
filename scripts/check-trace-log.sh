@@ -51,7 +51,7 @@ function compose_bad(line,    a, n, i, kv, k, v, seen, nb, b, j, prev) {
 }
     BEGIN {
         # Event types of docs/trace-format.md section 3.4.
-        n = split("hdr check validate commit compose latched released dropped latch_timeout device_lost caps_changed", names, " ")
+        n = split("hdr check validate commit compose fill latched released dropped latch_timeout device_lost caps_changed", names, " ")
         for (i = 1; i <= n; i++) known[names[i]] = 1
     }
     { sub(/\r$/, "") }

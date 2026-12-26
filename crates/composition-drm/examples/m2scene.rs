@@ -576,8 +576,8 @@ impl Trace for Sink {
                     output.0, submission.0
                 )
             }
-            // The engine does not emit it yet; not written by this example.
-            TraceEvent::Compose { .. } => return,
+            // This example neither composes nor fills a spare; not written.
+            TraceEvent::Compose { .. } | TraceEvent::Fill { .. } => return,
             TraceEvent::DeviceLost => {
                 self.lost = true;
                 format!("device_lost{common}")

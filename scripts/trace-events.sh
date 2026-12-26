@@ -5,9 +5,9 @@
 # Output: one line per log
 #   '<file>: validate=N commit=N latched=N released=N dropped=N other=N'
 # then 'SEEN <kinds>' and 'MISSING <kinds>' ('none' if empty) over all logs.
-# 'other' counts every other ev= name (hdr, check, latch_timeout, ...).
+# 'other' counts every other ev= name (hdr, check, compose, fill, ...).
 # Lines that do not start with CETRACE are ignored. CRLF is accepted.
-# An ev= name that is not one of the ten composition-trace event types (or a
+# An ev= name that is not one of the twelve composition-trace event types (or a
 # CETRACE line with no ev=) is reported on stderr as '<file>:<line>: unknown
 # event "<name>"'; counting continues and the exit status is 3.
 # Exit 0 ok, 1 a --require kind is missing, 2 usage error or unreadable file,
@@ -15,7 +15,7 @@
 
 KINDS="validate commit latched released dropped"
 # All event types of crates/composition-trace/src/parse.rs (EVENTS).
-EVENTS="hdr check validate commit compose latched released dropped latch_timeout device_lost caps_changed"
+EVENTS="hdr check validate commit compose fill latched released dropped latch_timeout device_lost caps_changed"
 usage() { echo "usage: trace-events.sh [--require <kind,...>] <log>..." >&2; exit 2; }
 
 req=

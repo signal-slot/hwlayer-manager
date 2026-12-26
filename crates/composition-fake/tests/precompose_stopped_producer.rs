@@ -81,6 +81,11 @@ fn caps() -> Capabilities {
 /// What the tests read back from the trace, owned.
 #[derive(Clone, Debug, PartialEq, Eq)]
 enum Ev {
+    Fill {
+        spare: BufferId,
+        background: BufferId,
+        result: Result<u32, Error>,
+    },
     Compose {
         submission: SubmissionId,
         pixels: u64,
@@ -97,6 +102,16 @@ struct Rec(Vec<Ev>);
 impl Trace for Rec {
     fn record(&mut self, _at: u64, event: TraceEvent<'_>) {
         self.0.push(match event {
+            TraceEvent::Fill {
+                spare,
+                background,
+                result,
+                ..
+            } => Ev::Fill {
+                spare,
+                background,
+                result,
+            },
             TraceEvent::Compose {
                 submission, pixels, ..
             } => Ev::Compose { submission, pixels },
@@ -734,19 +749,27 @@ fn fill_of_a_source_invalidates_a_blend_from_it() {
 
 // ---------------------------------------------------------------- traces
 
-/// 11. With tracing on, a fill adds no trace entry (there is no variant for
-///     it yet), and the commit after it traces as before: the overlay's
+/// 11. With tracing on, a fill is traced as one `Fill` entry when it
+///     returns, and the commit after it traces as before: the overlay's
 ///     release, `Compose`, `Commit`. With tracing off the results and the
-///     pixels are the same.
+///     pixels are the same. (The full order and the refusals are in
+///     `precompose_fill_trace.rs`.)
 #[test]
-fn trace_has_no_fill_entry_and_compose_then_commit_follow() {
+fn trace_has_fill_entry_and_compose_then_commit_follow() {
     let mut r = rig();
     r.first_frame();
     r.redraw(U, overlay_image(1));
     r.trace();
 
     assert_eq!(r.fill(SA, G), Ok(W * H));
-    assert!(r.trace().is_empty());
+    assert_eq!(
+        r.trace(),
+        [Ev::Fill {
+            spare: SA,
+            background: G,
+            result: Ok(W * H),
+        }]
+    );
 
     let l = layers(SA, 10, 12);
     let plan = r.plan(&l);
