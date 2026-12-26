@@ -20,7 +20,7 @@ is refused.
 
 ```
 PRECOMPOSE-BENCH v1 date=<UTC ISO> soc=<str> output=<WxH> format=<fourcc> iterations=<n>
-BENCH case=<name> dst=<WxH> src=<WxH> covered=<pixels> path=<blend|blend+sync|heap> ns_min=<n> ns_median=<n> ns_max=<n>
+BENCH case=<name> dst=<WxH> src=<WxH> covered=<pixels> path=<blend|blend+sync|heap|shadow-blend|shadow-copy|shadow> ns_min=<n> ns_median=<n> ns_max=<n>
 BENCH-END cases=<n>
 ```
 
@@ -30,13 +30,34 @@ BENCH-END cases=<n>
 - `iterations`: timed iterations per case, at least 1.
 - `case`: `[A-Za-z0-9_.+-]+`, unique in the log.
 - `covered`: pixels the blend writes, at least 1.
-- `path`: one of three values.
+- `path`: one of six values.
   - `path=blend`: the blend alone, over the dumb-buffer mapping.
   - `path=blend+sync`: the same blend plus the cache maintenance / DMA-BUF
     sync around it.
   - `path=heap`: the control case. It blends the same `--output`-sized
     rectangles in ordinary heap memory, with no mapped buffer, to separate
     the cost of the arithmetic from the cost of the dumb-buffer mapping.
+  - `path=shadow`: blend into a cached heap shadow, then copy. The same
+    coverage map and blend, with the mapped overlay dumb buffer as source,
+    into a heap buffer of the whole output (allocated and filled from the
+    base once per case, outside the timing, and reused by every iteration),
+    then a row-by-row copy of the overlay's destination rectangle (`dst`)
+    from the shadow into the base dumb buffer, mapped once, with no DMA-BUF
+    sync brackets. The time is blend plus copy, measured in each iteration.
+  - `path=shadow-blend` and `path=shadow-copy`: the two parts of
+    `path=shadow`, timed in the same iterations (three clock reads per
+    iteration: before the blend, between blend and copy, after the copy).
+    Each of the three lines has its own min/median/max over the
+    iterations, so the `shadow` median is not the sum of the other two
+    medians. `covered` is the blend's pixel count on all three lines; the
+    copy moves the whole `dst` rectangle, which for a partly transparent
+    overlay is more than `covered`.
+
+  `drm-harness precompose-bench` prints, per case, the lines in the order
+  `blend`, `blend+sync`, `heap`, `shadow-blend`, `shadow-copy`, `shadow`;
+  `--paths shadow` selects the three shadow lines together. Logs written
+  before the shadow paths existed (no shadow lines) are still v1 and still
+  accepted.
 - `ns_*`: whole nanoseconds per frame, `ns_min <= ns_median <= ns_max`,
   median at least 1.
 - `BENCH-END cases` must equal the number of `BENCH` lines (at least 1).
@@ -55,6 +76,15 @@ BENCH case=full-heap dst=1920x1080 src=1920x1080 covered=2073600 path=heap ns_mi
 BENCH-END cases=3
 ```
 
+With the shadow path (format of `precompose-bench-summary-fixtures/good-shadow.log`,
+also illustrative):
+
+```
+BENCH case=256x256-opaque-shadow-blend dst=256x256 src=256x256 covered=65536 path=shadow-blend ns_min=1200000 ns_median=1310720 ns_max=1800000
+BENCH case=256x256-opaque-shadow-copy dst=256x256 src=256x256 covered=65536 path=shadow-copy ns_min=2500000 ns_median=2621440 ns_max=3000000
+BENCH case=256x256-opaque-shadow dst=256x256 src=256x256 covered=65536 path=shadow ns_min=3800000 ns_median=3932160 ns_max=4700000
+```
+
 ## Output
 
 Per case: ns per frame (median, and min-max) and ns per covered pixel
@@ -64,4 +94,5 @@ Per case: ns per frame (median, and min-max) and ns per covered pixel
 
 Missing header or `BENCH-END`; second header; `BENCH` before the header or
 after the end; duplicate case; zero covered; non-numeric or missing fields;
-`ns_min <= ns_median <= ns_max` violated; `cases=` not matching; no cases.
+`ns_min <= ns_median <= ns_max` violated; `cases=` not matching; no cases; a
+`path=` other than the six above.

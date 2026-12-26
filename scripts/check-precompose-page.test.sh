@@ -40,6 +40,40 @@ gen ip "s/^A composed/Board at $ip. A composed/"; run "$page"; check "IPv4" 1 'I
 gen loc "s/^A composed/Host x2$(printf .local) up. A composed/"; run "$page"; check "*.local" 1 '\.local found'
 gen ts "s/^A composed/Host x2$(printf .ts.net) up. A composed/"; run "$page"; check "*.ts.net" 1 'ts.net found'
 gen tty "s#^A composed#Console /dev/$(printf tty)USB0. A composed#"; run "$page"; check "/dev/tty" 1 'tty path found'
+
+# The precompose-bench-<board>-<date>.md shape (docs/observed/).
+bname=precompose-bench-synthetic-board-2026-12-30.md
+bgood=$fx/good-bench/$bname
+# bgen <case> <sed-script>: edit the good bench page into $work/<case>/$bname
+bgen() { mkdir -p "$work/$1"; sed "$2" "$bgood" >"$work/$1/$bname"; page=$work/$1/$bname; }
+run "$bgood"; check "bench: good page" 0 '^ok$'
+run "$fx/bad-bench-title-date/$bname"; check "bench: second title date" 1 'second date 2026-12-29'
+run "$fx/bad-bench-no-conditions/$bname"; check "bench: no governor line" 1 'cpufreq governor'
+run "$fx/bad-bench-no-conditions/$bname"; check "bench: no temperature line" 1 'SoC temperature'
+run "$fx/bad-bench-no-conditions/$bname"; check "bench: no mapping-attribute line" 1 'mapping attribute'
+bgen bdate '1s/2026-12-30/2026-12-31/'; run "$page"; check "bench: title date differs" 1 'title has no date'
+bgen bnever 's/never counts toward/counts toward/'; run "$page"; check "bench: no never-count sentence" 1 'never counts'
+bgen bnorow '/^ROW /d'; run "$page"; check "bench: no ROW lines needed" 0 '^ok$'
+bgen bcap 's/, 5 runs, observed 2026-12-30\././'; run "$page"; check "bench: caption without tag" 1 'caption has neither'
+bgen bcapnm 's/, 5 runs, observed 2026-12-30\./: not measured./'; run "$page"; check "bench: caption not measured ok" 0 '^ok$'
+bgen bnocap '/^Table 1/d'; run "$page"; check "bench: no caption" 1 'no blend-time table caption'
+bgen bobs 's/observed 2026-12-30/seen/g'; run "$page"; check "bench: no observed tag" 1 "tag 'observed"
+bgen binf 's/inferred/guessed/g'; run "$page"; check "bench: no inferred tag" 1 "tag 'inferred'"
+bgen bnm 's/not measured/unknown/g'; run "$page"; check "bench: no not-measured tag" 1 "tag 'not measured'"
+bgen bshadow '/^|.*shadow/d'; run "$page"; check "bench: no shadow in a table" 1 'path=shadow'
+bgen bnodrm '/^|.*shadow/d;$a\
+No DRM output: path=shadow and the other paths are not measured.'; run "$page"; check "bench: shadow not measured ok" 0 '^ok$'
+bgen bgov 's/governor `ondemand` before and after; pinned `performance` for the runs, then restored/governor left alone/'
+run "$page"; check "bench: governor without value" 1 'cpufreq governor'
+bgen bgovnm 's/governor `ondemand` before and after; pinned `performance` for the runs, then restored/governor not measured/'
+run "$page"; check "bench: governor not measured ok" 0 '^ok$'
+bgen btemp 's/41.2 °C before, 47.9 °C after/read twice/'; run "$page"; check "bench: temperature without value" 1 'SoC temperature'
+bgen bmap 's/the kernel does not expose it | not measured/see below | observed 2026-12-30/'; run "$page"; check "bench: mapping attribute without value" 1 'mapping attribute'
+bgen bmapv 's/the kernel does not expose it | not measured/`write-combine` (from the kernel) | observed 2026-12-30/'; run "$page"; check "bench: mapping attribute value ok" 0 '^ok$'
+bgen bip "s/^SYNTHETIC/Board at $ip. SYNTHETIC/"; run "$page"; check "bench: IPv4" 1 'IPv4 address found'
+bgen bloc "s/^SYNTHETIC/Host b$(printf '.%s' local) up. SYNTHETIC/"; run "$page"; check "bench: mDNS host name" 1 'host name .* found'
+bgen bupper 's/x/x/'; mv "$page" "$work/bupper/precompose-bench-Board-2026-12-30.md"
+run "$work/bupper/precompose-bench-Board-2026-12-30.md"; check "bench: upper-case board name" 1 'file name does not match'
 run; check "no argument" 2 'usage'
 run "$work/none.md"; check "unreadable" 2 'cannot read'
 
