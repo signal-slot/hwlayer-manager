@@ -17,7 +17,7 @@ nothing was committed or shown, and it never counts toward M1, M2 or M3. It is a
 The connector's only mode is 1080x1080, so every log header says `output=1080x1080` (observed 2026-12-27, all six logs).
 The "1920x1080" overlay cases are clipped: they cover **1166400** pixels (opaque, premul100) and **291600** (premul25),
 not a 1920x1080 frame (2073600 / 518400). 1920x120 covers 129600 (32400 for premul25). As in Table 9.1b of
-[`precomposition-design.md`](precomposition-design.md), absolute frame times of these cases are not comparable with the
+[`precomposition-design.md`](../precomposition-design.md), absolute frame times of these cases are not comparable with the
 1920x1080 pages; ns per covered pixel is. A full 1920x1080 frame was not measured on this board.
 
 ## Session
