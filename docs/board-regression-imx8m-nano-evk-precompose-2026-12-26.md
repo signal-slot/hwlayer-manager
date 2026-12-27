@@ -1,10 +1,11 @@
-# Board regression run: i.MX 8M Nano EVK (imx-drm, LCDIF) with CPU pre-composition, rows A1-A6, observed 2026-12-26, picture leg observed 2026-12-27
+# Board regression run: i.MX 8M Nano EVK (imx-drm, LCDIF) with CPU pre-composition, rows A1-A6, observed 2026-12-26, picture leg and A5 reruns observed 2026-12-27
 
 This run repeats rows A1-A6 of [`board-regression-imx8m-nano-evk-2026-12-24.md`](board-regression-imx8m-nano-evk-2026-12-24.md)
 with `--precompose` (the one-plane variants of [`board-scenarios.md`](board-scenarios.md) §6, design:
 [`precomposition-design.md`](precomposition-design.md)), as the Armadillo-X2 run of
 [`board-regression-armadillo-x2-precompose-2026-12-24.md`](board-regression-armadillo-x2-precompose-2026-12-24.md) did.
-Plan #491, items `precompose-a1a6` (2026-12-26 run) and `precompose-picture` (2026-12-27 rerun with the picture leg).
+Plan #491, items `precompose-a1a6` (2026-12-26 run), `precompose-picture` (2026-12-27 rerun with the picture leg),
+`a5-camera-picture` and `a5-kvm-mode` (2026-12-27 A5-only reruns).
 Method and pass rule: [`board-regression.md`](board-regression.md).
 
 **Final verdicts (2026-12-27 rerun, judged with `--capture kvm`): A1, A2, A3, A4 and A6 PASS on log, picture and trace.
@@ -20,6 +21,13 @@ and no red top plane were on screen, and camera-check failed every region. Log a
 (about 1 s at 800x800) and after the restore, the camera saw only a lit panel with no scene. A second sink now
 shows no picture at 1280x720, after the KVM. That points at the board's 1280x720 output or the shared HDMI path rather
 than one capture device (inferred, not measured). See [A5 picture with the camera](#a5-picture-with-the-camera-observed-2026-12-27).
+
+**A5 with `--a5-mode` on the KVM (observed 2026-12-27, item `a5-kvm-mode`): FAIL at 720x480@60 and at 640x480@60,
+row stays FAIL.** Two A5-only `--precompose` reruns switched to the smaller advertised modes instead of 1280x720.
+Both printed `VERDICT modeset PASS` and passed the trace, but the NanoKVM gave no frame in either 200 s hold, even
+after power cycles. Its picture verdict is `kvm-capture-unavailable` at both modes. The KVM has so far given frames on
+this board only at 800x800 (inferred from 2026-12-27 runs at four modes). See
+[A5 with --a5-mode on the KVM](#a5-with---a5-mode-on-the-kvm-observed-2026-12-27).
 
 The 2026-12-26 run had log and trace PASS in all six rows. Every row met the two composed-evidence checks of
 board-scenarios.md §6.5, and the runner printed PASS for every row (exit 0). On 2026-12-24 the same rows had stopped at
@@ -238,7 +246,7 @@ ROW A1 log=PASS picture=PASS trace=PASS row=PASS
 ROW A2 log=PASS picture=PASS trace=PASS row=PASS
 ROW A3 log=PASS picture=PASS trace=PASS row=PASS
 ROW A4 log=PASS picture=PASS trace=PASS row=PASS
-ROW A5 log=PASS picture=FAIL trace=PASS row=FAIL
+ROW A5 log=PASS picture=FAIL trace=PASS row=FAIL   (current: --a5-mode 720x480@60 and 640x480@60, KVM, observed 2026-12-27; see "A5 with --a5-mode on the KVM")
 ROW A6 log=PASS picture=PASS trace=PASS row=PASS
 judge exit 1
 ```
@@ -246,6 +254,11 @@ judge exit 1
 `summary.txt` gives `WHY A5 picture hold-start-1: kvm-capture-unavailable`: `pictures.log` names no
 file for A5's hold, only that verdict, because no frame of the 1280x720 mode exists. The other rows give `N pictures
 PASS`. — observed 2026-12-27.
+
+The A5 line above is the current one for A5. This judge printed it for the 1280x720 target with the same four
+verdicts and no annotation ([`judge.txt`](board-regression/imx8m-nano-evk-precompose-2026-12-26/2026-12-27/judge.txt)).
+The later `--a5-mode` reruns at 720x480@60 and 640x480@60 printed the same verdicts again
+([below](#a5-with---a5-mode-on-the-kvm-observed-2026-12-27)). — observed 2026-12-27.
 
 **Portability evidence only (SoW §5.3 / §10); never M1, M2 or M3.** A PASS picture shows a CPU-flattened frame on
 one plane (33), and a KVM picture of it looks the same as a two-plane picture. It does not show that the LCDIF composes
@@ -257,7 +270,7 @@ two planes (inferred, board-scenarios.md §6.2).
 | A2 steady-state | `VERDICT rotate PASS 3000 frames, 3 buffers per plane, 5999 releases in order, 0 dropped, 8994 missed vblanks; composed 3000 (...)` | composed=3000, `blend_releases=3000`, compose=3000 | PASS, 1 picture (03:49:28): rotate scene, two white bars (layer 0's and layer 1's); blue 21.1, red 32.3 / 86, median | PASS, 21000 lines: commit 3000, latched 3000, released 5999 | PASS | observed 2026-12-27 |
 | A3 stop-restart | TERM exit 0 `stopped by SIGTERM or SIGINT during the hold, buffers released; composed 1`; KILL after 1 commit (`Killed` in `runner.err`); both restarts `VERDICT two-planes PASS ...; composed 1` | composed=1, compose=1 in all four traces | PASS, 4 pictures (03:56:35, 03:59:54, 04:02:50, 04:05:40): two-planes scene each; blue 21.1, red 32.3 / 40 | PASS, 4 files, 7 lines each | PASS | observed 2026-12-27 |
 | A4 lease-loss | `VERDICT revoke PASS 60 frames on planes 33, then revoked: DeviceLost once, buffers 3 released; composed 105 (...)` | composed=105, compose=105 | PASS, 1 picture after the revoke (04:07:57, the same frame as 04:07:12): bars, no borders; blue 77.0 (a white bar lies in the region), red 39.5, "no white frame" 39.4, "no yellow frame" 37.5 / 86 | PASS, 740 lines: commit 105, device_lost 1 | PASS | observed 2026-12-27 |
-| A5 modeset | `VERDICT modeset PASS 800x800@60 -> 1280x720@60: 16 commits latched before, 2398 after the switch; 800x800@60 restored; composed 2414 (...)`; reruns 1 and 2: the same with 2397 after, composed 2413 | composed=2414, compose=2414 | **FAIL: no frame.** The KVM was unavailable from 04:10:00 (and in both reruns). **Camera (tailvision, not the KVM), observed 2026-12-27: FAIL.** The round 800x800 panel was dark (backlight off) in all 6 pictures of the 1280x720 hold of two more A5 runs; red top plane 177.8-196.7 / 40, no blue ([below](#a5-picture-with-the-camera-observed-2026-12-27)) | PASS, 16897 lines: commit 2414, latched 2414, released 4826 | **FAIL** (picture leg only, KVM and camera) | observed 2026-12-27 |
+| A5 modeset | `VERDICT modeset PASS 800x800@60 -> 1280x720@60: 16 commits latched before, 2398 after the switch; 800x800@60 restored; composed 2414 (...)`; reruns 1 and 2: the same with 2397 after, composed 2413 | composed=2414, compose=2414 | **FAIL: no frame.** The KVM was unavailable from 04:10:00 (and in both reruns). **Camera (tailvision, not the KVM), observed 2026-12-27: FAIL.** The round 800x800 panel was dark (backlight off) in all 6 pictures of the 1280x720 hold of two more A5 runs; red top plane 177.8-196.7 / 40, no blue ([below](#a5-picture-with-the-camera-observed-2026-12-27)). **KVM with `--a5-mode` 720x480@60 and 640x480@60, observed 2026-12-27: FAIL**, no frame in either hold ([below](#a5-with---a5-mode-on-the-kvm-observed-2026-12-27)) | PASS, 16897 lines: commit 2414, latched 2414, released 4826 | **FAIL** (picture leg only, KVM and camera) | observed 2026-12-27 |
 | A6 display-recovery | `VERDICT recovery PASS master loss reported as error:validate:Backend(Platform(13)) after 0 ms; no buffer held beyond the last latched frame (5); a new run latched 3000 commits; composed 6001 (...)` | composed=6001, compose=6001 | PASS, 2 pictures: before the loss (04:15:06, two-planes, blue 21.1, red 32.3) and after the recovery (04:17:30, `RECOVERED`: green 33.5, yellow 29.5) / 40 | PASS, 42012 lines: commit 6001, latched 6001, released 12001 | PASS | observed 2026-12-27 |
 
 Distances from `pictures/*.check.txt`. Which phase each picture belongs to is inferred from
@@ -378,6 +391,95 @@ the 2026-12-24 page did with its four KVM pictures. Not committed (same rule as 
 harness logs and traces of both runs, and the 20 s recording, which stayed on the camera. Their sha256 and sizes are in
 `omitted-files.sha256.txt`.
 
+## A5 with --a5-mode on the KVM, observed 2026-12-27
+
+Plan #491, item `a5-kvm-mode`. Only row A5 ran again, twice, with `--precompose` and the new `--a5-mode` option of
+`board-scenarios.sh` (harness `--mode`), so that A5's modeset target was a smaller mode than 1280x720. Run 1 used
+**720x480@60**. It gave no KVM frame, so run 2 used **640x480@60**, as the item asked. The pictures were to be taken
+with the NanoKVM, which sees the same picture as the 800x800 panel (as in the 2026-12-27 picture leg).
+Evidence: [`board-regression/imx8m-nano-evk-precompose-2026-12-26/2026-12-27-a5-mode/`](board-regression/imx8m-nano-evk-precompose-2026-12-26/2026-12-27-a5-mode/),
+with every KVM call and board event in [`kvm-timeline.txt`](board-regression/imx8m-nano-evk-precompose-2026-12-26/2026-12-27-a5-mode/kvm-timeline.txt).
+**Portability evidence only (SoW §5.3 / §10); never M1, M2 or M3.**
+
+### Session
+
+| Item | Value | Tag |
+| --- | --- | --- |
+| Tested commit | `aa53b14c616c` (tip of `main` this item started from, with `--a5-mode` merged); no code or script changed | observed 2026-12-27 |
+| Harness | `scripts/cross-aarch64.sh --locked -p composition-drm-harness --bin drm-harness` (run with `bash`; under `sh` it stops at `set -o pipefail`), with the same four `CARGO_PROFILE_RELEASE_*` variables as on 2026-12-26; static aarch64 musl, stripped, 1299352 bytes, sha256 `f33110be…1fc2ea` | observed 2026-12-27 |
+| Board scripts | `board-scenarios.sh` (`2f4a2c3b…0e576`) and `display-guard.sh` (`1c56835a…e518`) of that commit, `mark-hook.sh` as before, and a `run.sh` with `--rows A5 --a5-mode MODE` ([`board-helpers.txt`](board-regression/imx8m-nano-evk-precompose-2026-12-26/2026-12-27-a5-mode/board-helpers.txt)). `sha256sum -c` printed `OK` for all five on the board ([`binaries.sha256`](board-regression/imx8m-nano-evk-precompose-2026-12-26/2026-12-27-a5-mode/binaries.sha256)) | observed 2026-12-27 |
+| Transfer | serial console only (no ssh). In: one tar, `xz -9e`, base64 stream (757737 bytes) typed into `cat` in one `mktemp -d /tmp/a5m.XXXXXX` directory with echo off, paced at 9000 bytes/s (87 s); archive sha256 `76ba373f…f4a37b` equal on both sides. Out: one `tar \| xz -9` archive (774912 bytes) printed as base64 in one piece over a raw console connection (92 s), sha256 `071edd13…01ecaf` equal on both sides | observed 2026-12-27 |
+| Board | `Linux 6.18.20-2.0.0-gb096ce610e95 aarch64`, up 2:24 at 08:56:30 UTC ([`before.txt`](board-regression/imx8m-nano-evk-precompose-2026-12-26/2026-12-27-a5-mode/before.txt)). Not rebooted or power-cycled by this session; the board's power switch was not used. `weston.service` and `weston.socket` active, `/tmp` held only system entries, the KVM showed the Weston desktop (800x800) | observed 2026-12-27 |
+| Output | `card1` `HDMI-A-1` `connected`, 800x800@60, EDID name `WSD034`. The `connector_modes` record of the first A5 log: `connector_modes connector=HDMI-A-1 current=800x800@60 count=6 modes=800x800@60,1280x720@60,1280x720@50,720x480@60,720x480@60,640x480@60` | observed 2026-12-27 |
+| Display service | `display-guard.sh stop` at 08:56:38 (`DISPLAY-GUARD stopped weston.service`, `stop exit=0`; `weston.service` inactive, `weston.socket` active, no process held `card1`). `restore` at 09:05:20 (`DISPLAY-GUARD restored weston.service active`, `restore exit=0`, `active`) | observed 2026-12-27 |
+| Command | `board-scenarios.sh --out <W>/scen --precompose --trace --seconds 200 --frames 3000 --pause 10 --modeset-compare drawing --device /dev/dri/card1 --connector HDMI-A-1 --rows A5 --a5-mode MODE --hook <W>/mark-hook.sh <W>/drm-harness` (via `run.sh`, started with `setsid`). Run 1: `MODE=720x480@60`, hold 08:56:42-09:00:04 UTC. Run 2: `MODE=640x480@60`, hold 09:01:26-09:04:48 UTC. Both `runner exit status: 0`, `runner.err` empty | observed 2026-12-27 |
+| Capture | NanoKVM `cube_screenshot`, 9 calls during the two holds, all "screenshot capture is temporarily unavailable". The KVM's USB power (`kvm-imx8m-nano-power`) was cycled twice in each hold, the first time a few seconds after the switch, and the first call came 50-55 s after each cycle | observed 2026-12-27 |
+
+### Results
+
+The harness verdicts, from `720x480/A5/result.txt` and `640x480/A5/result.txt`, observed 2026-12-27:
+
+- Run 1: `mode_candidate index=3 mode=720x480@60 name=720x480 test_only=ok`, `modeset step=switch mode=720x480@60 mode_name=720x480 commit_us=204693 result=ok crtc_mode=720x480@60`, then
+
+  ```
+  VERDICT modeset PASS 800x800@60 -> 720x480@60: 16 commits latched before, 5994 after the switch; 800x800@60 restored; composed 6010 (layer 1 into layer 0, 520441600 pixels)
+  ```
+
+  §6.5: `precompose: composed=6010`, `trace: compose=6010`; trace PASS: commit 6010, latched 6010, released 12018, dropped 0.
+- Run 2: `mode_candidate index=5 mode=640x480@60 name=640x480 test_only=ok`, `modeset step=switch mode=640x480@60 ... result=ok crtc_mode=640x480@60`, then
+
+  ```
+  VERDICT modeset PASS 800x800@60 -> 640x480@60: 16 commits latched before, 6000 after the switch; 800x800@60 restored; composed 6016 (layer 1 into layer 0, 463360000 pixels)
+  ```
+
+  §6.5: `precompose: composed=6016`, `trace: compose=6016`; trace PASS: commit 6016, latched 6016, released 12030, dropped 0.
+
+The judge, with the capture source kvm and the target size of each run, printed (observed 2026-12-27;
+[`720x480/judge.txt`](board-regression/imx8m-nano-evk-precompose-2026-12-26/2026-12-27-a5-mode/720x480/judge.txt),
+[`640x480/judge.txt`](board-regression/imx8m-nano-evk-precompose-2026-12-26/2026-12-27-a5-mode/640x480/judge.txt);
+the other rows print NOT-RUN because they were not run):
+
+  ```
+  $ sh scripts/board-regression.sh judge RUNDIR --board imx8m-nano-evk --commit aa53b14c616c --date 2026-12-27 \
+      --source board --capture kvm --width 720 --height 480 --evidence EV --out summary.txt
+  ROW A5 log=PASS picture=FAIL trace=PASS row=FAIL      (720x480@60; WHY A5 picture hold-start-1: kvm-capture-unavailable)
+  judge exit 1
+  $ ... the same with --width 640 --height 480
+  ROW A5 log=PASS picture=FAIL trace=PASS row=FAIL      (640x480@60; the same WHY)
+  judge exit 1
+  ```
+
+`pictures.log` lists each unavailable call as `A5 hold-start UTC - kvm-capture-unavailable` (5 calls at 720x480, 4 at
+640x480), as the 2026-12-27 picture leg did for 1280x720. No picture was judged, so the target size the judge got
+(`--width`/`--height`) did not decide anything.
+
+**A5 picture, final (KVM, `--a5-mode` 720x480@60 and 640x480@60, observed 2026-12-27): FAIL; row FAIL on the picture
+leg alone.** At both modes the board latched every commit (log and trace PASS), and the NanoKVM gave no frame for the
+whole 200 s hold, even after two power cycles in each hold. A power cycle with the board back at 800x800 gave a frame
+55 s later (09:01:21, dark, no client), and after the restore the KVM showed the Weston desktop again (09:08:34).
+
+What this adds (inferred, not measured): the NanoKVM on this board has now given frames only at 800x800. It gave none
+at 1280x720, 720x480 or 640x480, three modes that the sink's EDID offers and that the board latches. So the missing
+A5 picture does not depend on which advertised target A5 picks. It lies in the HDMI path after the DRM commit or in how
+the KVM takes a mode other than the one it started with. That the panel (camera, 1280x720 only) and the KVM fail
+together still points at the shared path. The HDMI bridge's output timing, the cabling and the KVM's capture of
+these modes on another source were not looked at.
+
+### State after
+
+At 09:07:29 UTC the work directory had been removed, and `ls -a /tmp` listed only system entries. No `drm-harness`
+process was left. `weston.service` and `weston.socket` were `active` with 3 weston processes, `card1-HDMI-A-1`
+`connected`, up 2:35 (no reboot). The KVM was powered and showed the Weston desktop at 09:08:34. The console was
+left at a root shell prompt with echo on, and the devices were given back. — observed 2026-12-27.
+
+### Files
+
+In [`2026-12-27-a5-mode/`](board-regression/imx8m-nano-evk-precompose-2026-12-26/2026-12-27-a5-mode/):
+`kvm-timeline.txt`, `before.txt`, `binaries.sha256`, `board-helpers.txt`, `guard-stop.txt`, `guard-restore.txt`; per
+run (`720x480/`, `640x480/`): `runner.txt`, `runner.err`, `marks.log`, `A5/result.txt`, `A5/modeset.trace-check`,
+`pictures/pictures.log`, `summary.txt`, `judge.txt`. Not committed (same rule as above): the harness logs and traces of
+both runs. Their sha256, sizes and line counts are in `omitted-files.sha256.txt`. No KVM picture exists for either hold.
+
 ## State after, 2026-12-26
 
 At 07:42:10 UTC (`board-after.txt`): `weston.service` and `weston.socket` `active`, `card1-HDMI-A-1` `connected` /
@@ -410,9 +512,11 @@ are in `2026-12-27/omitted-files.sha256.txt`.
 
 - **A5's picture.** Neither capture path gives it at 1280x720. The NanoKVM had no frame (observed 2026-12-27), and
   the camera saw the round panel dark for the whole 1280x720 hold (observed 2026-12-27,
-  [above](#a5-picture-with-the-camera-observed-2026-12-27)). A5's row stays FAIL on the picture leg alone. Ways
-  forward: a harness option that picks another A5 target mode, such as 720x480 or 640x480, which the sinks may show (untested; plan #491 item
-  `a5-mode-option`, a code change). Or look at the bridge's 1280x720 output. Neither was tried here.
+  [above](#a5-picture-with-the-camera-observed-2026-12-27)). A5's row stays FAIL on the picture leg alone. The
+  `--a5-mode` option was tried at 720x480@60 and 640x480@60 on the KVM, and neither gave a frame (observed 2026-12-27,
+  [above](#a5-with---a5-mode-on-the-kvm-observed-2026-12-27)); the camera was not tried at those modes. Left: look at
+  the HDMI bridge's output at a non-800x800 mode, or check the KVM's capture of these modes from another source
+  (not done).
 - **The KVM lag on this board** (37-224 s on 2026-12-27, growing while the picture moves) makes it uncertain which
   phase a picture belongs to whenever phases share a scene. Holds of 200 s were enough for every judged row.
 - **The 800x800 display.** The sink's EDID is still the 800x800 display's (`WSD034`), while the KVM shows the same

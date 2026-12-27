@@ -1,0 +1,13 @@
+# Board-side helpers of the 2026-12-27 A5 --a5-mode session (not repository files), observed 2026-12-27
+# mark-hook.sh: the text in ../board-helpers.txt (sha256 f455cd85...b5d20, the same as on 2026-12-26).
+
+## run.sh (started as: setsid sh <W>/run.sh <W> 200 3000 MODE, MODE 720x480@60, then 640x480@60)
+#!/bin/sh
+# run.sh W SECONDS FRAMES MODE: board-scenarios.sh --precompose --rows A5 --a5-mode MODE into W/scen
+W=$1; S=$2; F=$3; M=$4
+cd "$W" || exit 2
+sh "$W/board-scenarios.sh" --out "$W/scen" --precompose --trace --seconds "$S" --frames "$F" \
+  --pause 10 --modeset-compare drawing --device /dev/dri/card1 --connector HDMI-A-1 \
+  --rows A5 --a5-mode "$M" --hook "$W/mark-hook.sh" "$W/drm-harness" > "$W/runner.txt" 2> "$W/runner.err"
+echo "runner exit status: $?" >> "$W/runner.txt"
+echo "RUNDONE $(date -u +%Y-%m-%dT%H:%M:%SZ)" > /dev/console
