@@ -1,0 +1,47 @@
+# tailvision camera (take_screenshot, calibrate_camera) and board events of the A5 --a5-mode camera session, 2026-12-27.
+# Times: host UTC when the camera tool returned (the file's mtime; the frame is up to about 1 s older);
+# board events from the board's date -u and marks.log (board and host clocks agreed to within a second:
+# the board printed 11:45:58 for a start the host stamped 11:45:58).
+# "rect" = perspective-corrected 800x800 crop of the round panel's bounding square, manual corners
+# (540,520) (1360,520) (1360,1296) (540,1296) of the 2304x1296 frame (the panel's bottom edge touches the
+# frame's edge); "raw" = the whole frame (not committed, see omitted-files.sha256.txt).
+# "lit" = backlight on: uniform grey with no scene, red top-plane region about (74,74,71) with the locked
+# exposure (reference/*.check.txt); "dark" = backlight off: the region at about (13,3,2), or about
+# (21-24,16-25,23-28) in frames where the sensor noise is coloured. camera-check numbers are the red
+# top-plane region of A5-hold-start.expect.json. Observed 2026-12-27.
+11:43:13  raw   capture_debug: Weston lit, overexposed (auto); panel found at 21% of the frame
+11:43:33  rect  Weston lit, overexposed (auto)                           -> before-114333-weston.jpg
+11:43:41  board before.txt (up 18 min, weston active, HDMI-A-1 connected, 6 modes, WSD034)
+11:43:47  board display-guard stop (weston.service inactive, weston.socket active)
+11:43:59  rect  lit, no scene, blown out (auto)                          -> before-114359-weston-stopped-auto.jpg
+11:44:23  raw   calibrate_camera lock: lens -2.80 dpt, shutter 32.7 ms, gain 16, awb r2.67 b0.99 (lens distortion not re-measured)
+11:44:28  rect  lit, uniform grey, no scene (locked)                     -> before-114428-weston-stopped-locked.jpg (reference: red region 169.7 / 40)
+11:44:55  board attempt 1 started (720x480@60); the hold-start hook failed (mark-hook.sh not executable), the harness ran on
+11:45:03  rect  dark                                                     -> aborted-114503-720x480-hold.jpg (not judged; red 212.3; aborted/attempt1)
+11:45:33  board attempt 2 started while attempt 1's harness still held card1: "not DRM master (Resource busy)", A5 FAIL at once
+11:45:38  board attempt 1's harness stopped with SIGTERM (VERDICT ... stopped by SIGTERM ... composed 1305); no harness left
+11:45:58  board run 1 started (720x480@60); MARK A5 hold-start; the 16 commits at 800x800 take about 1 s, then the switch
+11:46:08  rect  dark (coloured noise)                                     -> m720-114608-hold.jpg (judged, red 201.5)
+11:46:19  raw   dark panel; the desk around it lit red by a light outside the panel
+11:46:26  board debugfs: CRTC mode "720x480": 60 27000 720 736 798 858 480 489 495 525; plane size=720x480
+11:46:36  rect  dark                                                     -> m720-114636-hold.jpg (judged, red 211.4)
+11:47:17  rect  dark                                                     -> m720-114717-hold.jpg (judged, red 211.7)
+11:48:16  rect  dark (coloured noise)                                     -> m720-114816-hold.jpg (judged, red 202.9)
+11:49:09  rect  dark (coloured noise)                                     -> m720-114909-hold.jpg (judged, red 200.1)
+11:49:20  board MARK A5 hold-end; 800x800@60 restored; runner exit 0 at 11:49:21 (VERDICT modeset PASS)
+11:49:50  rect  lit, uniform, no scene (800x800, harness exited)        -> m720-114950-after-exit-800x800.jpg (reference: red 169.0)
+11:49:57  board run 2 started (640x480@60); MARK A5 hold-start
+11:50:01  rect  lit but dimmer than the reference, no scene             -> m640-115001-hold-start.jpg (judged, red 180.6)
+11:50:11  rect  dark (dimmer still)                                      -> m640-115011-hold.jpg (judged, red 186.3)
+11:50:17  board debugfs: plane size=640x480; CRTC mode "640x480": 60 25200 640 656 752 800 480 490 492 525 (read at 11:50:2x)
+11:50:34  rect  dark                                                     -> m640-115034-hold.jpg (judged, red 211.9)
+11:51:38  rect  dark (coloured noise)                                     -> m640-115138-hold.jpg (judged, red 200.0)
+11:52:50  rect  dark                                                     -> m640-115250-hold.jpg (judged, red 211.7)
+11:53:18  board MARK A5 hold-end; 800x800@60 restored; runner exit 0 at 11:53:20 (VERDICT modeset PASS)
+11:53:48  rect  lit, uniform, no scene (800x800, harness exited)        -> m640-115348-after-exit-800x800.jpg (reference: red 174.8)
+11:53:55  board display-guard restore: DISPLAY-GUARD restored weston.service active, restore exit=0, active
+11:54:23  rect  Weston lit, saturated (locked exposure)                  -> after-115423-weston-restored-locked.jpg
+11:54:3x  calibrate_camera lock=false (automatic again)
+11:54:38  rect  Weston lit, overexposed (auto), the same as at 11:43:33  -> after-115438-weston-restored-auto.jpg
+11:55-11:58 board outputs packed and fetched (out.tar.xz, sha256 equal on both sides)
+11:58:59  board work directory removed; after.txt: weston.service and weston.socket active, 3 weston processes, no drm-harness, /tmp system entries only, up 33 min
