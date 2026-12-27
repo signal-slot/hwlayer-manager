@@ -319,8 +319,8 @@ The runs script prints `n/a` for its ratio columns, so the ratios come from
 its medians. The pages carry the other sizes and kinds (`premul100`,
 `premul25`).
 
-Table 9.1a, runs of 2026-12-26 (all figures observed 2026-12-26 on the page in
-the last column; ratios inferred):
+Table 9.1a, runs of 2026-12-26 and 2026-12-27 (all figures observed on the
+date of the page in the last column; ratios inferred):
 
 | board / core (runs) | blend+sync | heap | shadow-blend | shadow-copy | shadow (total) | shadow : blend+sync | heap : blend+sync | spread, blend+sync / heap / shadow | page |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -329,6 +329,10 @@ the last column; ratios inferred):
 | NanoPC-T6, A76 at 2.4 GHz (6) | 587.1 ms (283.1) | 19.0 ms (9.2) | 156.7 ms | 2.1 ms | 159.1 ms (76.7) | 0.27 | 0.032 | 0.70 / 0.10 / 1.98 % | [observed 2026-12-26](observed/precompose-bench-nanopc-t6-2026-12-26.md) |
 | NanoPC-T6, A55 at 1.8 GHz (6) | 427.2 ms (206.0) | 51.3 ms (24.7) | 228.2 ms | 1.3 ms | 229.5 ms (110.7) | 0.54 | 0.120 | 0.19 / 0.18 / 0.05 % | [observed 2026-12-26](observed/precompose-bench-nanopc-t6-2026-12-26.md) |
 | STM32MP257F-DK, A35 at 1.5 GHz (5) | 745.0 ms (359.3) | 92.8 ms (44.8) | 363.9 ms | 4.9 ms | 368.8 ms (177.9) | 0.49 | 0.125 | 0.08 / 0.38 / 0.33 % | [observed 2026-12-26](observed/precompose-bench-stm32mp257f-dk-2026-12-26.md) |
+| OK3572-C, A53 at 2112 MHz (5, performance) | 562.7 ms (271.4) | 46.1 ms (22.2) | 292.9 ms | 3.9 ms | 296.8 ms (143.2) | 0.53 | 0.082 | 21.49 / 0.15 / 0.14 % | [observed 2026-12-27](observed/precompose-bench-ok3572-c-2026-12-27.md) |
+| OK3572-C, A73 at 2208 MHz (5, performance) | 473.1 ms (228.2) | 41.3 ms (19.9) | 290.0 ms | 1.7 ms | 291.7 ms (140.7) | 0.62 | 0.087 | 20.27 / 0.05 / 0.49 % | [observed 2026-12-27](observed/precompose-bench-ok3572-c-2026-12-27.md) |
+| Raspberry Pi 4, A72 at 1.8 GHz (6, performance); clipped: output only 1080x1080, 1166400 covered pixels, not a 1920x1080 frame | 283.9 ms (243.4) | 20.6 ms (17.7) | 173.5 ms | 4.3 ms | 178.1 ms (152.7) | 0.63 | 0.073 | 0.04 / 0.12 / 0.24 % | [observed 2026-12-27](observed/precompose-bench-rpi4-2026-12-27.md) |
+| Verdin AM62P, A53 at 1.4 GHz under Torizon (6, performance); clipped: output only 1024x600, 614400 covered pixels, not a 1920x1080 frame | 265.7 ms (432.5) | 20.8 ms (33.8) | 121.7 ms | 1.7 ms | 123.4 ms (200.8) | 0.46 | 0.078 | 0.28 / 1.20 / 0.20 % | [observed 2026-12-27](observed/precompose-bench-verdin-am62p-2026-12-27.md) |
 
 Across all twelve cases of each page (three kinds at 64x64, 256x256, 1920x120
 and 1920x1080), `shadow : blend+sync` is 0.30 to 0.44 on the Pi 5, 0.55 to 0.83
@@ -532,10 +536,25 @@ computed and so inferred):
 - **i.MX 8M Nano EVK, A53:** **not measured (bench pending)**; only the mapped
   path exists there (2026-12-24).
 - **tailvision-01:** **not measured, no DRM output.**
-- **OK3572-C, Raspberry Pi 4, Verdin AM62P:** not measured (no shadow run;
-  busy).
+- **OK3572-C, A53:** yes. 296.8 against 562.7 ms, 0.53 (spread 0.14 % and
+  21.49 %, so the ratio is less certain); 0.27 to 0.79 over all cases. Weston
+  was running and its load is not measured
+  ([observed 2026-12-27](observed/precompose-bench-ok3572-c-2026-12-27.md)).
+- **OK3572-C, A73:** yes. 291.7 against 473.1 ms, 0.62 (spread 0.49 % and
+  20.27 %, so less certain); 0.18 to 0.83 over all cases
+  ([observed 2026-12-27](observed/precompose-bench-ok3572-c-2026-12-27.md)).
+- **Raspberry Pi 4, A72:** yes, on a clipped frame (output only 1080x1080,
+  1166400 covered pixels, not 1920x1080). 178.1 against 283.9 ms, 0.63 (spread
+  0.24 % and 0.04 %); 0.63 to 0.88 over all twelve cases. Compare ns per pixel
+  (152.7 against 243.4), not frame times, with other boards
+  ([observed 2026-12-27](observed/precompose-bench-rpi4-2026-12-27.md)).
+- **Verdin AM62P, A53 under Torizon:** yes, on a clipped frame (output only
+  1024x600, 614400 covered pixels, not 1920x1080). 123.4 against 265.7 ms, 0.46
+  (spread 0.20 % and 0.28 %); 0.46 to 0.82 over all cases. The mapping
+  attribute is **not measured**
+  ([observed 2026-12-27](observed/precompose-bench-verdin-am62p-2026-12-27.md)).
 
-So on every board that ran it, the shadow plus copy takes 0.27 to 0.58 of the
+So on every board that ran it, the shadow plus copy takes 0.27 to 0.64 of the
 in-place mapped blend for opaque and premul100 overlays and 0.40 to 0.83 for
 premul25, and the differences are many times the run-to-run spread (observed
 numbers; the ratios and the "beats" are inferred from them). The copy is not
@@ -545,7 +564,7 @@ A35) and for premul25, whose overlay is read in full from the mapped buffer in
 both paths.
 
 What this does not show. The shadow wins on the blend, not on a frame: it
-still takes 33 to 368 ms for a full frame and none of the five fits 16.7 ms
+still takes 33 to 368 ms for a full frame and none of the nine fits 16.7 ms
 for a full-screen overlay (§9.4); the bench assumes the shadow already holds
 the base, and refreshing it from other content, the scanout of the result and
 display are **not measured**; the remaining cost is reading the overlay from
@@ -560,12 +579,12 @@ Not measured, still:
 
 - The same on an MCU core (plan #490).
 - The separate-buffer form, if it is ever built, to confirm or correct §2.
-- The i.MX 8M Nano figures against the heap and shadow paths (bench pending),
-  and the shadow path on the OK3572-C, the Pi 4 and the Verdin AM62P.
+- The i.MX 8M Nano figures against the heap and shadow paths (bench pending).
 - The mapping attribute on any board; a shadow path with the overlay in
   cacheable memory; refresh of the shadow; the other three A76 cores of the
   Pi 5; `ondemand` against `performance` for the shadow path; Weston's load on
-  the A35.
+  the A35 and on the OK3572-C; the second OK3572-C A53 policy (cpu4-5) and the
+  other A73 core; a full 1920x1080 frame on the Pi 4 and the AM62P.
 
 ## 10. Questions that were open
 
