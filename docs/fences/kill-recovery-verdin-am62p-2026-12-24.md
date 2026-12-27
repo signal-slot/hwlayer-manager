@@ -66,7 +66,7 @@ The claim, quoted from the tree at `e670d353` (read only, nothing changed):
   which signals every fence still pending on it (`L/pvr_sync_file.c:200-233`, `read from source`)."
 
 The case applies: the source opens on this board and `fence-hold` runs with it. The "killed process
-releases them" step was tagged `inferred` in the source. This session measured it.
+releases them" step was tagged `inferred` in the source. This session measured it on 2026-12-24.
 
 - `fence-source-check --fence-source pvr-sw` (demo container up): `FENCE-SOURCE pvr-sw
   reason=opened`, `PVR-SW-SOURCE first_point=1 release_ms=0.032`, exit 0 (`fence-source-check.txt`).

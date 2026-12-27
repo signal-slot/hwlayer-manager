@@ -1,7 +1,7 @@
 # precompose-bench on the STM32MP257F-DK Cortex-A35, observed 2026-12-24
 
 `drm-harness precompose-bench --soc st,stm32mp257f-dk` on the STM32MP257F-DK (2x Cortex-A35, LTDC): the CPU blend time per
-frame and per covered pixel of [`precomposition-design.md`](precomposition-design.md) §9, with the new `path=heap`
+frame and per covered pixel of [`precomposition-design.md`](../precomposition-design.md) §9, with the new `path=heap`
 control case (the same blend over ordinary heap memory) next to the two mapped-buffer paths. Plan #492, item
 `bench-mp257`. Raw lines: [`bench.log`](precompose-bench-stm32mp257f-dk-2026-12-24/bench.log); table from
 `python3 -I scripts/precompose-bench-summary.py` (exit 0): [`bench-summary.md`](precompose-bench-stm32mp257f-dk-2026-12-24/bench-summary.md).

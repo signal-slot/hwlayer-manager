@@ -1,7 +1,7 @@
 # precompose-bench on the Raspberry Pi 4 (BCM2711, Cortex-A72), observed 2026-12-25
 
 `drm-harness precompose-bench --soc raspberrypi,4-model-b` on the Raspberry Pi 4 Model B: CPU blend time per frame and
-per covered pixel of [`precomposition-design.md`](precomposition-design.md) §9, with the `path=heap` control (same
+per covered pixel of [`precomposition-design.md`](../precomposition-design.md) §9, with the `path=heap` control (same
 rectangles blended in ordinary heap memory) next to the two dumb-buffer paths. Plan #492, item `bench-rpi4`. Tags:
 **observed 2026-12-25**, **read from source**, **inferred**, **not measured**. Board identifiers (host name, addresses,
 credentials) are not written here.
@@ -15,7 +15,7 @@ display result.
 | --- | --- | --- |
 | Harness | `scripts/cross-aarch64.sh --locked -p composition-drm-harness --bin drm-harness` at `main` tip `2985e821`; 2473688 bytes, sha256 `7322091b…f0689`, equal on host and board ([`binaries.sha256`](precompose-bench-rpi4-2026-12-25/binaries.sha256)) | observed 2026-12-25 |
 | Board / kernel | Raspberry Pi 4 Model B, kernel `6.12.62+rpt-rpi-v8`, **64-bit** userland and kernel (`getconf LONG_BIT` 64, `aarch64`), so the aarch64 build was used; devicetree compatible `raspberrypi,4-model-b brcm,bcm2711`; 4 CPUs, all `CPU part 0xd08` (Cortex-A72); not rebooted | observed 2026-12-25 |
-| Command | `./drm-harness precompose-bench --device /dev/dri/card1 --soc raspberrypi,4-model-b > bench.log` (card1 is `vc4`, per the [2026-12-21 page](board-regression-rpi4-2026-12-21.md)). Defaults: output taken from the connected connector (HDMI-A-1), XR24, 100 iterations per case, paths blend, blend+sync, heap. No `--output`, no CPU pinning (one core type) | observed 2026-12-25 |
+| Command | `./drm-harness precompose-bench --device /dev/dri/card1 --soc raspberrypi,4-model-b > bench.log` (card1 is `vc4`, per the [2026-12-21 page](../board-regression-rpi4-2026-12-21.md)). Defaults: output taken from the connected connector (HDMI-A-1), XR24, 100 iterations per case, paths blend, blend+sync, heap. No `--output`, no CPU pinning (one core type) | observed 2026-12-25 |
 | Output size | The connector's only mode is **1080x1080**, so the bench output is 1080x1080 (log header `output=1080x1080`). The "1920x1080" overlay cases are therefore clipped to 1080 wide: covered = 1166400 (opaque, premul100) and 291600 (premul25), not 2073600 / 518400 as on other boards. 1920x120 covers 129600. Absolute frame times are not comparable with the 1920x1080 pages; ns per pixel is | observed 2026-12-25 |
 | Run | 05:46:12 to 05:48:47 UTC (2 min 35 s), exit 0, stderr empty ([`run.txt`](precompose-bench-rpi4-2026-12-25/run.txt)) | observed 2026-12-25 |
 | Display client | No weston, labwc, wayfire, Xorg, sway, cage or drm-harness process was running before the run (`pgrep` exit 1); nothing was stopped, no display-guard used | observed 2026-12-25 |
