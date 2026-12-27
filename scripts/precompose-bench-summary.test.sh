@@ -43,9 +43,34 @@ else
     bad "path=shadow+copy (rc $rc)"
 fi
 
+# The opt-in paths (only with --paths): shadow-heapsrc's three lines and shadow-refresh.
+py "$tool" "$fx/good-opt-in.log" > "$root/out" 2> "$root/err"; rc=$?
+[ $rc -eq 0 ] && ok "opt-in input exits 0" || bad "opt-in input rc $rc"
+grep -q '| 256x256-opaque-shadow-heapsrc-blend | 256x256 | 256x256 | 65536 | shadow-heapsrc-blend | 655360 | 600000-900000 | 10.00 |' "$root/out" \
+    && ok "shadow-heapsrc-blend row" || bad "shadow-heapsrc-blend row"
+grep -q '| 256x256-opaque-shadow-heapsrc-copy | 256x256 | 256x256 | 65536 | shadow-heapsrc-copy | 2621440 | 2500000-3000000 | 40.00 |' "$root/out" \
+    && ok "shadow-heapsrc-copy row" || bad "shadow-heapsrc-copy row"
+grep -q '| 256x256-opaque-shadow-heapsrc | 256x256 | 256x256 | 65536 | shadow-heapsrc | 3276800 | 3200000-4000000 | 50.00 |' "$root/out" \
+    && ok "shadow-heapsrc row" || bad "shadow-heapsrc row"
+grep -q '| 256x256-premul25-shadow-refresh | 256x256 | 256x256 | 65536 | shadow-refresh | 1966080 | 1900000-2500000 | 30.00 |' "$root/out" \
+    && ok "shadow-refresh row" || bad "shadow-refresh row"
+grep -q '^Verdict: OK, 7 cases' "$root/out" && ok "opt-in verdict line" || bad "opt-in verdict line"
+# Near misses of the opt-in names are refused.
+for near in 's/path=shadow-heapsrc /path=shadow-heap /' 's/path=shadow-refresh /path=refresh /' \
+    's/path=shadow-heapsrc-copy /path=shadow-heapsrc+copy /'; do
+    sed "$near" "$fx/good-opt-in.log" > "$root/near.log"
+    py "$tool" "$root/near.log" > "$root/out" 2> "$root/err"; rc=$?
+    if [ $rc -eq 1 ] && grep -q "malformed BENCH line" "$root/err" && [ ! -s "$root/out" ]; then
+        ok "near miss refused: $near"
+    else
+        bad "near miss $near (rc $rc)"
+    fi
+done
+
 for pair in no-header:"missing PRECOMPOSE-BENCH header" no-end:"missing BENCH-END" \
     duplicate:"duplicate case" zero-covered:"zero covered" non-numeric:"malformed BENCH line" \
-    count:"BENCH-END cases=3" order:"ns_min <= ns_median" path:"malformed BENCH line"; do
+    count:"BENCH-END cases=3" order:"ns_min <= ns_median" path:"malformed BENCH line" \
+    opt-in-path:"line 3: malformed BENCH line"; do
     n=${pair%%:*}; why=${pair#*:}
     py "$tool" "$fx/bad-$n.log" > "$root/out" 2> "$root/err"; rc=$?
     if [ $rc -eq 1 ] && grep -q "$why" "$root/err" && [ ! -s "$root/out" ]; then

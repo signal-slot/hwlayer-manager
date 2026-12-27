@@ -20,7 +20,8 @@ CASE = re.compile(
     r"covered=(\d+) path=(\S+) "
     r"ns_min=(\d+) ns_median=(\d+) ns_max=(\d+)$")
 END = re.compile(r"BENCH-END cases=(\d+)$")
-PATHS = ("blend", "blend+sync", "heap", "shadow-blend", "shadow-copy", "shadow")
+PATHS = ("blend", "blend+sync", "heap", "shadow-blend", "shadow-copy", "shadow",
+         "shadow-heapsrc-blend", "shadow-heapsrc-copy", "shadow-heapsrc", "shadow-refresh")
 
 
 class Bad(Exception):

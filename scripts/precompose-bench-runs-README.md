@@ -16,8 +16,12 @@ numbers), not a board run.
 
 ## Accepted
 
-Paths `blend`, `blend+sync`, `heap`, `shadow-blend`, `shadow-copy`, `shadow`;
-any other path is refused. A case is keyed by (case, path), so one case name may
+Paths `blend`, `blend+sync`, `heap`, `shadow-blend`, `shadow-copy`, `shadow`,
+and the opt-in ones (printed only with `--paths`, see
+`precompose-bench-summary-README.md`) `shadow-heapsrc-blend`,
+`shadow-heapsrc-copy`, `shadow-heapsrc`, `shadow-refresh`; any other path is
+refused. The opt-in rows get no ratio column of their own: the two ratio
+columns stay `shadow` and `heap` over `blend+sync`. A case is keyed by (case, path), so one case name may
 carry several paths. A log may lack some paths, but every log must have the same
 (case, path) set and the same covered pixels.
 

@@ -24,7 +24,21 @@ py "$tool" "$fx/good-shadow-1.log" "$fx/good-shadow-2.log" > "$root/out" 2> "$ro
 grep -q '| full | shadow | 2073600 | 2 | 5.100 | 5.000-5.200 | 3.92 | 2.46 | 0.50 | 0.25 |' "$root/out" \
     && ok "shadow row" || bad "shadow row"
 
-for pair in mismatch:"differs from" missing:"appears in only one" path:"unknown path" malformed:"malformed BENCH line"; do
+# The opt-in paths (only with --paths): shadow-heapsrc's three lines and shadow-refresh.
+py "$tool" "$fx/good-opt-in-1.log" "$fx/good-opt-in-2.log" > "$root/out" 2> "$root/err"; rc=$?
+[ $rc -eq 0 ] && ok "opt-in set exits 0" || bad "opt-in set rc $rc"
+grep -q '| full | shadow-heapsrc-blend | 2073600 | 2 | 2.050 | 2.000-2.100 | 4.88 | 0.99 | 0.50 | n/a |' "$root/out" \
+    && ok "shadow-heapsrc-blend row" || bad "shadow-heapsrc-blend row"
+grep -q '| full | shadow-heapsrc-copy | 2073600 | 2 | 2.040 | 2.000-2.080 | 3.92 | 0.98 | 0.50 | n/a |' "$root/out" \
+    && ok "shadow-heapsrc-copy row" || bad "shadow-heapsrc-copy row"
+grep -q '| full | shadow-heapsrc | 2073600 | 2 | 4.100 | 4.000-4.200 | 4.88 | 1.98 | 0.50 | n/a |' "$root/out" \
+    && ok "shadow-heapsrc row" || bad "shadow-heapsrc row"
+grep -q '| full | shadow-refresh | 2073600 | 2 | 3.060 | 3.000-3.120 | 3.92 | 1.48 | 0.50 | n/a |' "$root/out" \
+    && ok "shadow-refresh row" || bad "shadow-refresh row"
+grep -q '^Verdict: OK, 2 runs, 1 cases$' "$root/out" && ok "opt-in verdict" || bad "opt-in verdict"
+
+for pair in mismatch:"differs from" missing:"appears in only one" path:"unknown path" malformed:"malformed BENCH line" \
+    opt-in-path:"unknown path shadow-refresh-read"; do
     n=${pair%%:*}; why=${pair#*:}
     py "$tool" "$fx/bad-$n-a.log" "$fx/bad-$n-b.log" > "$root/out" 2> "$root/err"; rc=$?
     if [ $rc -eq 1 ] && grep -q "$why" "$root/err" && [ ! -s "$root/out" ]; then
