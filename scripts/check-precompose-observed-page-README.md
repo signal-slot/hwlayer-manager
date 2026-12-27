@@ -21,3 +21,17 @@ Rules:
 
 Test: `sh scripts/check-precompose-observed-page.test.sh` (synthetic pages in
 `$TMPDIR`).
+
+## precompose-bench shape
+
+A file named `precompose-bench-<board>-YYYY-MM-DD.md` (`<board>` is
+`[a-z0-9-]+`) is checked as a bench page; the shape is chosen by file name.
+`name-date` accepts that name, `cpu-blend-statement`, `observed-tag`,
+`no-milestone-claim` and `no-secrets` are unchanged, and `rows` is replaced by
+`bench-rows`: either a table line (starting `|`) naming `shadow` and
+`blend+sync` (or `blend`), or, for a board where the bench could not run, a
+line naming the bench or shadow that says `not measured`. Any other name
+that does not end `-precompose-fill-multi-YYYY-MM-DD.md` fails `name-date`.
+
+The bench pages dated 2026-12-24 to 2026-12-26 predate this shape and are not
+required to pass it.

@@ -1,5 +1,6 @@
 #!/bin/sh
-# Check a docs/observed/<board>-precompose-fill-multi-YYYY-MM-DD.md page.
+# Check a docs/observed/<board>-precompose-fill-multi-YYYY-MM-DD.md page or a
+# docs/observed/precompose-bench-<board>-YYYY-MM-DD.md page (shape chosen by name).
 # Usage: sh scripts/check-precompose-observed-page.sh <page.md>
 # Output: one 'CHECK <rule> ok|FAIL ...' line per rule. Exit 0 all ok, 1 any
 # FAIL, 2 usage error. See check-precompose-observed-page-README.md.
@@ -18,7 +19,16 @@ res() { # rule ok|FAIL detail
 
 # 1. file name carries a date
 base=${f##*/}
+shape=fill
+case $base in precompose-bench-*) shape=bench ;; esac
 case $base in
+precompose-bench-*-[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9].md)
+    b=${base#precompose-bench-}; b=${b%-????-??-??.md}
+    case $b in
+    ''|*[!a-z0-9-]*) res name-date FAIL "board in precompose-bench-<board>-YYYY-MM-DD.md must be [a-z0-9-]+" ;;
+    *) res name-date ok ;;
+    esac ;;
+precompose-bench-*) res name-date FAIL "file name must be precompose-bench-<board>-YYYY-MM-DD.md" ;;
 *-precompose-fill-multi-[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9].md)
     res name-date ok ;;
 *) res name-date FAIL "file name must end -precompose-fill-multi-YYYY-MM-DD.md" ;;
@@ -39,6 +49,17 @@ else
     res observed-tag FAIL "no 'observed YYYY-MM-DD' tag"
 fi
 
+# 4b. bench shape: shadow table with blend+sync, or bench not measured
+if [ "$shape" = bench ]; then
+    if awk '{ l = tolower($0)
+        if (l ~ /^[ \t]*\|/ && l ~ /shadow/ && (l ~ /blend\+sync/ || l ~ /blend/)) ok = 1
+        if ((l ~ /bench/ || l ~ /shadow/) && l ~ /not measured/) ok = 1 }
+        END { exit !ok }' "$f"; then
+        res bench-rows ok
+    else
+        res bench-rows FAIL "need a table line naming shadow and blend+sync (or blend), or a bench/shadow line saying 'not measured'"
+    fi
+else
 # 4. rows A1-A6 and fill row, each with VERDICT or 'not run'
 missing=$(awk '
 { sub(/\r$/, ""); l = $0
@@ -54,6 +75,7 @@ END { for (i = 1; i <= 7; i++) { k = (i < 7) ? "A" i : "fill"
   if (!(k in seen)) printf "%s(absent) ", k
   else if (!(k in ok)) printf "%s(no VERDICT or not run) ", k } }' "$f")
 if [ -z "$missing" ]; then res rows ok; else res rows FAIL "$missing"; fi
+fi
 
 # 5. no claim that M1, M2 or M3 is met
 claims=$(grep -n -E '(^|[^A-Za-z0-9])M[123]([^0-9]|$)' "$f" |
