@@ -2,15 +2,17 @@
 # Fail if a tracked file contains a farm identifier: board address, host name,
 # serial/UART path, ssh target, MAC address or credential.
 #
-# Usage: scripts/check-no-farm-ids.sh [FILE...]   (run from anywhere in the repo)
+# Usage: scripts/check-no-farm-ids.sh [FILE_OR_DIR...]   (run from anywhere in the repo)
 #   no FILE: scan every tracked file (the repo-wide check).
-#   FILE...: scan only those files (tracked or not, paths relative to the
+#   FILE_OR_DIR...: a directory is walked recursively and every regular file
+#            under it is scanned (binary files are skipped by grep -I, as in
+#            check-no-board-secrets.sh); scan only those files (tracked or not, paths relative to the
 #            current directory), with the same categories, allowlist,
 #            fixture table and 'secrets-ok' marker; the built-in exclusions
 #            (this script, Cargo.lock, scripts/testdata/) do not apply to a
 #            file named on the command line.
 # Exit:  0 clean, 1 matches remain (printed as file:line:text),
-#        2 a FILE does not exist or is not a regular file.
+#        2 an argument is neither a regular file nor a directory.
 #
 # A line carrying the marker 'secrets-ok' is skipped, as in
 # check-no-board-secrets.sh (use sparingly, on deliberate fixtures).
@@ -31,13 +33,34 @@ quote() { printf "'%s'" "$(printf '%s' "$1" | sed "s/'/'\\\\''/g")"; }
 top=$(cd "$(git rev-parse --show-toplevel)" && pwd -P)
 FILES_Q=''
 nfiles=0
-for a in "$@"; do
-  if [ ! -f "$a" ]; then echo "check-no-farm-ids: no such file: $a" >&2; exit 2; fi
-  abs="$(cd "$(dirname "$a")" && pwd -P)/$(basename "$a")"
+given=0
+lst=$(mktemp "${TMPDIR:-/tmp}/nfi-args.XXXXXX") || exit 2
+trap 'rm -f "$lst"' EXIT HUP INT TERM
+# add_file PATH: resolve one regular file and append it to FILES_Q.
+add_file() {
+  abs="$(cd "$(dirname "$1")" && pwd -P)/$(basename "$1")"
   case $abs in "$top"/*) abs=${abs#"$top"/} ;; esac
   FILES_Q="$FILES_Q $(quote "$abs")"
   nfiles=$((nfiles + 1))
+}
+for a in "$@"; do
+  given=1
+  if [ -d "$a" ]; then
+    # A directory is walked recursively, every regular file under it, sorted
+    # (as check-no-board-secrets.sh does); an empty directory adds nothing.
+    find "$a" -type f | LC_ALL=C sort >"$lst"
+    while IFS= read -r f; do add_file "$f"; done <"$lst"
+  elif [ -f "$a" ]; then
+    add_file "$a"
+  else
+    echo "check-no-farm-ids: no such file or directory: $a" >&2; exit 2
+  fi
 done
+# Arguments were given but named no file (empty directories): nothing to scan,
+# not a repo-wide scan.
+if [ "$given" -eq 1 ] && [ "$nfiles" -eq 0 ]; then
+  echo "check-no-farm-ids: clean"; exit 0
+fi
 cd "$top"
 
 SQ="'"
