@@ -582,13 +582,51 @@ Decision notes, host tests only; nothing here is a board or milestone result.
   blender)` copies a background into a spare with one `Opaque` `BlendOp`
   (`Presentation::check_fill`, `record_fill`); a failed fill spoils the
   spare. The client presents the spare as *D*, two spares alternating
-  *(inferred)*. No C entry point and no trace event yet.
+  *(inferred)*. `Engine::fill_buffer` records `TraceEvent::Fill` (line
+  `ev=fill`), in the order Fill, Compose, Commit, and nothing when tracing is
+  off; every `fill_buffer` error code is covered by trace tests. The C entry
+  point `ce_fill_buffer` (taking the `ce_blender` table) is in
+  `crates/composition-ffi/src/lib.rs` and
+  `crates/composition-ffi/include/composition_engine.h`. Caveat:
+  `CE_ERR_BLEND_UNSUPPORTED` can mean a size mismatch (the spare is
+  unchanged) or the blender refusing (the spare is spoiled). `drm-harness`
+  has `--max-compositions 2` and `--precompose-fill`.
   `docs/precomposition-q10-stopped-producer.md`.
 - **Several compositions per frame; blends into a layer other than the
   lowest.** Two per frame, opt-in: `Engine::set_max_compositions`,
   `plan_with_compose`, `Plan::compositions()`, `MAX_COMPOSITIONS = 2`; in C
   `ce_set_max_compositions`, `ce_validate_multi`, `ce_present_multi`,
   `CE_REJECT_COMPOSE_BELOW`; `ce_abi_check` and `CE_ENGINE_SIZE` unchanged.
-  Blending into a layer other than the lowest of a run stays refused. The
-  thumbv7em stack of `ce_present_multi` and a C test are not measured.
+  Blending into a layer other than the lowest of a run stays refused.
+  `drm-harness` has `--max-compositions 2` (`ce_set_max_compositions` /
+  `Engine::set_max_compositions`). Stack frames, host build, 2026-12-26
+  (compiler figures, not board figures): `ce_present_multi` 6488 bytes and
+  `ce_fill_buffer` 656 bytes on armv7r; thumbv7em not measured
+  (`docs/precomposition-ffi-fill-stack.md`).
   `docs/precomposition-q10-multi.md`.
+- **Board and VM runs of (b) and (c).** All are **non-milestone CPU
+  blends, not hardware composition**; none claims M1, M2 or M3. Pages in
+  `docs/observed/`:
+  - OK3572-C, 2026-12-26, `--source master`: not composed (every row
+    `not composed`; the CRTC gives each layer its own plane):
+    `ok3572-c-precompose-fill-multi-2026-12-26.md`.
+  - OK3572-C, 2026-12-27, one-plane kernel lease: the composed result of
+    rows A1-A6, `--max-compositions 2` and the fill row:
+    `ok3572-c-lease-precompose-fill-multi-2026-12-27.md`.
+  - Raspberry Pi 4, 2026-12-26, `--source master`: not composed (17
+    planes), A5 BLOCKED (one mode); direct one-plane runs compose 120
+    frames with `ev=fill` first:
+    `rpi4-precompose-fill-multi-2026-12-26.md`.
+  - Raspberry Pi 4, 2026-12-27, one-plane kernel lease: composed runner
+    evidence, A5 still BLOCKED (one mode):
+    `rpi4-lease-precompose-fill-multi-2026-12-27.md`.
+  - Armadillo-X2, 2026-12-26: first board observation of both opt-ins on a
+    one-plane output: `armadillo-x2-precompose-fill-multi-2026-12-26.md`.
+  - NanoPC-T6 (second board), 2026-12-26: not observed, no connected
+    output: `nanopc-t6-2-precompose-fill-multi-2026-12-26.md`.
+  The RK3588 runs are still owed. `scripts/vkms-vm-test.sh` could not run on
+  the task machines (no `qemu-system-x86_64`, no matching `vkms.ko` or
+  kernel image, no x86_64 musl target), so there is no vkms result.
+- **Roadmap.** The cost of the C-blender fill on boards (plan #492); the
+  separate-buffer form only if §2 is ever challenged; the hardware
+  milestones M1-M3, which this work does not claim.

@@ -303,3 +303,37 @@ changes no code.
 - No measurement of the cost of a full-buffer fill on any board
   *(not measured)*; §9 of the design note and plan #492 own that.
 - `composition-drm` and `composition-blend` were read for reference only.
+
+## 7. Status after the follow-up items (plan #497)
+
+Added later; the sections above are the original proposal.
+
+- `Engine::fill_buffer` records `TraceEvent::Fill` (line `ev=fill`), in
+  order Fill, Compose, Commit, and nothing when tracing is off; every
+  `fill_buffer` error code is covered by trace tests (test 11 above is
+  implemented). The earlier statement "No C entry point and no trace event
+  yet" no longer holds.
+- `ce_fill_buffer` exists in `crates/composition-ffi/src/lib.rs` and
+  `crates/composition-ffi/include/composition_engine.h`, taking the
+  `ce_blender` table. Caveat: `CE_ERR_BLEND_UNSUPPORTED` can mean a size
+  mismatch (the spare is unchanged) or the blender refusing (the spare is
+  spoiled).
+- `drm-harness` has `--max-compositions 2` and `--precompose-fill` (row
+  `precompose-fill`, a stopped producer presenting a filled spare).
+- Stack frame of `ce_fill_buffer`: 656 bytes on armv7r, host build,
+  2026-12-26; thumbv7em not measured
+  (`docs/precomposition-ffi-fill-stack.md`).
+- Board runs, all **non-milestone CPU blends, not hardware composition**,
+  no M1-M3 claim: `docs/observed/ok3572-c-precompose-fill-multi-2026-12-26.md`
+  (not composed over `--source master`),
+  `docs/observed/ok3572-c-lease-precompose-fill-multi-2026-12-27.md`
+  (composed through a one-plane lease),
+  `docs/observed/rpi4-precompose-fill-multi-2026-12-26.md` (not composed
+  over master, A5 BLOCKED),
+  `docs/observed/rpi4-lease-precompose-fill-multi-2026-12-27.md`,
+  `docs/observed/armadillo-x2-precompose-fill-multi-2026-12-26.md`,
+  `docs/observed/nanopc-t6-2-precompose-fill-multi-2026-12-26.md` (not
+  observed: no connected output). The RK3588 runs are still owed.
+  `scripts/vkms-vm-test.sh` could not run on the task machines.
+- Still open: fill cost of the C blender on boards (plan #492); the
+  separate-buffer form only if §2 of the design note is challenged.
