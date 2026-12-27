@@ -48,6 +48,10 @@ every modeset-lock user until the fence is signalled. `galcore-release --signal-
 holder's own id unblocks it at once, with no reboot. The compositor may still need a restart
 afterwards (observed 2026-12-24, one run; see "What is not separated").
 
+KILL-RECOVERY stuck reboot=no (stuck yes; released by id; recovered at the kernel level at once; weston needed a restart) observed 2026-12-24
+
+Recovered by: `drm-harness galcore-release --signal-id` with the holder's own id from a second process, 103 s after the kill; no reboot.
+
 ## Evidence
 
 Evidence directory:
