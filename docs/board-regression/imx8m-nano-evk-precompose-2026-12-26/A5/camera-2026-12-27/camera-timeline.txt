@@ -1,0 +1,44 @@
+# tailvision camera (take_screenshot) and board events of the A5 camera session, 2026-12-27.
+# Times: host UTC when the camera tool returned (the frame is up to about 1 s older);
+# board events from the board's date -u and marks.log (board and host clocks agreed to
+# within a second: board 06:53:02 when the host read 06:53:07 a few seconds later).
+# "rect" = perspective-corrected crop of the round panel's bounding square (manual
+# corners, 800 px wide); "raw" = the whole 2304x1296 frame (not committed, see
+# omitted-files.sha256.txt). "lit" = the panel's backlight on, showing a uniform
+# blue-grey (the black or blank picture, as the camera renders it at gain 16);
+# "dark" = backlight off, neutral grey of the glass. Observed 2026-12-27.
+06:50:55  raw   Weston (GoPoint) lit, overexposed: no content resolved
+06:54:59  raw   Weston lit, overexposed
+06:55:10  board display-guard stop (weston.service inactive, weston.socket active)
+06:55:42  raw   lit, uniform blue-grey (camera out of focus)
+06:56:03  raw   lit, uniform blue-grey (out of focus)
+06:56:38  raw   calibrate_camera (lock 1): lit, uniform blue-grey, in focus; then unlocked again
+06:56:52  board run 1 started (run.sh W 180 3000, --rows A5)
+06:56:53  board MARK A5 hold-start (first commit at 800x800; the switch to 1280x720 follows about 1 s later)
+06:56:55-06:57:15  record (20 s, auto exposure): noise only, no glitch event; started after hold-start, so the 800x800 phase is not in it
+06:57:25  board debugfs: CRTC mode "1280x720" 74250 kHz, plane fb 1280x720 (harness fb)
+06:57:44  raw   dark (backlight off)
+06:58:15  raw   dark
+06:58:36  rect  dark                                  -> run1-065836-hold-1280x720.jpg (judged)
+06:59:54  board MARK A5 hold-end; runner exit 0 at 06:59:55 (VERDICT modeset PASS)
+07:00:16  raw   dark (about 21 s after the restore to 800x800 and the harness exit)
+07:00:27  board debugfs: CRTC mode "800x800", fb 40 (not the harness's)
+07:00:46  raw   lit, uniform blue-grey
+07:01:29  calibrate_camera (lock 2, kept until 07:05:3x): lens 3.01 dpt, shutter 32.7 ms, gain 16, lit panel
+07:01:40  rect  lit, uniform                          -> run2-070140-weston-stopped-before.jpg
+07:01:50  board run 2 started (run.sh W 30 3000, --rows A5)
+07:01:51  board MARK A5 hold-start
+07:01:53  rect  lit, uniform; centre = edges, no red  -> run2-070153-hold-start.jpg (not judged: may be before the run's first frame; see the page)
+07:01:58  rect  dark                                  -> run2-070158-hold.jpg (judged)
+07:02:04  rect  dark, colour noise                    -> run2-070204-hold.jpg (judged)
+07:02:09  rect  dark                                  -> run2-070209-hold.jpg (judged)
+07:02:12  rect  dark                                  -> run2-070212-hold.jpg (judged)
+07:02:17  rect  dark                                  -> run2-070217-hold.jpg (judged)
+07:02:22  board MARK A5 hold-end; runner exit 0 (VERDICT modeset PASS)
+07:03:19  rect  lit, uniform                          -> run2-070319-after-exit-800x800.jpg
+07:04:52  board display-guard restore: DISPLAY-GUARD restored weston.service active, restore exit=0
+07:05:26  rect  Weston lit, saturated (camera locked at gain 16) -> after-070526-weston-locked.jpg
+07:05:3x  camera back to automatic
+07:05:46  rect  Weston lit, overexposed and blurred (auto) -> after-070546-weston-auto.jpg
+07:06:00  board /tmp work directory removed; weston.service and weston.socket active, 3 weston processes
+07:06:09  board weston.service active (console)
