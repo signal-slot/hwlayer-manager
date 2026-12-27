@@ -56,6 +56,9 @@ pub struct Options {
     /// `revoke`: milliseconds of further commits between the `before_revoke`
     /// record and the revocation (`--pre-revoke-ms`, default 0).
     pub pre_revoke_ms: u64,
+    /// `modeset`: the mode to switch to (`--mode`); `None` takes the first
+    /// other mode the device accepts.
+    pub target_mode: Option<crate::modeset::ModeRequest>,
     /// `--early-release` (with `--producers external` only): release
     /// fences are passed on right after the replacing commit, before its
     /// latch (see `producer.rs`).

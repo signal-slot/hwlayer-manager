@@ -18,6 +18,13 @@
 #   --pause SECS    A3: how long the screen is held between the signal and the
 #                   restart (default: the --seconds value); the hook is
 #                   called during it as post-stop-start/post-stop-end
+#   --a5-mode WxH[@HZ]
+#                   row A5 only: modeset to this mode instead of the first
+#                   other mode that passes TEST_ONLY (harness `--mode`). The
+#                   connector must advertise it as a progressive mode other
+#                   than the current one, else the harness fails with an
+#                   error listing the advertised modes; without @HZ the
+#                   first refresh of that size. Absent: A5 as before
 #   --loss NAME     A6: how the harness loses the display, master or disable
 #                   (default: the harness's, master)
 #   --allow-drops N dropped frames A2 may report (default 0)
@@ -220,8 +227,8 @@
 #                    before_revoke.
 #   A5 modeset       modeset --source master --seconds N (N is 1 unless
 #                    --seconds is given): the harness commits on the current
-#                    mode, switches to the first other mode the connector
-#                    offers that passes TEST_ONLY, re-plans, commits for N
+#                    mode, switches to --a5-mode if given, else to the first other
+#                    mode the connector offers that passes TEST_ONLY, re-plans, commits for N
 #                    seconds and restores the mode. PASS: exit 0, VERDICT
 #                    PASS, at least one `commit step=modeset-after` record
 #                    and each of them latched (latency_us), and
@@ -277,6 +284,7 @@ precompose=
 max_comp=
 fill=
 fill_frames=
+a5_mode=
 while [ $# -gt 0 ]; do
 	case $1 in
 	--out) shift; out=${1:-} ;;
@@ -289,6 +297,7 @@ while [ $# -gt 0 ]; do
 	--stop-wait) shift; stop_wait=${1:-} ;;
 	--hook) shift; hook=${1:-} ;;
 	--pause) shift; pause=${1:-} ;;
+	--a5-mode) shift; a5_mode=${1:-} ;;
 	--loss) shift; loss=${1:-} ;;
 	--modeset-compare) shift; modeset_compare=${1:-} ;;
 	--trace) trace=1 ;;
@@ -335,6 +344,12 @@ case $fill_frames in
 *) [ -n "$fill" ] || { echo "--fill-frames needs --precompose-fill" >&2; exit 2; } ;;
 esac
 case $modeset_compare in ''|changed|drawing) ;; *) echo "unknown modeset compare: $modeset_compare" >&2; exit 2 ;; esac
+case $a5_mode in
+'') ;;
+*[!0-9x@]*|*x*x*|*@*@*|x*|*x|*@|*x@*|@*|*@x*) echo "--a5-mode: expected WxH or WxH@HZ, not $a5_mode" >&2; exit 2 ;;
+*x*) ;;
+*) echo "--a5-mode: expected WxH or WxH@HZ, not $a5_mode" >&2; exit 2 ;;
+esac
 case $loss in ''|master|disable) ;; *) echo "unknown loss: $loss" >&2; exit 2 ;; esac
 [ -n "$frames" ] || frames=$((hold * fps))
 # Seconds to poll for a run's first record; the environment can set it apart
@@ -812,7 +827,7 @@ row_a5() {
 	[ -z "$seconds_given" ] || s=$seconds
 	# shellcheck disable=SC2086
 	run_held A5 "" hold-start hold-end "$f" \
-		"$harness" $common --source master --seconds "$s" $(pcarg) $(targ "$f") modeset
+		"$harness" $common --source master --seconds "$s" ${a5_mode:+--mode "$a5_mode"} $(pcarg) $(targ "$f") modeset
 	note "exit=$rc"
 	mc=$(fld "$f" connector_modes count)
 	if [ -n "$mc" ]; then

@@ -1910,11 +1910,15 @@ pub fn modeset(o: &Options) -> Result<Outcome, String> {
         print_resources("modeset", &usage);
         return Ok(Outcome::blocked(reason));
     }
+    let tries = match &o.target_mode {
+        Some(request) => vec![request.select(current, &keys)?],
+        None => candidates(current, &keys),
+    };
     let mut switcher = Switcher::new(s.engine.backend().card(), &pairing)
         .map_err(|e| format!("mode switch objects: {e}"))?;
     let mut target = None;
     let mut refused = Vec::new();
-    for index in candidates(current, &keys) {
+    for index in tries {
         let tested = switcher.test(s.engine.backend().card(), &modes[index]);
         Record::new("mode_candidate")
             .field("index", index)

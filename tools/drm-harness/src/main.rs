@@ -237,6 +237,10 @@ fn usage() -> String {
          \x20 --pre-revoke-ms <N>  revoke only: after the before_revoke record, keep committing\n\
          \x20                       frames for N ms, then revoke, so a slow camera sees the planes\n\
          \x20                       [default: 0, no hold; at most 86400000]\n\
+         \x20 --mode <WxH[@Hz]>    modeset only: switch to this mode, which the connector must\n\
+         \x20                       advertise (progressive, not the current one), instead of the\n\
+         \x20                       first other mode that passes TEST_ONLY; without @Hz the first\n\
+         \x20                       refresh of that size [default: none]\n\
          \x20 --trace <FILE>        write the engine's trace to FILE, one `CETRACE` line per entry\n\
          \x20                       (docs/trace-format.md), flushed at exit, also after SIGTERM;\n\
          \x20                       a `trace lines=N failed=M` record ends the output\n\
@@ -522,6 +526,7 @@ fn parse(args: &[String]) -> Result<Command, String> {
     let mut loss = Loss::default();
     let mut provoke = Provoke::default();
     let mut pre_revoke_ms = 0;
+    let mut target_mode = None;
     let mut once = false;
     let mut early_release = false;
     let mut precompose = false;
@@ -597,6 +602,9 @@ fn parse(args: &[String]) -> Result<Command, String> {
                         stop::MAX_SECONDS * 1000
                     ));
                 }
+            }
+            "--mode" if mode == "run" => {
+                target_mode = Some(modeset::ModeRequest::parse(&value(key)?)?)
             }
             "--provoke" => provoke = Provoke::parse(&value(key)?)?,
             "--fence-source" if mode == "run" => {
@@ -810,6 +818,11 @@ fn parse(args: &[String]) -> Result<Command, String> {
             "--provoke {name} is for the two-planes scenario, not {scenario}"
         ));
     }
+    if target_mode.is_some() && scenario != "modeset" {
+        return Err(format!(
+            "--mode is for the modeset scenario, not {scenario}"
+        ));
+    }
     precompose_rows::check_options(&scenario, precompose, max_compositions, &producers, provoke)?;
     if precompose_rows::is_scenario(&scenario) {
         // The fill row is a `--precompose` row of its own.
@@ -828,6 +841,7 @@ fn parse(args: &[String]) -> Result<Command, String> {
         loss,
         provoke,
         pre_revoke_ms,
+        target_mode,
         early_release,
         palette,
         precompose,
