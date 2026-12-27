@@ -2,7 +2,7 @@
 
 `drm-harness precompose-bench --soc fsl,imx8mp` repeated on the Armadillo-X2 (i.MX8M Plus, 4x Cortex-A53, LCDIFv3) with
 the new third path `path=heap`: the same rectangles, kinds and coverage map blended in ordinary `Vec<u32>` heap memory.
-It tells whether the cost of [`board-regression-armadillo-x2-precompose-2026-12-24.md`](board-regression-armadillo-x2-precompose-2026-12-24.md)
+It tells whether the cost of [`board-regression-armadillo-x2-precompose-2026-12-24.md`](../board-regression-armadillo-x2-precompose-2026-12-24.md)
 (237 ns per covered pixel, 491 ms per full frame) is the blend arithmetic or the mapped dumb buffer. Plan #492, item
 `bench-x2`. Rows A1-A6 were not rerun.
 
@@ -68,7 +68,7 @@ What the numbers say:
 ## Repeatability against 2026-12-24
 
 The `blend` and `blend+sync` medians against
-[`bench-summary.md`](board-regression/armadillo-x2-precompose-2026-12-24/bench-summary.md) (24 mapped cases): `blend`
+[`bench-summary.md`](../board-regression/armadillo-x2-precompose-2026-12-24/bench-summary.md) (24 mapped cases): `blend`
 differs by -0.12 % to +0.06 % in every case (largest: 1920x1080-premul100, 245.8 against 246.1 ns/px; for example
 1920x1080-opaque 237.0 against 237.0). Same board, same clock (1600000 kHz sampled both times), one run each. The heap
 control does not change those figures; the earlier numbers repeat. — observed (both runs), one repeat only.

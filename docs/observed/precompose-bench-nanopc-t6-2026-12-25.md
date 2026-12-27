@@ -3,7 +3,7 @@
 `drm-harness precompose-bench` on the NanoPC-T6, run twice: pinned to one Cortex-A76 core and to one Cortex-A55 core.
 This is the first run with the `path=heap` control case (the same rectangles blended in ordinary heap memory), so each
 row can be read as blend through the DRM dumb-buffer mapping against blend in heap. Plan #492, item `bench-rk3588`.
-Reference page for the format: [`precompose-bench-imx8m-nano-evk-2026-12-24.md`](precompose-bench-imx8m-nano-evk-2026-12-24.md).
+Reference page for the format: [`precompose-bench-imx8m-nano-evk-2026-12-24.md`](../precompose-bench-imx8m-nano-evk-2026-12-24.md).
 
 Tags: **observed 2026-12-25** (seen in this session; board `date -u`), **read from source**, **inferred**,
 **not measured**. Board identifiers (host name, addresses, serial numbers, UART path, machine and boot ids) are not
