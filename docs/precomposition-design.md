@@ -294,53 +294,135 @@ MCU backend through its own addresses and cache operations.
 
 Tags: **observed <date>** (a bench run, the page linked), **inferred**
 (arithmetic or reasoning from observed numbers or from source reading),
-**not measured**. All figures are timings of the CPU blend, one run each, with
-no run-to-run spread known. A CPU blend is a timing, not a display result; none
-of it counts toward M1, M2 or M3.
+**not measured**. The 2026-12-26 figures are medians over 5 runs (6 on the
+NanoPC-T6) of the per-run medians of 100 blends, with the run-to-run spread
+((max - min) / median of the per-run medians) from
+`scripts/precompose-bench-runs.py`, under the `performance` governor with the
+clock and temperature recorded on the pages. The 2026-12-24 and 2026-12-25
+figures are one run each, with no spread known. A CPU blend is a timing, not a
+display result; none of it counts toward M1, M2 or M3.
 
 ### 9.1 Blend time per board
 
 `drm-harness precompose-bench`, 1920x1080 opaque overlay (2073600 covered
-pixels), medians of 100. `blend` and `blend+sync` are on the mapped dumb buffer
-(`blend+sync` has the `DMA_BUF_IOCTL_SYNC` brackets); `heap` is the same blend
-in ordinary `Vec<u32>` memory. ns per covered pixel / ms per frame. The heap :
-blend ratio is heap time over `blend` time (computed, inferred). The pages
-carry the other sizes and kinds (`premul100`, `premul25`).
+pixels). Paths: `blend+sync` is the in-place blend on the mapped dumb buffer
+with the `DMA_BUF_IOCTL_SYNC` brackets (`blend` without them agrees, see §9.3);
+`heap` is the same blend in ordinary `Vec<u32>` memory; `shadow-blend` blends
+the overlay, read from its mapped buffer, into a cached heap shadow of the
+output; `shadow-copy` copies the covered rectangle from the shadow into the
+mapped dumb buffer; `shadow` is both in the same iteration (so it is not
+exactly the sum of the other two medians). The shadow is assumed to hold the
+base already; refreshing it and the scanout are not in any figure. Times are
+ms per frame (ns per covered pixel in brackets where a page gives it); the two
+ratios are medians divided by the `blend+sync` median (computed, inferred).
+The runs script prints `n/a` for its ratio columns, so the ratios come from
+its medians. The pages carry the other sizes and kinds (`premul100`,
+`premul25`).
 
-| board / core | blend | blend+sync | heap | heap : blend | page |
-| --- | --- | --- | --- | --- | --- |
-| Armadillo-X2, A53 (i.MX8M Plus) | 237.0 ns, 491.4 ms | 237.0 ns, 491.4 ms | 28.9 ns, 59.9 ms | 0.122 | [observed 2026-12-25](observed/precompose-bench-armadillo-x2-2026-12-25.md); earlier mapped-only run [observed 2026-12-24](board-regression-armadillo-x2-precompose-2026-12-24.md) |
-| NanoPC-T6, A76 (RK3588) | 288.5 ns, 598.3 ms | 289.2 ns, 599.7 ms | 9.2 ns, 19.0 ms | 0.032 | [observed 2026-12-25](observed/precompose-bench-nanopc-t6-2026-12-25.md) (A76 mapped runs noisy: min 396 ms, max 675 ms) |
-| NanoPC-T6, A55 (RK3588) | 208.8 ns, 433.0 ms | 208.8 ns, 433.0 ms | 24.2 ns, 50.1 ms | 0.116 | [observed 2026-12-25](observed/precompose-bench-nanopc-t6-2026-12-25.md) |
-| OK3572-C, A53 (RK3572) | 285.7 ns, 592.3 ms | 286.5 ns, 594.1 ms | 22.2 ns, 46.0 ms | 0.078 | [observed 2026-12-25](observed/precompose-bench-ok3572-c-2026-12-25.md) |
-| OK3572-C, A73 (RK3572) | 324.6 ns, 673.2 ms | 326.3 ns, 676.6 ms | 20.0 ns, 41.5 ms | 0.062 | [observed 2026-12-25](observed/precompose-bench-ok3572-c-2026-12-25.md) |
-| STM32MP257F-DK, A35 | 358.3 ns, 743.0 ms | 358.6 ns, 743.6 ms | 44.5 ns, 92.2 ms | 0.124 | [observed 2026-12-24](observed/precompose-bench-stm32mp257f-dk-2026-12-24.md) |
-| Raspberry Pi 4, A72 (output only 1080x1080, so 1166400 covered pixels, not a 1920x1080 frame) | 235.5 ns, 274.6 ms (clipped frame) | 235.5 ns, 274.7 ms (clipped frame) | 17.7 ns, 20.6 ms (clipped frame) | 0.075 | [observed 2026-12-25](observed/precompose-bench-rpi4-2026-12-25.md) |
-| i.MX 8M Nano EVK, A53 | not in this table | | | | [observed 2026-12-24](precompose-bench-imx8m-nano-evk-2026-12-24.md) (mapped only, 364 ns per covered pixel there) |
-| Verdin AM62P, RPi5, tailvision-01 | not measured | not measured | not measured | not measured | boards were busy |
-| MCU core (RT1170 and similar) | **Not measured:** the same on an MCU core | | | | plan #490 |
+Table 9.1a, runs of 2026-12-26 (all figures observed 2026-12-26 on the page in
+the last column; ratios inferred):
 
-Clocks: the X2 ran at 1.6 GHz (622 of 623 samples), the T6 A76 at 2.4 GHz,
-the T6 A55 at 1.8 GHz and the Pi 4 A72 at 1.8 GHz (observed 2026-12-25); the
-other boards' clocks during the runs are **not measured**.
+| board / core (runs) | blend+sync | heap | shadow-blend | shadow-copy | shadow (total) | shadow : blend+sync | heap : blend+sync | spread, blend+sync / heap / shadow | page |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Raspberry Pi 5, A76 at 2.4 GHz (5) | 440.7 ms (212.5) | 17.3 ms (8.3) | 131.2 ms | 1.4 ms | 132.6 ms (64.0) | 0.30 | 0.039 | 0.01 / 0.13 / 0.06 % | [observed 2026-12-26](observed/precompose-bench-rpi5-2026-12-26.md) |
+| Armadillo-X2, A53 at 1.6 GHz (5, unpinned) | 494.2 ms (238.3) | 59.7 ms (28.8) | 276.0 ms | 3.5 ms | 279.5 ms (134.8) | 0.57 | 0.121 | 0.01 / 0.17 / 0.27 % | [observed 2026-12-26](observed/precompose-bench-armadillo-x2-2026-12-26.md) |
+| NanoPC-T6, A76 at 2.4 GHz (6) | 587.1 ms (283.1) | 19.0 ms (9.2) | 156.7 ms | 2.1 ms | 159.1 ms (76.7) | 0.27 | 0.032 | 0.70 / 0.10 / 1.98 % | [observed 2026-12-26](observed/precompose-bench-nanopc-t6-2026-12-26.md) |
+| NanoPC-T6, A55 at 1.8 GHz (6) | 427.2 ms (206.0) | 51.3 ms (24.7) | 228.2 ms | 1.3 ms | 229.5 ms (110.7) | 0.54 | 0.120 | 0.19 / 0.18 / 0.05 % | [observed 2026-12-26](observed/precompose-bench-nanopc-t6-2026-12-26.md) |
+| STM32MP257F-DK, A35 at 1.5 GHz (5) | 745.0 ms (359.3) | 92.8 ms (44.8) | 363.9 ms | 4.9 ms | 368.8 ms (177.9) | 0.49 | 0.125 | 0.08 / 0.38 / 0.33 % | [observed 2026-12-26](observed/precompose-bench-stm32mp257f-dk-2026-12-26.md) |
+
+Across all twelve cases of each page (three kinds at 64x64, 256x256, 1920x120
+and 1920x1080), `shadow : blend+sync` is 0.30 to 0.44 on the Pi 5, 0.55 to 0.83
+on the X2, 0.27 to 0.44 on the T6 A76, 0.54 to 0.81 on the T6 A55 and 0.50 to
+0.82 on the A35 (observed 2026-12-26, ratios inferred). The 1920x1080
+`premul25` case (518400 covered pixels) gives 0.40, 0.83, 0.42, 0.81 and 0.78
+in the same order. The spread over runs is under 2 % for every 1920x1080 row of
+the table; the exceptions are named per page: the T6 A76 64x64 and premul25
+rows spread 27 to 114 % over runs (observed 2026-12-26; cause **not
+measured**), and the `shadow-copy` of small overlays spreads 3 to 36 % on the
+X2 (absolute under 0.2 ms) and 5.9 to 6.8 % on the A35 at 1920x1080 (about
+0.3 ms).
+The X2 ran unpinned because the board has no `taskset`; the others were pinned
+to one core.
+
+Table 9.1b, earlier single runs without the shadow path (observed on the dates
+shown; `heap : blend` is heap time over `blend` time, computed, inferred; no
+spread known). These are the rows not re-run on 2026-12-26 and the earlier
+figure of each re-run board for comparison:
+
+| board / core | blend | blend+sync | heap | heap : blend | shadow | page |
+| --- | --- | --- | --- | --- | --- | --- |
+| Armadillo-X2, A53 (i.MX8M Plus) | 237.0 ns, 491.4 ms | 237.0 ns, 491.4 ms | 28.9 ns, 59.9 ms | 0.122 | not measured | [observed 2026-12-25](observed/precompose-bench-armadillo-x2-2026-12-25.md); earlier mapped-only run [observed 2026-12-24](board-regression-armadillo-x2-precompose-2026-12-24.md) |
+| NanoPC-T6, A76 (RK3588) | 288.5 ns, 598.3 ms | 289.2 ns, 599.7 ms | 9.2 ns, 19.0 ms | 0.032 | not measured | [observed 2026-12-25](observed/precompose-bench-nanopc-t6-2026-12-25.md) (A76 mapped runs noisy: min 396 ms, max 675 ms) |
+| NanoPC-T6, A55 (RK3588) | 208.8 ns, 433.0 ms | 208.8 ns, 433.0 ms | 24.2 ns, 50.1 ms | 0.116 | not measured | [observed 2026-12-25](observed/precompose-bench-nanopc-t6-2026-12-25.md) |
+| OK3572-C, A53 (RK3572) | 285.7 ns, 592.3 ms | 286.5 ns, 594.1 ms | 22.2 ns, 46.0 ms | 0.078 | not measured | [observed 2026-12-25](observed/precompose-bench-ok3572-c-2026-12-25.md) |
+| OK3572-C, A73 (RK3572) | 324.6 ns, 673.2 ms | 326.3 ns, 676.6 ms | 20.0 ns, 41.5 ms | 0.062 | not measured | [observed 2026-12-25](observed/precompose-bench-ok3572-c-2026-12-25.md) |
+| STM32MP257F-DK, A35 | 358.3 ns, 743.0 ms | 358.6 ns, 743.6 ms | 44.5 ns, 92.2 ms | 0.124 | not measured | [observed 2026-12-24](observed/precompose-bench-stm32mp257f-dk-2026-12-24.md) |
+| Raspberry Pi 4, A72 (output only 1080x1080, so 1166400 covered pixels, not a 1920x1080 frame) | 235.5 ns, 274.6 ms (clipped frame) | 235.5 ns, 274.7 ms (clipped frame) | 17.7 ns, 20.6 ms (clipped frame) | 0.075 | not measured | [observed 2026-12-25](observed/precompose-bench-rpi4-2026-12-25.md) |
+
+Against the single runs, the 2026-12-26 medians agree: X2 `blend` 238.3 ns
+against 237.0 and `heap` 28.8 against 28.9; T6 A76 `heap` 19.0 ms against 19.0
+ms; T6 A55 51.3 ms against 50.1 ms; A35 `blend` 359.3 ns against 358.3 and
+`heap` 92.8 ms against 92.2 ms (observed 2026-12-25 and 2026-12-26). The T6
+A76 mapped blend is steadier over runs under the pinned `performance` governor
+(`blend+sync` per-run medians 584.3 to 588.4 ms) than the single run was (min
+396, max 675 ms); the 2026-12-25 `ondemand` run also showed 2.4 GHz in every
+sample, so the governor was not the cause (observed 2026-12-26).
+
+Other rows:
+
+| board | state |
+| --- | --- |
+| i.MX 8M Nano EVK, A53 | mapped path only, 364 ns per covered pixel ([observed 2026-12-24](precompose-bench-imx8m-nano-evk-2026-12-24.md)); heap, shadow, spread and clock: **not measured (bench pending)**; its board run is held and a later item fills these cells |
+| tailvision-01 (SG2002, riscv64 C906) | **not measured, no DRM output**: kernel 5.10.4 has no `/dev/dri` and no `/sys/class/drm` ([observed 2026-12-26](observed/precompose-bench-tailvision-01-2026-12-26.md)) |
+| Verdin AM62P | not measured (board busy) |
+| MCU core (RT1170 and similar) | **Not measured:** the same on an MCU core (plan #490) |
+
+Conditions recorded on the 2026-12-26 pages (observed 2026-12-26): governor
+pinned to `performance` and restored (Pi 5 `ondemand`, X2 `ondemand`, T6
+`ondemand`, A35 `schedutil`); every clock sample at the maximum (Pi 5 2.4 GHz,
+2726 samples; X2 1.6 GHz, 4075; T6 A76 2.4 GHz, 4095; T6 A55 1.8 GHz, 4143; A35
+1.5 GHz, 5751); SoC temperature during the runs 45.8 to 51.3 °C (Pi 5), 49 to
+56 °C (X2, two zones), 47.2 to 52.7 °C (T6) and 45.1 to 49.2 °C (A35); no
+throttling is visible in the clock samples. Clocks of the 2026-12-25 runs: X2
+1.6 GHz (622 of 623 samples), T6 A76 2.4 GHz, T6 A55 1.8 GHz, Pi 4 A72 1.8 GHz
+(observed 2026-12-25); the other 2026-12-24 and 2026-12-25 clocks are **not
+measured**.
 
 ### 9.2 Is the arithmetic the cost, or the mapped buffer?
 
 The mapped buffer is the cost, not the arithmetic: on every measured board the
-heap blend takes 0.03 to 0.12 of the mapped `blend` time (heap : blend column
-above; blend : heap 8 to 31 times; observed on the dates of the pages). The
-attribution of the gap to the mapping is **inferred**: no board page reads the
-mapping attribute or a counter. Source reading predicts it:
+heap blend takes 0.03 to 0.13 of the mapped `blend+sync` time (heap :
+blend+sync above and heap : blend in 9.1b; mapped : heap 8 to 31 times;
+observed on the dates of the pages). The 2026-12-26 runs add a second
+observation: `shadow-blend`, which writes into cached heap memory but reads
+the overlay from a mapped buffer, is still 4.0 to 8.4 times slower than `heap`
+(Pi 5 7.6, X2 4.6, T6 A76 8.3, T6 A55 4.4, A35 4.0 at 1920x1080 opaque,
+observed 2026-12-26, ratios inferred). So reading through the mapping is slow
+and writing through it is the rest of the mapped blend's cost; the `shadow-copy`
+of the covered rectangle, which only writes, costs 1.3 to 4.9 ms per full frame
+(0.6 to 2.4 ns per covered pixel; observed 2026-12-26).
+
+The attribution to the mapping's cache attribute is **inferred**: **the
+attribute itself is not measured on any board**. The procedure of
+[`dumb-buffer-mapping-attribute-readout-source.md`](dumb-buffer-mapping-attribute-readout-source.md)
+(no stock interface shows it) was tried on the Pi 5, the X2, the T6 and the
+A35 while the bench held its mapping, and gave only indirect facts (observed
+2026-12-26): `smaps` shows the two dumb-buffer mappings `rw-s` with
+`VmFlags` that name a special or mixed-map VMA and no memory type; the
+`dma-coherent` property is absent on the display node (the whole device tree on
+the X2); `CONFIG_PTDUMP_DEBUGFS` is not set, so `kernel_page_tables` does not
+exist on any of the four (the X2 has no debugfs at all). tailvision-01 has no
+DRM: not measured. Source reading predicts the same:
 [`dumb-buffer-mapping-cache-source.md`](dumb-buffer-mapping-cache-source.md)
 finds that mainline `mxsfb`/`lcdif`, `rockchip`, `stm` and `vc4` all map dumb
 buffers with `dma_mmap_wc` or `pgprot_writecombine`, i.e. `Normal-NC` on arm64
 (uncached reads of the destination, write-combined writes); that is read from
 source for the mainline trees and inferred for the vendor trees (the OK3572-C
-vendor tree, the Armadillo `-at` and the ST kernels). The heap path is not
-free: 9 to 45 ns per pixel, about 22 to 70 cycles (inferred, from the
-frequencies above), so the arithmetic still matters once the mapping is cheap.
-Whether a cached shadow buffer plus a copy to the mapped buffer helps is
-**not measured** on any board.
+vendor tree, the Armadillo `-at` and the ST kernels), and for the Pi 5 the
+vc4 case is inferred from the missing `dma-coherent` and the observed gap. The
+heap path is not free: 8 to 45 ns per pixel, about 20 to 70 cycles (inferred,
+from the frequencies above), so the arithmetic still matters once the mapping
+is cheap.
 
 ### 9.3 Cache maintenance of the covered ranges against the blend
 
@@ -348,14 +430,20 @@ On these boards the cost is not separable from the blend, because
 `blend+sync` minus `blend` is zero or noise:
 
 - X2: under 0.5 % in every case (observed 2026-12-25); the 2026-12-24 run
-  equals it (observed 2026-12-24).
+  equals it (observed 2026-12-24); on 2026-12-26 494.193 ms against 494.209 ms
+  at 1920x1080 opaque (observed 2026-12-26).
 - STM32MP257F-DK: under 0.6 % in every case, 0.6 ms of 743 ms for the full
-  frame (observed 2026-12-24).
+  frame (observed 2026-12-24); under 0.1 % on 2026-12-26 (observed
+  2026-12-26).
 - Raspberry Pi 4: within 0.1 % of `blend` in every case, 64x64 included, 0.002
   ms (observed 2026-12-25).
-- NanoPC-T6: the A55 agrees to the 2 microseconds (observed 2026-12-25); the
-  A76 differs by 1.4 ms of 598 ms for the full frame, inside its own min-max
-  spread of 396 to 675 ms, so it is noise, not a cost (observed 2026-12-25).
+- Raspberry Pi 5: `blend` and `blend+sync` agree within 0.02 % at the large
+  sizes (440.771 and 440.715 ms; observed 2026-12-26).
+- NanoPC-T6: the A55 agrees to the 2 microseconds (observed 2026-12-25), and
+  on 2026-12-26 426.892 against 427.165 ms (0.06 %); the A76 differs by 1.4 ms
+  of 598 ms for the full frame, inside its own min-max spread of 396 to 675 ms
+  (observed 2026-12-25), and by 0.4 ms of 587 ms on 2026-12-26, inside its
+  0.70 % run-to-run spread, so it is noise, not a cost (observed 2026-12-26).
 - OK3572-C: about 0.3 % (A53, 1.7 ms of 592 ms) and 0.5 % (A73, 3.4 ms of 673
   ms) for the full frame, but a fixed 0.5 to 2 ms for a 64x64 overlay (for
   example 64x64 premul25: 0.67 ms against 1.72 ms on the A53 and 2.89 ms on
@@ -364,13 +452,14 @@ On these boards the cost is not separable from the blend, because
 
 The sync is small against the blend: at most 0.5 % on the large cases, and at
 most 2 ms where it is visible at all (a 64x64 overlay, on the RK3572 only).
-The reason is **inferred**: for the mainline drivers
-`DMA_BUF_IOCTL_SYNC` does no cache maintenance (a fence wait only, read from
-source), and the mapping is non-cacheable, so there is nothing to flush; the
-brackets cost only the ioctl. If a driver gave a cacheable mapping, this
-would change and the cost would then be **not measured**: no board here has
-one. The cost of an explicit flush of the covered ranges through a cached
-mapping is **not measured**.
+The `shadow` path has no sync bracket in the bench, so its cost is also **not
+measured**. The reason the sync is small is **inferred**: for the mainline
+drivers `DMA_BUF_IOCTL_SYNC` does no cache maintenance (a fence wait only,
+read from source), and the mapping is non-cacheable, so there is nothing to
+flush; the brackets cost only the ioctl. If a driver gave a cacheable mapping,
+this would change and the cost would then be **not measured**: no board here
+has one. The cost of an explicit flush of the covered ranges through a
+cacheable mapping is **not measured**.
 
 ### 9.4 Does the blend fit one frame at 60 Hz (16.7 ms)?
 
@@ -380,42 +469,103 @@ blend would still have to reach the scanout buffer. The scenario rows A1 to A6
 of `board-scenarios.md` blend one opaque XRGB8888 overlay of (w/2) x (h/2),
 518400 covered pixels at 1920x1080 in every row, read from source in
 [`precompose-overlay-sizes-source.md`](precompose-overlay-sizes-source.md). The bench has
-no 960x540 case; the times below are the 1920x1080 opaque time divided by 4,
-which is **inferred** from the cost per pixel being flat across sizes on every
-page (the 2026-12-24 X2 row blends measured 123.7 to 124.3 ms against 122.9 ms
-from this scaling, observed 2026-12-24). The Pi 4 column uses its ns per pixel
-times 518400, since its output is 1080x1080 (a 540x540 overlay would be 291600
-pixels; **not measured** at 960x540).
+no 960x540 case; the times below are ns per covered pixel of the 1920x1080
+opaque row times 518400, which is **inferred** from the cost per pixel being
+flat across sizes on every page (the 2026-12-24 X2 row blends measured 123.7
+to 124.3 ms against 122.9 ms from this scaling, observed 2026-12-24; the
+2026-12-26 pages show the opaque ns per covered pixel flat across the sizes). The mapped, heap and shadow columns use the medians of 2026-12-26;
+the Pi 4 and OK3572-C rows keep their 2026-12-25 single runs (the Pi 4 output
+is 1080x1080, so a 540x540 overlay would be 291600 pixels; **not measured**
+at 960x540).
 
-| board / core | mapped blend, 518400 px | fits 16.7 ms? | heap blend, 518400 px | fits 16.7 ms? |
-| --- | --- | --- | --- | --- |
-| Armadillo-X2, A53 | 122.8 ms (observed 2026-12-24 on the row itself: 123.7 to 124.3 ms) | no (about 7x) | 15.0 ms | yes, 1.7 ms to spare |
-| NanoPC-T6, A76 | 149.6 ms (noisy) | no | 4.8 ms | yes |
-| NanoPC-T6, A55 | 108.2 ms | no | 12.5 ms | yes |
-| OK3572-C, A53 | 148.1 ms | no | 11.5 ms | yes |
-| OK3572-C, A73 | 168.3 ms | no | 10.4 ms | yes |
-| STM32MP257F-DK, A35 | 185.7 ms | no | 23.1 ms | no |
-| Raspberry Pi 4, A72 | 122.1 ms | no | 9.2 ms | yes |
+| board / core | mapped blend, 518400 px | fits 16.7 ms? | heap blend | fits? | shadow plus copy | fits? |
+| --- | --- | --- | --- | --- | --- | --- |
+| Raspberry Pi 5, A76 | 110.2 ms | no | 4.3 ms | yes | 33.2 ms | no |
+| Armadillo-X2, A53 | 123.6 ms (observed 2026-12-24 on the row itself: 123.7 to 124.3 ms) | no | 14.9 ms | yes, 1.8 ms to spare | 69.9 ms | no |
+| NanoPC-T6, A76 | 146.8 ms | no | 4.7 ms | yes | 39.8 ms | no |
+| NanoPC-T6, A55 | 106.8 ms | no | 12.8 ms | yes | 57.4 ms | no |
+| STM32MP257F-DK, A35 | 186.2 ms | no | 23.2 ms | no | 92.2 ms | no |
+| OK3572-C, A53 (2026-12-25) | 148.1 ms | no | 11.5 ms | yes | not measured | |
+| OK3572-C, A73 (2026-12-25) | 168.3 ms | no | 10.4 ms | yes | not measured | |
+| Raspberry Pi 4, A72 (2026-12-25) | 122.1 ms | no | 9.2 ms | yes | not measured | |
 
 Everything in the table is **inferred** from observed numbers (dates above);
 the A1-A6 row on the X2 is the only direct observation. So the blend of the
 board-scenarios overlay does not fit one 60 Hz frame on any measured board
-when the destination is the mapped dumb buffer, by 6.5 to 11 times; in heap
-memory it fits on six of seven core entries (all but the A35). The smaller
-overlays measured by the pages fit mapped at 64x64 on every board (0.8 to 3.4
-ms) and at 256x256 opaque only on the Pi 4 (13.2 ms) and the T6 (A76 10.2 ms,
-A55 13.7 ms); 256x256 takes 15 to 24 ms on the others (observed on the dates
-of the pages). Other refresh rates, other
-outputs and scenes other than A1-A6 are **not measured**; the cost scales
-with the covered pixels (inferred).
+when the destination is the mapped dumb buffer, by 6.4 to 11 times; the
+shadow plus copy takes 2 to 5.5 times the frame on the five boards that ran
+it, so it does not fit either, with the overlay read from a mapped buffer. In
+heap memory the blend fits on seven of the eight rows (all but the A35, which
+takes 23.2 ms). The `shadow` column is the bench's
+shadow with the overlay in a mapped buffer; a shadow whose overlay source is
+cacheable would cost about the `heap` blend plus the copy (about 1 ms at
+518400 pixels on the T6 A76, from 2.1 ms for the full frame), which is
+inferred, not measured. The smaller overlays measured by the pages fit mapped
+at 64x64 on every board (0.8 to 3.4 ms) and at 256x256 opaque only on the Pi 4
+(13.2 ms) and the T6 (A76 10.2 ms on 2026-12-25 and 16.3 ms on 2026-12-26, narrowly;
+A55 13.4 to 13.7 ms); the shadow path fits 256x256 opaque on the
+Pi 5 (4.1 ms), the T6 A76 (5.0 ms), the T6 A55 (7.3 ms), the A35 (11.6 ms) and
+the X2 (8.8 ms) (observed 2026-12-26). Other refresh rates, other outputs and
+scenes other than A1-A6 are **not measured**; the cost scales with the covered
+pixels (inferred).
 
-### 9.5 Not measured
+### 9.5 Does a shadow buffer plus copy beat the in-place mapped blend?
+
+The question: is a cached heap shadow buffer plus a copy of the covered
+rectangle faster than blending in place into the mapped dumb buffer? Per
+board, from Table 9.1a (`shadow` against `blend+sync`, 1920x1080 opaque unless
+stated; the medians and spread are observed 2026-12-26, the ratios are
+computed and so inferred):
+
+- **Raspberry Pi 5, A76:** yes. 132.6 ms against 440.7 ms, 0.30 (run-to-run
+  spread 0.06 % and 0.01 %); 0.30 to 0.44 over all twelve cases.
+- **Armadillo-X2, A53:** yes. 279.5 against 494.2 ms, 0.57 (spread 0.27 % and
+  0.01 %); 0.83 for premul25. Unpinned, so core migration is possible.
+- **NanoPC-T6, A76:** yes. 159.1 against 587.1 ms, 0.27 (spread 1.98 % and
+  0.70 %); 0.27 to 0.44 over all cases. The small A76 cases spread 27 to 114 %
+  over runs, so only the large cases are firm there; the median still favours
+  the shadow in all twelve.
+- **NanoPC-T6, A55:** yes. 229.5 against 427.2 ms, 0.54 (spread 0.05 % and
+  0.19 %); 0.81 for premul25.
+- **STM32MP257F-DK, A35:** yes. 368.8 against 745.0 ms, 0.49 (spread 0.33 %
+  and 0.08 %); 0.78 for premul25.
+- **i.MX 8M Nano EVK, A53:** **not measured (bench pending)**; only the mapped
+  path exists there (2026-12-24).
+- **tailvision-01:** **not measured, no DRM output.**
+- **OK3572-C, Raspberry Pi 4, Verdin AM62P:** not measured (no shadow run;
+  busy).
+
+So on every board that ran it, the shadow plus copy takes 0.27 to 0.58 of the
+in-place mapped blend for opaque and premul100 overlays and 0.40 to 0.83 for
+premul25, and the differences are many times the run-to-run spread (observed
+numbers; the ratios and the "beats" are inferred from them). The copy is not
+what costs: 1.3 to 4.9 ms per full frame, 0.5 to 1.4 % of the shadow time. The
+gain is smaller where the heap-to-mapped gap is smaller (the A55, the X2, the
+A35) and for premul25, whose overlay is read in full from the mapped buffer in
+both paths.
+
+What this does not show. The shadow wins on the blend, not on a frame: it
+still takes 33 to 368 ms for a full frame and none of the five fits 16.7 ms
+for a full-screen overlay (§9.4); the bench assumes the shadow already holds
+the base, and refreshing it from other content, the scanout of the result and
+display are **not measured**; the remaining cost is reading the overlay from
+the mapped buffer (`shadow-blend` is 4 to 8 times `heap`), so the gain depends
+on the overlay source being in the mapping. The reason for the gap, the
+non-cacheable mapping, is **inferred**: the mapping attribute is **not
+measured** on any board (see §9.2). The shadow is a form of the separate buffer
+of §2 only in cost; it does not change the in-place design's contract, and the
+CPU blend never counts toward M1, M2 or M3.
+
+Not measured, still:
 
 - The same on an MCU core (plan #490).
 - The separate-buffer form, if it is ever built, to confirm or correct §2.
-- A cached shadow buffer plus copy, mapping attributes read on a board,
-  run-to-run spread, pinned governors and temperature, and the i.MX 8M Nano
-  figures against the new heap path.
+- The i.MX 8M Nano figures against the heap and shadow paths (bench pending),
+  and the shadow path on the OK3572-C, the Pi 4 and the Verdin AM62P.
+- The mapping attribute on any board; a shadow path with the overlay in
+  cacheable memory; refresh of the shadow; the other three A76 cores of the
+  Pi 5; `ondemand` against `performance` for the shadow path; Weston's load on
+  the A35.
 
 ## 10. Questions that were open
 
