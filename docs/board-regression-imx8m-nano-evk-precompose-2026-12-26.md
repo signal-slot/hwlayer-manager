@@ -13,6 +13,14 @@ NanoKVM answered "screenshot capture is temporarily unavailable" each time the b
 run and in two A5-only reruns (observed 2026-12-27). The fault is in the capture path at 1280x720, not in the board,
 because the board's log and trace for A5 pass (inferred). See [Picture leg, observed 2026-12-27](#picture-leg-observed-2026-12-27).
 
+**A5 picture with the camera (observed 2026-12-27, item `a5-camera-picture`): FAIL, row stays FAIL.** Two A5-only
+`--precompose` reruns were pictured by the tailvision camera that faces the board's 800x800 round HDMI panel, not the
+KVM. The panel's backlight went off for the whole 1280x720 hold in all six pictures of the hold. No blue bottom plane
+and no red top plane were on screen, and camera-check failed every region. Log and trace PASS again. Before the switch
+(about 1 s at 800x800) and after the restore, the camera saw only a lit panel with no scene. A second sink now
+shows no picture at 1280x720, after the KVM. That points at the board's 1280x720 output or the shared HDMI path rather
+than one capture device (inferred, not measured). See [A5 picture with the camera](#a5-picture-with-the-camera-observed-2026-12-27).
+
 The 2026-12-26 run had log and trace PASS in all six rows. Every row met the two composed-evidence checks of
 board-scenarios.md §6.5, and the runner printed PASS for every row (exit 0). On 2026-12-24 the same rows had stopped at
 `Plan(NoPlane { layer: 1, .. })` before their first commit. The picture leg did not run on 2026-12-26. Every
@@ -249,7 +257,7 @@ two planes (inferred, board-scenarios.md §6.2).
 | A2 steady-state | `VERDICT rotate PASS 3000 frames, 3 buffers per plane, 5999 releases in order, 0 dropped, 8994 missed vblanks; composed 3000 (...)` | composed=3000, `blend_releases=3000`, compose=3000 | PASS, 1 picture (03:49:28): rotate scene, two white bars (layer 0's and layer 1's); blue 21.1, red 32.3 / 86, median | PASS, 21000 lines: commit 3000, latched 3000, released 5999 | PASS | observed 2026-12-27 |
 | A3 stop-restart | TERM exit 0 `stopped by SIGTERM or SIGINT during the hold, buffers released; composed 1`; KILL after 1 commit (`Killed` in `runner.err`); both restarts `VERDICT two-planes PASS ...; composed 1` | composed=1, compose=1 in all four traces | PASS, 4 pictures (03:56:35, 03:59:54, 04:02:50, 04:05:40): two-planes scene each; blue 21.1, red 32.3 / 40 | PASS, 4 files, 7 lines each | PASS | observed 2026-12-27 |
 | A4 lease-loss | `VERDICT revoke PASS 60 frames on planes 33, then revoked: DeviceLost once, buffers 3 released; composed 105 (...)` | composed=105, compose=105 | PASS, 1 picture after the revoke (04:07:57, the same frame as 04:07:12): bars, no borders; blue 77.0 (a white bar lies in the region), red 39.5, "no white frame" 39.4, "no yellow frame" 37.5 / 86 | PASS, 740 lines: commit 105, device_lost 1 | PASS | observed 2026-12-27 |
-| A5 modeset | `VERDICT modeset PASS 800x800@60 -> 1280x720@60: 16 commits latched before, 2398 after the switch; 800x800@60 restored; composed 2414 (...)`; reruns 1 and 2: the same with 2397 after, composed 2413 | composed=2414, compose=2414 | **FAIL: no frame.** The KVM was unavailable from 04:10:00 (and in both reruns) | PASS, 16897 lines: commit 2414, latched 2414, released 4826 | **FAIL** (picture leg only) | observed 2026-12-27 |
+| A5 modeset | `VERDICT modeset PASS 800x800@60 -> 1280x720@60: 16 commits latched before, 2398 after the switch; 800x800@60 restored; composed 2414 (...)`; reruns 1 and 2: the same with 2397 after, composed 2413 | composed=2414, compose=2414 | **FAIL: no frame.** The KVM was unavailable from 04:10:00 (and in both reruns). **Camera (tailvision, not the KVM), observed 2026-12-27: FAIL.** The round 800x800 panel was dark (backlight off) in all 6 pictures of the 1280x720 hold of two more A5 runs; red top plane 177.8-196.7 / 40, no blue ([below](#a5-picture-with-the-camera-observed-2026-12-27)) | PASS, 16897 lines: commit 2414, latched 2414, released 4826 | **FAIL** (picture leg only, KVM and camera) | observed 2026-12-27 |
 | A6 display-recovery | `VERDICT recovery PASS master loss reported as error:validate:Backend(Platform(13)) after 0 ms; no buffer held beyond the last latched frame (5); a new run latched 3000 commits; composed 6001 (...)` | composed=6001, compose=6001 | PASS, 2 pictures: before the loss (04:15:06, two-planes, blue 21.1, red 32.3) and after the recovery (04:17:30, `RECOVERED`: green 33.5, yellow 29.5) / 40 | PASS, 42012 lines: commit 6001, latched 6001, released 12001 | PASS | observed 2026-12-27 |
 
 Distances from `pictures/*.check.txt`. Which phase each picture belongs to is inferred from
@@ -281,6 +289,95 @@ At 05:01:12 UTC: `weston.service` and `weston.socket` `active`, 3 weston process
 entries and the four files found at the start (not this session's). The KVM showed the Weston desktop at 05:03:10
 UTC. — observed 2026-12-27.
 
+## A5 picture with the camera, observed 2026-12-27
+
+Plan #491, item `a5-camera-picture`. Only row A5 ran again, twice, with `--precompose`. Its picture leg was taken
+with the tailvision camera, which looks at the board's round 800x800 HDMI panel (the `WSD034` sink), and not with the
+NanoKVM. The capture source of this section is the camera.
+Evidence: [`board-regression/imx8m-nano-evk-precompose-2026-12-26/A5/camera-2026-12-27/`](board-regression/imx8m-nano-evk-precompose-2026-12-26/A5/camera-2026-12-27/),
+with every camera call and board event in [`camera-timeline.txt`](board-regression/imx8m-nano-evk-precompose-2026-12-26/A5/camera-2026-12-27/camera-timeline.txt).
+**Portability evidence only (SoW §5.3 / §10); never M1, M2 or M3.**
+
+### Session
+
+| Item | Value | Tag |
+| --- | --- | --- |
+| Tested commit | `bf2e128b4ff2` (tip of `main` this item started from); no code or script changed | observed 2026-12-27 |
+| Harness and scripts | built as on 2026-12-26 (`scripts/cross-aarch64.sh --locked -p composition-drm-harness --bin drm-harness` with the same four `CARGO_PROFILE_RELEASE_*` variables). sha256 `5400bf8f…02aefc`, the same binary as the 2026-12-27 KVM rerun. `board-scenarios.sh` `8a382116…10cf0`, `display-guard.sh` `1c56835a…e518`, `mark-hook.sh` as in [`board-helpers.txt`](board-regression/imx8m-nano-evk-precompose-2026-12-26/board-helpers.txt). `run.sh` is the same with `--rows A5` added. `sha256sum -c` printed `OK` for all five on the board ([`binaries.sha256`](board-regression/imx8m-nano-evk-precompose-2026-12-26/A5/camera-2026-12-27/binaries.sha256)) | observed 2026-12-27 |
+| Transfer | serial console only (no ssh). In: one tar, `xz -9e`, base64 stream (755910 bytes), typed into `cat` in one `mktemp -d /tmp/a5.XXXXXX` directory at 9000 bytes/s (86 s); archive sha256 equal on both sides. Out: one `tar \| xz -9` archive (182084 bytes), fetched as 119 base64 chunks of 2048 bytes, each checked by its md5; all arrived in the first round. sha256 `2507859f…8fec` equal on both sides | observed 2026-12-27 |
+| Board | `Linux 6.18.20-2.0.0-gb096ce610e95`, up 19 min at 06:51:17 UTC. It was not rebooted or power-cycled by this session, and the power switch was not used. `weston.service` was active, and `/tmp` held only system entries | observed 2026-12-27 |
+| Output | `card1` `HDMI-A-1`, 800x800@60, the same 6 modes (`800x800 1280x720 1280x720 720x480 720x480 640x480`) | observed 2026-12-27 |
+| Display service | `display-guard.sh stop` at 06:55:10 (`DISPLAY-GUARD stopped weston.service`, `stop exit=0`; `weston.service` inactive, `weston.socket` active). `restore` at 07:04:52 (`DISPLAY-GUARD restored weston.service active`, `restore exit=0`, `active`) | observed 2026-12-27 |
+| Command | `board-scenarios.sh --out <W>/scen --rows A5 --precompose --trace --seconds S --frames 3000 --pause 10 --modeset-compare drawing --device /dev/dri/card1 --connector HDMI-A-1 --hook <W>/mark-hook.sh <W>/drm-harness` (via `run.sh`, started with `setsid`). Run 1: `S=180`, 06:56:52-06:59:55 UTC. Run 2: `S=30`, 07:01:50-07:02:22 UTC. Both `runner exit status: 0`, `runner.err` empty | observed 2026-12-27 |
+| Camera | tailvision `take_screenshot`: 10 raw frames and 11 perspective-corrected crops of the panel's bounding square (manual corners, 800 px wide), plus one 20 s `record`. `calibrate_camera` locked focus and exposure from 07:01:29 to about 07:05:30 (lens 3.01 dpt, shutter 32.7 ms, gain 16); before that it was automatic. The panel fills about 17% of the frame | observed 2026-12-27 |
+
+### Results
+
+The harness verdicts, from `run1/result.txt` and `run2/result.txt`, observed 2026-12-27:
+
+- Run 1: `VERDICT modeset PASS 800x800@60 -> 1280x720@60: 16 commits latched before, 2158 after the switch; 800x800@60 restored; composed 2174 (layer 1 into layer 0, 499763200 pixels)`; trace PASS: commit 2174, compose 2174, latched 2174, released 4346, dropped 0.
+- Run 2: `VERDICT modeset PASS 800x800@60 -> 1280x720@60: 16 commits latched before, 360 after the switch; 800x800@60 restored; composed 376 (layer 1 into layer 0, 85504000 pixels)`; trace PASS: commit 376, compose 376, latched 376, released 750, dropped 0.
+- During run 1's hold, debugfs showed the CRTC at `"1280x720": 60 74250` and the plane scanning out a 1280x720 framebuffer (06:57:25).
+
+The judge, with the capture source camera, printed for run 2 (5 pictures of the hold) and run 1 (1 picture), observed 2026-12-27
+([`run2/judge.txt`](board-regression/imx8m-nano-evk-precompose-2026-12-26/A5/camera-2026-12-27/run2/judge.txt),
+[`run1/judge.txt`](board-regression/imx8m-nano-evk-precompose-2026-12-26/A5/camera-2026-12-27/run1/judge.txt); the other rows print NOT-RUN because they were not run):
+
+  ```
+  $ sh scripts/board-regression.sh judge RUNDIR --board imx8m-nano-evk --commit bf2e128b4ff2 --date 2026-12-27 \
+      --source board --capture camera --width 800 --height 800 --evidence EV --out summary.txt
+  ROW A5 log=PASS picture=FAIL trace=PASS row=FAIL      (run 2; WHY A5 picture hold-start-1: camera-check FAIL)
+  ROW A5 log=PASS picture=FAIL trace=PASS row=FAIL      (run 1; the same)
+  judge exit 1
+  ```
+
+The EXPECT is hand-written ([`A5-hold-start.expect.json`](board-regression/imx8m-nano-evk-precompose-2026-12-26/A5/camera-2026-12-27/A5-hold-start.expect.json)),
+because the panel is round. The generated two-planes regions put the blue sample at (0.06-0.20, 0.06-0.20), outside
+the visible circle. The hand-written one samples blue left and right of the middle (x 0.08-0.18 and 0.82-0.92,
+y 0.42-0.58) and red in the centre (0.35-0.65), harness palette, tolerance 40, panel `full` (the crop is the panel's
+bounding square). The judge's camera rotation of 180 degrees swaps the two blue regions and leaves red in place, so it
+does not change the verdict.
+
+| Phase | Pictures (camera) | What the camera shows | camera-check (red top plane distance / 40) | Verdict |
+| --- | --- | --- | --- | --- |
+| Before the switch (800x800, about 1 s after hold-start) | `run2-070153-hold-start.jpg` | Lit panel, uniform blue-grey, centre the same as the edges, no red. It looks like the panel before the run (`run2-070140-weston-stopped-before.jpg`) | not judged | **not resolved.** The frame lies within about 2 s of the first commit. Whether it shows the harness's first frames or the panel's state before them is not known. A 1 s phase cannot be caught reliably at about one picture per 4-5 s |
+| During the 1280x720 hold | run 1: `run1-065836-hold-1280x720.jpg` (and raw 06:57:44, 06:58:15). Run 2: `run2-070158-hold.jpg` … `run2-070217-hold.jpg` (5) | The panel is dark in every picture: backlight off, the neutral grey of the glass (about 55-90 per channel, R≈G≈B) instead of the lit blue-grey (about 85/110/160). No blue bottom plane and no red top plane | run 1: 196.7; run 2: 183.3, 178.9, 177.8, 178.7, 179.6; every blue region FAIL too | **FAIL** |
+| After the restore (800x800) | raw 07:00:16 (dark), raw 07:00:46 (lit); `run2-070319-after-exit-800x800.jpg` (lit) | The panel lights again at 800x800, uniform, with no scene. The harness had exited, and the CRTC scanned out another framebuffer (`fb=40`) | not judged (the harness's restore frame is gone before the panel lights) | — |
+| Weston back | `after-070526-weston-locked.jpg`, `after-070546-weston-auto.jpg` | Lit. Saturated with the locked exposure, overexposed and blurred with auto exposure. No Weston content can be read | — | — |
+
+**A5 picture, final (camera, observed 2026-12-27): FAIL.** The panel showed no picture during the 1280x720 hold of
+two runs, so the two-planes scene the row expects was not on screen. That needs only the dark-or-lit distinction, which
+the camera clearly makes. The camera did not show that it can resolve the scene's colours on this panel either. It saw
+no scene at any time, and Weston's bright picture saturates it, so a PASS could not have been judged from it. Both
+hold judgements give `row=FAIL` on the picture leg alone.
+
+What this adds to the KVM result (inferred, not measured):
+
+- On 2026-12-27 the NanoKVM, which sees the same picture as this panel, had no frame at 1280x720.
+- The panel, whose EDID offers 1280x720, turns its backlight off at 1280x720 and lights again at 800x800.
+- The board latches every 1280x720 commit.
+
+So the fault is downstream of the DRM commit: the HDMI bridge's 1280x720 output, or the HDMI path shared by both sinks,
+not one capture device. The bridge's output timing, the cabling and the panel's mode support were not looked at.
+
+### State after
+
+At 07:06:00 UTC the work directory had been removed, and `ls -a /tmp` listed only system entries. No `drm-harness`
+process was left. `weston.service` and `weston.socket` were `active` with 3 weston processes, up 34 min (no reboot).
+At 07:06:09 the console printed `active` for `weston.service`. The console was left at a root shell with echo on, and
+the devices were given back. — observed 2026-12-27.
+
+### Files
+
+In [`A5/camera-2026-12-27/`](board-regression/imx8m-nano-evk-precompose-2026-12-26/A5/camera-2026-12-27/):
+`camera-timeline.txt`, `A5-hold-start.expect.json`, `binaries.sha256`, `guard-stop.txt`, `guard-restore.txt`; per run
+(`run1/`, `run2/`): `runner.txt`, `marks.log`, `result.txt`, `modeset.trace-check`, `summary.txt`, `judge.txt`,
+`pictures/pictures.log` and `pictures/*.check.txt`. Also the 11 perspective-corrected camera pictures (JPEG,
+2.8 MB together), each named after its host UTC time. They are committed as the picture evidence of this row, as
+the 2026-12-24 page did with its four KVM pictures. Not committed (same rule as above): the 10 raw camera frames, the
+harness logs and traces of both runs, and the 20 s recording, which stayed on the camera. Their sha256 and sizes are in
+`omitted-files.sha256.txt`.
+
 ## State after, 2026-12-26
 
 At 07:42:10 UTC (`board-after.txt`): `weston.service` and `weston.socket` `active`, `card1-HDMI-A-1` `connected` /
@@ -311,9 +408,11 @@ are in `2026-12-27/omitted-files.sha256.txt`.
 
 ## Open
 
-- **A5's picture.** This capture path cannot give it: the NanoKVM had no frame at 1280x720 (observed 2026-12-27).
-  Ways forward, none tried: a sink whose second mode the KVM captures, a harness option that picks the A5 mode (a
-  code change), or a camera. Until then A5's row stays FAIL on the picture leg alone.
+- **A5's picture.** Neither capture path gives it at 1280x720. The NanoKVM had no frame (observed 2026-12-27), and
+  the camera saw the round panel dark for the whole 1280x720 hold (observed 2026-12-27,
+  [above](#a5-picture-with-the-camera-observed-2026-12-27)). A5's row stays FAIL on the picture leg alone. Ways
+  forward: a harness option that picks another A5 target mode, such as 720x480 or 640x480, which the sinks may show (untested; plan #491 item
+  `a5-mode-option`, a code change). Or look at the bridge's 1280x720 output. Neither was tried here.
 - **The KVM lag on this board** (37-224 s on 2026-12-27, growing while the picture moves) makes it uncertain which
   phase a picture belongs to whenever phases share a scene. Holds of 200 s were enough for every judged row.
 - **The 800x800 display.** The sink's EDID is still the 800x800 display's (`WSD034`), while the KVM shows the same
