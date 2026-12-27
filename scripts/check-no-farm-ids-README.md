@@ -15,12 +15,16 @@ with the same result.
 
 - Without arguments it scans tracked files only (`git grep`), so an untracked
   file is not checked until it is added.
-- With one or more FILE arguments it scans only those files (tracked or not;
+- With one or more FILE_OR_DIR arguments it scans only those files (tracked or not;
   paths are resolved against the current directory before the script changes
   to the top level). The same categories, allowlist, fixture table and
   `secrets-ok` marker apply and hits are printed as `file:line:text`. The
   built-in exclusions (the script itself, `Cargo.lock`, `scripts/testdata/`)
   do not apply to a file you name explicitly.
+  A directory argument is walked recursively and every regular file under it is
+  scanned (sorted; binary files such as `.jpg` are skipped by `grep -I`, as in
+  `check-no-board-secrets.sh`); an empty directory is clean. A path that does
+  not exist exits 2.
 
 ## What it rejects
 

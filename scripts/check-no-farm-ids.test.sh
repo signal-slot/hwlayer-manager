@@ -352,6 +352,25 @@ printf '%s\n' "board at $ip # secrets-ok" >"$fa/sub/marked.txt"
 if [ $? -eq 0 ]; then echo "ok   filearg-marker"; else echo "FAIL filearg-marker"; fail=1; fi
 (cd "$fa" && bash scripts/check-no-farm-ids.sh sub/clean.txt sub/missing.txt >"$root/out" 2>&1)
 if [ $? -eq 2 ]; then echo "ok   filearg-missing"; else echo "FAIL filearg-missing"; fail=1; fi
+# Directory arguments: walked recursively, every regular file checked.
+mkdir -p "$fa/d/clean/sub" "$fa/d/dirty/a/b" "$fa/d/empty"
+printf '%s\n' "nothing here" >"$fa/d/clean/sub/ok.txt"
+printf '\377\000\377 board at %s\n' "$ip" >"$fa/d/clean/sub/photo.jpg"
+printf '%s\n' "nothing here" >"$fa/d/dirty/top.txt"
+printf '%s\n' "board at $ip" >"$fa/d/dirty/a/b/deep.txt"
+(cd "$fa" && sh scripts/check-no-farm-ids.sh d/clean >"$root/out" 2>&1)
+if [ $? -eq 0 ] && grep -q 'clean' "$root/out"; then echo "ok   dirarg-clean-skips-binary"; else echo "FAIL dirarg-clean-skips-binary"; cat "$root/out"; fail=1; fi
+(cd "$fa" && sh scripts/check-no-farm-ids.sh d/dirty >"$root/out" 2>&1)
+if [ $? -eq 1 ] && grep -q '^d/dirty/a/b/deep.txt:1:' "$root/out"; then echo "ok   dirarg-nested-planted"; else echo "FAIL dirarg-nested-planted"; cat "$root/out"; fail=1; fi
+(cd "$fa" && sh scripts/check-no-farm-ids.sh d/clean d/dirty >"$root/out" 2>&1)
+if [ $? -eq 1 ] && grep -q '^d/dirty/a/b/deep.txt:1:' "$root/out"; then echo "ok   dirarg-mixed"; else echo "FAIL dirarg-mixed"; cat "$root/out"; fail=1; fi
+(cd "$fa/d" && sh ../scripts/check-no-farm-ids.sh dirty/ >"$root/out" 2>&1)
+if [ $? -eq 1 ] && grep -q '^d/dirty/a/b/deep.txt:1:' "$root/out"; then echo "ok   dirarg-from-subdir"; else echo "FAIL dirarg-from-subdir"; cat "$root/out"; fail=1; fi
+(cd "$fa" && sh scripts/check-no-farm-ids.sh d/empty >"$root/out" 2>&1)
+if [ $? -eq 0 ] && grep -q 'clean' "$root/out"; then echo "ok   dirarg-empty-not-repowide"; else echo "FAIL dirarg-empty-not-repowide"; cat "$root/out"; fail=1; fi
+(cd "$fa" && sh scripts/check-no-farm-ids.sh d/clean d/nonexistent >"$root/out" 2>&1)
+if [ $? -eq 2 ]; then echo "ok   dirarg-missing"; else echo "FAIL dirarg-missing"; fail=1; fi
+rm -rf "$fa/d"
 # No-arg mode still scans every tracked file.
 (cd "$fa" && git add sub/bad.txt && bash scripts/check-no-farm-ids.sh >"$root/out" 2>&1)
 if [ $? -eq 1 ] && grep -q 'sub/bad.txt:1' "$root/out"; then echo "ok   noarg-unchanged"; else echo "FAIL noarg-unchanged"; cat "$root/out"; fail=1; fi
