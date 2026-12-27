@@ -57,6 +57,37 @@ run m2met 1 "CHECK no-milestone-claim FAIL" "$d/f/$name"
 mkdir "$d/g"; { good; echo "Serial console on /dev/ttyUSB0 password: hunter2"; } >"$d/g/$name"
 run secrets 1 "CHECK no-secrets FAIL" "$d/g/$name"
 
+# precompose-bench shape
+bench() {
+    cat <<'EOP'
+# Board precompose bench
+observed 2026-12-27
+
+Composed frames are non-milestone CPU blends, not hardware composition.
+
+| path | blend+sync ms |
+|---|---|
+| shadow blend+sync | 4.2 |
+| heap blend | 3.9 |
+EOP
+}
+bname=precompose-bench-board-1-2026-12-27.md
+mkdir "$d/h"; bench >"$d/h/$bname"
+run benchgood 0 "CHECK bench-rows ok" "$d/h/$bname"
+case $(sh "$chk" "$d/h/$bname") in *"CHECK rows"*) echo "FAIL benchgood-norows"; fails=$((fails + 1)) ;; *) echo "pass benchgood-norows" ;; esac
+
+mkdir "$d/i"; bench | grep -v -i 'shadow' >"$d/i/$bname"
+run benchnoshadow 1 "CHECK bench-rows FAIL" "$d/i/$bname"
+
+mkdir "$d/j"; { bench | grep -v -i 'shadow'; echo "The shadow bench was not measured on this board."; } >"$d/j/$bname"
+run benchnotmeasured 0 "CHECK bench-rows ok" "$d/j/$bname"
+
+mkdir "$d/k"; bench >"$d/k/precompose-bench-board-today.md"
+run benchwrongname 1 "CHECK name-date FAIL" "$d/k/precompose-bench-board-today.md"
+
+mkdir "$d/l"; bench >"$d/l/precompose-bench-Bad_Board-2026-12-27.md"
+run benchbadboard 1 "CHECK name-date FAIL" "$d/l/precompose-bench-Bad_Board-2026-12-27.md"
+
 sh "$chk" >/dev/null 2>&1; [ $? -eq 2 ] && echo "pass usage" || { echo "FAIL usage"; fails=$((fails + 1)); }
 
 [ "$fails" -eq 0 ] && echo "all passed" || { echo "$fails failed"; exit 1; }
