@@ -198,6 +198,7 @@ session to test the KVM (above).
 ## Verdict lines
 
 ```
+KILL-RECOVERY recovered reboot=no (by itself, panthor job timer, 5.17-5.20 s after the fenced commit; no release step) observed 2026-12-24
 KILL-RECOVERY nanopc-t6 source=panthor applies=yes (partly: stuck window bounded by panthor's job timer; no orphan, release-by-id step not applicable) observed 2026-12-24
 KILL-RECOVERY nanopc-t6 stuck=yes (frame A kept, second commit blocked, killed harness in D in drm_fb_release) observed 2026-12-24
 KILL-RECOVERY nanopc-t6 recovered=yes (by itself, panthor job timer; no release step) observed 2026-12-24
