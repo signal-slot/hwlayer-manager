@@ -1817,6 +1817,7 @@ mod tests {
             loss: Loss::default(),
             provoke: crate::provoke::Provoke::default(),
             pre_revoke_ms: 0,
+            target_mode: None,
             early_release: false,
             palette: Palette::HARNESS,
             precompose: false,

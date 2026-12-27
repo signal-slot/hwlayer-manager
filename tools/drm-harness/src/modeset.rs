@@ -85,6 +85,85 @@ pub fn candidates(current: ModeKey, modes: &[ModeKey]) -> Vec<usize> {
     chosen
 }
 
+/// A target mode asked for with `--mode WxH[@Hz]` (`modeset` only).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ModeRequest {
+    /// Active width in pixels.
+    pub width: u16,
+    /// Active height in lines.
+    pub height: u16,
+    /// Refresh rate in hertz; `None` takes the first refresh of that size.
+    pub vrefresh: Option<u32>,
+}
+
+impl ModeRequest {
+    /// Parses `WxH` or `WxH@Hz`.
+    pub fn parse(text: &str) -> Result<Self, String> {
+        let bad = || format!("--mode: expected WxH or WxH@Hz, not {text:?}");
+        let (size, hz) = match text.split_once('@') {
+            Some((size, hz)) => (size, Some(hz)),
+            None => (text, None),
+        };
+        let (w, h) = size.split_once('x').ok_or_else(bad)?;
+        let num = |t: &str| -> Result<u32, String> {
+            if t.is_empty() || !t.bytes().all(|b| b.is_ascii_digit()) {
+                return Err(bad());
+            }
+            t.parse::<u32>().map_err(|_| bad())
+        };
+        let width = u16::try_from(num(w)?).map_err(|_| bad())?;
+        let height = u16::try_from(num(h)?).map_err(|_| bad())?;
+        let vrefresh = hz.map(num).transpose()?;
+        if width == 0 || height == 0 || vrefresh == Some(0) {
+            return Err(bad());
+        }
+        Ok(Self {
+            width,
+            height,
+            vrefresh,
+        })
+    }
+
+    /// `WxH` or `WxH@Hz`, as asked for.
+    pub fn text(&self) -> String {
+        match self.vrefresh {
+            Some(hz) => format!("{}x{}@{hz}", self.width, self.height),
+            None => format!("{}x{}", self.width, self.height),
+        }
+    }
+
+    /// Index into `modes` of the advertised progressive mode asked for.
+    /// Fails when none is advertised, or when it is the current mode.
+    pub fn select(&self, current: ModeKey, modes: &[ModeKey]) -> Result<usize, String> {
+        let hit = modes.iter().position(|m| {
+            !m.interlaced
+                && m.width == self.width
+                && m.height == self.height
+                && self.vrefresh.is_none_or(|hz| m.vrefresh == hz)
+        });
+        let Some(index) = hit else {
+            let listed: Vec<String> = modes.iter().map(ModeKey::text).collect();
+            return Err(format!(
+                "--mode {}: the connector does not advertise it (advertised: {})",
+                self.text(),
+                if listed.is_empty() {
+                    "none".to_string()
+                } else {
+                    listed.join(", ")
+                }
+            ));
+        };
+        if modes[index] == current {
+            return Err(format!(
+                "--mode {}: that is the current mode ({}); modeset needs a different one",
+                self.text(),
+                current.text()
+            ));
+        }
+        Ok(index)
+    }
+}
+
 /// The BLOCKED reason when there is nothing to switch to, else `None`.
 pub fn blocked_reason(current: ModeKey, modes: &[ModeKey]) -> Option<String> {
     if !candidates(current, modes).is_empty() {
@@ -512,6 +591,75 @@ mod tests {
         assert!(blocked_reason(current, &same)
             .unwrap()
             .contains("20 listed"));
+    }
+
+    #[test]
+    fn mode_request_parses() {
+        let r = ModeRequest::parse("1920x1080@60").unwrap();
+        assert_eq!((r.width, r.height, r.vrefresh), (1920, 1080, Some(60)));
+        assert_eq!(ModeRequest::parse("800x600").unwrap().vrefresh, None);
+        for bad in [
+            "",
+            "1920",
+            "1920x",
+            "x1080",
+            "1920x1080@",
+            "0x10",
+            "1x1@0",
+            "axb",
+            "1920x1080@60@1",
+            "70000x10",
+        ] {
+            assert!(ModeRequest::parse(bad).is_err(), "{bad}");
+        }
+    }
+
+    #[test]
+    fn mode_request_chooses_an_advertised_mode() {
+        let current = key(1280, 720, 60);
+        let mut interlaced = key(1920, 1080, 50);
+        interlaced.interlaced = true;
+        let modes = vec![
+            current,
+            interlaced,
+            key(1920, 1080, 50),
+            key(1920, 1080, 60),
+            key(640, 480, 60),
+        ];
+        let pick = |t: &str| ModeRequest::parse(t).unwrap().select(current, &modes);
+        assert_eq!(pick("640x480@60"), Ok(4));
+        assert_eq!(pick("640x480"), Ok(4));
+        // Without a refresh, the first progressive mode of that size.
+        assert_eq!(pick("1920x1080"), Ok(2));
+        assert_eq!(pick("1920x1080@60"), Ok(3));
+    }
+
+    #[test]
+    fn mode_request_rejects_an_unadvertised_mode() {
+        let current = key(1280, 720, 60);
+        let mut interlaced = key(1920, 1080, 50);
+        interlaced.interlaced = true;
+        let modes = vec![current, interlaced, key(640, 480, 60)];
+        let err = |t: &str| {
+            ModeRequest::parse(t)
+                .unwrap()
+                .select(current, &modes)
+                .unwrap_err()
+        };
+        let e = err("1024x768@60");
+        assert!(
+            e.contains("does not advertise") && e.contains("1280x720@60"),
+            "{e}"
+        );
+        assert!(err("640x480@75").contains("does not advertise"));
+        // Only an interlaced mode of that size is advertised.
+        assert!(err("1920x1080").contains("does not advertise"));
+        assert!(err("1280x720@60").contains("current mode"));
+        assert!(ModeRequest::parse("1x1")
+            .unwrap()
+            .select(current, &[])
+            .unwrap_err()
+            .contains("advertised: none"));
     }
 
     #[test]

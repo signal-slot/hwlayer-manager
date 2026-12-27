@@ -42,6 +42,7 @@ scripts/board-scenarios.sh [options] HARNESS
 | `--frames N` | A2 frame count; overrides `--hold`/`--fps` |
 | `--seconds N` | how long each picture is held in A1, A3 and A5, default 3 |
 | `--allow-drops N` | dropped frames A2 may report, default 0 |
+| `--a5-mode WxH[@HZ]` | row A5 only: modeset to this mode (harness `modeset --mode`) instead of the first other mode that passes TEST_ONLY. The connector must advertise it as a progressive mode other than the current one, else the run fails with an error that lists the advertised modes; without `@HZ` the first refresh of that size. Absent: A5 as before. For an output whose capture cannot show the default target mode |
 | `--stop-wait N` | seconds to wait for a signalled run to exit, default 10 |
 | `--device PATH`, `--connector NAME`, `--profile NAME` | passed to the harness unchanged; `--profile` accepts `generic` (the default), `imx95` or `imx8mp` (read from source: `tools/drm-harness/src/main.rs`) |
 | `--hook CMD` | called as `CMD ROW PHASE` (`hold-start` or `hold-end`) around each hold, so the caller can take a KVM or camera picture; a failing hook is only noted |
