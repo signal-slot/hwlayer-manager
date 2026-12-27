@@ -289,6 +289,7 @@ register dump and call trace are in the file):
 ## Verdict lines
 
 ```
+KILL-RECOVERY recovered reboot=no (by itself, kbase fence_signal_timeout_ms=10000 force-signal, 13.14-13.37 s after the fenced commit; no release step; kernel tainted W) observed 2026-12-24
 KILL-RECOVERY ok3572-c source=kbase-kcpu applies=yes (stuck window bounded by kbase's KCPU fence-signal timeout; no orphan, release-by-id step not applicable) observed 2026-12-24
 KILL-RECOVERY ok3572-c stuck=yes (frame A kept, second commit from a fresh process blocked in drm_modeset_lock, killed harness in D in drm_fb_release) observed 2026-12-24
 KILL-RECOVERY ok3572-c recovered=yes (by itself, kbase fence_signal_timeout_ms=10000 force-signal; no release step) observed 2026-12-24
