@@ -134,6 +134,23 @@ gives these thumbv7em sizes: 1892 bytes with two compositions (+548, +41 %),
 2988 with four, 5180 with eight, and about 1364 with the shared pool. The
 x86_64 sizes are 2160, 3392, 5856 and about 1560.
 
+**Update (plan #497, 2026-12-26):** host-build stack frames on armv7r are
+6488 bytes for `ce_present_multi` and 656 bytes for `ce_fill_buffer`;
+thumbv7em is not measured. Compiler figures, not board figures; see
+[`precomposition-ffi-fill-stack.md`](precomposition-ffi-fill-stack.md).
+`drm-harness` has `--max-compositions 2`. Board runs (non-milestone CPU
+blends, not hardware composition, no M1-M3 claim) are linked from §10 of
+[`precomposition-design.md`](precomposition-design.md):
+`docs/observed/ok3572-c-precompose-fill-multi-2026-12-26.md` (not composed
+over master),
+`docs/observed/ok3572-c-lease-precompose-fill-multi-2026-12-27.md`,
+`docs/observed/rpi4-precompose-fill-multi-2026-12-26.md`,
+`docs/observed/rpi4-lease-precompose-fill-multi-2026-12-27.md`,
+`docs/observed/armadillo-x2-precompose-fill-multi-2026-12-26.md` and
+`docs/observed/nanopc-t6-2-precompose-fill-multi-2026-12-26.md` (not
+observed: no connected output). RK3588 runs are still owed;
+`scripts/vkms-vm-test.sh` could not run on the task machines.
+
 The stack frames of `compose_search` and `ce_present_mask` are **not
 measured**. This machine has neither a nightly toolchain nor `llvm-readobj`,
 which `scripts/measure-ffi-stack-armv7r.sh` needs. The last figures of that
