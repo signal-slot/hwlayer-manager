@@ -44,8 +44,8 @@ mapping attribute: not measured. It was not read again. On 2026-12-26 no interfa
 
 Median over 5 runs of the per-run medians (100 iterations each), 1920x1080 XR24, `taskset -c 0`, `performance`, Weston
 running. Full table with min-max and spread for every path:
-[`runs-table.md`](precompose-bench-stm32mp257f-dk-2026-12-27/runs-table.md) (`python3 -I scripts/precompose-bench-runs.py
-run-1.log … run-5.log`, exit 0, `Verdict: OK, 5 runs, 72 cases`). The per-run tables are `summary-1.md` to `summary-5.md`
+[`runs-table.txt`](precompose-bench-stm32mp257f-dk-2026-12-27/runs-table.txt) (`python3 -I scripts/precompose-bench-runs.py
+run-1.log … run-5.log`, exit 0, `Verdict: OK, 5 runs, 72 cases`). The per-run tables are `summary-1.txt` to `summary-5.txt`
 (`precompose-bench-summary.py`, each exit 0, `Verdict: OK, 72 cases parsed from a well-formed v1 log`).
 
 Table 1: CPU blend per frame by path, 5 runs with Weston running, medians in ms, observed 2026-12-27. The ratio column is
@@ -143,6 +143,6 @@ CLK_TCK` is missing on the image and the script used its 100 Hz fallback. That f
 ## Files
 
 [`precompose-bench-stm32mp257f-dk-2026-12-27/`](precompose-bench-stm32mp257f-dk-2026-12-27/): `run-1.log` to `run-5.log`,
-`summary-1.md` to `summary-5.md`, `runs-table.md`, and `raw/`: snapshots, pin/state/restore lines, clock and temperature
+`summary-1.txt` to `summary-5.txt`, `runs-table.txt`, and `raw/`: snapshots, pin/state/restore lines, clock and temperature
 samples, Weston's `proc-sample.sh` output and run-boundary `/proc` readings, Weston unit snapshots and their compare, the
 driver script, and empty stderr files.
