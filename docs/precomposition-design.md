@@ -319,16 +319,20 @@ The runs script prints `n/a` for its ratio columns, so the ratios come from
 its medians. The pages carry the other sizes and kinds (`premul100`,
 `premul25`).
 
-Table 9.1a, runs of 2026-12-26 and 2026-12-27 (all figures observed on the
+Table 9.1a, runs of 2026-12-26, 2026-12-27 and 2026-12-28 (all figures observed on the
 date of the page in the last column; ratios inferred):
 
 | board / core (runs) | blend+sync | heap | shadow-blend | shadow-copy | shadow (total) | shadow : blend+sync | heap : blend+sync | spread, blend+sync / heap / shadow | page |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | Raspberry Pi 5, A76 at 2.4 GHz (5) | 440.7 ms (212.5) | 17.3 ms (8.3) | 131.2 ms | 1.4 ms | 132.6 ms (64.0) | 0.30 | 0.039 | 0.01 / 0.13 / 0.06 % | [observed 2026-12-26](observed/precompose-bench-rpi5-2026-12-26.md) |
+| Raspberry Pi 5, A76 core 0 at 2.4 GHz (5, performance) | 440.820 ms (212.59) | 17.330 ms (8.36) | 131.394 ms | 1.406 ms | 132.800 ms (64.04) | 0.30 | 0.039 | 0.02 / 0.24 / 0.07 % | [observed 2026-12-28](observed/precompose-bench-rpi5-2026-12-28.md) |
+| Raspberry Pi 5, A76 core 1 at 2.4 GHz (5, performance) | 440.632 ms (212.50) | 17.318 ms (8.35) | 131.344 ms | 1.392 ms | 132.734 ms (64.01) | 0.30 | 0.039 | 0.01 / 0.29 / 0.04 % | [observed 2026-12-28](observed/precompose-bench-rpi5-2026-12-28.md) |
+| Raspberry Pi 5, A76 core 3 at 2.4 GHz (5, performance) | 440.663 ms (212.51) | 17.321 ms (8.35) | 131.431 ms | 1.374 ms | 132.787 ms (64.04) | 0.30 | 0.039 | 0.01 / 1.47 / 0.13 % | [observed 2026-12-28](observed/precompose-bench-rpi5-2026-12-28.md) |
 | Armadillo-X2, A53 at 1.6 GHz (5, unpinned) | 494.2 ms (238.3) | 59.7 ms (28.8) | 276.0 ms | 3.5 ms | 279.5 ms (134.8) | 0.57 | 0.121 | 0.01 / 0.17 / 0.27 % | [observed 2026-12-26](observed/precompose-bench-armadillo-x2-2026-12-26.md) |
 | NanoPC-T6, A76 at 2.4 GHz (6) | 587.1 ms (283.1) | 19.0 ms (9.2) | 156.7 ms | 2.1 ms | 159.1 ms (76.7) | 0.27 | 0.032 | 0.70 / 0.10 / 1.98 % | [observed 2026-12-26](observed/precompose-bench-nanopc-t6-2026-12-26.md) |
 | NanoPC-T6, A55 at 1.8 GHz (6) | 427.2 ms (206.0) | 51.3 ms (24.7) | 228.2 ms | 1.3 ms | 229.5 ms (110.7) | 0.54 | 0.120 | 0.19 / 0.18 / 0.05 % | [observed 2026-12-26](observed/precompose-bench-nanopc-t6-2026-12-26.md) |
 | STM32MP257F-DK, A35 at 1.5 GHz (5) | 745.0 ms (359.3) | 92.8 ms (44.8) | 363.9 ms | 4.9 ms | 368.8 ms (177.9) | 0.49 | 0.125 | 0.08 / 0.38 / 0.33 % | [observed 2026-12-26](observed/precompose-bench-stm32mp257f-dk-2026-12-26.md) |
+| STM32MP257F-DK, A35 at 1.5 GHz, Weston running (5, performance) | 745.784 ms (359.66) | 92.823 ms (44.76) | 364.517 ms | 4.929 ms | 369.509 ms (178.20) | 0.495 | 0.124 | 0.13 / 0.18 / 0.55 % | [observed 2026-12-27](observed/precompose-bench-stm32mp257f-dk-2026-12-27.md) |
 | OK3572-C, A53 at 2112 MHz (5, performance) | 562.7 ms (271.4) | 46.1 ms (22.2) | 292.9 ms | 3.9 ms | 296.8 ms (143.2) | 0.53 | 0.082 | 21.49 / 0.15 / 0.14 % | [observed 2026-12-27](observed/precompose-bench-ok3572-c-2026-12-27.md) |
 | OK3572-C, A73 at 2208 MHz (5, performance) | 473.1 ms (228.2) | 41.3 ms (19.9) | 290.0 ms | 1.7 ms | 291.7 ms (140.7) | 0.62 | 0.087 | 20.27 / 0.05 / 0.49 % | [observed 2026-12-27](observed/precompose-bench-ok3572-c-2026-12-27.md) |
 | Raspberry Pi 4, A72 at 1.8 GHz (6, performance); clipped: output only 1080x1080, 1166400 covered pixels, not a 1920x1080 frame | 283.9 ms (243.4) | 20.6 ms (17.7) | 173.5 ms | 4.3 ms | 178.1 ms (152.7) | 0.63 | 0.073 | 0.04 / 0.12 / 0.24 % | [observed 2026-12-27](observed/precompose-bench-rpi4-2026-12-27.md) |
@@ -576,7 +580,12 @@ stated; the medians and spread are observed 2026-12-26, the ratios are
 computed and so inferred):
 
 - **Raspberry Pi 5, A76:** yes. 132.6 ms against 440.7 ms, 0.30 (run-to-run
-  spread 0.06 % and 0.01 %); 0.30 to 0.44 over all twelve cases.
+  spread 0.06 % and 0.01 %); 0.30 to 0.44 over all twelve cases. Cores 0, 1
+  and 3, five runs each under `performance` at 2.4 GHz (observed 2026-12-28):
+  blend+sync 440.632 to 440.820 ms and shadow 132.734 to 132.800 ms, 0.301 on
+  each (ratio inferred); with core 2 above, the four cores agree to 0.04 % and
+  0.13 % (inferred), so the figures do not depend on the core
+  ([observed 2026-12-28](observed/precompose-bench-rpi5-2026-12-28.md)).
 - **Armadillo-X2, A53:** yes. 279.5 against 494.2 ms, 0.57 (spread 0.27 % and
   0.01 %); 0.83 for premul25. Unpinned, so core migration is possible.
 - **NanoPC-T6, A76:** yes. 159.1 against 587.1 ms, 0.27 (spread 1.98 % and
@@ -586,7 +595,13 @@ computed and so inferred):
 - **NanoPC-T6, A55:** yes. 229.5 against 427.2 ms, 0.54 (spread 0.05 % and
   0.19 %); 0.81 for premul25.
 - **STM32MP257F-DK, A35:** yes. 368.8 against 745.0 ms, 0.49 (spread 0.33 %
-  and 0.08 %); 0.78 for premul25.
+  and 0.08 %); 0.78 for premul25. With the stock Weston running (cpu0, five
+  runs, observed 2026-12-27): 369.509 against 745.784 ms, 0.495. Weston used
+  230 ms of CPU in 2935 s, 0.0078 % of one core (observed); it was an idle
+  compositor, with no client repainting. Every 1920x1080 median is within
+  -0.06 % to +0.19 % of the 2026-12-26 one, apart from `shadow-copy` (inferred);
+  both sessions ran with Weston, so this is not a with/without comparison
+  ([observed 2026-12-27](observed/precompose-bench-stm32mp257f-dk-2026-12-27.md)).
 - **i.MX 8M Nano EVK, A53:** **not measured (bench pending)**; only the mapped
   path exists there (2026-12-24).
 - **tailvision-01:** **not measured, no DRM output.**
@@ -606,6 +621,11 @@ computed and so inferred):
   0.24 % and 0.04 %); 0.63 to 0.88 over all twelve cases. Compare ns per pixel
   (152.7 against 243.4), not frame times, with other boards
   ([observed 2026-12-27](observed/precompose-bench-rpi4-2026-12-27.md)).
+  Why only 1080x1080 (observed 2026-12-28): the connector lists three modes,
+  1080x1080 (85.5 MHz), 1600x900 and 1280x1024 (108 MHz each), and the sink's
+  EDID is a square 1080x1080 panel with a pixel-clock range limit of 108 MHz;
+  no 1920x1080 mode is offered, and the boot settings force none
+  ([observed 2026-12-28](observed/precompose-bench-rpi4-2026-12-28.md)).
 - **Verdin AM62P, A53 under Torizon:** yes, on a clipped frame (output only
   1024x600, 614400 covered pixels, not 1920x1080). 123.4 against 265.7 ms, 0.46
   (spread 0.20 % and 0.28 %); 0.46 to 0.82 over all cases. The mapping
@@ -653,10 +673,10 @@ Not measured, still:
 - The same on an MCU core (plan #490).
 - The separate-buffer form, if it is ever built, to confirm or correct §2.
 - The i.MX 8M Nano figures against the heap and shadow paths (bench pending).
-- The mapping attribute on any board; the other three A76 cores of the Pi 5;
-  Weston's load on the A35 and on the OK3572-C; the second OK3572-C A53 policy
-  (cpu4-5) and the other A73 core; a full 1920x1080 frame on the Pi 4 and the
-  AM62P.
+- The mapping attribute on any board; Weston's load on the OK3572-C; the
+  second OK3572-C A53 policy (cpu4-5) and the other A73 core; a full 1920x1080
+  frame on the Pi 4 (the sink offers no 1920x1080 mode, so it needs a sink or
+  EDID change and a reboot) and on the AM62P.
 - A shadow path with the overlay in cacheable memory, and refresh of the
   shadow, on the boards not run with them (the Pi 5, the A35, the OK3572-C, the
   Pi 4, the SL1680 and the AM62P); and `ondemand` against `performance` for the
