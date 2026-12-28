@@ -30,7 +30,7 @@ a display result; no KVM or picture was used.
 
 Per core, median of the five per-run medians (100 blends each), run-to-run min-max and spread, from
 `precompose-bench-runs.py` (`python3 -I scripts/precompose-bench-runs.py run-1.log … run-5.log`, exit 0). Full
-tables: `cpuN/runs-table.md`; per-run summaries: `cpuN/run-K-summary.md` in
+tables: `cpuN/runs-table.txt`; per-run summaries: `cpuN/run-K-summary.txt` in
 [`the directory`](precompose-bench-rpi5-2026-12-28/). The ratio columns of that tool read `n/a` (each path has its own
 case name). All figures observed 2026-12-28 (ms; covered px 2073600).
 
