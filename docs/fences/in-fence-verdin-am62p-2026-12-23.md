@@ -97,7 +97,7 @@ sh ./display-guard.sh run --drm-master <dir>/g-fences.state -- \
 The guard printed `DISPLAY-GUARD none` (no display unit on its list was active), so it stopped
 nothing; the container was stopped by hand, as on 2026-12-13.
 
-## Verdicts
+## Verdicts (observed 2026-12-23)
 
 Every VERDICT and SUMMARY line, verbatim from `harness.log` (observed 2026-12-23):
 
@@ -140,8 +140,8 @@ fence is **not a producer**. These are single runs (observed 2026-12-23).
 ## Compared with am62p-tidss-source.md
 
 [`am62p-tidss-source.md`](am62p-tidss-source.md) left open whether a `tidss` commit waits for
-`IN_FENCE_FD`. On this 6.6 vendor kernel with a `pvr-sw` fence, B did not latch for 5000 ms while the
-fence was pending and was presented about one refresh after the signal (observed 2026-12-23). That is
+`IN_FENCE_FD`. On this 6.6 vendor kernel (observed 2026-12-23), B did not latch for 5000 ms while the
+`pvr-sw` fence was pending and was presented about one refresh after the signal. That is
 one software-timeline fence from one foreign driver; it says nothing about a GPU job fence.
 
 ## §7 cause for each FAIL

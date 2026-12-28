@@ -18,7 +18,7 @@ GPU completion. A timing below is signal-set to presented, not a GPU time.
 All board results are observed 2026-12-23 (host date; the board's own clock read 2026-12-22 19:09Z to
 19:12Z, unsynchronised) over ssh as root, on the running OpenSTLinux image, unless tagged otherwise.
 
-## Verdicts
+## Verdicts (observed 2026-12-23)
 
 Verbatim from `harness-fences.log` (exit of the harness 3 through display-guard, `run-output-fences.txt`;
 the harness's own SUMMARY says `passed=4 failed=0 blocked=1`):
@@ -48,7 +48,7 @@ SUMMARY passed=4 failed=0 blocked=1
   was unsignalled) (observed 2026-12-23). Whether a *GPU-signalled* galcore fence behaves the same is
   `not measured`.
 
-## Build and board
+## Build and board (observed 2026-12-23)
 
 - Commit `b78afcdb8ab059b2460c741a86b278079aa19d0e`; `scripts/cross-aarch64.sh --locked -p
   composition-drm-harness --bin drm-harness`; static aarch64 musl, 2299952 bytes, sha256
