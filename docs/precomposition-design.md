@@ -333,6 +333,7 @@ date of the page in the last column; ratios inferred):
 | OK3572-C, A73 at 2208 MHz (5, performance) | 473.1 ms (228.2) | 41.3 ms (19.9) | 290.0 ms | 1.7 ms | 291.7 ms (140.7) | 0.62 | 0.087 | 20.27 / 0.05 / 0.49 % | [observed 2026-12-27](observed/precompose-bench-ok3572-c-2026-12-27.md) |
 | Raspberry Pi 4, A72 at 1.8 GHz (6, performance); clipped: output only 1080x1080, 1166400 covered pixels, not a 1920x1080 frame | 283.9 ms (243.4) | 20.6 ms (17.7) | 173.5 ms | 4.3 ms | 178.1 ms (152.7) | 0.63 | 0.073 | 0.04 / 0.12 / 0.24 % | [observed 2026-12-27](observed/precompose-bench-rpi4-2026-12-27.md) |
 | Verdin AM62P, A53 at 1.4 GHz under Torizon (6, performance); clipped: output only 1024x600, 614400 covered pixels, not a 1920x1080 frame | 265.7 ms (432.5) | 20.8 ms (33.8) | 121.7 ms | 1.7 ms | 123.4 ms (200.8) | 0.46 | 0.078 | 0.28 / 1.20 / 0.20 % | [observed 2026-12-27](observed/precompose-bench-verdin-am62p-2026-12-27.md) |
+| SL1680, A73 at 2100 MHz (6, schedutil, governor not pinned; run 3 restarted after a 1 h 5 min gap) | 563.6 ms (271.8) | 44.0 ms | 283.3 ms | 1.7 ms | 285.1 ms (137.5) | 0.51 | 0.078 | 0.07 / 0.08 / 0.28 % | [observed 2026-12-27](observed/precompose-bench-sl1680-2026-12-27.md) |
 
 Across all twelve cases of each page (three kinds at 64x64, 256x256, 1920x120
 and 1920x1080), `shadow : blend+sync` is 0.30 to 0.44 on the Pi 5, 0.55 to 0.83
@@ -347,6 +348,59 @@ X2 (absolute under 0.2 ms) and 5.9 to 6.8 % on the A35 at 1920x1080 (about
 0.3 ms).
 The X2 ran unpinned because the board has no `taskset`; the others were pinned
 to one core.
+
+The SL1680 row is the one row of Table 9.1a not run under `performance`: the
+governor file could not be written, so the board ran `schedutil`, with the
+clock at 2100 MHz in all 5322 samples (observed 2026-12-27). Its six runs are
+not contiguous: run 3 was restarted after a gap of 1 h 5 min, and the two
+halves agree. Its `heap` figure has no ns per pixel on the page, so none is
+given. Mapping attribute: **not measured**.
+
+Table 9.1c, the two opt-in paths, 1920x1080 opaque (2073600 covered pixels),
+`performance` governor, clock at the maximum in every sample (all figures
+observed 2026-12-27; ratios inferred). `shadow-heapsrc` is `shadow` with the
+overlay source in cacheable heap memory instead of the mapped buffer
+(`shadow-heapsrc-blend` and `shadow-heapsrc-copy` are its two parts, as for
+`shadow`). `shadow-refresh` copies the shadow's rectangle from the mapped base
+into the heap shadow; its `covered=` is the whole destination rectangle, so its
+ns per pixel compares with the copy paths, not with the blend paths. Where
+`shadow-refresh` is set against `shadow` below, it is a full-rectangle refresh.
+
+| board / core (runs) | shadow-heapsrc-blend | shadow-heapsrc-copy | shadow-heapsrc (spread) | shadow (spread) | shadow : shadow-heapsrc | shadow-heapsrc : blend+sync | shadow-refresh (ns/px, spread) | shadow-refresh : copy | page |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Armadillo-X2, A53 at 1.6 GHz (5, unpinned) | 59.6 ms | 3.4 ms | 63.0 ms (0.76 %) | 279.7 ms (0.35 %) | 4.4 | 0.127 | 59.6 ms (28.7, 1.41 %) | 17.5 | [observed 2026-12-27](observed/precompose-bench-armadillo-x2-2026-12-27.md) |
+| NanoPC-T6, A76 at 2.4 GHz (6) | 19.0 ms | 2.1 ms | 21.1 ms (0.35 %) | 163.9 ms (2.22 %) | 7.8 | 0.036 | 8.8 ms (4.26, 1.30 %) | 4.2 | [observed 2026-12-27](observed/precompose-bench-nanopc-t6-2026-12-27.md) |
+| NanoPC-T6, A55 at 1.8 GHz (6) | 49.9 ms | 1.3 ms | 51.2 ms (0.05 %) | 227.1 ms (0.82 %) | 4.4 | 0.120 | 47.0 ms (22.7, 1.82 %) | 37.7 | [observed 2026-12-27](observed/precompose-bench-nanopc-t6-2026-12-27.md) |
+
+The `shadow-refresh : copy` column is `shadow-refresh` over `shadow-heapsrc-copy`
+(X2) or `shadow-copy` (T6), both full-rectangle copies into the mapped buffer;
+the two copy paths agree to within noise. `shadow-heapsrc : blend+sync` for the
+T6 is computed here from the page's medians (21.065 / 592.493 and 51.238 /
+426.137 ms); the X2 value is the page's. On the 64x64 and 256x256 rows of the
+T6 A76, `shadow` and `shadow-refresh` spread 43 to 77 % over runs (cause **not
+measured**); the 1920x1080 rows above are firm. The X2 ran unpinned (no
+`taskset`), as on 2026-12-26, so core migration is possible.
+
+Table 9.1d, `shadow` under `ondemand` and under `performance`, 1920x1080
+opaque, median ms (spread over runs); each board's `ondemand` set is the
+governor as found, `performance` was pinned and the original governor restored
+afterwards (observed 2026-12-27; ratios inferred):
+
+| board / core (runs per governor) | shadow, performance | shadow, ondemand | ondemand : performance | shadow : blend+sync, performance / ondemand | clock in the `ondemand` set | page |
+| --- | --- | --- | --- | --- | --- | --- |
+| Armadillo-X2, A53 (5, unpinned) | 279.7 ms (0.35 %) | 280.7 ms (0.54 %) | 1.003 | 0.566 / 0.567 | 1.6 GHz in 2607 of 2608 samples | [observed 2026-12-27](observed/precompose-bench-armadillo-x2-2026-12-27.md) |
+| NanoPC-T6, A76 (6) | 163.9 ms (2.22 %) | 161.2 ms (5.54 %) | 0.98 | 0.277 / 0.273 | 2.4 GHz in 2378 of 2379 samples | [observed 2026-12-27](observed/precompose-bench-nanopc-t6-2026-12-27.md) |
+| NanoPC-T6, A55 (6) | 227.1 ms (0.82 %) | 227.8 ms (0.02 %) | 1.00 | 0.533 / 0.535 | 1.8 GHz in all 2618 samples | [observed 2026-12-27](observed/precompose-bench-nanopc-t6-2026-12-27.md) |
+
+Over all twelve cases the `shadow` medians under the two governors are within 1
+% on the X2 and the T6 A55 and within 2 % on the T6 A76 (the one larger row,
+64x64 premul25 at 0.90, spreads 50 to 54 % in both sets). Temperature during the
+runs: X2 48 to 53 °C (two zones), T6 49.0 to 55.5 °C (A76 sets) and 50.8 to 53.6
+°C (A55 sets); each governor was restored to `ondemand` and read back. Because
+the core sat at its maximum clock throughout the `ondemand` sets, this says
+nothing about `ondemand` on a core that starts idle for a short run
+(**not measured**). The mapping attribute is **not measured** on any of these
+pages.
 
 Table 9.1b, earlier single runs without the shadow path (observed on the dates
 shown; `heap : blend` is heap time over `blend` time, computed, inferred; no
@@ -536,6 +590,10 @@ computed and so inferred):
 - **i.MX 8M Nano EVK, A53:** **not measured (bench pending)**; only the mapped
   path exists there (2026-12-24).
 - **tailvision-01:** **not measured, no DRM output.**
+- **Luna SL1680, A73:** yes. 285.1 against 563.6 ms, 0.51 (spread 0.28 % and
+  0.07 %); 0.51 to 0.87 over all twelve cases. Ran under `schedutil`, not
+  pinned, with the clock at its maximum in every sample
+  ([observed 2026-12-27](observed/precompose-bench-sl1680-2026-12-27.md)).
 - **OK3572-C, A53:** yes. 296.8 against 562.7 ms, 0.53 (spread 0.14 % and
   21.49 %, so the ratio is less certain); 0.27 to 0.79 over all cases. Weston
   was running and its load is not measured
@@ -575,16 +633,37 @@ measured** on any board (see §9.2). The shadow is a form of the separate buffer
 of §2 only in cost; it does not change the in-place design's contract, and the
 CPU blend never counts toward M1, M2 or M3.
 
+Since Table 9.1a, more CPU-blend measurements exist (observed 2026-12-27,
+ratios inferred; none counts toward M1, M2 or M3). Moving the overlay source
+from the mapped buffer to cacheable heap (`shadow-heapsrc`, Table 9.1c) takes
+the 1920x1080 opaque `shadow` from 279.7 to 63.0 ms on the X2 A53, from 163.9 to
+21.1 ms on the T6 A76 and from 227.1 to 51.2 ms on the T6 A55, which is 0.127,
+0.036 and 0.120 of `blend+sync`; so most of the shadow's cost is the read from
+the mapping (the cause, an uncached or write-combine mapping, is still
+**inferred**). Refreshing the shadow from the mapped base (`shadow-refresh`,
+whole rectangle) costs 59.6 ms on the X2 (21 % of `shadow`), 8.8 ms on the A76
+and 47.0 ms on the A55 (about as much as the heap-source blend itself, 49.9
+ms), which is 4.2 to 37.7 times the copy in the other direction; whether a
+pipeline must refresh the whole rectangle each frame is **not measured**. The
+`ondemand` governor made no measurable difference to `shadow` on the X2 and on
+either T6 core (Table 9.1d), at a clock that stayed at the maximum.
+
 Not measured, still:
 
 - The same on an MCU core (plan #490).
 - The separate-buffer form, if it is ever built, to confirm or correct §2.
 - The i.MX 8M Nano figures against the heap and shadow paths (bench pending).
-- The mapping attribute on any board; a shadow path with the overlay in
-  cacheable memory; refresh of the shadow; the other three A76 cores of the
-  Pi 5; `ondemand` against `performance` for the shadow path; Weston's load on
-  the A35 and on the OK3572-C; the second OK3572-C A53 policy (cpu4-5) and the
-  other A73 core; a full 1920x1080 frame on the Pi 4 and the AM62P.
+- The mapping attribute on any board; the other three A76 cores of the Pi 5;
+  Weston's load on the A35 and on the OK3572-C; the second OK3572-C A53 policy
+  (cpu4-5) and the other A73 core; a full 1920x1080 frame on the Pi 4 and the
+  AM62P.
+- A shadow path with the overlay in cacheable memory, and refresh of the
+  shadow, on the boards not run with them (the Pi 5, the A35, the OK3572-C, the
+  Pi 4, the SL1680 and the AM62P); and `ondemand` against `performance` for the
+  shadow path on those boards (the SL1680 ran `schedutil` only, no `performance`
+  pin). Also not measured on any board: `ondemand` for `shadow-heapsrc` and
+  `shadow-refresh`, the other A76 pair and the other A55 cores of the T6, and a
+  pipeline that refreshes and blends in one frame.
 
 ## 10. Questions that were open
 
