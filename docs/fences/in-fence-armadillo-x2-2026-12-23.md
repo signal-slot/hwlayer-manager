@@ -26,7 +26,7 @@ planning (expected: F3b keeps two layers). 24 `galcore_fence` records, all relea
 (`fence_cleanup signalled_to=24 result=ok`); a later release by id of all 24 answered `status=-19`
 for each, so no fence was left pending. No new kernel line, no reboot.
 
-## Scenario verdicts
+## Scenario verdicts (observed 2026-12-23)
 
 Every VERDICT and SUMMARY line, verbatim from `harness-fences.log` (observed 2026-12-23):
 
