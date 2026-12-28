@@ -140,8 +140,8 @@ fence is **not a producer**. These are single runs (observed 2026-12-23).
 ## Compared with am62p-tidss-source.md (observed 2026-12-23)
 
 [`am62p-tidss-source.md`](am62p-tidss-source.md) left open whether a `tidss` commit waits for
-`IN_FENCE_FD`. On this 6.6 vendor kernel with a `pvr-sw` fence, B did not latch for 5000 ms while the
-fence was pending and was presented about one refresh after the signal (observed 2026-12-23). That is
+`IN_FENCE_FD`. On this 6.6 vendor kernel (observed 2026-12-23), B did not latch for 5000 ms while the
+`pvr-sw` fence was pending and was presented about one refresh after the signal. That is
 one software-timeline fence from one foreign driver; it says nothing about a GPU job fence.
 
 ## §7 cause for each FAIL
