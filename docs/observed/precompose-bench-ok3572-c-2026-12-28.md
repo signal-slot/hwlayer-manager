@@ -45,18 +45,18 @@ Run 1 of cpu4 (19:33:43 to 19:42:29 UTC) overlapped, for about the first four mi
 run on cpu7 left by the earlier interrupted attempt of this item (its log was last written at 03:37 on the board's local clock, which is 19:37 UTC; inferred from file times, the attempt's directory has been removed). Run 1's `shadow` 1920x1080 opaque is
 340.2 ms against 296.1 to 296.4 ms in runs 2 to 6 and its Weston ticks are the highest, so it is treated as disturbed.
 Its log, summary and samples are kept ([`bench-a53-run1.log`](precompose-bench-ok3572-c-2026-12-28/bench-a53-run1.log),
-and a runs table over all six, [`raw/bench-a53-runs-all6-incl-run1.md`](precompose-bench-ok3572-c-2026-12-28/raw/bench-a53-runs-all6-incl-run1.md),
+and a runs table over all six, [`raw/bench-a53-runs-all6-incl-run1.txt`](precompose-bench-ok3572-c-2026-12-28/raw/bench-a53-runs-all6-incl-run1.txt),
 `Verdict: OK, 6 runs, 72 cases`), and cpu4 was run a sixth time (run 6) to have 5 undisturbed runs. A process listing at 19:41 UTC and before run 6 showed only the session's own sampler and bench processes
 (observed); runs 2 to 5 and the cpu7 runs were not watched continuously.
 
 ## Results
 
 Logs: `bench-a53-run1.log` to `bench-a53-run6.log` (cpu4) and `bench-a73-run1.log` to `bench-a73-run5.log` (cpu7) in
-[`precompose-bench-ok3572-c-2026-12-28/`](precompose-bench-ok3572-c-2026-12-28/); each has a `-summary.md`
+[`precompose-bench-ok3572-c-2026-12-28/`](precompose-bench-ok3572-c-2026-12-28/); each has a `-summary.txt`
 (`python3 -I scripts/precompose-bench-summary.py`, all 11 exit 0, `Verdict: OK, 72 cases parsed from a well-formed v1
 log; timings only, not a display result.`). Runs tables, all paths with min-max and spread:
-[`bench-a53-runs.md`](precompose-bench-ok3572-c-2026-12-28/bench-a53-runs.md) (cpu4, runs 2 to 6) and
-[`bench-a73-runs.md`](precompose-bench-ok3572-c-2026-12-28/bench-a73-runs.md) (cpu7)
+[`bench-a53-runs.txt`](precompose-bench-ok3572-c-2026-12-28/bench-a53-runs.txt) (cpu4, runs 2 to 6) and
+[`bench-a73-runs.txt`](precompose-bench-ok3572-c-2026-12-28/bench-a73-runs.txt) (cpu7)
 (`python3 -I scripts/precompose-bench-runs.py` over the five logs of a core, exit 0): `Verdict: OK, 5 runs, 72 cases` for
 cpu4 and `Verdict: OK, 5 runs, 72 cases` for cpu7. The runs script prints `n/a` in its ratio columns because each path has
 its own case name; the ratios below are computed by hand from its medians (inferred). In the tables each time is the median
