@@ -97,7 +97,7 @@ sh ./display-guard.sh run --drm-master <dir>/g-fences.state -- \
 The guard printed `DISPLAY-GUARD none` (no display unit on its list was active), so it stopped
 nothing; the container was stopped by hand, as on 2026-12-13.
 
-## Verdicts
+## Verdicts (observed 2026-12-23)
 
 Every VERDICT and SUMMARY line, verbatim from `harness.log` (observed 2026-12-23):
 
@@ -137,7 +137,7 @@ fence is **not a producer**. These are single runs (observed 2026-12-23).
   is F4's below-L repetition.
 - **check-fence-order** (host): `FENCE-ORDER total=23 violations=0`, exit 0.
 
-## Compared with am62p-tidss-source.md
+## Compared with am62p-tidss-source.md (observed 2026-12-23)
 
 [`am62p-tidss-source.md`](am62p-tidss-source.md) left open whether a `tidss` commit waits for
 `IN_FENCE_FD`. On this 6.6 vendor kernel with a `pvr-sw` fence, B did not latch for 5000 ms while the
