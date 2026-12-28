@@ -335,6 +335,8 @@ date of the page in the last column; ratios inferred):
 | STM32MP257F-DK, A35 at 1.5 GHz, Weston running (5, performance) | 745.784 ms (359.66) | 92.823 ms (44.76) | 364.517 ms | 4.929 ms | 369.509 ms (178.20) | 0.495 | 0.124 | 0.13 / 0.18 / 0.55 % | [observed 2026-12-27](observed/precompose-bench-stm32mp257f-dk-2026-12-27.md) |
 | OK3572-C, A53 at 2112 MHz (5, performance) | 562.7 ms (271.4) | 46.1 ms (22.2) | 292.9 ms | 3.9 ms | 296.8 ms (143.2) | 0.53 | 0.082 | 21.49 / 0.15 / 0.14 % | [observed 2026-12-27](observed/precompose-bench-ok3572-c-2026-12-27.md) |
 | OK3572-C, A73 at 2208 MHz (5, performance) | 473.1 ms (228.2) | 41.3 ms (19.9) | 290.0 ms | 1.7 ms | 291.7 ms (140.7) | 0.62 | 0.087 | 20.27 / 0.05 / 0.49 % | [observed 2026-12-27](observed/precompose-bench-ok3572-c-2026-12-27.md) |
+| OK3572-C, A53 core cpu4 (policy4) at 2112 MHz, Weston running (5, performance) | 560.714 ms (270.41) | 45.799 ms (22.09) | 292.357 ms | 3.875 ms | 296.331 ms (142.90) | 0.528 | 0.082 | 18.05 / 0.17 / 0.11 % | [observed 2026-12-28](observed/precompose-bench-ok3572-c-2026-12-28.md) |
+| OK3572-C, A73 core cpu7 (policy6) at 2208 MHz, Weston running (5, performance) | 436.084 ms (210.30) | 41.391 ms (19.96) | 287.136 ms | 1.623 ms | 288.820 ms (139.28) | 0.662 | 0.095 | 18.36 / 0.07 / 0.14 % | [observed 2026-12-28](observed/precompose-bench-ok3572-c-2026-12-28.md) |
 | Raspberry Pi 4, A72 at 1.8 GHz (6, performance); clipped: output only 1080x1080, 1166400 covered pixels, not a 1920x1080 frame | 283.9 ms (243.4) | 20.6 ms (17.7) | 173.5 ms | 4.3 ms | 178.1 ms (152.7) | 0.63 | 0.073 | 0.04 / 0.12 / 0.24 % | [observed 2026-12-27](observed/precompose-bench-rpi4-2026-12-27.md) |
 | Verdin AM62P, A53 at 1.4 GHz under Torizon (6, performance); clipped: output only 1024x600, 614400 covered pixels, not a 1920x1080 frame | 265.7 ms (432.5) | 20.8 ms (33.8) | 121.7 ms | 1.7 ms | 123.4 ms (200.8) | 0.46 | 0.078 | 0.28 / 1.20 / 0.20 % | [observed 2026-12-27](observed/precompose-bench-verdin-am62p-2026-12-27.md) |
 | SL1680, A73 at 2100 MHz (6, schedutil, governor not pinned; run 3 restarted after a 1 h 5 min gap) | 563.6 ms (271.8) | 44.0 ms | 283.3 ms | 1.7 ms | 285.1 ms (137.5) | 0.51 | 0.078 | 0.07 / 0.08 / 0.28 % | [observed 2026-12-27](observed/precompose-bench-sl1680-2026-12-27.md) |
@@ -611,11 +613,22 @@ computed and so inferred):
   ([observed 2026-12-27](observed/precompose-bench-sl1680-2026-12-27.md)).
 - **OK3572-C, A53:** yes. 296.8 against 562.7 ms, 0.53 (spread 0.14 % and
   21.49 %, so the ratio is less certain); 0.27 to 0.79 over all cases. Weston
-  was running and its load is not measured
-  ([observed 2026-12-27](observed/precompose-bench-ok3572-c-2026-12-27.md)).
+  was running ([observed 2026-12-27](observed/precompose-bench-ok3572-c-2026-12-27.md)).
+  The second A53 policy (cpu4, five runs, observed 2026-12-28): 296.331 against
+  560.714 ms, 0.528, the same ratio as cpu0, with `shadow` within 3 % of cpu0
+  over the cases (spread 0.11 % for `shadow`, 18.05 % for `blend+sync`)
+  ([observed 2026-12-28](observed/precompose-bench-ok3572-c-2026-12-28.md)
 - **OK3572-C, A73:** yes. 291.7 against 473.1 ms, 0.62 (spread 0.49 % and
   20.27 %, so less certain); 0.18 to 0.83 over all cases
   ([observed 2026-12-27](observed/precompose-bench-ok3572-c-2026-12-27.md)).
+  The other A73 core (cpu7, five runs, observed 2026-12-28): 288.820 against
+  436.084 ms, 0.662, against 0.62 on cpu6; `shadow` is 1 % below cpu6 and
+  `heap` equal, and the `blend+sync` median differs from cpu6 by 8 % with an
+  18.36 % spread, so no core difference is claimed
+  ([observed 2026-12-28](observed/precompose-bench-ok3572-c-2026-12-28.md)
+  Weston's share while the bench ran, from `/proc` ticks only (observed
+  2026-12-28): 0.051 % of one core (0.0063 % of 8 CPUs) over the ten counted
+  runs. Its memory, GPU use and per-thread placement are not measured.
 - **Raspberry Pi 4, A72:** yes, on a clipped frame (output only 1080x1080,
   1166400 covered pixels, not 1920x1080). 178.1 against 283.9 ms, 0.63 (spread
   0.24 % and 0.04 %); 0.63 to 0.88 over all twelve cases. Compare ns per pixel
@@ -673,8 +686,8 @@ Not measured, still:
 - The same on an MCU core (plan #490).
 - The separate-buffer form, if it is ever built, to confirm or correct §2.
 - The i.MX 8M Nano figures against the heap and shadow paths (bench pending).
-- The mapping attribute on any board; Weston's load on the OK3572-C; the
-  second OK3572-C A53 policy (cpu4-5) and the other A73 core; a full 1920x1080
+- The mapping attribute on any board; Weston's memory and GPU use on the
+  OK3572-C and the other cores of its policies (cpu5, cpu1-3); a full 1920x1080
   frame on the Pi 4 (the sink offers no 1920x1080 mode, so it needs a sink or
   EDID change and a reboot) and on the AM62P.
 - A shadow path with the overlay in cacheable memory, and refresh of the
