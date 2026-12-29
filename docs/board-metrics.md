@@ -203,9 +203,10 @@ detail: the page records it, and records the recovery of the board over its
 console or reset.
 
 Even guarded, the session never kills or signals another process, never
-loads `vkms`, and never touches udev or seat configuration. No guarded
-session has been observed yet; this section describes script behaviour read
-from source only.
+loads `vkms`, and never touches udev or seat configuration. Guarded sessions have
+since been observed (observed 2026-12-14 and 2026-12-29, pages in the Board
+figures table below); this section itself describes script behaviour read from
+source.
 
 ## What an observed page holds (read from source)
 
@@ -253,6 +254,14 @@ End-to-end latency: not measured.
 | reTerminal, CM4 BCM2711, vc4 | [bcm2711-cm4-metrics-2026-12-21](observed/bcm2711-cm4-metrics-2026-12-21.md) | observed 2026-12-21 | default scene (accepted; no `--plane-alpha` variant run), HDMI and DSI, 3 x 600 frames each; ssh only, no picture; second round after 2026-11-28 |
 | Raspberry Pi 4 "elegance", BCM2711, vc4 | [bcm2711-rpi4-metrics-2026-12-21](observed/bcm2711-rpi4-metrics-2026-12-21.md) | observed 2026-12-21 | default scene (accepted; no `--plane-alpha` variant run), 3 x 300 frames; no picture (no KVM on this board); second round after 2026-11-29 |
 | Raspberry Pi 5, BCM2712, vc4 | [bcm2712-metrics-2026-12-21](observed/bcm2712-metrics-2026-12-21.md) | observed 2026-12-21 | default scene (accepted; no `--plane-alpha` variant run), 3 x 300 frames; ssh only, no picture (KVM not available for the session); second round after 2026-11-29 |
+| STM32MP257F-DK, LTDC | [stm32mp257-metrics-2026-12-14](observed/stm32mp257-metrics-2026-12-14.md) | observed 2026-12-14 | default scene (accepted; no `--plane-alpha` variant run), guarded, 3 x 300 frames; no picture: not available (no KVM in the lease) |
+| OK3572-C, RK3572, rockchip | [rk3572-ok3572-c-metrics-2026-12-14](observed/rk3572-ok3572-c-metrics-2026-12-14.md) | observed 2026-12-14 | default scene (accepted; no `--plane-alpha` variant run), guarded, 3 x 300 frames; no picture: not available (no KVM picture in the lease) |
+| STM32MP257F-DK, LTDC | [stm32mp257-stm32mp257f-dk-metrics-2026-12-29](observed/stm32mp257-stm32mp257f-dk-metrics-2026-12-29.md) | observed 2026-12-29 | default scene (accepted; no `--plane-alpha` variant run), guarded, 3 x 300 frames; KVM capture of an unmeasured run camera-check PASS; second round after 2026-12-14 |
+| OK3572-C, RK3572, rockchip | [rk3572-ok3572-c-metrics-2026-12-29](observed/rk3572-ok3572-c-metrics-2026-12-29.md) | observed 2026-12-29 | default scene (accepted; no `--plane-alpha` variant run), guarded, 3 x 300 frames; KVM capture of an unmeasured run camera-check PASS; second round after 2026-12-14 |
+| NanoPC-T6, RK3588, rockchip VOP2 | [rk3588-nanopc-t6-metrics-2026-12-29](observed/rk3588-nanopc-t6-metrics-2026-12-29.md) | observed 2026-12-29 | default scene (accepted; no `--plane-alpha` variant run), unguarded, 3 x 300 frames; KVM still of an unmeasured run camera-check PASS; next round after 2026-12-13; portability evidence only |
+| Luna SL1680, synaptics | [sl1680-luna-metrics-2026-12-29](observed/sl1680-luna-metrics-2026-12-29.md) | observed 2026-12-29 | default scene refused, `plan.no_plane layer=1 reasons=0x413`, unguarded; the `--plane-alpha 0xffff` variant was refused too (`reasons=0x403`); picture: not available |
+| i.MX 8M Nano EVK | [imx8mn-nano-evk-metrics-2026-12-29](observed/imx8mn-nano-evk-metrics-2026-12-29.md) | observed 2026-12-29 | not run (board in use by another program): neither accepted nor refused; picture: not available |
+| NanoPC-T6-2, RK3588 | [rk3588-nanopc-t6-metrics-2026-12-29](observed/rk3588-nanopc-t6-metrics-2026-12-29.md), section 9 | observed 2026-12-29 | not run: no connected output (`HDMI-A-1` and `HDMI-A-2` disconnected); picture: not available |
 
 ### Setup per board
 
@@ -268,6 +277,13 @@ End-to-end latency: not measured.
 | reTerminal DSI (second round) | `6.12.47+rpt-rpi-v8` | `vc4` | DSI-1 720x1280@60.000 Hz, 16667 us used (measured latch interval 16.734 ms, as 2026-11-28) | observed 2026-12-21 |
 | Raspberry Pi 4 (second round) | `6.12.62+rpt-rpi-v8` (same as 2026-11-29) | `vc4` | HDMI-A-1 1080x1080@60.069 Hz, period 16647 us (same mode as 2026-11-29) | observed 2026-12-21 |
 | Raspberry Pi 5 (second round) | `6.18.50+rpt-rpi-2712` (same as 2026-11-29) | `vc4` | HDMI-A-1 1920x1080@60.000 Hz, period 16667 us | observed 2026-12-21 |
+| STM32MP257F-DK (2026-12-14) | `6.6.129` | `stm` | HDMI-A-1 1920x1080@60.000 Hz, period 16667 us used | observed 2026-12-14 |
+| OK3572-C (2026-12-14) | `6.12.58` | `rockchip-drm` | HDMI-A-1 1920x1080@60.000 Hz, period 16667 us used | observed 2026-12-14 |
+| STM32MP257F-DK (second round) | `6.6.129` (same as 2026-12-14) | `stm` | HDMI-A-1 1920x1080@60.000 Hz, period 16667 us used | observed 2026-12-29 |
+| OK3572-C (second round) | `6.12.58` (same as 2026-12-14) | `rockchip-drm` | HDMI-A-1 1920x1080@60.000 Hz, period 16667 us used | observed 2026-12-29 |
+| NanoPC-T6 (next round) | `6.18.55-current-rockchip64` (same as 2026-12-13) | `rockchip-drm` | HDMI-A-1 1920x1080@60.000 Hz, period 16667 us used | observed 2026-12-29 |
+| Luna SL1680 | `6.12.11` | `synaptics` | HDMI-A-1 1920x1080@60.000 Hz, period 16667 us passed to the converters (no figure depends on it) | observed 2026-12-29 |
+| i.MX 8M Nano EVK | not measured (nothing read from the board's system) | not measured | not measured | not measured 2026-12-29 |
 
 ### Figures, median (spread)
 
@@ -361,6 +377,53 @@ The Raspberry Pi 4 current-definition latched-to-released figure is therefore
 tev-based. Bandwidth and power remain not available (no instrument on the
 farm) and end-to-end latency remains not measured.
 
+The 2026-12-29 round, with the 2026-12-14 first figures of the STM32MP257F-DK
+and OK3572-C beside it, in its own table so the columns above stay as they are.
+Median (spread) over three runs, copied from the pages: STM32MP257F-DK
+[2026-12-14](observed/stm32mp257-metrics-2026-12-14.md) and [2026-12-29](observed/stm32mp257-stm32mp257f-dk-metrics-2026-12-29.md), OK3572-C
+[2026-12-14](observed/rk3572-ok3572-c-metrics-2026-12-14.md) and [2026-12-29](observed/rk3572-ok3572-c-metrics-2026-12-29.md), NanoPC-T6
+[2026-12-29](observed/rk3588-nanopc-t6-metrics-2026-12-29.md), Luna SL1680 [2026-12-29](observed/sl1680-luna-metrics-2026-12-29.md),
+i.MX 8M Nano EVK [2026-12-29](observed/imx8mn-nano-evk-metrics-2026-12-29.md). On the OK3572-C the first
+`VmRSS` sample of a run is larger than the later ones; its pages give the
+`VmRSS` figures. A board that refused the scene started it and committed no
+frame; a board that was not run never started it. These figures say nothing
+about M1, M2 or M3.
+
+| Metric | STM32MP257F-DK (observed 2026-12-14) | STM32MP257F-DK (observed 2026-12-29) | OK3572-C (observed 2026-12-14) | OK3572-C (observed 2026-12-29) | NanoPC-T6 (observed 2026-12-29) | Luna SL1680 (observed 2026-12-29) | i.MX 8M Nano EVK (observed 2026-12-29) |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Scene | default | default | default | default | default | refused (`plan.no_plane`, `reasons=0x413`) | not run (board in use) |
+| Commit to latched, M-2a median | 16.447 (0.077) | 16.399 (0.025) | 16.287 (0.043) | 16.297 (0.047) | 16.166 (0.029) | not measured: scene refused (`plan.no_plane`, `reasons=0x413`) | not measured: not run (board in use) |
+| Latched to released, X-1 | 16.691 (0.032), release `t` minus latched `t` | 16.695 (0.036), release `t` minus latched `t` | 16.673 (0.002), release `t` minus latched `t` | 16.672 (0.002), release `t` minus latched `t` | 16.682 (0.001), release `t` minus latched `t` | not measured: scene refused (`plan.no_plane`, `reasons=0x413`) | not measured: not run (board in use) |
+| Late frames | 0 (0) | 0 (0) | 0 (0) | 0 (0) | 0 (0) | not measured: scene refused (`plan.no_plane`, `reasons=0x413`) | not measured: not run (board in use) |
+| Dropped / timeouts | 0 / 0 (0) | 0 / 0 (0) | 0 / 0 (0) | 0 / 0 (0) | 0 / 0 (0) | not measured: scene refused (`plan.no_plane`, `reasons=0x413`) | not measured: not run (board in use) |
+| CPU time, ms | 140 (10) | 140 (10) | 120 (10), `cpu_total_ms` | 120 (10), `cpu_total_ms` | 19 (7) ticks of 10 ms; per-run `cpu_total_ms` 130, 190, 170 | not measured: scene refused (`plan.no_plane`, `reasons=0x413`) | not measured: not run (board in use) |
+| RSS max, kB | 644 (4), `VmHWM` | 728 (4), `VmHWM` | 8604 (0), `VmHWM` from the second sample on | 8684 (0), `VmHWM` from the second sample on | 8684 (0), `VmHWM` | not measured: scene refused (`plan.no_plane`, `reasons=0x413`) | not measured: not run (board in use) |
+| Bandwidth | not available | not available | not available | not available | not available | not available | not available |
+| Power | not available | not available | not available | not available | not available | not available | not available |
+
+What changed between the rounds, from each page's own comparison (the
+statements are inferred, with three runs and no confidence interval; none is
+a finding about M1, M2 or M3):
+
+- **STM32MP257F-DK:** same kernel, mode, planes and frame counts; late, dropped
+  and timeouts are 0 in both. Commit to latched median, latched to released and
+  CPU time are inside the spreads. Outside them: commit to latched p95 (16.980
+  to 16.964 ms), `validate` median (97.8 to 99.9 us), `commit` median (123.7 to
+  126.8 us) and RSS (644 to 728 kB). The binary and the state before the run
+  differ; the logs show no cause (inferred 2026-12-29).
+- **OK3572-C:** same kernel, mode and planes; late, dropped and timeouts are 0
+  in both. Commit to latched, latched to released and CPU time overlap. Apart:
+  frame interval median (16.667 to 16.666 ms) and maximum (16.676 to 16.683
+  ms), `validate` maximum (higher), `commit` p95 (lower), `VmRSS` in the later
+  samples (648 to 732 kB) and `VmHWM` (8604 to 8684 kB). The binary differs;
+  the logs show no cause (inferred 2026-12-29).
+- **NanoPC-T6** (against 2026-12-13): same kernel, mode and planes; late,
+  dropped and timeouts are 0 in both. Commit to latched, latched to released
+  and CPU ticks show no change, and the 2026-12-13 run-3 outlier did not show
+  up again. Peak RSS differs (8604 to 8684 kB). Frame-0 commit ranges do not
+  overlap, but the difference is smaller than either spread. The binary
+  differs; no difference is attributed to it (inferred 2026-12-29).
+
 ### Raspberry Pi 4 "elegance" (BCM2711)
 
 Measured, observed 2026-11-29 ([page](platform-capabilities.md#bcm2711-raspberry-pi-4-observed-2026-11-28-2026-11-29-and-2026-12-03)):
@@ -382,7 +445,8 @@ in the table are the page's own.
 - **vc4 commit to latched includes vertical blanking.** The event time `tev`
   lies about 0.5 to 0.7 ms after the event is read, which fits the end of (observed 2026-11-28)
   vertical blanking (reTerminal page, finding 2, observed 2026-11-28), so
-  M-2a is above one refresh period there. No LTDC figure exists to compare.
+  M-2a is above one refresh period there. The LTDC figures are in the
+  2026-12-29 round's table above.
 - M-2a is about one refresh period because `m2scene` commits right after the
   previous flip event; it is not a hardware latency.
 - CPU and RSS cover the `m2scene` process only, at tick resolution. The
@@ -392,7 +456,8 @@ in the table are the page's own.
   (observed 2026-11-30). The guarded mode (`board-metrics-run.sh -g`) gave
   figures on 2026-12-14 (observed 2026-12-14), with the display units restored
   and active again: [stm32mp257-metrics-2026-12-14](observed/stm32mp257-metrics-2026-12-14.md).
-  The Board figures table above still shows the 2026-11-30 not-run column.
+  The first Figures table above keeps the 2026-11-30 not-run column; the
+  2026-12-14 figures are beside the 2026-12-29 ones in the later table.
 
 ### Proposed X-04 row text
 
@@ -427,6 +492,7 @@ Proposed replacement:
 
 ## Not covered
 
-Latency to light, bandwidth, power, anything on the NXP boards, any Zephyr
-side, any statement about a milestone. The figures are for the idle boards
+Latency to light, bandwidth, power, any figure for an NXP board (the i.MX 8M
+Nano EVK page of 2026-12-29 records a session that was not run; the i.MX95 has
+no X-04 session), any Zephyr side, any statement about a milestone. The figures are for the idle boards
 on the dates of their pages.
