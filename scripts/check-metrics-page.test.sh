@@ -51,7 +51,57 @@ mkg gfl; gfl=$g; printf '%s\n' "Raw: [restore.log](gfl-metrics-2026-01-02/restor
   "Finding: restore-failed for weston.service, recovered over console (observed 2026-01-02)." >> "$gfl"
 # a hand-written restore.log (no DISPLAY-GUARD lines) is not a guarded session
 mkg hand; hand=$g; echo "restore checked by hand" > "$d/hand-metrics-2026-01-02/restore.log"
+# not-run pages: a marker line, tagged tables, no measured figures
+mkn() { # name -> page with $marker, $d/name-metrics-2026-01-02.md
+  p=$d/$1-metrics-2026-01-02.md
+  mkdir "$d/$1-metrics-2026-01-02"
+  cat > "$p" <<T
+Non-milestone figures; they say nothing about M1, M2 or M3.
+
+$marker
+
+| Item | Value | Tag |
+| --- | --- | --- |
+| End-to-end latency | not measured | not measured 2026-01-02 |
+| Bandwidth | not available | not measured 2026-01-02 |
+| Power | not available | not measured 2026-01-02 |
+T
+}
+marker='Session: not run (board in use)'
+mkn nr; nr=$p
+mkn nre; nre=$p; sed 's/^Session: not run (.*/Session: not run ()/' "$nr" > "$nre"
+mkn nrb; nrb=$p; sed 's/^Session: not run (.*/Session: not run (  )/' "$nr" > "$nrb"
+mkn nrt; nrt=$p; sed 's/| not measured 2026-01-02 |$/| 2026-01-02 |/' "$nr" > "$nrt"
+mkn nrd; nrd=$p; sed 's/| not measured 2026-01-02 |$/| not measured |/' "$nr" > "$nrd"
+mkn nrm; nrm=$p; grep -v -i 'milestone' "$nr" > "$nrm"
+mkn nra; nra=$p; printf '%s\n' 'Non-milestone.' "$marker" > "$nra"
+mkn nri; nri=$p; sed 's/^Session: not run/  Session: not run/' "$nr" > "$nri"
+mkn nrg; nrg=$p; echo "DISPLAY-GUARD restored weston.service active" > "$d/nrg-metrics-2026-01-02/restore.log"
+# a page of a session that was run but lacks figures (no marker)
+mkn lack; lack=$p; sed '/^Session: not run/d' "$nr" > "$lack"
 fail=0
+sh "$here/check-metrics-page.sh" "$nr" >"$d/n.out"; [ $? -eq 0 ] || { echo "not-run page failed"; cat "$d/n.out"; fail=1; }
+[ "$(grep -c '^NOT-RUN ' "$d/n.out")" -eq 1 ] || { echo "not one NOT-RUN line"; fail=1; }
+grep -q "^PASS .* not-run-reason" "$d/n.out" || { echo "missing not-run-reason PASS"; fail=1; }
+grep -q "^PASS .* tag-date (i)" "$d/n.out" || { echo "not-run page lost tag-date"; fail=1; }
+grep -Eq " (kernel|median|spread|n-choice \(i\))$" "$d/n.out" && { echo "not-run page got figure checks"; fail=1; }
+for p in "$nre" "$nrb"; do
+  sh "$here/check-metrics-page.sh" "$p" >"$d/o.out"; [ $? -eq 1 ] || { echo "empty reason not rejected: $p"; fail=1; }
+  grep -q "^FAIL .* not-run-reason" "$d/o.out" || { echo "missing not-run-reason FAIL: $p"; fail=1; }
+done
+for p in "$nrt" "$nrd" "$nra"; do
+  sh "$here/check-metrics-page.sh" "$p" >"$d/o.out"; [ $? -eq 1 ] || { echo "not-run page without tag or date accepted: $p"; fail=1; }
+  grep -q "^FAIL .* tag-date (i)" "$d/o.out" || { echo "missing tag-date FAIL: $p"; fail=1; }
+done
+sh "$here/check-metrics-page.sh" "$nrm" >"$d/o.out"; [ $? -eq 1 ] || { echo "not-run page without non-milestone accepted"; fail=1; }
+grep -q "^FAIL .* non-milestone" "$d/o.out" || { echo "missing not-run non-milestone FAIL"; fail=1; }
+sh "$here/check-metrics-page.sh" "$nrg" >"$d/o.out"; [ $? -eq 1 ] || { echo "guarded not-run page without restore statement accepted"; fail=1; }
+grep -q "^FAIL .* restore-statement" "$d/o.out" || { echo "missing not-run restore-statement FAIL"; fail=1; }
+for p in "$lack" "$nri"; do
+  sh "$here/check-metrics-page.sh" "$p" >"$d/o.out"; [ $? -eq 1 ] || { echo "page lacking figures accepted: $p"; fail=1; }
+  grep -q "^FAIL .* median" "$d/o.out" || { echo "missing median FAIL: $p"; fail=1; }
+  grep -q "^NOT-RUN" "$d/o.out" && { echo "page without marker reported NOT-RUN: $p"; fail=1; }
+done
 sh "$here/check-metrics-page.sh" "$good" >"$d/g.out"; [ $? -eq 0 ] || { echo "good page failed"; cat "$d/g.out"; fail=1; }
 grep -q "^PASS .* tag-date (i)" "$d/g.out" || { echo "missing tag-date PASS"; fail=1; }
 grep -q "^PASS .* n-choice (i)" "$d/g.out" || { echo "missing n-choice PASS"; fail=1; }

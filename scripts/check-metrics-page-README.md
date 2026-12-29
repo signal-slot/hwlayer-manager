@@ -8,6 +8,30 @@ Prints `PASS <page> <check>` or `FAIL <page> <check>` per check. Exit 0 if all
 pass, 1 if any fails, 2 on missing arguments. Self-test:
 `sh scripts/check-metrics-page.test.sh`.
 
+## A session that was not run
+
+A page with a line that starts at column 0 with `Session: not run (`, followed
+by a reason and `)`, records a session that was not run. This is the marker rule
+of `check-observed-metrics-layout.sh`
+([its README](check-observed-metrics-layout-README.md)).
+For such a page the script prints one line
+`NOT-RUN <page> not-run page, checks for measured figures skipped` and then:
+
+- requires a non-empty reason (`not-run-reason`);
+- keeps `filename`, `logdir`, `not-measured`, `non-milestone` and
+  `tag-date (i)` (so the page still needs at least one tagged, dated table row),
+  and the guarded-session checks when the raw directory has a `restore.log` with
+  `DISPLAY-GUARD` lines;
+- skips `kernel`, `driver`, `mode`, `refresh`, `median`, `spread` and
+  `n-choice (i)`.
+
+`not-measured` is the only check on the statements about bandwidth, power and
+end-to-end latency: it does not look for each of them separately. Whether a
+not-run page has run logs or evidence is checked by
+`check-observed-metrics-layout.sh`, not here.
+
+Pages without the marker get all the checks below.
+
 ## Checks
 
 - `filename`: name matches `*-metrics-YYYY-MM-DD.md`.
