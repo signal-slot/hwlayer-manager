@@ -3,6 +3,7 @@
 set -u
 here=$(cd "$(dirname "$0")" && pwd)
 TSH=${M2SCENE_SAMPLER_TEST_SH:-sh}
+unset M2SCENE_SAMPLER_OUT
 tmp=$(mktemp -d "${TMPDIR:-/tmp}/m2scene-sampler-test.XXXXXX") || exit 1
 trap 'rm -rf "$tmp"' EXIT
 fail=0
@@ -81,6 +82,17 @@ rc=$?
 for k in 1 2; do
     check_run "runner run-$k" "$s/runs/run-$k.proc" "$s/runs/run-$k.hwm"
 done
+
+# A variant set: M2SCENE_SAMPLER_OUT takes the .hwm files, runs/ stays as it was.
+before=$(cd "$s/runs" && for f in *; do echo "== $f"; cat "$f"; done)
+(cd "$s" && M2SCENE_SAMPLER_OUT=variant timeout 60 $TSH ./board-metrics-run.sh -b ./m2scene -o variant -r 2 -s ./m2scene-sampler.sh) >"$tmp/variant.log" 2>&1
+rc=$?
+[ "$rc" -eq 0 ] && ok "variant runner exit 0" || { bad "variant runner exit $rc"; cat "$tmp/variant.log"; }
+for k in 1 2; do
+    check_run "variant run-$k" "$s/variant/run-$k.proc" "$s/variant/run-$k.hwm"
+done
+after=$(cd "$s/runs" && for f in *; do echo "== $f"; cat "$f"; done)
+[ "$before" = "$after" ] && ok "variant: runs/ untouched" || bad "variant: runs/ changed"
 
 # Once more with busybox sh and busybox tools only.
 if [ -z "${M2SCENE_SAMPLER_TEST_SH:-}" ]; then
