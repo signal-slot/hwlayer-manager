@@ -18,12 +18,19 @@ out sub=1 (the first commit, which also sets the mode) and keeps the final empty
 frame's commit. CPU ticks are utime+stime of the last proc-sample sample
 (cumulative since the process started); cpu_total_ms is proc-sample's own figure
 (last minus first sample), which leaves out the time before the first sample.
+
+A refused scene (committed=0 and a "FAIL frame 0: plan.*" VERDICT) has nothing
+to measure: if any run was refused, only the refused runs are listed, no figures
+are given and the exit status is 3.
 """
 
 import os
 import re
 import statistics
 import sys
+
+EXIT_REFUSED = 3
+SUFFIXES = (".metrics.txt", ".extra.txt", ".proc", ".hwm")
 
 
 def pct(vals, p):
@@ -40,6 +47,15 @@ def one(d, r):
     out = {"run": r}
     with open(os.path.join(d, r + ".log")) as f:
         lines = f.read().splitlines()
+    result = [ln for ln in lines if ln.startswith("RESULT ")]
+    verdict = [ln for ln in lines if ln.startswith("VERDICT ")]
+    if (result and verdict and kv(result[-1]).get("committed") == "0"
+            and verdict[-1].startswith("VERDICT m2scene: FAIL frame 0: plan.")):
+        # The other inputs hold no figures, but a missing one is still an error.
+        for suffix in SUFFIXES:
+            open(os.path.join(d, r + suffix)).close()
+        out["refused"] = "%s %s" % (result[-1], verdict[-1])
+        return out
     vdur, cdur = [], []
     for ln in lines:
         if ln.startswith("RESULT "):
@@ -115,6 +131,16 @@ KEYS = [
 def main():
     d = sys.argv[1]
     runs = [one(d, "run-%d" % k) for k in (1, 2, 3)]
+    refused = [r for r in runs if "refused" in r]
+    if refused:
+        for r in refused:
+            print(r["run"], r["refused"])
+        if len(refused) == len(runs):
+            print("no figures: the scene was refused")
+        else:
+            print("no figures: the scene was refused in %d of %d runs; no median over the remaining runs"
+                  % (len(refused), len(runs)))
+        return EXIT_REFUSED
     for r in runs:
         print(r["run"], r["verdict"])
         print("  " + " ".join("%s=%s" % (k, r.get(k)) for k, _ in KEYS))
@@ -123,6 +149,7 @@ def main():
     for k, label in KEYS:
         v = [r[k] for r in runs]
         print("  %-34s %.3f (%.3f-%.3f) spread %.3f" % (label, statistics.median(v), min(v), max(v), max(v) - min(v)))
+    return 0
 
 
-main()
+sys.exit(main())

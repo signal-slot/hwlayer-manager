@@ -108,6 +108,72 @@ rc=$?
 [ "$rc" -eq 0 ] && ok "exit 0" || { bad "exit $rc"; cat "$tmp/err"; }
 if diff "$tmp/want" "$tmp/out"; then ok "whole output"; else bad "output differs"; fi
 
+# A refused run as m2scene and the other tools leave it: no frame committed,
+# one validate, no latch, no CPU sample, an empty .hwm.
+refuse() {
+    cat >"$tmp/d/run-$1.log" <<EOT
+# date: 2000-01-01 (synthetic fixture, not a board measurement)
+CETRACE v=1 ev=validate layers=2 dur=9000
+RESULT frames=300 committed=0 latched=0 dropped=0 timeouts=0
+VERDICT m2scene: FAIL frame 0: plan.no_plane layer=1 reasons=0x41$1
+EOT
+    echo 'METRIC id=M-6.violations name="x" unit=events value=0' >"$tmp/d/run-$1.metrics.txt"
+    echo 'no latched event in the log' >"$tmp/d/run-$1.extra.txt"
+    echo '# adapter: sampled pid=1 comm=' >"$tmp/d/run-$1.proc"
+    : >"$tmp/d/run-$1.hwm"
+}
+refused_line() {
+    echo "run-$1 RESULT frames=300 committed=0 latched=0 dropped=0 timeouts=0 VERDICT m2scene: FAIL frame 0: plan.no_plane layer=1 reasons=0x41$1"
+}
+check_refused() { # name
+    python3 -I "$S" "$tmp/d" >"$tmp/out" 2>"$tmp/err"
+    rc=$?
+    [ "$rc" -eq 3 ] && ok "$1: exit 3" || { bad "$1: exit $rc"; cat "$tmp/err"; }
+    if diff "$tmp/want" "$tmp/out"; then ok "$1: whole output"; else bad "$1: output differs"; fi
+    [ -s "$tmp/err" ] && bad "$1: stderr not empty" || ok "$1: stderr empty"
+}
+
+refuse 1
+refuse 2
+refuse 3
+{ refused_line 1; refused_line 2; refused_line 3; echo "no figures: the scene was refused"; } >"$tmp/want"
+check_refused "three refused"
+
+mk 1 10000 30000 16.5 4 5000
+mk 3 12000 40000 16.625 10 6000
+{ refused_line 2; echo "no figures: the scene was refused in 1 of 3 runs; no median over the remaining runs"; } >"$tmp/want"
+check_refused "one refused of three"
+
+mk 2 20000 50000 16.75 6 7000
+refuse 1
+refuse 3
+{ refused_line 1; refused_line 3; echo "no figures: the scene was refused in 2 of 3 runs; no median over the remaining runs"; } >"$tmp/want"
+check_refused "two refused of three"
+
+# Errors stay errors beside refused runs.
+expect_error() { # name pattern
+    python3 -I "$S" "$tmp/d" >"$tmp/out" 2>"$tmp/err"
+    rc=$?
+    [ "$rc" -eq 1 ] && grep -q -e "$2" "$tmp/err" && [ ! -s "$tmp/out" ] && ok "$1" || bad "$1: rc=$rc"
+}
+rm "$tmp/d/run-1.proc"
+expect_error "refused run with a missing file fails" 'run-1\.proc'
+refuse 1
+: >"$tmp/d/run-2.log"
+expect_error "malformed log beside refused runs fails" Traceback
+mk 2 20000 50000 16.75 6 7000
+
+# A failure that is not a planner refusal is not reported as one.
+refuse 1
+refuse 2
+refuse 3
+sed 's/plan\.no_plane.*/dumb buffer 1: synthetic/' "$tmp/d/run-1.log" >"$tmp/log" && cp "$tmp/log" "$tmp/d/run-1.log"
+expect_error "other FAIL at committed=0 fails" Traceback
+
+mk 1 10000 30000 16.5 4 5000
+mk 2 20000 50000 16.75 6 7000
+mk 3 12000 40000 16.625 10 6000
+
 # A missing input file is not skipped over.
 rm "$tmp/d/run-3.hwm"
 python3 -I "$S" "$tmp/d" >"$tmp/out" 2>"$tmp/err"

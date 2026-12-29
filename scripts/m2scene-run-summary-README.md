@@ -41,9 +41,36 @@ with one row per figure.
 
 ## Exit codes
 
-0 ok. There is no input check: a missing file or figure ends in a Python
-traceback, exit 1. This includes a refused scene (no `validate` durations,
-`no median for empty data`); record such a session from its logs instead.
+| Status | Meaning |
+|---|---|
+| 0 | figures printed |
+| 1 | error: a missing file or figure, or malformed input (Python traceback) |
+| 2 | the script itself could not be run (Python's own status) |
+| 3 | the scene was refused in one or more runs; no figures |
+
+## Refused scenes
+
+A run counts as refused when its `RESULT` line has `committed=0` and its
+`VERDICT` is `m2scene: FAIL frame 0: plan.*`, for example `plan.no_plane`. Only
+the refused runs are listed, one line each (run, `RESULT` line, `VERDICT`
+line), then one of
+
+    no figures: the scene was refused
+    no figures: the scene was refused in N of 3 runs; no median over the remaining runs
+
+and the exit status is 3. Nothing else is printed, also not for the complete
+runs of a mixed set; take those from their own files. All six files of every
+run must still exist, but those of a refused run other than the log are not
+read. Any other failure, such as a device that cannot be used, is not reported
+as a refusal.
+
+## A variant set
+
+For a second set of runs in another directory, sample it into that directory
+too (see [the sampler](m2scene-sampler-README.md)), make its `.metrics.txt`
+and `.extra.txt` files there, and name it here:
+
+    python3 -I scripts/m2scene-run-summary.py variant > variant/summary-figures.txt
 
 ## Test
 

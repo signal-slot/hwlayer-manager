@@ -14,20 +14,31 @@ of `proc-sample.sh`.
 
 ## Where it must be
 
-The adapter finds both its helper and its output directory next to itself
-(the directory of `$0`):
+The adapter finds its helper next to itself (the directory of `$0`), and by
+default its output directory too:
 
     SESSION_DIR/m2scene-sampler.sh
     SESSION_DIR/proc-sample.sh
     SESSION_DIR/board-metrics-run.sh
     SESSION_DIR/runs/                  the runner's -o directory
 
-So copy it into the session directory and run the runner with `-o runs`. The
-directory must be named `runs`; with another `-o` the `.hwm` files go
-elsewhere or are not written. Do not run it from `scripts/`.
+So copy it into the session directory and run the runner with `-o runs`. Do not
+run it from `scripts/`.
 
     cd SESSION_DIR
     sh board-metrics-run.sh -b ./m2scene -o runs -s ./m2scene-sampler.sh -- --device /dev/dri/cardN
+
+## Another output directory
+
+The runner does not tell the sampler its `-o` directory. For any other one set
+`M2SCENE_SAMPLER_OUT` to the same directory, or the `.hwm` files go to `runs/`
+and overwrite those of an earlier set. For a variant set:
+
+    cd SESSION_DIR
+    M2SCENE_SAMPLER_OUT=variant sh board-metrics-run.sh -b ./m2scene -o variant -s ./m2scene-sampler.sh -- --device /dev/dri/cardN --plane-alpha 0xffff
+
+A relative path is taken from the current directory, as `-o` is. The runner
+creates the directory. Empty or unset means `runs/` next to the adapter.
 
 ## What it does
 
@@ -35,19 +46,20 @@ elsewhere or are not written. Do not run it from `scripts/`.
    for an `m2scene` child, listed in `/proc/PID/task/PID/children`, and samples
    that. Without one it samples `PID` itself.
 2. It runs `proc-sample.sh` on that process every 0.1 s.
-3. In parallel it writes `VmHWM` every 0.1 s to `runs/LABEL.hwm`.
+3. In parallel it writes `VmHWM` every 0.1 s to `OUT/LABEL.hwm`, where `OUT` is
+   `M2SCENE_SAMPLER_OUT` or `runs/`.
 
 It ends when the sampled process is gone.
 
 ## Output
 
-Standard output (the runner's `runs/LABEL.proc`): one
+Standard output (the runner's `LABEL.proc` in its `-o` directory): one
 `# adapter: sampled pid=P comm=C` line, then the output of
 [`proc-sample.sh`](proc-sample-README.md). Check `comm=m2scene`: another or an
 empty name means the figures are not those of `m2scene`. An empty `comm=`
 means the process had already exited, for example on a refused scene.
 
-`runs/LABEL.hwm`:
+`OUT/LABEL.hwm`:
 
     HWM t=1000.50 vmhwm_kib=8604
 
