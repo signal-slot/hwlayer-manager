@@ -165,6 +165,10 @@ Data that tests read is under [`testdata/`](testdata/).
 - [`x2-scenarios-expect`](x2-scenarios-expect-README.md)
 - [`x2-session`](x2-session-README.md)
 
+## i.MX RT1170
+
+- [`rt1170-blend-bench-report`](rt1170-blend-bench-report-README.md)
+
 ## libliftoff cross-check
 
 - [`liftoff-apply-timing`](liftoff-apply-timing-README.md)
