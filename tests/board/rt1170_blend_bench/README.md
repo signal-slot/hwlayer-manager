@@ -47,6 +47,7 @@ repository root:
 ```sh
 west build -p always -b mimxrt1170_evk@B/mimxrt1176/cm7 -d <build>/rt1170_blend_bench <repo>/tests/board/rt1170_blend_bench
 west build -p always -b mimxrt1170_evk@A/mimxrt1176/cm7 -d <build>/rt1170_blend_bench_A <repo>/tests/board/rt1170_blend_bench
+west build -p always -b mimxrt1170_evk@B/mimxrt1176/cm7 -d <build>/rt1170_blend_bench_720 <repo>/tests/board/rt1170_blend_bench -- -DCONFIG_BLEND_BENCH_OUTPUT_720X1280=y
 ```
 
 The build runs cargo itself, from the repository root with
@@ -78,9 +79,9 @@ report (`RAM` is the SDRAM, the board's `zephyr,sram`):
 
 | `-b` | Output | FLASH | RAM (SDRAM) | DTCM | OCRAM1 | OCRAM2 |
 |---|---|---|---|---|---|---|
-| `mimxrt1170_evk@B/mimxrt1176/cm7` | 1920x1080 | 61064 B of 64 MB | 16618368 B of 64 MB | 33024 B of 256 KB | 256 KB of 512 KB | 257 KB of 512 KB |
-| `mimxrt1170_evk@A/mimxrt1176/cm7` | 1920x1080 | 60868 B of 16 MB | 16618368 B of 64 MB | 33024 B of 256 KB | 256 KB of 512 KB | 257 KB of 512 KB |
-| `mimxrt1170_evk@B/mimxrt1176/cm7` with `-- -DCONFIG_BLEND_BENCH_OUTPUT_720X1280=y` | 720x1280 | 61064 B of 64 MB | 7222 KB of 64 MB | 33024 B of 256 KB | 256 KB of 512 KB | 257 KB of 512 KB |
+| `mimxrt1170_evk@B/mimxrt1176/cm7` | 1920x1080 | 61100 B of 64 MB | 16618368 B of 64 MB | 33024 B of 256 KB | 256 KB of 512 KB | 257 KB of 512 KB |
+| `mimxrt1170_evk@A/mimxrt1176/cm7` | 1920x1080 | 60912 B of 16 MB | 16618368 B of 64 MB | 33024 B of 256 KB | 256 KB of 512 KB | 257 KB of 512 KB |
+| `mimxrt1170_evk@B/mimxrt1176/cm7` with `-- -DCONFIG_BLEND_BENCH_OUTPUT_720X1280=y` | 720x1280 | 61100 B of 64 MB | 7222 KB of 64 MB | 33024 B of 256 KB | 256 KB of 512 KB | 257 KB of 512 KB |
 
 Commands (each with `-p always`, from `$ZEPHYR_WORKSPACE`, rustc/cargo 1.100.1):
 `west build -p always -b mimxrt1170_evk@B/mimxrt1176/cm7 -d <build>/evkB <repo>/tests/board/rt1170_blend_bench`,
@@ -137,12 +138,29 @@ under `sh` and `dash`.
 
 The cases of `drm-harness precompose-bench` (`tools/drm-harness/src/precompose.rs`),
 so the figures compare with the Armadillo-X2 run of 2026-12-24
-(`docs/board-regression-armadillo-x2-precompose-2026-12-24.md`):
+(`docs/board-regression-armadillo-x2-precompose-2026-12-24.md`), plus the
+overlay of rows A1-A6, which that run did not have:
 
 - Base D: the full output, XRGB8888, blue `0xFF002080`, refilled before each
   case (outside the timing).
 - Overlays 64x64, 256x256, 1920x120 and the full output, each clipped to the
   output and centred (`placement()`).
+- **The A1-A6 overlay:** half the output width by half its height at
+  (w/4, h/4), which is where centring puts it: 960x540 at 1920x1080 (518400
+  pixels), 360x640 at 720x1280 (230400 pixels), as
+  `docs/precompose-overlay-sizes-source.md` reads rows A1-A6. SDRAM, over the
+  full-output base. Rows A1-A6 blend it `opaque` only; the two premultiplied
+  kinds run too, from the same case loop, and are not what those rows do.
+
+| Overlay | Memory (dst, src, map) | Case names at 1920x1080 |
+|---|---|---|
+| 64x64 | SDRAM; again in DTCM and in OCRAM | `64x64-<kind>-blend` |
+| 256x256 | SDRAM; again in OCRAM | `256x256-<kind>-blend` |
+| 1920x120 | SDRAM | `1920x120-<kind>-blend` |
+| full output | SDRAM | `1920x1080-<kind>-blend` |
+| **half size: the A1-A6 overlay** | SDRAM | `960x540-<kind>-blend` (`360x640-<kind>-blend` at 720x1280) |
+
+Every SDRAM and OCRAM name also has its `-blend+sync` form.
 - Kinds: `opaque` (XRGB8888, `CE_BLEND_OPAQUE`, `0xFFFF0000`; no coverage
   map), `premul100` (ARGB8888 premultiplied `0x80804020` everywhere) and
   `premul25` (the top `ceil(h/4)` rows `0x80804020`, the rest alpha 0).
@@ -162,7 +180,7 @@ so the figures compare with the Armadillo-X2 run of 2026-12-24
 - A check after each case (`CASE-CHECK`): the opaque copy is exact, every row
   of `premul100` changed, the last row of `premul25` did not.
 - That is `path=blend`: `ce_blend` does no cache maintenance and none is timed
-  there. The 21 `path=blend` cases run first, then the 18 `path=blend+sync`
+  there. The 24 `path=blend` cases run first, then the 21 `path=blend+sync`
   cases below.
 
 ### The blend+sync cases
@@ -182,9 +200,15 @@ is the clean plus waiting for the writes to finish.
 **Range:** only the written rows (for `premul25`, the covered top quarter) and
 only the overlay's width. When the rows are not contiguous in the surface it
 is one call per row, so call overhead is part of the figure; when they are,
-one call covers them all. The app checks that the range is whole cache lines
-and equals `covered`. A caller that cleans the whole overlay rectangle, or the
+one call covers them all. The app checks that the range equals `covered` and,
+except for the half-size case, is whole cache lines. A caller that cleans the whole overlay rectangle, or the
 span between the first and last row, pays for more lines.
+
+**Half-size case at 720x1280:** the overlay starts at x = 180 px = 720 bytes,
+the middle of a 32-byte line. The clean takes every line a row touches, so each
+call cleans 46 lines (1472 bytes) for 1440 bytes written
+(`SCB_CleanDCache_by_Addr` of CMSIS 6); `CASE-SYNC row_bytes=` gives the
+written 1440. At 1920x1080 its rows are whole lines.
 
 **Not included:** no invalidate of the source before the blend, done or
 timed. The CPU wrote the source itself; a source written by another bus master
@@ -209,7 +233,7 @@ Printed per case in a `CASE-MEM case=<name> dst=<..> src=<..> map=<..|none> dst_
 
 | Cases | dst | src | map | Section |
 |---|---|---|---|---|
-| `<size>-<kind>-blend` (all four sizes, over the full-output base) | SDRAM | SDRAM | SDRAM | `.noinit` of `zephyr,sram` = `sdram0` (64 MiB at 0x80000000) |
+| `<size>-<kind>-blend` (all five sizes, the A1-A6 overlay among them, over the full-output base) | SDRAM | SDRAM | SDRAM | `.noinit` of `zephyr,sram` = `sdram0` (64 MiB at 0x80000000) |
 | `64x64-<kind>-blend.dtcm` | DTCM | DTCM | DTCM | `__dtcm_noinit_section` (`zephyr,dtcm`, 256 KiB at 0x20000000) |
 | `64x64-<kind>-blend.ocram`, `256x256-<kind>-blend.ocram` | OCRAM (OCRAM1) | OCRAM (OCRAM2) | OCRAM (OCRAM2) | the `zephyr,memory-region` nodes `ocram1` (512 KiB at 0x20240000) and `ocram2` (512 KiB at 0x202c0000) of `nxp_rt1170.dtsi` |
 
@@ -255,7 +279,7 @@ CASE-SYNC case=<name> clean=dst rows=<n> row_bytes=<n> calls=<n> start=after_unt
 CASE-CHECK case=<name> <ok|fail> ...
 CASE-CYCLES case=<name> covered=<n> min=<c> median=<c> max=<c>
 BENCH case=<name> dst=<WxH> src=<WxH> covered=<n> path=<blend|blend+sync> ns_min=<n> ns_median=<n> ns_max=<n>
-...                                         (21 blend cases, then 18 blend+sync cases)
+...                                         (24 blend cases, then 21 blend+sync cases)
 BENCH-END cases=<n>
 BENCH-DONE status=<ok|fail> errors=<n>
 ```

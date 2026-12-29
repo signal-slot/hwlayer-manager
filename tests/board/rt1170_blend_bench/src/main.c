@@ -6,6 +6,8 @@
  * cases of drm-harness precompose-bench (tools/drm-harness/src/precompose.rs):
  * a full-output XRGB8888 base D (blue 0xFF002080) and centred overlays of
  * 64x64, 256x256, 1920x120 and the full output (each clipped to the output),
+ * plus the overlay of rows A1-A6 (docs/board-scenarios.md), half the output
+ * width by half its height at (w/4, h/4), which the harness does not list,
  * as opaque XRGB8888 (red 0xFFFF0000), premultiplied ARGB8888 0x80804020 on
  * every row (premul100) and on the top quarter of the rows only, the rest
  * alpha 0 (premul25). As in the harness, a premultiplied case rebuilds the
@@ -139,6 +141,7 @@ static const struct placement places[] = {
 struct bench_case {
 	uint32_t w, h;
 	enum mem mem;
+	bool part_lines; /* written rows may start or end inside a cache line */
 };
 
 static const struct bench_case cases[] = {
@@ -147,6 +150,11 @@ static const struct bench_case cases[] = {
 	{256, 256, MEM_SDRAM},
 	{1920, 120, MEM_SDRAM},
 	{OUT_W, OUT_H, MEM_SDRAM},
+	/* The overlay of rows A1-A6, (w/2) x (h/2); centred, so at (w/4, h/4)
+	 * (docs/precompose-overlay-sizes-source.md). At 720x1280 x = 180 px is
+	 * 720 bytes, the middle of a line, so its clean covers more than the
+	 * written bytes. */
+	{OUT_W / 2, OUT_H / 2, MEM_SDRAM, true},
 	/* On-chip SRAM: the destination is a surface of the overlay's size. */
 	{64, 64, MEM_DTCM},
 	{64, 64, MEM_OCRAM},
@@ -452,9 +460,12 @@ static void run_case(const struct bench_case *bc, enum kind k, bool sync)
 			errors++;
 			return;
 		}
-		if (covered != (int64_t)w * rows ||
-		    ((uintptr_t)range.first | range.bytes | (dst_w * sizeof(uint32_t))) %
-				    DCACHE_LINE != 0) {
+		/* The clean takes every line the range touches; only a part_lines
+		 * case may start or end inside one. */
+		bool whole_lines = ((uintptr_t)range.first | range.bytes |
+				    (dst_w * sizeof(uint32_t))) % DCACHE_LINE == 0;
+
+		if (covered != (int64_t)w * rows || (!whole_lines && !bc->part_lines)) {
 			printk("BENCH-ERROR case=%s clean range is not the written rows in whole "
 			       "cache lines (covered=%" PRId64 ")\n",
 			       name, covered);
