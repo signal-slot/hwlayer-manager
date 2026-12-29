@@ -1,0 +1,128 @@
+"""Per-run figures, median and spread for the RK3588 m2scene session of 2026-12-13.
+
+Usage (from the repository root):
+    python3 -I docs/observed/rk3588-metrics-2026-12-13/summarise.py \
+        docs/observed/rk3588-metrics-2026-12-13
+
+Reads run-K.log (m2scene stdout and stderr, from scripts/board-metrics-run.sh),
+run-K.metrics.txt (scripts/trace-to-metrics.py), run-K.extra.txt
+(scripts/trace-extra-metrics.py), run-K.proc (scripts/proc-sample.sh at 0.1 s,
+through sampler.sh) and run-K.hwm (VmHWM lines of sampler.sh). Standard
+library only. Prints one line per run, then median and min..max (spread =
+max - min) over the runs, as docs/board-metrics-statistics.md defines them.
+
+The validate/commit `dur` figures use the selection of the 2026-11-29 page's
+summarise.py code: validate leaves out frame 0 and the final empty frame
+(layers=0); commit leaves out sub=1 (the first commit, which also sets the
+mode) and keeps the final empty frame's commit, as that code does. CPU ticks are utime+stime of
+the last proc-sample sample (cumulative since the process started), the same
+quantity as the 2026-11-29 page; cpu_total_ms is proc-sample's own figure
+(last minus first sample), which leaves out the time before the first sample.
+"""
+
+import os
+import re
+import statistics
+import sys
+
+
+def pct(vals, p):
+    s = sorted(vals)
+    k = max(0, -(-len(s) * p // 100) - 1)  # nearest rank
+    return s[int(k)]
+
+
+def kv(line):
+    return dict(re.findall(r"(\w+)=(\S*)", line))
+
+
+def one(d, r):
+    out = {"run": r}
+    with open(os.path.join(d, r + ".log")) as f:
+        lines = f.read().splitlines()
+    vdur, cdur = [], []
+    for ln in lines:
+        if ln.startswith("RESULT "):
+            out.update({k: int(v) for k, v in kv(ln).items()})
+        if ln.startswith("VERDICT "):
+            out["verdict"] = ln
+        if not ln.startswith("CETRACE "):
+            continue
+        f_ = kv(ln)
+        ev = f_.get("ev")
+        if ev == "validate" and f_.get("layers") != "0" and "dur" in f_:
+            vdur.append(int(f_["dur"]))
+        if ev == "commit" and f_.get("result") == "ok" and "dur" in f_:
+            if f_.get("sub") == "1":
+                out["commit0_ms"] = int(f_["dur"]) / 1e6
+            else:
+                cdur.append(int(f_["dur"]))
+    # Same selection as the 2026-11-29 summarise.py, so the figures compare:
+    # validate drops frame 0 and the empty frame; commit drops sub=1 only.
+    out["validate0_ms"] = vdur[0] / 1e6
+    vdur = vdur[1:]
+    for name, v in (("validate", vdur), ("commit", cdur)):
+        out[name + "_n"] = len(v)
+        out[name + "_med_us"] = statistics.median(v) / 1e3
+        out[name + "_p95_us"] = pct(v, 95) / 1e3
+        out[name + "_max_us"] = max(v) / 1e3
+    for suffix in (".metrics.txt", ".extra.txt"):
+        with open(os.path.join(d, r + suffix)) as f:
+            for ln in f:
+                m = re.match(r"METRIC id=(\S+) .* value=(\S+)", ln)
+                if m:
+                    try:
+                        out[m.group(1)] = float(m.group(2))
+                    except ValueError:
+                        pass
+    ut = st = None
+    with open(os.path.join(d, r + ".proc")) as f:
+        for ln in f:
+            m = re.match(r"METRIC name=(\S+) unit=\S+ value=(\d+)", ln)
+            if not m:
+                continue
+            if m.group(1) == "cpu_utime_ticks":
+                ut = int(m.group(2))
+            elif m.group(1) == "cpu_stime_ticks":
+                st = int(m.group(2))
+            elif m.group(1) in ("cpu_total_ms", "rss_max_kib"):
+                out[m.group(1)] = int(m.group(2))
+    out["utime"], out["stime"] = ut, st
+    out["cpu_ticks"] = ut + st
+    out["cpu_ms_per_frame"] = (ut + st) * 10.0 / out["frames"]
+    with open(os.path.join(d, r + ".hwm")) as f:
+        hw = [int(x) for x in re.findall(r"vmhwm_kib=(\d+)", f.read())]
+    out["vmhwm_kib"] = max(hw)
+    return out
+
+
+KEYS = [
+    ("committed", "committed"), ("latched", "latched"), ("dropped", "dropped"),
+    ("timeouts", "timeouts"), ("M-1.median", "M-1 median ms"), ("M-1.max", "M-1 max ms"),
+    ("M-1.outliers", "M-1 outliers"), ("M-3.late", "M-3 late"),
+    ("M-2a.median", "M-2a median ms"), ("M-2a.p95", "M-2a p95 ms"), ("M-2a.max", "M-2a max ms"),
+    ("X-1.median", "X-1 median ms"), ("X-1.p95", "X-1 p95 ms"), ("X-1.max", "X-1 max ms"),
+    ("validate_med_us", "validate dur median us"), ("validate_p95_us", "validate dur p95 us"),
+    ("validate_max_us", "validate dur max us"), ("commit_med_us", "commit dur median us"),
+    ("commit_p95_us", "commit dur p95 us"), ("commit_max_us", "commit dur max us"),
+    ("commit0_ms", "frame-0 commit dur ms"), ("cpu_ticks", "CPU ticks utime+stime"),
+    ("cpu_ms_per_frame", "CPU ms/frame"), ("cpu_total_ms", "proc-sample cpu_total_ms"),
+    ("vmhwm_kib", "peak VmHWM kB"), ("rss_max_kib", "proc-sample rss_max_kib (VmRSS)"),
+    ("M-6.violations", "M-6 violations"),
+]
+
+
+def main():
+    d = sys.argv[1]
+    runs = [one(d, "run-%d" % k) for k in (1, 2, 3)]
+    for r in runs:
+        print(r["run"], r["verdict"])
+        print("  " + " ".join("%s=%s" % (k, r.get(k)) for k, _ in KEYS))
+        print("  utime=%s stime=%s" % (r["utime"], r["stime"]))
+    print("summary over runs 1-3: median (min-max) spread")
+    for k, label in KEYS:
+        v = [r[k] for r in runs]
+        print("  %-34s %.3f (%.3f-%.3f) spread %.3f" % (label, statistics.median(v), min(v), max(v), max(v) - min(v)))
+
+
+main()
