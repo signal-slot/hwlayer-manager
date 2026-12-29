@@ -5,7 +5,12 @@ import re
 import statistics
 import sys
 
-FIELD = re.compile(r'([A-Za-z_][A-Za-z0-9_.-]*)=("[^"]*"|\S*)')
+KEY = r'[A-Za-z_][A-Za-z0-9_.-]*'
+FIELD = re.compile(r'(%s)=("[^"]*"|\S*)' % KEY)
+# trace-to-metrics.py leaves a value with spaces unquoted (M-5.plane): it
+# runs to the next key= or to the end of the line.
+SPACED = re.compile(r'(?<!\S)(value)=([^"\s].*?)(?=\s+%s=|\s*$)' % KEY)
+GAP = re.compile(r'\s*')
 NUM = re.compile(r'^[+-]?\d+(\.\d+)?$')
 
 
@@ -16,14 +21,15 @@ class Bad(Exception):
 def fields(line, where):
     parts = line.split(None, 1)
     rest = parts[1] if len(parts) > 1 else ""
+    spaced = parts[0] == "METRIC"
     out, pos = {}, 0
-    for m in FIELD.finditer(rest):
-        if rest[pos:m.start()].strip():
+    while pos < len(rest):
+        pos = GAP.match(rest, pos).end()
+        m = (spaced and SPACED.match(rest, pos)) or FIELD.match(rest, pos)
+        if not m:
             raise Bad("%s: malformed line: %s" % (where, line))
         out[m.group(1)] = m.group(2).strip('"')
         pos = m.end()
-    if rest[pos:].strip():
-        raise Bad("%s: malformed line: %s" % (where, line))
     return out
 
 

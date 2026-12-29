@@ -28,6 +28,7 @@ check four run1.txt run2.txt run3.txt run4.txt
 check missing run1.txt run2.txt missing.txt
 check variant run1.txt run2.txt variant.txt
 check malformed malformed.txt
+check spaced spaced.txt
 check empty empty.txt
 check nofile nonexistent.txt
 
@@ -39,6 +40,32 @@ for f in malformed.txt empty.txt nonexistent.txt; do
 done
 (cd "$d" && timeout 20 python3 -I "$s" run1.txt run2.txt run3.txt >/dev/null 2>&1) \
     && echo "ok   exit0" || { echo "FAIL exit0"; fail=1; }
+
+# unedited trace-to-metrics.py output, M-5.plane included
+log=$here/testdata/trace-to-metrics/linux-ok.log
+run=$(timeout 20 python3 -I "$here/trace-to-metrics.py" "$log" 2>&1)
+got=$(printf '%s\n' "$run" | timeout 20 python3 -I "$s" 2>&1)
+rc=$?
+if printf '%s\n' "$run" | grep -q '^METRIC id=M-5\.plane .* value=layer 0 plane ' \
+    && [ "$rc" = 0 ] && printf '%s\n' "$got" \
+    | grep -q '^METRIC id=M-5\.plane .* n=1 skipped=non-numeric$'; then
+    echo "ok   trace-to-metrics output"
+else
+    echo "FAIL trace-to-metrics output (exit $rc)"
+    printf '%s\n' "$got" | head -20
+    fail=1
+fi
+
+# still malformed: text before the first key or after another field or a
+# quoted value, METRIC without id or value
+for line in 'METRIC junk id=M-1 value=1' 'METRIC id=M-1 junk value=1' \
+    'METRIC id=M-1 value="a b" junk' 'METRIC value=layer 0 plane 34' \
+    'METRIC id=M-5.plane name="plane assignment"'; do
+    printf 'RUN date=2026-01-02\n%s\n' "$line" \
+        | timeout 20 python3 -I "$s" >/dev/null 2>&1
+    rc=$?
+    if [ "$rc" = 2 ]; then echo "ok   exit2 $line"; else echo "FAIL exit $rc for $line"; fail=1; fi
+done
 
 # stdin
 got=$(timeout 20 python3 -I "$s" < "$d/run1.txt" 2>&1)

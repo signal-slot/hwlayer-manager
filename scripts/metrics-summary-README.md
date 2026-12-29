@@ -20,6 +20,14 @@ runs that produced them.
   `alpha=A`. Files can be concatenated: each `RUN` line starts a new run.
 - `METRIC id=ID name="..." [unit=U] value=V` belongs to the latest `RUN`.
   `id` and `value` are required. The same `id` twice in one run is an error.
+- Fields are `key=value`, separated by spaces. A value with spaces is quoted
+  (`name="..."`), except the `value=` of a `METRIC`, which may also be
+  unquoted, as `trace-to-metrics.py` prints it for `M-5.plane`
+  (`value=layer 0 plane 34 zpos 0, layer 1 plane 42 zpos 1`). Such a value
+  runs to the next ` key=` or to the end of the line, so any words after an
+  unquoted `value=` are part of it and the metric is `skipped=non-numeric`.
+  Text before the first key, or stray text after any other field or after a
+  quoted value, is malformed.
 - Blank lines and `#` comments are ignored. Any other line, a malformed
   field, a `METRIC` before any `RUN`, a `RUN` without a date, an unreadable
   file, or input without any `METRIC` line is exit 2 with a message on
@@ -55,6 +63,8 @@ One header per variant, then one line per metric sorted by `id`, then unit:
 
 `sh scripts/metrics-summary.test.sh` runs the script on the fixtures in
 `scripts/testdata/metrics-summary/` (three runs, four runs, a run missing a
-metric, a variant run, a malformed line, an empty input, a missing file) and
-diffs against the `expected-*.out` files. The fixtures are **synthetic**
+metric, a variant run, a malformed line, an `M-5.plane` value with spaces,
+an empty input, a missing file) and diffs against the `expected-*.out` files.
+It also summarises the output of `trace-to-metrics.py` on
+`scripts/testdata/trace-to-metrics/linux-ok.log`. The fixtures are **synthetic**
 (invented numbers), not board data.
