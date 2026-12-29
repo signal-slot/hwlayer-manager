@@ -206,6 +206,8 @@ Data that tests read is under [`testdata/`](testdata/).
 - [`kvm-snapshot`](kvm-snapshot-README.md)
 - [`linux-board-preflight`](linux-board-preflight-README.md)
 - [`linux-board-rerun`](linux-board-rerun-README.md)
+- [`m2scene-run-summary`](m2scene-run-summary-README.md)
+- [`m2scene-sampler`](m2scene-sampler-README.md)
 - [`metrics-page-skeleton`](metrics-page-skeleton-README.md)
 - [`metrics-summary`](metrics-summary-README.md)
 - [`metrics-table`](metrics-table-README.md)
