@@ -150,7 +150,21 @@ sent to it, a key press included: a program may be running there (inferred).
 This snapshot is what step 10 compares against. A board that is not idle (a
 user session, a running demo, another program) is reported, not measured: stop,
 keep the evidence in the raw directory and write the not-run page of step 12
-(inferred).
+(inferred). "Stop" means end the session: never stop the program that is using
+the board, not even to get the record below.
+
+**State record of a session that is not run** (inferred 2026-12-29). Before
+leaving a board that is in use, record its observable state twice, at the start
+and at the end of the look, by read-only means: the console output (read, with
+nothing sent), a camera or KVM picture, and the process list and unit states
+only if a login is already available. Save the two records as `before.txt` and
+`after.txt` in `name=value` lines, in place of the snapshot above (keep one
+already taken under another name). Values that change by nature (counters,
+times) go in a separate raw file, not in these two. Then save the diff:
+
+```sh
+diff before.txt after.txt > compare.txt; echo "compare-exit=$?" >> compare.txt
+```
 
 ### 3. Deploy (inferred)
 
@@ -475,10 +489,17 @@ at column 0 with exactly `Session: not run (<reason>)`, with a reason filled in.
 The directory holds at least one non-empty file with the evidence (scrubbed,
 step 9) and no run log, and the page links it as `<stem>/` (read from source:
 [scripts/check-observed-metrics-layout-README.md](../scripts/check-observed-metrics-layout-README.md)).
-The list below is for a session that ran. The checks of step 13 still apply;
-`check-metrics-page.sh` has no not-run state and asks for the same words as on
-any page (read from source:
-[check-metrics-page.sh](../scripts/check-metrics-page.sh)).
+Its section on how the board was left links `before.txt`, `after.txt` and
+`compare.txt` of step 2 and the raw file of changing values, says that the
+program using the board was not stopped and that no display unit was stopped,
+and marks what could not be read as not measured (inferred 2026-12-29).
+
+The list below is for a session that ran. The checks of step 13 still apply.
+For a page with that marker line, `check-metrics-page.sh` prints
+`NOT-RUN <page> ...`, requires a non-empty reason, and skips the `kernel`,
+`driver`, `mode`, `refresh`, `median`, `spread` and `n-choice (i)` checks. The
+other checks still run, so the page needs at least one tagged, dated table row
+(read from source: [check-metrics-page.sh](../scripts/check-metrics-page.sh)).
 
 For a session that ran, write `docs/observed/<soc>-metrics-<date>.md` with
 the real date of the session, and put the scrubbed raw files in
