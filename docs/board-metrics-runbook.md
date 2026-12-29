@@ -6,8 +6,8 @@ milestone, does not fill a cell of
 [docs/m2-comparison-plan.md](m2-comparison-plan.md) §3, and is not the M3
 AM62P regression. Every page it writes repeats this sentence.
 
-This page is the ordered checklist for one board-metrics session on an idle,
-non-NXP Linux DRM board. The definitions of the metrics are in
+This page is the ordered checklist for one board-metrics session on an idle
+Linux DRM board in scope below. The definitions of the metrics are in
 [docs/board-metrics.md](board-metrics.md); this page only says what to do,
 in which order. It holds no board figure. Each step is tagged **read from
 source** (code or docs of this repository) or **inferred** (a rule this
@@ -15,15 +15,19 @@ runbook sets, or a conclusion drawn from the sources).
 
 Boards in scope for the first sessions (inferred, from the plan): Raspberry
 Pi 5 (BCM2712, vc4), reTerminal (CM4, BCM2711, vc4), Raspberry Pi 4
-(BCM2711, vc4) and STM32MP257F-DK (LTDC). Not in scope: any NXP board, the
-Verdin AM62P, the NanoPC-T6 and the Armadillo X2.
-RK3588 (NanoPC-T6, 2026-11-29 and 2026-12-13) and RK3572 (OK3572-C,
+(BCM2711, vc4) and STM32MP257F-DK (LTDC). RK3588 (NanoPC-T6, 2026-11-29 and
+[2026-12-13](observed/rk3588-metrics-2026-12-13.md)) and RK3572 (OK3572-C,
 2026-12-13, exit 2: weston holds DRM master) have since had sessions under
-this runbook (the guarded rerun of the RK3572 with `-g`, see hard rule 1, is
-future work, not done as of 2026-12-13):
-rk3588 2026-11-29,
-[rk3588 2026-12-13](observed/rk3588-metrics-2026-12-13.md),
-rk3572 2026-12-13.
+this runbook (read from source 2026-12-29). The guarded reruns, with `-g`
+(hard rule 1), of the
+[OK3572-C](observed/rk3572-ok3572-c-metrics-2026-12-14.md) and the
+[STM32MP257F-DK](observed/stm32mp257-metrics-2026-12-14.md) were done on
+2026-12-14 (read from source 2026-12-29, the two pages linked). The round of
+2026-12-29 (plan #503) also covers the Luna SL1680 and the i.MX 8M Nano EVK,
+as non-milestone portability boards (inferred 2026-12-29, from the plan).
+Not in scope here: the i.MX95 and the Verdin AM62P, whose figures belong to
+M1 and M3, and the other NXP boards, among them the Armadillo X2 (inferred
+2026-12-29, from the plan).
 
 ## Hard rules (inferred: session rules of this plan)
 
@@ -47,7 +51,16 @@ say so on the page.
    list), always restores them, and the session must confirm over ssh with
    `systemctl is-active <unit>` that each is active again (step 10). Nothing
    else may be stopped, signalled, restarted or reconfigured: no other
-   service, no manual `systemctl stop`, no `kill`. A guarded run that still
+   service, no manual `systemctl stop`, no `kill`. On a board without
+   `systemctl`, `display-guard.sh` handles the one listed init script,
+   `S49weston` (recorded as `init.d/S49weston`), with its own `stop` and
+   `start` (read from source:
+   [display-guard.sh](../scripts/display-guard.sh), `INIT_CANDIDATES`).
+   `systemctl is-active` does not exist there, so the check over ssh after the
+   restore is `pidof weston`, which must find the process, and
+   `sh drm-holders.sh`, to see who holds the card again
+   ([scripts/drm-holders.sh](../scripts/drm-holders.sh); inferred). Do this
+   before the session directory is removed (step 10). A guarded run that still
    exits 2 means stop too: no further stopping and no retry. Precedent
    (read from source): X-05 board regression stops and restores display
    units with `display-guard.sh`
@@ -77,9 +90,9 @@ standard library only and run with `python3 -I`.
 | display state | board | [scripts/display-state.sh](../scripts/display-state.sh), [scripts/drm-holders.sh](../scripts/drm-holders.sh), [scripts/drm-info.sh](../scripts/drm-info.sh) |
 | display guard (only with `-g`, hard rule 1) | board | [scripts/display-guard.sh](../scripts/display-guard.sh), run by `board-metrics-run.sh -g` |
 | run context | board | [scripts/cpu-clock-context.sh](../scripts/cpu-clock-context.sh) |
-| repeat runs, CPU and RSS | board | [scripts/board-metrics-run.sh](../scripts/board-metrics-run.sh), [scripts/proc-sample.sh](../scripts/proc-sample.sh) |
+| repeat runs, CPU and RSS | board | [scripts/board-metrics-run.sh](../scripts/board-metrics-run.sh), [scripts/proc-sample.sh](../scripts/proc-sample.sh), [scripts/m2scene-sampler.sh](../scripts/m2scene-sampler.sh) |
 | log check | host | [scripts/check-cetrace-log.sh](../scripts/check-cetrace-log.sh) |
-| figures | host | [scripts/trace-to-metrics.py](../scripts/trace-to-metrics.py), [scripts/trace-extra-metrics.py](../scripts/trace-extra-metrics.py), [scripts/frame-interval-metrics.py](../scripts/frame-interval-metrics.py), [scripts/metrics-summary.py](../scripts/metrics-summary.py), [scripts/metrics-table.py](../scripts/metrics-table.py) |
+| figures | host | [scripts/trace-to-metrics.py](../scripts/trace-to-metrics.py), [scripts/trace-extra-metrics.py](../scripts/trace-extra-metrics.py), [scripts/frame-interval-metrics.py](../scripts/frame-interval-metrics.py), [scripts/metrics-summary.py](../scripts/metrics-summary.py), [scripts/m2scene-run-summary.py](../scripts/m2scene-run-summary.py), [scripts/metrics-table.py](../scripts/metrics-table.py) |
 | picture | host | [scripts/m2scene-expect.py](../scripts/m2scene-expect.py), [scripts/camera-check.py](../scripts/camera-check.py) |
 | page | host | [scripts/metrics-page-skeleton.sh](../scripts/metrics-page-skeleton.sh), [scripts/check-metrics-page.sh](../scripts/check-metrics-page.sh), [scripts/check-observed-metrics-layout.sh](../scripts/check-observed-metrics-layout.sh) |
 
@@ -127,8 +140,16 @@ sh drm-info.sh > drm-info.txt
   listed display unit is active and holds the master (an earlier exit 2, or
   `holders-before.txt`); otherwise run unguarded.
 
-This snapshot is what step 10 compares against. If the board is not idle (a
-user session, a running demo), stop and report that instead of measuring
+On a board without `systemctl`, `detect` prints `init.d/S49weston` when that
+script is executable and `pidof weston` finds the process (read from source:
+`detect` in [display-guard.sh](../scripts/display-guard.sh)).
+
+If the board is reached over its console, read the console before anything is
+sent to it, a key press included: a program may be running there (inferred).
+
+This snapshot is what step 10 compares against. A board that is not idle (a
+user session, a running demo, another program) is reported, not measured: stop,
+keep the evidence in the raw directory and write the not-run page of step 12
 (inferred).
 
 ### 3. Deploy (inferred)
@@ -167,21 +188,21 @@ else the wrapper itself
 `sh "$sampler"` line). `proc-sample.sh` accepts `-p -i -n -r -l` and `-o`
 ([scripts/proc-sample.sh](../scripts/proc-sample.sh), its `getopts` string
 `p:i:n:r:l:o:`), so the default sampler works without an adapter, at one
-sample per second. For finer sampling and to be sure the `m2scene` process
-and not its wrapper is sampled, the 2026-12-13 sessions kept a small adapter
-in the session `/tmp` directory (a file there, not an install) and passed it
-with `-s`. It takes the same `-p -i -n -l` arguments, waits up to 2 s for
-the `m2scene` child, and runs `proc-sample.sh` on it every 0.1 s; copy
-the session's file rather than retyping it:
-RK3588 adapter,
-RK3572 adapter.
-It also writes `VmHWM` to `runs/run-K.hwm`, which `proc-sample.sh` does not
-read.
+sample per second. For finer sampling, and to be sure the `m2scene`
+process and not its wrapper is sampled, pass the adapter
+[scripts/m2scene-sampler.sh](../scripts/m2scene-sampler.sh) with `-s` (read
+from source;
+[scripts/m2scene-sampler-README.md](../scripts/m2scene-sampler-README.md)). It
+takes the same `-p -i -n -l` arguments (`-i` is ignored), waits about 2 s for
+the `m2scene` child, and runs `proc-sample.sh` on it every 0.1 s. It also
+writes `VmHWM` to `runs/run-K.hwm`, which `proc-sample.sh` does not read. Copy
+it into the session directory beside `proc-sample.sh` and
+`board-metrics-run.sh`, and run from that directory with `-o runs`: the adapter
+looks for both next to itself.
 
 ```sh
-cp sampler.sh /tmp/SESSION_DIR/sampler.sh   # one of the two adapters above
-chmod +x sampler.sh
-sh board-metrics-run.sh -b ./m2scene -o runs -s ./sampler.sh -- --device /dev/dri/cardN
+cd /tmp/SESSION_DIR
+sh board-metrics-run.sh -b ./m2scene -o runs -s ./m2scene-sampler.sh -- --device /dev/dri/cardN
 echo "exit=$?" >> runs/summary.txt
 ```
 
@@ -192,7 +213,7 @@ directory as well, choose an absolute STATEFILE in that directory, and add
 the runner):
 
 ```sh
-sh board-metrics-run.sh -g /tmp/SESSION_DIR/guard.state -d ./display-guard.sh -b ./m2scene -o runs -s ./sampler.sh -- --device /dev/dri/cardN
+sh board-metrics-run.sh -g /tmp/SESSION_DIR/guard.state -d ./display-guard.sh -b ./m2scene -o runs -s ./m2scene-sampler.sh -- --device /dev/dri/cardN
 echo "exit=$?" >> runs/summary.txt
 ```
 
@@ -202,12 +223,15 @@ so the display units go down once per session, not per run. It writes
 `runs/restore.log` (the `display-guard.sh` output and one
 `is-active <unit>: <state>` line per recorded unit), and `summary.txt` gets
 `display-guard: stopped <N> unit(s)` (or `none`, or `no-systemd`) and
-`display-guard: restore ok` (or `restore FAILED`). The session is on the
+`display-guard: restore ok` (or `restore FAILED`). On a board without
+`systemctl`, `restore.log` has the `DISPLAY-GUARD` lines only, with no
+`is-active` line (read from source: `guard_restore` in
+[board-metrics-run.sh](../scripts/board-metrics-run.sh)). The session is on the
 board without its display until the restore ends; keep the ssh and console
 path open. The exit table below has the guarded rows.
 
-The adapter writes into `runs/`, so create it (the runner does) before the
-first run. Omit `-s` to use `proc-sample.sh` directly.
+The adapter writes into `runs/`, which the runner creates. Omit `-s` to use
+`proc-sample.sh` directly; there is then no `.hwm` file.
 
 Each `runs/run-K.proc` then holds `proc-sample.sh` output (`cpu_total_ms`,
 `rss_max_kib`, per-sample lines;
@@ -226,7 +250,7 @@ After each run read `summary.txt` and the `VERDICT` line of the log:
 | 1 | `FAIL ... no_plane layer=top reasons=0x10` | The board refuses the scene: step 6. |
 | 124 | none | The run hit the `-t` timeout. Report it; look at the last `CETRACE` lines. |
 | 1 | any other `FAIL` | Report it as the result, with the log. |
-| 70 | `display-guard: stop FAILED` or `restore FAILED` in `summary.txt`, or a unit not `active` in `restore.log` | Guarded mode only. A failed restore is a finding: recover the board over console or reset (without stopping anything else), confirm with `systemctl is-active` over ssh, and write it on the page. A failed stop: no runs were measured; check `restore.log`, restore, report. |
+| 70 | `display-guard: stop FAILED` or `restore FAILED` in `summary.txt`, or a unit not `active` in `restore.log` | Guarded mode only. A failed restore is a finding: recover the board over console or reset (without stopping anything else), confirm over ssh as in hard rule 1 (`systemctl is-active`, or `pidof weston` and `drm-holders.sh` without `systemctl`), and write it on the page. A failed stop: no runs were measured; check `restore.log`, restore, report. |
 
 (read from source: `main()` and the failure paths of
 [m2scene.rs](../crates/composition-drm/examples/m2scene.rs); exit 2 also
@@ -241,11 +265,14 @@ alpha on `top`. Report the refusal as the scene's result first, with the
 `VERDICT` line. Then re-run the three runs into a separate directory:
 
 ```sh
-sh board-metrics-run.sh -b ./m2scene -o variant -s ./sampler.sh -- --device /dev/dri/cardN --plane-alpha 0xffff
+sh board-metrics-run.sh -b ./m2scene -o variant -s ./m2scene-sampler.sh -- --device /dev/dri/cardN --plane-alpha 0xffff
 ```
 
-The `RUN` line then carries `alpha=0xffff`. This is a **variant**, not the
-scene: label every figure from it "variant (plane alpha 0xffff)" on the page
+Where the adapter puts the `.hwm` files of an output directory other than
+`runs` is in
+[its README](../scripts/m2scene-sampler-README.md); read it before these runs
+(read from source). The `RUN` line then carries `alpha=0xffff`. This is a
+**variant**, not the scene: label every figure from it "variant (plane alpha 0xffff)" on the page
 and never put it in the same column or median as scene figures.
 `trace-to-metrics.py` prints no `METRIC` lines for such a log (it notes it on
 stderr). Use `trace-extra-metrics.py --variant plane-alpha` and
@@ -297,6 +324,18 @@ board with no KVM records the picture as "not available".
   `M-3.late`:
   `python3 -I scripts/frame-interval-metrics.py --refresh-hz HZ run-K.log > run-K.interval.txt`
   ([scripts/frame-interval-metrics-README.md](../scripts/frame-interval-metrics-README.md)).
+- `metrics-summary.py` (step 11) takes the `.metrics.txt` files as
+  `trace-to-metrics.py` wrote them: its unquoted `M-5.plane` value is accepted,
+  so no line is removed first (read from source:
+  [scripts/metrics-summary-README.md](../scripts/metrics-summary-README.md)).
+- Scene runs sampled with `m2scene-sampler.sh`, once the three `.metrics.txt`
+  and `.extra.txt` files are in `runs/` beside the `.log`, `.proc` and `.hwm`
+  files:
+  `python3 -I scripts/m2scene-run-summary.py runs > summary-figures.txt`
+  ([scripts/m2scene-run-summary-README.md](../scripts/m2scene-run-summary-README.md)).
+  It reads runs 1 to 3 and needs the metrics files made with `--refresh-us`. It
+  is not for a refused scene (record that from its logs) or for the variant of
+  step 6, which has no `METRIC` lines from `trace-to-metrics.py`.
 - Check `RESULT`: `latched + dropped` should equal `committed`. Report any
   difference as it is.
 
@@ -327,8 +366,10 @@ under `/tmp` is removed. In guarded mode restoring also means that
 active`, and that you confirm it yourself over ssh with
 `systemctl is-active <unit>` for each unit (for example
 `weston-graphical-session.service` and `seatd-weston.service`); the runner
-exit 70 means it did not work. Do the check before the `rm -rf` below, since
-the STATEFILE and `restore.log` live in the session directory (copy
+exit 70 means it did not work. On a board without `systemctl`, `restore.log`
+shows `DISPLAY-GUARD restored init.d/S49weston active` and you confirm with
+`pidof weston` and `sh drm-holders.sh` over ssh instead (hard rule 1). Do the
+check before the `rm -rf` below, since the STATEFILE and `restore.log` live in the session directory (copy
 `restore.log` to the host first).
 
 - `pgrep m2scene` (or `ps`) shows nothing.
@@ -359,18 +400,31 @@ and the spread (min to max) over the runs:
 - CPU time and CPU share of the `m2scene` process (`M-4`), if sampled;
 - RSS max and last (`M-7`), if sampled.
 
-`python3 -I scripts/metrics-table.py run-1.metrics.txt run-2.metrics.txt
+`summary-figures.txt` of step 8 (`m2scene-run-summary.py`) gives each run's
+figures, then median, min to max and spread, for a session sampled with the
+adapter. `python3 -I scripts/metrics-table.py run-1.metrics.txt run-2.metrics.txt
 run-3.metrics.txt` prints the per-run table, and
 `python3 -I scripts/metrics-summary.py run-*.metrics.txt` the median, min,
-max and spread per metric
+max and spread per metric, from the unedited `trace-to-metrics.py` output
 ([scripts/metrics-table-README.md](../scripts/metrics-table-README.md),
 [scripts/metrics-summary-README.md](../scripts/metrics-summary-README.md)).
 List a single bad run as it is; do not average it away.
 
 ### 12. Write the page (inferred)
 
-Write `docs/observed/<soc>-metrics-<date>.md` with the real date of the
-session, and put the scrubbed raw files in
+**Session not run.** A board that is not idle is not measured (step 2). Its
+page has the same name and directory as a session page and a line that starts
+at column 0 with exactly `Session: not run (<reason>)`, with a reason filled in.
+The directory holds at least one non-empty file with the evidence (scrubbed,
+step 9) and no run log, and the page links it as `<stem>/` (read from source:
+[scripts/check-observed-metrics-layout-README.md](../scripts/check-observed-metrics-layout-README.md)).
+The list below is for a session that ran. The checks of step 13 still apply;
+`check-metrics-page.sh` has no not-run state and asks for the same words as on
+any page (read from source:
+[check-metrics-page.sh](../scripts/check-metrics-page.sh)).
+
+For a session that ran, write `docs/observed/<soc>-metrics-<date>.md` with
+the real date of the session, and put the scrubbed raw files in
 `docs/observed/<soc>-metrics-<date>/`. Start from
 `scripts/metrics-page-skeleton.sh --soc SLUG --date DATE --board NAME
 --drm-info FILE --metrics FILE` (add `--variant plane-alpha` if step 6 ran;
@@ -383,7 +437,7 @@ and replace every `TODO`. The page holds, in this order:
    rate and the refresh period used, and what held the display before the
    run. No address, host name, serial or UART path.
 3. Commit SHA of the build, the `toolchain:` line and the exact run
-   commands, including the sampler adapter of step 5 if it was used.
+   commands, including `-s ./m2scene-sampler.sh` (step 5) if it was used.
 4. A per-run table of the figures of step 11, then median and spread.
 5. Variant figures, if step 6 ran, in their own table marked as variant.
 6. The picture verdict of step 7, or "not available".
@@ -417,6 +471,7 @@ once more.
 
 ## What this runbook does not cover (inferred)
 
-Latency to light, bandwidth and power (not available), any NXP board, any
-Zephyr side, sync fences, and any statement about a milestone. The figures a
+Latency to light, bandwidth and power (not available), the i.MX95 and the
+Verdin AM62P (their figures belong to M1 and M3), any Zephyr side, sync
+fences, and any statement about a milestone. The figures a
 session produces hold for that board, kernel and date only.
