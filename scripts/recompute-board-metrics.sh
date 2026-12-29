@@ -52,16 +52,14 @@ for f in "$dir"/*; do
     fi
     # One RUN line per log (metrics-summary starts a new run at every RUN
     # line): keep trace-to-metrics' RUN, take only METRIC lines from the rest.
-    # trace-to-metrics prints M-5.plane with an unquoted value that contains
-    # spaces, which metrics-summary rejects; quote such a value here. A
-    # trailing variant=V on trace-extra METRIC lines makes metrics-summary read
-    # the value as non-numeric; drop it (the RUN line carries the variant).
+    # trace-extra ends its METRIC lines with variant=V; metrics-summary takes
+    # the variant from the RUN line only, so drop the suffix to print the
+    # METRIC lines of all the tools in one form.
     {
         cat "$work/a"
         grep '^METRIC ' "$work/b"
         grep '^METRIC ' "$work/c"
-    } | sed -e 's/ variant=[^ ]*$//' \
-            -e 's/^\(METRIC .* value=\)\([^" ][^"]* [^"]*\)$/\1"\2"/' >"$work/one"
+    } | sed -e 's/ variant=[^ ]*$//' >"$work/one"
     if [ -n "$h" ]; then echo "# log $name refresh_hz=$h"; else echo "# log $name"; fi
     cat "$work/one"
     cat "$work/one" >>"$work/all"

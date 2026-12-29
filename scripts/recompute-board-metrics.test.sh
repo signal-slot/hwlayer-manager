@@ -15,7 +15,8 @@ mklog() {
         echo "RUN date=2026-01-01 side=linux tool=m2scene frames=4 mode=device"
         echo "MODE 640x480@60.000Hz output 0 (crtc 1)"
         echo 'CETRACE v=1 ev=hdr seq=0 src=linux clock=monotonic_ns freq_hz=1000000000 t0=0 at_unit=same build="x" board="y"'
-        n=1; seq=1; t=1000000000
+        echo "CETRACE v=1 ev=validate seq=1 t=999000000 at=999000000 out=1 layers=2 n=2 assign=0:57:3:0;1:63:4:1 result=ok dur=1000"
+        n=1; seq=2; t=1000000000
         while [ $n -le 4 ]; do
             c=$t; l=$((t + $3))
             echo "CETRACE v=1 ev=commit seq=$seq t=$c at=$c out=1 result=ok sub=$n dur=1000"
@@ -45,6 +46,10 @@ case $out in *"skip run-nodate.log: trace-to-metrics.py exit "*) ok "skip line" 
 case $out in *"FI-2.late"*) ok "frame-interval used (HZ from MODE line)" ;; *) bad "no FI metrics" ;; esac
 case $out in *"id=X-1.median"*) ok "trace-extra used" ;; *) bad "no X-1 metrics" ;; esac
 case $out in *"id=M-2a.median"*"n=3 median=16.000000"*) ok "commit-to-latch median over runs" ;; *) bad "M-2a median"; echo "$out" ;; esac
+m5='value=layer 0 plane 57 zpos 0, layer 1 plane 63 zpos 1'
+case $out in *"$m5"*) ok "M-5.plane printed unquoted, as trace-to-metrics prints it" ;; *) bad "M-5.plane line"; echo "$out" ;; esac
+case $out in *'id=M-5.plane name="plane assignment (first validate ok)" n=3 skipped=non-numeric'*) ok "summary accepts M-5.plane" ;; *) bad "M-5.plane summary"; echo "$out" ;; esac
+printf '%s\n' "$out" | grep -q '^METRIC .* variant=' && bad "variant= left on a METRIC line" || ok "variant= suffix dropped"
 
 # explicit --refresh-hz overrides the MODE line
 out=$(timeout 60 sh "$here/recompute-board-metrics.sh" "$tmp" --refresh-hz 1000 2>&1)
