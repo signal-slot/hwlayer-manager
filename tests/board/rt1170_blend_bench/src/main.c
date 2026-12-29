@@ -33,9 +33,16 @@
  * host/extract.sh replaces with the host's UTC time. Last line:
  *   BENCH-DONE status=<ok|fail> errors=<n>
  *
- * Only path=blend: no D-cache maintenance is timed (ce_blend does none).
+ * Two paths. path=blend times ce_blend alone (it does no cache maintenance).
+ * path=blend+sync times the same call plus the D-cache clean of the rows it
+ * wrote (sys_cache_data_flush_range), which a non-coherent display master
+ * needs before it reads them; only for the buffers in cacheable memory (SDRAM
+ * and OCRAM). The clean is inside the timed interval; no invalidate is done or
+ * timed. Its extra line, printed before the timing:
+ *   CASE-SYNC case=<name> clean=dst rows=<n> row_bytes=<n> calls=<n> ...
  */
 #include <zephyr/kernel.h>
+#include <zephyr/cache.h>
 #include <zephyr/sys/printk.h>
 #include <zephyr/sys/util.h>
 #include <zephyr/linker/section_tags.h>
@@ -67,6 +74,12 @@
 #define PX_BASE 0xFF002080u        /* the base D, blue */
 #define PX_OPAQUE 0xFFFF0000u      /* opaque overlay, red */
 #define PX_TRANSLUCENT 0x80804020u /* premultiplied, alpha 0x80 */
+
+/* D-cache line of the Cortex-M7 (d-cache-line-size of nxp_rt11xx_cm7.dtsi). */
+#define DCACHE_LINE 32u
+#if defined(CONFIG_DCACHE)
+BUILD_ASSERT(CONFIG_DCACHE_LINE_SIZE == DCACHE_LINE, "buffers are aligned to 32-byte lines");
+#endif
 
 /* Words of a coverage map: one bit per run of 16 pixels, rows start on a word
  * (composition_engine.h, ce_blend_map_words). Checked at run time. */
@@ -107,17 +120,19 @@ struct placement {
 	uint32_t *dst, *src, *map;
 	size_t dst_words, src_words, map_words;
 	bool full_output; /* dst is the full output with the overlay centred */
+	bool cacheable;   /* mapped write-back by the board's MPU table: has blend+sync cases */
 };
 
 static const struct placement places[] = {
 	[MEM_SDRAM] = {"", "SDRAM", "SDRAM", "SDRAM", sdram_dst, sdram_src, sdram_map,
 		       ARRAY_SIZE(sdram_dst), ARRAY_SIZE(sdram_src), ARRAY_SIZE(sdram_map),
-		       true},
+		       true, true},
 	[MEM_DTCM] = {".dtcm", "DTCM", "DTCM", "DTCM", dtcm_dst, dtcm_src, dtcm_map,
-		      ARRAY_SIZE(dtcm_dst), ARRAY_SIZE(dtcm_src), ARRAY_SIZE(dtcm_map), false},
+		      ARRAY_SIZE(dtcm_dst), ARRAY_SIZE(dtcm_src), ARRAY_SIZE(dtcm_map), false,
+		      false},
 	[MEM_OCRAM] = {".ocram", "OCRAM", "OCRAM", "OCRAM", ocram_dst, ocram_src, ocram_map,
 		       ARRAY_SIZE(ocram_dst), ARRAY_SIZE(ocram_src), ARRAY_SIZE(ocram_map),
-		       false},
+		       false, true},
 };
 
 /* A case: the overlay size asked for, and where its buffers are. */
@@ -262,12 +277,92 @@ static uint64_t cycles_to_ns(uint32_t cycles)
 	return ns == 0 ? 1 : ns; /* the summary needs a median of at least 1 */
 }
 
-static void run_case(const struct bench_case *bc, enum kind k)
+/* The destination rows a blend wrote, as whole cache lines. */
+struct clean_range {
+	uint32_t *first;     /* first written pixel */
+	size_t stride_words; /* of the destination surface */
+	size_t bytes;        /* per call */
+	uint32_t calls;      /* one per row; 1 when the rows are contiguous */
+};
+
+/* Cleans the range to memory; the first error stops it and is returned. The
+ * Zephyr call ends with a DSB (CMSIS SCB_CleanDCache_by_Addr), so the clean is
+ * complete on return. */
+static int clean_dst(const struct clean_range *r)
+{
+	uint32_t *p = r->first;
+
+	for (uint32_t i = 0; i < r->calls; i++, p += r->stride_words) {
+		int rc = sys_cache_data_flush_range(p, r->bytes);
+
+		if (rc != 0) {
+			return rc;
+		}
+	}
+	return 0;
+}
+
+/* The path=blend+sync samples. Every timed interval is ce_blend plus
+ * clean_dst. path=blend starts each timed call right after a ce_blend of the
+ * same arguments with nothing cleaned; so that this path starts from the same
+ * state, and not from the lines its own previous clean left clean, an untimed
+ * ce_blend runs before each timed interval. */
+static bool time_blend_sync(const char *name, const ce_blend_surface *dst,
+			    const ce_blend_surface *src, const ce_blend_params *params,
+			    uint32_t *map, size_t map_n, int64_t covered,
+			    const struct clean_range *range)
+{
+	/* Warm-up of the clean, untimed (the caller has just blended). */
+	int rc = clean_dst(range);
+
+	if (rc != 0) {
+		printk("BENCH-ERROR case=%s warm-up D-cache clean returned %d\n", name, rc);
+		errors++;
+		return false;
+	}
+
+	for (int i = 0; i < ITERATIONS; i++) {
+		int64_t prep = ce_blend(dst, src, params, map, map_n); /* untimed */
+		uint32_t t0 = k_uptime_get_32();
+		uint32_t c0 = DWT->CYCCNT;
+		int64_t n = ce_blend(dst, src, params, map, map_n);
+
+		rc = clean_dst(range);
+
+		uint32_t c1 = DWT->CYCCNT;
+		uint32_t t1 = k_uptime_get_32();
+
+		if (rc != 0) {
+			printk("BENCH-ERROR case=%s iteration %d D-cache clean returned %d\n", name,
+			       i, rc);
+			errors++;
+			return false;
+		}
+		if (prep != covered || n != covered) {
+			printk("BENCH-ERROR case=%s iteration %d wrote %" PRId64 " and %" PRId64
+			       " pixels, warm-up %" PRId64 "\n",
+			       name, i, prep, n, covered);
+			errors++;
+			return false;
+		}
+		if (t1 - t0 >= 4000u) {
+			printk("BENCH-ERROR case=%s iteration %d took %u ms, CYCCNT may wrap\n",
+			       name, i, t1 - t0);
+			errors++;
+			return false;
+		}
+		samples[i] = c1 - c0;
+	}
+	return true;
+}
+
+static void run_case(const struct bench_case *bc, enum kind k, bool sync)
 {
 	const struct placement *pl = &places[bc->mem];
 	char name[64];
 
-	snprintk(name, sizeof(name), "%ux%u-%s-blend%s", bc->w, bc->h, kind_name[k], pl->suffix);
+	snprintk(name, sizeof(name), "%ux%u-%s-blend%s%s", bc->w, bc->h, kind_name[k],
+		 sync ? "+sync" : "", pl->suffix);
 
 	/* precompose.rs placement(): clipped to the output, centred on it. */
 	uint32_t w = MIN(bc->w, OUT_W), h = MIN(bc->h, OUT_H);
@@ -337,28 +432,62 @@ static void run_case(const struct bench_case *bc, enum kind k)
 		return;
 	}
 
-	for (int i = 0; i < ITERATIONS; i++) {
-		uint32_t t0 = k_uptime_get_32();
-		uint32_t c0 = DWT->CYCCNT;
-		int64_t n = ce_blend(&dst, &src, &params, map, map_n);
-		uint32_t c1 = DWT->CYCCNT;
-		uint32_t t1 = k_uptime_get_32();
+	if (sync) {
+		/* The rows with a non-zero alpha, which are the ones written. */
+		uint32_t rows = k == KIND_PREMUL25 ? DIV_ROUND_UP(h, 4u) : h;
+		bool contiguous = w == dst_w;
+		struct clean_range range = {
+			.first = pl->dst + (size_t)pos_y * dst_w + pos_x,
+			.stride_words = dst_w,
+			.bytes = (size_t)w * sizeof(uint32_t) * (contiguous ? rows : 1u),
+			.calls = contiguous ? 1u : rows,
+		};
 
-		if (n != covered) {
-			printk("BENCH-ERROR case=%s iteration %d wrote %" PRId64
-			       " pixels, warm-up %" PRId64 "\n",
-			       name, i, n, covered);
+		printk("CASE-SYNC case=%s clean=dst rows=%u row_bytes=%zu calls=%u "
+		       "start=after_untimed_ce_blend src_invalidate=none\n",
+		       name, rows, (size_t)w * sizeof(uint32_t), range.calls);
+		if (!(SCB->CCR & SCB_CCR_DC_Msk)) {
+			printk("BENCH-ERROR case=%s D-cache is off, a clean would measure nothing\n",
+			       name);
 			errors++;
 			return;
 		}
-		/* CYCCNT is 32 bits: about 4.3 s at 996 MHz before it wraps. */
-		if (t1 - t0 >= 4000u) {
-			printk("BENCH-ERROR case=%s iteration %d took %u ms, CYCCNT may wrap\n",
-			       name, i, t1 - t0);
+		if (covered != (int64_t)w * rows ||
+		    ((uintptr_t)range.first | range.bytes | (dst_w * sizeof(uint32_t))) %
+				    DCACHE_LINE != 0) {
+			printk("BENCH-ERROR case=%s clean range is not the written rows in whole "
+			       "cache lines (covered=%" PRId64 ")\n",
+			       name, covered);
 			errors++;
 			return;
 		}
-		samples[i] = c1 - c0;
+		if (!time_blend_sync(name, &dst, &src, &params, map, map_n, covered, &range)) {
+			return;
+		}
+	} else {
+		for (int i = 0; i < ITERATIONS; i++) {
+			uint32_t t0 = k_uptime_get_32();
+			uint32_t c0 = DWT->CYCCNT;
+			int64_t n = ce_blend(&dst, &src, &params, map, map_n);
+			uint32_t c1 = DWT->CYCCNT;
+			uint32_t t1 = k_uptime_get_32();
+
+			if (n != covered) {
+				printk("BENCH-ERROR case=%s iteration %d wrote %" PRId64
+				       " pixels, warm-up %" PRId64 "\n",
+				       name, i, n, covered);
+				errors++;
+				return;
+			}
+			/* CYCCNT is 32 bits: about 4.3 s at 996 MHz before it wraps. */
+			if (t1 - t0 >= 4000u) {
+				printk("BENCH-ERROR case=%s iteration %d took %u ms, CYCCNT may wrap\n",
+				       name, i, t1 - t0);
+				errors++;
+				return;
+			}
+			samples[i] = c1 - c0;
+		}
 	}
 
 	/* Sanity of the result, outside the timing. */
@@ -394,9 +523,9 @@ static void run_case(const struct bench_case *bc, enum kind k)
 	printk("CASE-CYCLES case=%s covered=%" PRId64 " min=%u median=%u max=%u\n", name,
 	       covered, cmin, cmed, cmax);
 	printk("BENCH case=%s dst=%ux%u src=%ux%u covered=%" PRId64
-	       " path=blend ns_min=%" PRIu64 " ns_median=%" PRIu64 " ns_max=%" PRIu64 "\n",
-	       name, w, h, w, h, covered, cycles_to_ns(cmin), cycles_to_ns(cmed),
-	       cycles_to_ns(cmax));
+	       " path=%s ns_min=%" PRIu64 " ns_median=%" PRIu64 " ns_max=%" PRIu64 "\n",
+	       name, w, h, w, h, covered, sync ? "blend+sync" : "blend", cycles_to_ns(cmin),
+	       cycles_to_ns(cmed), cycles_to_ns(cmax));
 	bench_lines++;
 }
 
@@ -428,7 +557,16 @@ int main(void)
 	       OUT_W, OUT_H, ITERATIONS);
 	for (size_t c = 0; c < ARRAY_SIZE(cases); c++) {
 		for (int k = KIND_OPAQUE; k <= KIND_PREMUL25; k++) {
-			run_case(&cases[c], (enum kind)k);
+			run_case(&cases[c], (enum kind)k, false);
+		}
+	}
+	/* After all path=blend cases, so that their sequence is unchanged. */
+	for (size_t c = 0; c < ARRAY_SIZE(cases); c++) {
+		if (!places[cases[c].mem].cacheable) {
+			continue;
+		}
+		for (int k = KIND_OPAQUE; k <= KIND_PREMUL25; k++) {
+			run_case(&cases[c], (enum kind)k, true);
 		}
 	}
 	printk("BENCH-END cases=%u\n", bench_lines);

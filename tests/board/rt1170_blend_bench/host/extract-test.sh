@@ -33,13 +33,18 @@ printf '%s\r\n' \
     '[00:00:02.000,000] <inf> blend_bench: BENCH case=64x64-premul25-blend dst=64x64 src=64x64 covered=1024 path=blend ns_min=5000 ns_median=5100 ns_max=6000' \
     'CASE-MEM case=64x64-opaque-blend.dtcm dst=DTCM src=DTCM map=none dst_surface=64x64 at=0,0' \
     'xx@@BENCH case=64x64-opaque-blend.dtcm dst=64x64 src=64x64 covered=4096 path=blend ns_min=4000 ns_median=4100 ns_max=4500' \
-    'BENCH-END cases=3' \
+    'CASE-MEM case=64x64-opaque-blend+sync dst=SDRAM src=SDRAM map=none dst_surface=1920x1080 at=928,508' \
+    'CASE-SYNC case=64x64-opaque-blend+sync clean=dst rows=64 row_bytes=256 calls=64 start=after_untimed_ce_blend src_invalidate=none' \
+    'CASE-CYCLES case=64x64-opaque-blend+sync covered=4096 min=11000 median=11100 max=13000' \
+    'BENCH case=64x64-opaque-blend+sync dst=64x64 src=64x64 covered=4096 path=blend+sync ns_min=11044 ns_median=11145 ns_max=13052' \
+    '[00:00:03.000,000] <inf> blend_bench: BENCH case=64x64-premul25-blend+sync.ocram dst=64x64 src=64x64 covered=1024 path=blend+sync ns_min=5500 ns_median=5600 ns_max=6500' \
+    'BENCH-END cases=5' \
     'BENCH-DONE status=ok errors=0' \
     > "$work/good.txt"
 
 sh "$extract" "$work/good.txt" "$date" > "$work/bench.log" 2> "$work/err"; rc=$?
 [ $rc -eq 0 ] && ok "good log exits 0" || bad "good log rc $rc: $(cat "$work/err")"
-[ "$(wc -l < "$work/bench.log")" -eq 5 ] && ok "only header, 3 BENCH, BENCH-END kept" \
+[ "$(wc -l < "$work/bench.log")" -eq 7 ] && ok "only header, 5 BENCH, BENCH-END kept" \
     || bad "line count $(wc -l < "$work/bench.log")"
 grep -q "^PRECOMPOSE-BENCH v1 date=$date soc=nxp,mimxrt1176 output=1920x1080 format=XR24 iterations=20\$" \
     "$work/bench.log" && ok "date stamped into the header" || bad "header"
@@ -51,7 +56,10 @@ if grep -E -q 'CASE-|BENCH-DONE|BENCH-INFO|Booting' "$work/bench.log"; then bad 
 python3 -I "$summary" "$work/bench.log" > "$work/table" 2> "$work/err"; rc=$?
 [ $rc -eq 0 ] && ok "summary accepts the extract" || bad "summary rc $rc: $(cat "$work/err")"
 grep -q "observed $date" "$work/table" && ok "summary caption has the host date" || bad "caption"
-grep -q '^Verdict: OK, 3 cases' "$work/table" && ok "summary verdict 3 cases" || bad "verdict"
+grep -q '^Verdict: OK, 5 cases' "$work/table" && ok "summary verdict 5 cases" || bad "verdict"
+
+[ "$(grep -c '| blend |' "$work/table")" -eq 3 ] && [ "$(grep -c '| blend+sync |' "$work/table")" -eq 2 ] \
+    && ok "summary has both paths" || bad "paths in the table"
 
 # Incomplete and failed runs, bad usage.
 grep -v 'BENCH-DONE' "$work/good.txt" > "$work/cut.txt"
@@ -60,6 +68,13 @@ sh "$extract" "$work/cut.txt" "$date" > "$work/out" 2> "$work/err"; rc=$?
 sed 's/BENCH-DONE status=ok errors=0/BENCH-DONE status=fail errors=1/' "$work/good.txt" > "$work/failed.txt"
 sh "$extract" "$work/failed.txt" "$date" > "$work/out" 2> "$work/err"; rc=$?
 [ $rc -eq 1 ] && grep -q 'reported a failure' "$work/err" && ok "status=fail refused" || bad "failed rc $rc"
+# A refused D-cache clean: the case has no BENCH line, the error is shown.
+sed -e '/^BENCH case=64x64-opaque-blend+sync /s/.*/BENCH-ERROR case=64x64-opaque-blend+sync warm-up D-cache clean returned -134/' \
+    -e 's/BENCH-END cases=5/BENCH-END cases=4/' \
+    -e 's/BENCH-DONE status=ok errors=0/BENCH-DONE status=fail errors=1/' "$work/good.txt" > "$work/noclean.txt"
+sh "$extract" "$work/noclean.txt" "$date" > "$work/out" 2> "$work/err"; rc=$?
+[ $rc -eq 1 ] && [ ! -s "$work/out" ] && grep -q 'D-cache clean returned -134' "$work/err" \
+    && ok "failed D-cache clean refused and shown" || bad "noclean rc $rc"
 grep -v 'PRECOMPOSE-BENCH' "$work/good.txt" > "$work/nohead.txt"
 sh "$extract" "$work/nohead.txt" "$date" > "$work/out" 2> "$work/err"; rc=$?
 [ $rc -eq 1 ] && ok "no header refused" || bad "no header rc $rc"
