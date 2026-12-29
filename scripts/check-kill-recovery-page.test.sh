@@ -81,8 +81,8 @@ mkpage "$P" "$data" 'KILL-RECOVERY recovered reboot=no'; run "$P"; check "data l
 mkpage "$P" "$data"; run "$P"; check "data lines only" 1 'no line starting'
 
 # (5) secrets (fixture strings are built here so this file stays clean)
-oct=40; w=w
-mkpage "$P" 'KILL-RECOVERY recovered reboot=no' "ssh root@10.20.30.$oct"; run "$P"; check "address in page" 1 'ipv4'
+oct=40; w=w; at=@
+mkpage "$P" 'KILL-RECOVERY recovered reboot=no' "ssh root${at}10.20.30.$oct"; run "$P"; check "address in page" 1 'ipv4'
 mkpage "$P"; echo "pass${w}ord=hunter22" >"${P%.md}/run.txt"; run "$P"; check "secret in evidence" 1 'secret'
 
 # usage
