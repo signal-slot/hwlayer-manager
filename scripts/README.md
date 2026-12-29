@@ -56,6 +56,7 @@ Data that tests read is under [`testdata/`](testdata/).
 - [`check-m3-03-report`](check-m3-03-report-README.md)
 - [`check-md-links`](check-md-links-README.md)
 - [`check-metrics-page`](check-metrics-page-README.md)
+- [`check-metrics-restore`](check-metrics-restore-README.md)
 - [`check-no-board-secrets`](check-no-board-secrets-README.md)
 - [`check-no-farm-ids`](check-no-farm-ids-README.md)
 - [`check-no-sweep-frames`](check-no-sweep-frames-README.md)
