@@ -22,6 +22,11 @@ frame's commit. CPU ticks are utime+stime of the last proc-sample sample
 A refused scene (committed=0 and a "FAIL frame 0: plan.*" VERDICT) has nothing
 to measure: if any run was refused, only the refused runs are listed, no figures
 are given and the exit status is 3.
+
+A run has failed when its VERDICT is not "m2scene: DONE" and it is not a
+refusal. Its own values are printed, marked FAILED (None where the run left no
+data), no median or spread is given, and the exit status is 4, also when other
+runs of the set were refused.
 """
 
 import os
@@ -30,6 +35,7 @@ import statistics
 import sys
 
 EXIT_REFUSED = 3
+EXIT_FAILED = 4
 SUFFIXES = (".metrics.txt", ".extra.txt", ".proc", ".hwm")
 
 
@@ -56,6 +62,11 @@ def one(d, r):
             open(os.path.join(d, r + suffix)).close()
         out["refused"] = "%s %s" % (result[-1], verdict[-1])
         return out
+    # A failed run may have stopped before some figures exist; only such a run
+    # is allowed to lack them.
+    failed = bool(verdict) and not re.match(r"VERDICT m2scene: DONE( |$)", verdict[-1])
+    if failed:
+        out["failed"] = verdict[-1][len("VERDICT m2scene: "):]
     vdur, cdur = [], []
     for ln in lines:
         if ln.startswith("RESULT "):
@@ -75,10 +86,13 @@ def one(d, r):
                 cdur.append(int(f_["dur"]))
     # Fixed selection, so the figures of different sessions compare:
     # validate drops frame 0 and the empty frame; commit drops sub=1 only.
-    out["validate0_ms"] = vdur[0] / 1e6
+    if vdur or not failed:
+        out["validate0_ms"] = vdur[0] / 1e6
     vdur = vdur[1:]
     for name, v in (("validate", vdur), ("commit", cdur)):
         out[name + "_n"] = len(v)
+        if failed and not v:
+            continue
         out[name + "_med_us"] = statistics.median(v) / 1e3
         out[name + "_p95_us"] = pct(v, 95) / 1e3
         out[name + "_max_us"] = max(v) / 1e3
@@ -104,11 +118,14 @@ def one(d, r):
             elif m.group(1) in ("cpu_total_ms", "rss_max_kib"):
                 out[m.group(1)] = int(m.group(2))
     out["utime"], out["stime"] = ut, st
-    out["cpu_ticks"] = ut + st
-    out["cpu_ms_per_frame"] = (ut + st) * 10.0 / out["frames"]
+    if not failed or (ut is not None and st is not None):
+        out["cpu_ticks"] = ut + st
+        if not failed or out.get("frames"):
+            out["cpu_ms_per_frame"] = (ut + st) * 10.0 / out["frames"]
     with open(os.path.join(d, r + ".hwm")) as f:
         hw = [int(x) for x in re.findall(r"vmhwm_kib=(\d+)", f.read())]
-    out["vmhwm_kib"] = max(hw)
+    if hw or not failed:
+        out["vmhwm_kib"] = max(hw)
     return out
 
 
@@ -128,13 +145,36 @@ KEYS = [
 ]
 
 
+def print_run(r):
+    if "failed" in r:
+        head, mark = "FAILED " + r["verdict"], "  FAILED "
+    else:
+        head, mark = r["verdict"], "  "
+    print(r["run"], head)
+    print(mark + " ".join("%s=%s" % (k, r.get(k)) for k, _ in KEYS))
+    print(mark + "utime=%s stime=%s" % (r["utime"], r["stime"]))
+
+
+def print_failures(failed):
+    for r in failed:
+        print("failed: %s: %s" % (r["run"], r["failed"]))
+
+
 def main():
     d = sys.argv[1]
     runs = [one(d, "run-%d" % k) for k in (1, 2, 3)]
     refused = [r for r in runs if "refused" in r]
+    failed = [r for r in runs if "failed" in r]
     if refused:
         for r in refused:
             print(r["run"], r["refused"])
+        if failed:
+            for r in failed:
+                print_run(r)
+            print_failures(failed)
+            print("no median or spread: the scene was refused in %d of %d runs and %d failed"
+                  % (len(refused), len(runs), len(failed)))
+            return EXIT_FAILED
         if len(refused) == len(runs):
             print("no figures: the scene was refused")
         else:
@@ -142,9 +182,11 @@ def main():
                   % (len(refused), len(runs)))
         return EXIT_REFUSED
     for r in runs:
-        print(r["run"], r["verdict"])
-        print("  " + " ".join("%s=%s" % (k, r.get(k)) for k, _ in KEYS))
-        print("  utime=%s stime=%s" % (r["utime"], r["stime"]))
+        print_run(r)
+    if failed:
+        print_failures(failed)
+        print("no median or spread: %d of %d runs failed" % (len(failed), len(runs)))
+        return EXIT_FAILED
     print("summary over runs 1-3: median (min-max) spread")
     for k, label in KEYS:
         v = [r[k] for r in runs]
