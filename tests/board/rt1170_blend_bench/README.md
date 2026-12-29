@@ -5,8 +5,9 @@ the CPU pre-composition blend, `composition-blend`, per frame and per covered
 pixel: the first open item of `docs/precomposition-design.md` §9 on an MCU
 core. It calls `ce_blend`, the C entry point to the blender in
 `crates/composition-ffi/include/composition_engine.h`, linked from
-`libcomposition_engine.a`, and times each call with the DWT cycle counter. It
-prints the `PRECOMPOSE-BENCH v1` lines of
+`libcomposition_engine.a`, and times each call with the DWT cycle counter:
+alone (`path=blend`) and with the D-cache clean a non-coherent display master
+needs after it (`path=blend+sync`, SDRAM and OCRAM only). It prints the `PRECOMPOSE-BENCH v1` lines of
 [`scripts/precompose-bench-summary-README.md`](../../../scripts/precompose-bench-summary-README.md),
 so that `scripts/precompose-bench-summary.py` turns a run into a table.
 
@@ -14,7 +15,7 @@ so that `scripts/precompose-bench-summary.py` turns a run into a table.
 and it does not choose the M3-06 third target (that stays the owner's
 decision). It does not touch the display: there is no LCDIFv2 code here.
 
-**Status: host build only, not run on a board** (2026-12-24). No figure in
+**Status: host build only, not run on a board** (2026-12-29). No figure in
 this directory is a measurement. The synthetic numbers of the host test are
 invented.
 
@@ -64,12 +65,12 @@ Options (`Kconfig`, pass as `-- -DCONFIG_...=...`):
 | Option | Default | Meaning |
 |---|---|---|
 | `CONFIG_BLEND_BENCH_OUTPUT_1920X1080` / `CONFIG_BLEND_BENCH_OUTPUT_720X1280` | 1920x1080 | Output size, the full-screen D of rows A1-A6 (`docs/board-scenarios.md`, `two-planes`). 1920x1080 as the Armadillo-X2 run; 720x1280 is the EVK's RK055 panel (`docs/rt1170-rk055-frame-period-source.md`). |
-| `CONFIG_BLEND_BENCH_ITERATIONS` | 20 | Timed calls per case after one untimed warm-up; one value for every case, because the header carries one `iterations`. Lower it if the full-frame SDRAM cases make the run too long. |
+| `CONFIG_BLEND_BENCH_ITERATIONS` | 20 | Timed calls per case after one untimed warm-up; one value for every case, because the header carries one `iterations`. A `blend+sync` case makes a second, untimed `ce_blend` per iteration (see "The blend+sync cases"). Lower it if the full-frame SDRAM cases make the run too long. |
 
 `CONFIG_FPU` and `CONFIG_FP_HARDABI` are set because the Rust target uses the
 hard-float calling convention (as in `imx95_m7_engine`).
 
-### Host build 2026-12-24 (task image)
+### Host build 2026-12-29 (task image)
 
 Zephyr v4.5.0, Zephyr SDK 1.0.1, `hal_nxp` of the v4.5.0 `west.yml`, Rust
 `thumbv7em-none-eabihf`. Each command exited 0. Sizes from the link's memory
@@ -77,9 +78,9 @@ report (`RAM` is the SDRAM, the board's `zephyr,sram`):
 
 | `-b` | Output | FLASH | RAM (SDRAM) | DTCM | OCRAM1 | OCRAM2 |
 |---|---|---|---|---|---|---|
-| `mimxrt1170_evk@B/mimxrt1176/cm7` | 1920x1080 | 59960 B of 64 MB | 16618368 B of 64 MB | 33024 B of 256 KB | 256 KB of 512 KB | 257 KB of 512 KB |
-| `mimxrt1170_evk@A/mimxrt1176/cm7` | 1920x1080 | 59768 B of 16 MB | 16618368 B of 64 MB | 33024 B of 256 KB | 256 KB of 512 KB | 257 KB of 512 KB |
-| `mimxrt1170_evk@B/mimxrt1176/cm7` with `-- -DCONFIG_BLEND_BENCH_OUTPUT_720X1280=y` | 720x1280 | 59960 B of 64 MB | 7222 KB of 64 MB | 33024 B of 256 KB | 256 KB of 512 KB | 257 KB of 512 KB |
+| `mimxrt1170_evk@B/mimxrt1176/cm7` | 1920x1080 | 61064 B of 64 MB | 16618368 B of 64 MB | 33024 B of 256 KB | 256 KB of 512 KB | 257 KB of 512 KB |
+| `mimxrt1170_evk@A/mimxrt1176/cm7` | 1920x1080 | 60868 B of 16 MB | 16618368 B of 64 MB | 33024 B of 256 KB | 256 KB of 512 KB | 257 KB of 512 KB |
+| `mimxrt1170_evk@B/mimxrt1176/cm7` with `-- -DCONFIG_BLEND_BENCH_OUTPUT_720X1280=y` | 720x1280 | 61064 B of 64 MB | 7222 KB of 64 MB | 33024 B of 256 KB | 256 KB of 512 KB | 257 KB of 512 KB |
 
 Commands (each with `-p always`, from `$ZEPHYR_WORKSPACE`, rustc/cargo 1.100.1):
 `west build -p always -b mimxrt1170_evk@B/mimxrt1176/cm7 -d <build>/evkB <repo>/tests/board/rt1170_blend_bench`,
@@ -128,8 +129,9 @@ sh tests/board/rt1170_blend_bench/host/extract-test.sh
 ```
 
 It feeds a made-up console log (CR LF, boot banner, a log prefix, noise)
-through `extract.sh` and the summary script, and checks the refusals. Passed
-on 2026-12-24 under bash's `sh` and `dash`.
+with lines of both paths through `extract.sh` and the summary script, and
+checks the refusals, a failed D-cache clean among them. Passed on 2026-12-29
+under `sh` and `dash`.
 
 ## What is timed
 
@@ -159,8 +161,47 @@ so the figures compare with the Armadillo-X2 run of 2026-12-24
   enabled (the SysTick tick may land in a sample; the median absorbs it).
 - A check after each case (`CASE-CHECK`): the opaque copy is exact, every row
   of `premul100` changed, the last row of `premul25` did not.
-- Only `path=blend`. `ce_blend` does no cache maintenance and the app times
-  none, so there is no `path=blend+sync` line.
+- That is `path=blend`: `ce_blend` does no cache maintenance and none is timed
+  there. The 21 `path=blend` cases run first, then the 18 `path=blend+sync`
+  cases below.
+
+### The blend+sync cases
+
+Every SDRAM and OCRAM case runs again as `<W>x<H>-<kind>-blend+sync` (plus
+`.ocram`), named as the harness names them. There is none for DTCM: it is
+mapped non-cacheable, so maintenance there would measure nothing.
+
+**Timed interval:** from just before `ce_blend` to just after the clean of the
+destination rows it wrote, both inside the same two `CYCCNT` reads. The clean
+is `sys_cache_data_flush_range`, which Zephyr v4.5.0 implements on this core
+as a DSB, one clean by address (`DCCMVAC`) per 32-byte line, a DSB and an ISB
+(`arch/arm/core/cortex_m/cache.c`, CMSIS `SCB_CleanDCache_by_Addr`). So this
+path ends with a barrier and `path=blend` does not: the difference of the two
+is the clean plus waiting for the writes to finish.
+
+**Range:** only the written rows (for `premul25`, the covered top quarter) and
+only the overlay's width. When the rows are not contiguous in the surface it
+is one call per row, so call overhead is part of the figure; when they are,
+one call covers them all. The app checks that the range is whole cache lines
+and equals `covered`. A caller that cleans the whole overlay rectangle, or the
+span between the first and last row, pays for more lines.
+
+**Not included:** no invalidate of the source before the blend, done or
+timed. The CPU wrote the source itself; a source written by another bus master
+would need one. The `CASE-SYNC` line says `src_invalidate=none`.
+
+**Cache state at the start:** the same for both paths, by construction. A
+`path=blend` call starts right after another `ce_blend` with the same
+arguments, with nothing cleaned or invalidated: the D-cache holds what that
+call left, dirty destination lines included. A `blend+sync` interval would
+otherwise start from the lines its own previous clean left clean, so an
+**untimed `ce_blend` runs before each timed interval**. "The same" means the
+same kind of state, not the same set of lines.
+
+**Errors:** the return value of every clean is checked. A non-zero one (for
+example `-ENOTSUP`), a D-cache that is off, or a range that fails the check
+prints `BENCH-ERROR`, the case gets no `BENCH` line and the run ends
+`BENCH-DONE status=fail`, which `extract.sh` refuses.
 
 ### Memory placement
 
@@ -180,10 +221,11 @@ The `ocram` node at 0x20200000 (the M4 TCM alias, `zephyr,cpu1-region`) is
 not used.
 
 Cache state: the board default, which the app reads from `SCB->CCR` and
-prints in the `CACHE` line; the build has `CONFIG_DCACHE=y`. The SDRAM is
-mapped cacheable by the SoC's MPU region `SRAM_0` (`soc/nxp/imxrt/mpu_regions.c`,
-read from source); OCRAM1/2 have no MPU region of their own, so the
-default memory map applies (cacheable, inferred); DTCM is not cached (a TCM).
+prints in the `CACHE` line; the build has `CONFIG_DCACHE=y`. The board's MPU
+table (`boards/nxp/common/mpu/rt11xx_cm7_mpu_regions.c`, the one compiled into
+this build) maps SDRAM, OCRAM1 and OCRAM2 write-back cacheable
+(`CONFIG_ARM_MPU_SRAM_WRITE_THROUGH` is off in the build's `.config`) and DTCM
+non-cacheable (read from source, `docs/rt1170-cm7-memory-source.md` §3).
 
 ### Clock and cycles
 
@@ -209,13 +251,14 @@ CACHE dcache=<on|off> icache=<on|off> ccr=<hex> ...
 DWT lsr=<hex> unlocked=<0|1> ctrl=<hex> count_check_cycles=<n> read_overhead_cycles=<n>
 PRECOMPOSE-BENCH v1 date=@DATE@ soc=nxp,mimxrt1176 output=<WxH> format=XR24 iterations=<n>
 CASE-MEM case=<name> dst=<SDRAM|OCRAM|DTCM> src=<...> map=<...|none> dst_surface=<WxH> at=<x>,<y>
+CASE-SYNC case=<name> clean=dst rows=<n> row_bytes=<n> calls=<n> start=after_untimed_ce_blend src_invalidate=none    (blend+sync cases only)
 CASE-CHECK case=<name> <ok|fail> ...
 CASE-CYCLES case=<name> covered=<n> min=<c> median=<c> max=<c>
-BENCH case=<name> dst=<WxH> src=<WxH> covered=<n> path=blend ns_min=<n> ns_median=<n> ns_max=<n>
-...                                         (21 cases)
+BENCH case=<name> dst=<WxH> src=<WxH> covered=<n> path=<blend|blend+sync> ns_min=<n> ns_median=<n> ns_max=<n>
+...                                         (21 blend cases, then 18 blend+sync cases)
 BENCH-END cases=<n>
 BENCH-DONE status=<ok|fail> errors=<n>
 ```
 
 `BENCH-ERROR` lines say what failed (ABI check, DWT, a refused `ce_blend`,
-a check); the run then ends `BENCH-DONE status=fail`.
+a failed D-cache clean, a check); the run then ends `BENCH-DONE status=fail`.
