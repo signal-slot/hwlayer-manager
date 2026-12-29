@@ -1,0 +1,22 @@
+#!/bin/sh
+# Session adapter for board-metrics-run.sh -s (2026-12-13). Called as
+#   sampler.sh -p PID -i I -n N -l LABEL   (stdout -> runs/LABEL.proc)
+# 1. If PID is the timeout wrapper, wait up to 2 s for its m2scene child and sample that.
+# 2. Run proc-sample.sh on it every 0.1 s (CPU ticks, VmRSS).
+# 3. In parallel write VmHWM every 0.1 s to runs/LABEL.hwm (proc-sample reads no VmHWM).
+d=$(dirname "$0")
+while getopts p:i:n:l: o; do case $o in p) p=$OPTARG;; i) :;; n) n=$OPTARG;; l) l=$OPTARG;; esac; done
+k=0
+while [ "$(cat /proc/$p/comm 2>/dev/null)" != m2scene ] && [ $k -lt 200 ]; do
+  c=$(cut -d' ' -f1 /proc/$p/task/$p/children 2>/dev/null)
+  [ -n "$c" ] && [ "$(cat /proc/$c/comm 2>/dev/null)" = m2scene ] && p=$c && break
+  k=$((k + 1)); sleep 0.01
+done
+echo "# adapter: sampled pid=$p comm=$(cat /proc/$p/comm 2>/dev/null)"
+( while [ -r /proc/$p/status ]; do
+    h=$(sed -n 's/^VmHWM:[[:space:]]*\([0-9]*\).*/\1/p' /proc/$p/status 2>/dev/null)
+    [ -n "$h" ] && echo "HWM t=$(cut -d' ' -f1 /proc/uptime) vmhwm_kib=$h"
+    sleep 0.1
+  done ) > "$d/runs/$l.hwm" &
+sh "$d/proc-sample.sh" -p "$p" -i 0.1 -n $((n * 10)) -l "$l"
+wait
