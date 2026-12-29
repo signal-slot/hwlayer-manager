@@ -31,13 +31,15 @@ the run goes on. Exit 1 when no log was usable, 2 on bad usage, 1 if
   the other tools contribute their `METRIC` lines. Otherwise `runs=` would be
   three times the log count.
 - `trace-to-metrics.py` prints `M-5.plane` with an unquoted value containing
-  spaces, which `metrics-summary.py` rejects as a malformed line. The script
-  quotes such a value. The summary then shows `M-5.plane ... skipped=non-numeric`.
-- `trace-extra-metrics.py` ends its `METRIC` lines with `variant=V`; with that
-  suffix `metrics-summary.py` reports the value as non-numeric. The script drops
-  it. For a variant run (`--plane-alpha`) the variant label therefore comes
-  only from the `alpha=` field of the `RUN` line that `trace-to-metrics.py`
-  writes, if it writes one; it passes no `--variant` to `trace-extra-metrics.py`.
+  spaces. `metrics-summary.py` accepts it, so the script passes the line through
+  unchanged. The summary shows `M-5.plane ... skipped=non-numeric`.
+- `trace-extra-metrics.py` ends its `METRIC` lines with `variant=V`.
+  `metrics-summary.py` accepts the suffix but takes the variant from the `RUN`
+  line only; the script drops it so that the printed `METRIC` lines of all the
+  tools have one form. For a variant run (`--plane-alpha`) the variant label
+  therefore comes only from the `alpha=` field of the `RUN` line that
+  `trace-to-metrics.py` writes, if it writes one; the script passes no
+  `--variant` to `trace-extra-metrics.py`.
 - The summary pools every log in `DIR`. Directories that mix run lengths or
   variants (for example a 300-frame and a 2400-frame run) give a spread that
   mixes them; check the `# log` lines.
@@ -48,5 +50,7 @@ the run goes on. Exit 1 when no log was usable, 2 on bad usage, 1 if
 
 `sh scripts/recompute-board-metrics.test.sh` builds a synthetic directory (three
 small logs, one without a date, one non-log file) and checks `runs=3`, the skip
-line, the HZ-from-MODE rule, `--refresh-hz` and the exit 1 case. Synthetic data
+line, the HZ-from-MODE rule, `--refresh-hz`, the unquoted `M-5.plane` line and
+its `skipped=non-numeric` summary, the dropped `variant=` suffix and the exit 1
+case. Synthetic data
 is not a board measurement.
