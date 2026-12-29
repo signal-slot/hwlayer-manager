@@ -57,9 +57,9 @@ The generated EXPECTs hold the colours the scenes were drawn in. `harness` is th
 *Read from source:* `scripts/display-guard-README.md`, [`m1-imx95-test-plan.md`](m1-imx95-test-plan.md).
 
 - A run that needs DRM master first stops the active display units with `display-guard.sh stop STATEFILE`, which records each unit in STATEFILE (named by the caller, under `/tmp` on the board) before stopping it.
-- At the end, `display-guard.sh restore STATEFILE` starts every recorded unit and waits for it to be active. The run ends only after `systemctl is-active` shows the unit active again; the script prints `DISPLAY-GUARD restored <unit> active`, and `restore-failed` or exit 1 means the display state is not restored and must be reported.
-- On a board without `systemctl` the script prints `DISPLAY-GUARD no-systemd: units not managed` from `stop` and `restore` (exit 0): nothing was stopped or restored, so that line is not evidence that a display was active again.
-- The script runs on the board and only starts and stops units that were already active; it never touches DRM, udev or seat configuration. This method never loads vkms or changes those settings on a farm node.
+- At the end, `display-guard.sh restore STATEFILE` starts every recorded unit and waits for it to be active. The run ends only after the unit is shown active again (`systemctl is-active`; for an init script on a board without `systemctl`, `pidof` finding its process); the script prints `DISPLAY-GUARD restored <unit> active`, and `restore-failed` or exit 1 means the display state is not restored and must be reported.
+- On a board without `systemctl` the script manages a fixed list of SysV init scripts in `/etc/init.d` instead (today `S49weston`). When none of them is active, `stop` prints `DISPLAY-GUARD no-systemd: units not managed`, and `restore` prints it when STATEFILE records no listed init script (both exit 0): nothing was stopped or restored, so that line is not evidence that a display was active again.
+- The script runs on the board and only starts and stops units (or listed init scripts) that were already active; it never touches DRM, udev or seat configuration. This method never loads vkms or changes those settings on a farm node.
 - Board addresses, host names, serial numbers and UART paths are not written to pages or baselines; they come from the lease and the environment.
 
 ## 6. Roadmap (not done)
