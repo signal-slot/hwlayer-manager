@@ -361,13 +361,19 @@ board with no KVM records the picture as "not available".
   `trace-extra-metrics.py --variant plane-alpha`, then
   `python3 -I scripts/m2scene-run-summary.py variant > variant/summary-figures.txt`.
   A refused variant ends as above. For an accepted one,
-  `trace-to-metrics.py` writes an empty `.metrics.txt`, so at this commit the
-  summariser prints the lines of the three runs (with `M-1`, `M-2a`, `M-3` and
-  `M-6` as `None`) and the `committed`, `latched`, `dropped` and `timeouts`
-  rows of the summary, then stops with `KeyError: 'M-1.median'` and exit 1.
-  Keep that output, and work out the median and spread of the other figures
-  from the run lines (read from source:
+  `trace-to-metrics.py` writes an empty `.metrics.txt`; keep it. The summariser
+  marks every line of figures `VARIANT` and heads the summary `of the VARIANT
+  (plane alpha 0xffff), not the fixed scene`. Its `M-1`, `M-2a`, `M-3.late` and
+  `M-6` figures are `None`, and their summary rows say that there is no figure;
+  take commit to latched as step 6 says (read from source:
   [m2scene-run-summary.py](../scripts/m2scene-run-summary.py)).
+- Exit 4 of the same command, for the scene or the variant: one or more runs
+  failed (the `VERDICT` is neither `m2scene: DONE` nor a refusal).
+  `summary-figures.txt` then has per-run values only, with no medians and no
+  spread; if other runs were refused, it lists values for the failed runs only.
+  Do not compare the values of a failed run with those of complete runs (read
+  from source:
+  [scripts/m2scene-run-summary-README.md](../scripts/m2scene-run-summary-README.md)).
 - Check `RESULT`: `latched + dropped` should equal `committed`. Report any
   difference as it is.
 

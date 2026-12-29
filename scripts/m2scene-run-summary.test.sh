@@ -252,5 +252,44 @@ rc=$?
 [ "$rc" -ne 0 ] && grep -q 'run-3\.hwm' "$tmp/err" && ok "missing file fails" || bad "missing file rc=$rc"
 [ ! -s "$tmp/out" ] && ok "missing file: no figures" || bad "missing file printed figures"
 
+# An accepted variant set, as the tools leave it: the log has alpha= on its RUN
+# line and trace-to-metrics.py writes no METRIC line. want is the passing set's
+# output, marked, without the M-* figures.
+# variant K: turn the run that mk K wrote into a variant run.
+variant() {
+    {
+        echo 'RUN date=2000-01-01 side=linux alpha=0xffff'
+        cat "$tmp/d/run-$1.log"
+    } >"$tmp/log" && cp "$tmp/log" "$tmp/d/run-$1.log"
+    : >"$tmp/d/run-$1.metrics.txt"
+    sed -e 's/variant=none/variant=plane-alpha/' "$tmp/d/run-$1.extra.txt" >"$tmp/extra" &&
+        cp "$tmp/extra" "$tmp/d/run-$1.extra.txt"
+}
+mk 3 12000 40000 16.625 10 6000
+variant 1
+variant 2
+variant 3
+none_row='none: trace-to-metrics.py gives no figure for a variant run'
+sed -e 's/^\(run-.\) /\1 VARIANT (plane alpha 0xffff) /' \
+    -e '/^run-/!s/^  /  VARIANT /' \
+    -e 's/\(M-[^ =]*\)=[^ ]*/\1=None/g' \
+    -e "s/^\(  VARIANT M-.\{32\} \).*/\1$none_row/" \
+    -e 's/^summary over runs 1-3:/summary over runs 1-3 of the VARIANT (plane alpha 0xffff), not the fixed scene:/' \
+    "$tmp/pass" >"$tmp/want"
+check_status "accepted variant set" 0
+
+# A failed variant run is marked as both.
+sed -e "s/^VERDICT .*/VERDICT m2scene: FAIL frame 100: latch_timeout/" "$tmp/d/run-2.log" >"$tmp/log" &&
+    cp "$tmp/log" "$tmp/d/run-2.log"
+python3 -I "$S" "$tmp/d" >"$tmp/out" 2>"$tmp/err"
+rc=$?
+[ "$rc" -eq 4 ] && grep -q '^run-2 FAILED VARIANT (plane alpha 0xffff) VERDICT ' "$tmp/out" &&
+    [ "$(grep -c '^  FAILED VARIANT ' "$tmp/out")" -eq 2 ] && ! grep -q '^summary' "$tmp/out" &&
+    ok "failed variant run" || bad "failed variant run: rc=$rc"
+
+# Scene and variant runs are not summarised together.
+mk 2 20000 50000 16.75 6 7000
+expect_error "mixed scene and variant runs fail" 'not one set'
+
 [ "$fail" -eq 0 ] && echo "all passed"
 exit "$fail"
