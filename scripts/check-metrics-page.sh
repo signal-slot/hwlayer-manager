@@ -2,6 +2,9 @@
 # Mechanical check of observed board-metrics pages (grep only).
 # Usage: sh scripts/check-metrics-page.sh docs/observed/<soc>-metrics-YYYY-MM-DD.md ...
 # Prints PASS/FAIL <page> <check> per check; exit 1 if any FAIL, 2 on usage.
+# A page with a line "Session: not run (<reason>)" (the marker rule of
+# check-observed-metrics-layout.sh) gets one NOT-RUN line and skips the checks
+# that need a session that was run.
 [ $# -ge 1 ] || { echo "usage: $0 PAGE.md [PAGE.md ...]" >&2; exit 2; }
 rc=0
 res() { # status page check
@@ -32,18 +35,29 @@ for page in "$@"; do
     *) res FAIL "$page" filename ;;
   esac
   if [ -d "${page%.md}" ]; then res PASS "$page" logdir; else res FAIL "$page" logdir; fi
-  has "$page" kernel 'kernel'
-  has "$page" driver 'driver'
-  has "$page" mode 'mode'
-  has "$page" refresh 'refresh'
-  has "$page" median 'median'
-  has "$page" spread 'spread'
+  # "=<reason>" when the page has the not-run marker, else empty.
+  marker=
+  [ -f "$page" ] && marker=$(LC_ALL=C sed -n 's/^Session: not run (\(.*\))[^)]*$/=\1/p' "$page" | head -n 1)
+  if [ -n "$marker" ]; then
+    echo "NOT-RUN $page not-run page, checks for measured figures skipped"
+    case ${marker#=} in
+      *[![:space:]]*) res PASS "$page" not-run-reason ;;
+      *) res FAIL "$page" not-run-reason ;;
+    esac
+  else
+    has "$page" kernel 'kernel'
+    has "$page" driver 'driver'
+    has "$page" mode 'mode'
+    has "$page" refresh 'refresh'
+    has "$page" median 'median'
+    has "$page" spread 'spread'
+  fi
   has "$page" not-measured 'not measured|not available'
   has "$page" non-milestone 'non-milestone|say nothing about M1'
   # (i) every figure row carries a tag (docs/platform-capabilities.md measured) and a
   # YYYY-MM-DD date, and the page says how N (the number of runs) was chosen.
   if [ -f "$page" ] && tagged "$page"; then res PASS "$page" "tag-date (i)"; else res FAIL "$page" "tag-date (i)"; fi
-  has "$page" "n-choice (i)" '(how|why) (N|the number of (repeated )?runs|the runs)|(^|[^A-Za-z])N (was|is|were) (chosen|picked|fixed|set|decided)|number of (repeated )?runs (was|is|were) (chosen|picked|fixed|set|decided)|runs? (was|were) (chosen|picked)'
+  [ -n "$marker" ] || has "$page" "n-choice (i)" '(how|why) (N|the number of (repeated )?runs|the runs)|(^|[^A-Za-z])N (was|is|were) (chosen|picked|fixed|set|decided)|number of (repeated )?runs (was|is|were) (chosen|picked|fixed|set|decided)|runs? (was|were) (chosen|picked)'
   # Guarded session (board-metrics-run.sh -g): the raw directory holds restore.log,
   # so the page links it and carries a tagged restore statement.
   # A restore.log without DISPLAY-GUARD lines (a hand-written restore check) is not a
