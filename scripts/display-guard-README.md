@@ -4,7 +4,9 @@ Stop a display manager or compositor only for a board run, then show it
 active again. It serves the board rule that Weston (or another display client
 stopped to take DRM master) is started again and confirmed active before a
 task ends; see `docs/imx95-board.md` and `CONTRIBUTING.md`. Run it on the
-board; POSIX sh, needs `systemctl`.
+board; POSIX sh. It manages systemd units with `systemctl`; on a board without
+`systemctl` it manages a fixed list of SysV init scripts instead (see
+[Without systemd](#without-systemd)).
 
     sh display-guard.sh [--wait N] detect
     sh display-guard.sh [--wait N] stop STATEFILE
@@ -14,10 +16,11 @@ board; POSIX sh, needs `systemctl`.
 ## Options and commands
 
 - `--wait N`, `--wait=N`: seconds `restore` waits for each unit to become
-  active after starting it. Whole number, default 15. It must come before the
+  active after starting it (and, for an init script, `stop` waits for its
+  process to end). Whole number, default 15. It must come before the
   command; a missing or non-numeric value is a usage error (exit 2).
-- `detect`: print each active display unit, one per line. Candidates are a
-  fixed list: display-manager, gdm, gdm3, lightdm, sddm, lxdm, xdm, greetd,
+- `detect`: print each active display unit, one per line. With systemd the
+  candidates are a fixed list: display-manager, gdm, gdm3, lightdm, sddm, lxdm, xdm, greetd,
   weston-graphical-session, weston, cage, cog, sway, plasma-kiosk, kiosk and
   seatd-weston (all `.service`). A unit
   counts when `systemctl is-active` says `active`.
@@ -38,7 +41,9 @@ bit: run it with `sh display-guard.sh ...` or `chmod +x` it first.
   `DISPLAY-GUARD restored <unit> active` or
   `DISPLAY-GUARD restore-failed <unit> <state>` per unit. An empty STATEFILE
   prints `DISPLAY-GUARD none`. A missing STATEFILE prints
-  `DISPLAY-GUARD no-state-file`.
+  `DISPLAY-GUARD no-state-file`. Without `systemctl`, init scripts are started
+  instead, and an empty or missing STATEFILE prints the `no-systemd` line (see
+  [Without systemd](#without-systemd)).
 
 - `run [--drm-master] STATEFILE -- CMD...`: run CMD. `--` and a command are
   required (usage error, exit 2, otherwise). Without `--drm-master` nothing is
@@ -74,15 +79,17 @@ unlisted script, a name with `/` or `..`) is skipped with
 `/tmp` can be written by any user, so its contents never choose what runs as
 root.
 
-If no listed init script is active either, nothing can be
-stopped or restored. `stop` and `restore` then print
+If no listed init script is active either (none is installed and executable,
+or its process is not running), `detect` prints nothing and `stop` prints
 `DISPLAY-GUARD no-systemd: units not managed` instead of
-`DISPLAY-GUARD none`, because `none` means "looked, nothing was active". The
-exit status is 0, so `board-scenarios.sh` and `board-run-bundle.sh` carry on;
-`stop` still writes an empty STATEFILE, and `restore` prints the line before
-looking at STATEFILE (unless STATEFILE records an `init.d/` entry).
-`restore-failed` is printed only when a unit really
-failed to come back. `detect` prints nothing. Read the line as "display state
+`DISPLAY-GUARD none`, because `none` means "looked, nothing was active". It
+still writes an empty STATEFILE. `restore` prints the same line whenever
+STATEFILE records no listed `init.d/` entry, including an empty or missing
+STATEFILE. A recorded entry is started and checked as above, and
+`restore-failed` is printed when it does not come back. The `no-systemd` line
+comes with exit status 0, so `board-scenarios.sh` and `board-run-bundle.sh`
+carry on; `run --drm-master` prints it from both its stop and its restore step.
+Read the line as "display state
 not managed", not as "display confirmed active". Other init scripts and init
 systems are not supported.
 
@@ -90,12 +97,13 @@ systems are not supported.
 
 | Code | Meaning |
 | --- | --- |
-| 0 | `detect` finished; `stop` stopped everything or found nothing; `restore` found every unit active, or an empty STATEFILE |
+| 0 | `detect` finished; `stop` stopped everything or found nothing; `restore` found every unit active, or an empty STATEFILE; without `systemctl`, also the `no-systemd` cases above |
 | 1 | `stop`: a stop command failed; `restore`: a unit was not active after the wait |
-| 2 | usage error (bad or missing `--wait`, missing STATEFILE argument, unknown command, STATEFILE not writable) or `restore` with a missing STATEFILE |
+| 2 | usage error (bad or missing `--wait`, missing STATEFILE argument, unknown command, STATEFILE not writable) or `restore` with a missing STATEFILE (with `systemctl`) |
 
-A missing state file is exit 2, not success: nothing can be shown to be active
-again.
+With `systemctl`, a missing state file is exit 2, not success: nothing can be
+shown to be active again. Without `systemctl` it is the `no-systemd` line and
+exit 0, which shows nothing about the display either.
 
 ## What it does and never does
 
