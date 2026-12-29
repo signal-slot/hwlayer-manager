@@ -163,16 +163,87 @@ refuse 1
 expect_error "malformed log beside refused runs fails" Traceback
 mk 2 20000 50000 16.75 6 7000
 
+# A failed run among three: it is listed and marked, and no median is given.
+mk 1 10000 30000 16.5 4 5000
+mk 2 20000 50000 16.75 6 7000
+mk 3 12000 40000 16.625 10 6000
+python3 -I "$S" "$tmp/d" >"$tmp/pass" 2>"$tmp/err" || bad "passing set: exit $?"
+why='FAIL frame 100: latch_timeout'
+sed -e "s/^VERDICT .*/VERDICT m2scene: $why/" \
+    -e 's/^RESULT .*/RESULT frames=300 committed=101 latched=100 dropped=0 timeouts=1/' \
+    "$tmp/d/run-2.log" >"$tmp/log" && cp "$tmp/log" "$tmp/d/run-2.log"
+# Runs 1 and 3 print as in a passing set; run 2 keeps its own values.
+{
+    sed -n '1,3p' "$tmp/pass"
+    echo "run-2 FAILED VERDICT m2scene: $why"
+    sed -n '5,6p' "$tmp/pass" | sed -e 's/^  /  FAILED /' \
+        -e 's/committed=4 latched=4 dropped=0 timeouts=0/committed=101 latched=100 dropped=0 timeouts=1/' \
+        -e 's/cpu_ms_per_frame=[^ ]*/cpu_ms_per_frame=0.26666666666666666/'
+    sed -n '7,9p' "$tmp/pass"
+    echo "failed: run-2: $why"
+    echo "no median or spread: 1 of 3 runs failed"
+} >"$tmp/want"
+check_status() { # name status
+    python3 -I "$S" "$tmp/d" >"$tmp/out" 2>"$tmp/err"
+    rc=$?
+    [ "$rc" -eq "$2" ] && ok "$1: exit $2" || { bad "$1: exit $rc"; cat "$tmp/err"; }
+    if diff "$tmp/want" "$tmp/out"; then ok "$1: whole output"; else bad "$1: output differs"; fi
+    [ -s "$tmp/err" ] && bad "$1: stderr not empty" || ok "$1: stderr empty"
+}
+check_status "one failed of three" 4
+
+# A run that failed before it left any figure prints None, not a traceback.
+# nothing K: a log with only the VERDICT and empty other files.
+why='FAIL cannot open /dev/dri/card9: synthetic'
+nothing() {
+    echo "VERDICT m2scene: $why" >"$tmp/d/run-$1.log"
+    for suffix in metrics.txt extra.txt proc hwm; do : >"$tmp/d/run-$1.$suffix"; done
+}
+none=
+for k in committed latched dropped timeouts M-1.median M-1.max M-1.outliers M-3.late \
+    M-2a.median M-2a.p95 M-2a.max X-1.median X-1.p95 X-1.max validate_med_us validate_p95_us \
+    validate_max_us commit_med_us commit_p95_us commit_max_us commit0_ms cpu_ticks \
+    cpu_ms_per_frame cpu_total_ms vmhwm_kib rss_max_kib M-6.violations; do
+    none="$none $k=None"
+done
+failed_block() {
+    echo "run-$1 FAILED VERDICT m2scene: $why"
+    echo "  FAILED$none"
+    echo "  FAILED utime=None stime=None"
+}
+nothing 1
+nothing 2
+nothing 3
+{
+    failed_block 1; failed_block 2; failed_block 3
+    echo "failed: run-1: $why"
+    echo "failed: run-2: $why"
+    echo "failed: run-3: $why"
+    echo "no median or spread: 3 of 3 runs failed"
+} >"$tmp/want"
+check_status "three failed with no figures" 4
+
 # A failure that is not a planner refusal is not reported as one.
-refuse 1
 refuse 2
 refuse 3
-sed 's/plan\.no_plane.*/dumb buffer 1: synthetic/' "$tmp/d/run-1.log" >"$tmp/log" && cp "$tmp/log" "$tmp/d/run-1.log"
-expect_error "other FAIL at committed=0 fails" Traceback
+{
+    refused_line 2; refused_line 3
+    failed_block 1
+    echo "failed: run-1: $why"
+    echo "no median or spread: the scene was refused in 2 of 3 runs and 1 failed"
+} >"$tmp/want"
+check_status "one failed, two refused" 4
 
 mk 1 10000 30000 16.5 4 5000
 mk 2 20000 50000 16.75 6 7000
 mk 3 12000 40000 16.625 10 6000
+
+# A passing run that lacks a figure stays an error.
+: >"$tmp/d/run-2.hwm"
+python3 -I "$S" "$tmp/d" >"$tmp/out" 2>"$tmp/err"
+rc=$?
+[ "$rc" -eq 1 ] && grep -q Traceback "$tmp/err" && ok "passing run without a figure fails" || bad "passing run without a figure: rc=$rc"
+mk 2 20000 50000 16.75 6 7000
 
 # A missing input file is not skipped over.
 rm "$tmp/d/run-3.hwm"

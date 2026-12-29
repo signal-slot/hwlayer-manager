@@ -27,7 +27,8 @@ cannot be made.
 
 For each run `run-K VERDICT ...`, a line of `key=value` figures and a
 `utime= stime=` line; then `summary over runs 1-3: median (min-max) spread`
-with one row per figure.
+with one row per figure. A session with a failed run has no such summary (see
+[Failed runs](#failed-runs)).
 
 - `validate` and `commit` `dur` come from the log: validate without frame 0 and
   the final empty frame (`layers=0`); commit without `sub=1` (the first commit,
@@ -46,7 +47,38 @@ with one row per figure.
 | 0 | figures printed |
 | 1 | error: a missing file or figure, or malformed input (Python traceback) |
 | 2 | the script itself could not be run (Python's own status) |
-| 3 | the scene was refused in one or more runs; no figures |
+| 3 | the scene was refused in one or more runs and no other run failed; no figures |
+| 4 | one or more runs failed; per-run values only, no median or spread |
+
+## Failed runs
+
+A run has failed when its `VERDICT` is not `m2scene: DONE` and it is not a
+refusal (below), for example `m2scene: FAIL frame 100: latch_timeout`. Every
+run is listed. A failed one has `FAILED` before its `VERDICT` and before both of
+its lines of figures:
+
+    run-2 FAILED VERDICT m2scene: FAIL frame 100: latch_timeout
+      FAILED committed=... latched=... ...
+      FAILED utime=... stime=...
+
+After the runs comes one line per failed run, then the closing line, instead of
+the summary:
+
+    failed: run-2: FAIL frame 100: latch_timeout
+    no median or spread: 1 of 3 runs failed
+
+A figure the run did not get far enough to leave is `None`. The values of a
+failed run cover only the part that ran, and its `CPU ms/frame` still divides by
+the `frames` of the `RESULT` line, which is the number asked for, not the number
+done. Do not compare them with those of a complete run.
+
+If other runs of the set were refused, the refused lines come first, then only
+the failed runs and their `failed:` lines, then
+
+    no median or spread: the scene was refused in N of 3 runs and M failed
+
+with status 4. All six files of every run must exist. A log with no `VERDICT`
+line (a run cut off) is an error, status 1.
 
 ## Refused scenes
 
@@ -59,10 +91,11 @@ line), then one of
     no figures: the scene was refused in N of 3 runs; no median over the remaining runs
 
 and the exit status is 3. Nothing else is printed, also not for the complete
-runs of a mixed set; take those from their own files. All six files of every
+runs of a mixed set; take those from their own files (a mixed set with a failed
+run is different, see above). All six files of every
 run must still exist, but those of a refused run other than the log are not
 read. Any other failure, such as a device that cannot be used, is not reported
-as a refusal.
+as a refusal; it is a failed run.
 
 ## A variant set
 
