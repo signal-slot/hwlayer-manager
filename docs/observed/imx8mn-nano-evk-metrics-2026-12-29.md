@@ -67,17 +67,41 @@ planned session was three guarded runs of 300 frames.
 
 ## How the board was left
 
-Nothing on the board was changed (observed 2026-12-29):
+A third look on 2026-12-29, from about 22:57:43 to 23:06:10 UTC, compared the
+board with itself, read-only:
+[before.txt](imx8mn-nano-evk-metrics-2026-12-29/before.txt),
+[after.txt](imx8mn-nano-evk-metrics-2026-12-29/after.txt),
+[compare.txt](imx8mn-nano-evk-metrics-2026-12-29/compare.txt) and the raw record
+[console-raw.txt](imx8mn-nano-evk-metrics-2026-12-29/console-raw.txt).
 
-- The look at 14:35 to 14:37 UTC only read the console. It sent no key, no
-  break and no line pulse, gave the KVM no keyboard or mouse input, and did not
-  switch the power of the board or the KVM. `jog` was still printing at the last
-  read.
-- The first look had sent two or three Enter presses and one Ctrl-C before it
-  saw any output; `jog` kept running.
-- No file was copied to the board and no display unit was stopped, so there is
-  no session directory to remove and no `restore.log`. The state of
-  `weston.service` was not read.
+**The comparison brackets this third look only.** It does not cover the two
+earlier looks of the day (about 13:02 to 13:06 and 14:35 to 14:37 UTC); no such
+comparison exists for them.
+
+| What | Result | Tag |
+|---|---|---|
+| Times (UTC) | before: console about 22:57:43 to 22:59:16, picture 22:59:28; after: console about 23:04:51 to 23:06:10, picture 23:05:06 | observed 2026-12-29 |
+| Comparison | no difference (`compare-exit=0`) in the values that could be read | observed 2026-12-29 |
+| Console | in use by `jog`, no login prompt; `frames=200700` to `frames=209100` in steps of 300 with no gap, so `jog` was not restarted during this look | observed 2026-12-29 |
+| Display | the camera assigned to the board shows a lit round display with a DJ-deck screen, the same in both pictures, with the time `-00:49` standing still | observed 2026-12-29 |
+| Whose picture it is | that of `jog` on this board, from the program's name and the camera's assignment; the display's connection was not checked | inferred 2026-12-29 |
+| Sent to the board | nothing: no key, break, line pulse, reset, power switching or touch | observed 2026-12-29 |
+| Display units | none was stopped at any of the three looks, so none had to be made active again and there is no `restore.log` | observed 2026-12-29 |
+| `weston.service`, process list | not measured: there is no login on the console, and the board has no ssh | not measured 2026-12-29 |
+| `m2scene` | none left: it was never copied to the board or started on 2026-12-29. This does not come from a process list | inferred 2026-12-29 |
+
+- `jog` was restarted between the second and the third look: its counter was
+  465600 at 14:37 UTC and 200700 at about 22:58 UTC. At about 56.8 ms per frame
+  the present run began at about 19:48 UTC (inferred 2026-12-29). Who restarted
+  it is not known.
+- A keypad beside the display, not part of the board's display, had a blue ring
+  around its play/pause key before and a green one after (observed 2026-12-29).
+  The cause is not known. It is not a value of the comparison.
+- The pictures are described and not kept: they show the room around the board.
+- The second look (14:35 to 14:37 UTC) also only read the console. The first
+  look had sent two or three Enter presses and one Ctrl-C before it saw any
+  output; `jog` kept running. No file was copied to the board at either look
+  (observed 2026-12-29).
 
 ## What a later session needs
 
