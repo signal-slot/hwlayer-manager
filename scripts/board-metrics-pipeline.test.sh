@@ -98,22 +98,16 @@ runs=$(grep -c '^RUN ' "$t/run1.txt")
 if [ "$runs" = 1 ]; then ok "one RUN per merged file"; else bad "merged file has $runs RUN lines"; fi
 
 # Stage 4: metrics-summary.py
-# Known mismatch: trace-to-metrics.py prints M-5.plane with a value of
-# several space-separated words, which metrics-summary.py rejects as a
-# malformed line. If that is the only reason it fails, print SKIP, then run
-# the summary on the same files without the M-5.plane line so the other
-# checks stay.
-sumin="$t/run1.txt $t/run2.txt $t/run3.txt"
-if ! $py "$here/metrics-summary.py" $sumin > "$t/sum.txt" 2> "$t/err"; then
-    if grep -q 'malformed line: METRIC id=M-5.plane' "$t/err"; then
-        skip "metrics-summary on raw run files: rejects the M-5.plane value (several words); re-running without M-5.plane"
-        for i in 1 2 3; do grep -v 'METRIC id=M-5.plane ' "$t/run$i.txt" > "$t/nop$i.txt"; done
-        sumin="$t/nop1.txt $t/nop2.txt $t/nop3.txt"
-        $py "$here/metrics-summary.py" $sumin > "$t/sum.txt" 2> "$t/err" || { bad "metrics-summary"; cat "$t/err"; }
-    else
-        bad "metrics-summary"; cat "$t/err"
-    fi
+# The run files go in unedited, including the M-5.plane line of
+# trace-to-metrics.py (a non-numeric value of several words).
+if ! $py "$here/metrics-summary.py" "$t/run1.txt" "$t/run2.txt" "$t/run3.txt" > "$t/sum.txt" 2> "$t/err"; then
+    bad "metrics-summary exit status"; cat "$t/err"
+elif grep -q 'malformed line' "$t/err"; then
+    bad "metrics-summary reports a malformed line"; cat "$t/err"
+else
+    ok "metrics-summary on unedited run files"
 fi
+if grep -q '^METRIC id=M-5\.plane .* n=3 skipped=non-numeric$' "$t/sum.txt"; then ok "summary M-5.plane"; else bad "summary lacks the M-5.plane line"; fi
 if [ -s "$t/sum.txt" ]; then
     if grep -q '^SUMMARY .*runs=3 ' "$t/sum.txt"; then ok "summary runs=3"; else bad "summary header"; fi
     line=$(grep 'METRIC id=M-2a.median ' "$t/sum.txt")
