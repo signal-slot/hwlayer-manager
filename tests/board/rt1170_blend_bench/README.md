@@ -151,16 +151,6 @@ overlay of rows A1-A6, which that run did not have:
   `docs/precompose-overlay-sizes-source.md` reads rows A1-A6. SDRAM, over the
   full-output base. Rows A1-A6 blend it `opaque` only; the two premultiplied
   kinds run too, from the same case loop, and are not what those rows do.
-
-| Overlay | Memory (dst, src, map) | Case names at 1920x1080 |
-|---|---|---|
-| 64x64 | SDRAM; again in DTCM and in OCRAM | `64x64-<kind>-blend` |
-| 256x256 | SDRAM; again in OCRAM | `256x256-<kind>-blend` |
-| 1920x120 | SDRAM | `1920x120-<kind>-blend` |
-| full output | SDRAM | `1920x1080-<kind>-blend` |
-| **half size: the A1-A6 overlay** | SDRAM | `960x540-<kind>-blend` (`360x640-<kind>-blend` at 720x1280) |
-
-Every SDRAM and OCRAM name also has its `-blend+sync` form.
 - Kinds: `opaque` (XRGB8888, `CE_BLEND_OPAQUE`, `0xFFFF0000`; no coverage
   map), `premul100` (ARGB8888 premultiplied `0x80804020` everywhere) and
   `premul25` (the top `ceil(h/4)` rows `0x80804020`, the rest alpha 0).
@@ -183,6 +173,16 @@ Every SDRAM and OCRAM name also has its `-blend+sync` form.
   there. The 24 `path=blend` cases run first, then the 21 `path=blend+sync`
   cases below.
 
+| Overlay | Memory (dst, src, map) | Case names at 1920x1080 |
+|---|---|---|
+| 64x64 | SDRAM; again in DTCM and in OCRAM | `64x64-<kind>-blend` |
+| 256x256 | SDRAM; again in OCRAM | `256x256-<kind>-blend` |
+| 1920x120 | SDRAM | `1920x120-<kind>-blend` |
+| full output | SDRAM | `1920x1080-<kind>-blend` |
+| **half size: the A1-A6 overlay** | SDRAM | `960x540-<kind>-blend` (`360x640-<kind>-blend` at 720x1280) |
+
+Every SDRAM and OCRAM name also has its `-blend+sync` form.
+
 ### The blend+sync cases
 
 Every SDRAM and OCRAM case runs again as `<W>x<H>-<kind>-blend+sync` (plus
@@ -201,8 +201,9 @@ is the clean plus waiting for the writes to finish.
 only the overlay's width. When the rows are not contiguous in the surface it
 is one call per row, so call overhead is part of the figure; when they are,
 one call covers them all. The app checks that the range equals `covered` and,
-except for the half-size case, is whole cache lines. A caller that cleans the whole overlay rectangle, or the
-span between the first and last row, pays for more lines.
+except for the half-size case, is whole cache lines. A caller that cleans the
+whole overlay rectangle, or the span between the first and last row, pays for
+more lines.
 
 **Half-size case at 720x1280:** the overlay starts at x = 180 px = 720 bytes,
 the middle of a 32-byte line. The clean takes every line a row touches, so each
