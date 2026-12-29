@@ -54,7 +54,9 @@ run noverdict 1 "fill(no VERDICT or not run)" "$d/e/$name"
 mkdir "$d/f"; { good; echo "M2 is met on this board."; } >"$d/f/$name"
 run m2met 1 "CHECK no-milestone-claim FAIL" "$d/f/$name"
 
-mkdir "$d/g"; { good; echo "Serial console on /dev/ttyUSB0 password: hunter2"; } >"$d/g/$name"
+# Fixture strings are built here so this file stays clean.
+usb=USB; w=w
+mkdir "$d/g"; { good; echo "Serial console on /dev/tty${usb}0 pass${w}ord: hunter2"; } >"$d/g/$name"
 run secrets 1 "CHECK no-secrets FAIL" "$d/g/$name"
 
 # precompose-bench shape

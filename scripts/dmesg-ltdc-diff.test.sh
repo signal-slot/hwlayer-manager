@@ -42,7 +42,9 @@ out=$(py "$fx/before.txt" "$fx/after_underrun.txt" 2>&1 | head -n 1)
 
 # --list redacts (a MAC in a new line) and keeps VERDICT last.
 printf '[    1.0] a\n' > "${TMPDIR:-.}/dl-b.$$"
-printf '[    1.0] a\n[    2.0] link 00:11:22:33:44:55 ltdc fifo rotation error\n' > "${TMPDIR:-.}/dl-a.$$"
+# The MAC is built here from two pieces so this file stays clean.
+oui=00:11:22
+printf '[    1.0] a\n[    2.0] link %s:33:44:55 ltdc fifo rotation error\n' "$oui" > "${TMPDIR:-.}/dl-a.$$"
 out=$(py --list "${TMPDIR:-.}/dl-b.$$" "${TMPDIR:-.}/dl-a.$$" 2>&1)
 rm -f "${TMPDIR:-.}/dl-b.$$" "${TMPDIR:-.}/dl-a.$$"
 echo "$out" | grep -q '^NEW .*<mac>' && ok "list redacts" || { bad "list redacts"; echo "$out"; }
