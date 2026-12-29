@@ -1,0 +1,14 @@
+# date: 2026-12-29T13:05:24Z
+# cmd: timeout 120 ./m2scene --profile generic --frames 300 --device /dev/dri/card0 --plane-alpha 0xffff
+# date: 2026-12-29
+RUN date=2026-12-29 side=linux stage=B tool=m2scene-0.1.0 time=2026-12-29T13:05:24Z frames=300 mode=device alpha=0xffff
+DEVICE /dev/dri/card0
+KERNEL 6.12.11
+DRIVER synaptics profile Generic
+MODE 1920x1080@60.000Hz output 0 (crtc 45)
+SCENE layer=base buffer=1,3 format=AR24 src=0,0,1920x1080 dst=0,0,1920x1080 zorder=0 blend=premultiplied alpha=0xffff
+SCENE layer=top buffer=2,4 format=AR24 src=0,0,640x360 dst=750,405,640x360 zorder=1 blend=premultiplied alpha=0xffff
+CETRACE v=1 ev=hdr seq=0 src=linux clock=monotonic_ns freq_hz=1000000000 t0=377202621552074 at_unit=same build="composition-drm 0.1.0 m2scene" board="synaptics"
+CETRACE v=1 ev=validate seq=1 t=377202639251688 at=377202639239689 out=45 layers=2 result=plan.no_plane layer=1 reasons=0x403 dur=11999
+RESULT frames=300 committed=0 latched=0 dropped=0 timeouts=0
+VERDICT m2scene: FAIL frame 0: plan.no_plane layer=1 reasons=0x403
