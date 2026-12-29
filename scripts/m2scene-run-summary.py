@@ -27,6 +27,13 @@ A run has failed when its VERDICT is not "m2scene: DONE" and it is not a
 refusal. Its own values are printed, marked FAILED (None where the run left no
 data), no median or spread is given, and the exit status is 4, also when other
 runs of the set were refused.
+
+A run whose log has a "RUN ... alpha=A" line is a variant run (m2scene
+--plane-alpha A), not the fixed scene. All its lines of figures and all rows of
+a variant set's summary are marked VARIANT. trace-to-metrics.py writes nothing
+for such a run, so its M-* figures are None and have no median. Passing runs
+that differ in alpha=, or of which only some have it, are not summarised
+together: exit status 1.
 """
 
 import os
@@ -53,6 +60,11 @@ def one(d, r):
     out = {"run": r}
     with open(os.path.join(d, r + ".log")) as f:
         lines = f.read().splitlines()
+    # m2scene names the alpha on its RUN line only when it is not the scene's.
+    for ln in lines:
+        m = re.match(r"RUN .*\salpha=(\S+)", ln)
+        if m:
+            out["alpha"] = m.group(1)
     result = [ln for ln in lines if ln.startswith("RESULT ")]
     verdict = [ln for ln in lines if ln.startswith("VERDICT ")]
     if (result and verdict and kv(result[-1]).get("committed") == "0"
@@ -147,9 +159,13 @@ KEYS = [
 
 def print_run(r):
     if "failed" in r:
-        head, mark = "FAILED " + r["verdict"], "  FAILED "
+        head, mark = "FAILED ", "  FAILED "
     else:
-        head, mark = r["verdict"], "  "
+        head, mark = "", "  "
+    if "alpha" in r:
+        head += "VARIANT (plane alpha %s) " % r["alpha"]
+        mark += "VARIANT "
+    head += r["verdict"]
     print(r["run"], head)
     print(mark + " ".join("%s=%s" % (k, r.get(k)) for k, _ in KEYS))
     print(mark + "utime=%s stime=%s" % (r["utime"], r["stime"]))
@@ -181,16 +197,31 @@ def main():
             print("no figures: the scene was refused in %d of %d runs; no median over the remaining runs"
                   % (len(refused), len(runs)))
         return EXIT_REFUSED
+    alphas = [r.get("alpha") for r in runs]
+    if not failed and len(set(alphas)) > 1:
+        sys.exit("m2scene-run-summary: runs 1-3 are not one set: plane alpha %s"
+                 % ", ".join(a or "of the scene" for a in alphas))
     for r in runs:
         print_run(r)
     if failed:
         print_failures(failed)
         print("no median or spread: %d of %d runs failed" % (len(failed), len(runs)))
         return EXIT_FAILED
-    print("summary over runs 1-3: median (min-max) spread")
+    alpha = alphas[0]
+    mark = "  "
+    if alpha is None:
+        print("summary over runs 1-3: median (min-max) spread")
+    else:
+        mark += "VARIANT "
+        print("summary over runs 1-3 of the VARIANT (plane alpha %s), not the fixed scene:"
+              " median (min-max) spread" % alpha)
     for k, label in KEYS:
+        # Only the trace-to-metrics.py figures may be absent, and only from a variant.
+        if alpha is not None and k.startswith("M-") and not any(k in r for r in runs):
+            print("%s%-34s none: trace-to-metrics.py gives no figure for a variant run" % (mark, label))
+            continue
         v = [r[k] for r in runs]
-        print("  %-34s %.3f (%.3f-%.3f) spread %.3f" % (label, statistics.median(v), min(v), max(v), max(v) - min(v)))
+        print("%s%-34s %.3f (%.3f-%.3f) spread %.3f" % (mark, label, statistics.median(v), min(v), max(v), max(v) - min(v)))
     return 0
 
 

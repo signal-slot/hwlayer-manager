@@ -9,7 +9,7 @@ defines them. Python 3, standard library only.
 
 ## Input
 
-`DIR` holds these files for K = 1, 2, 3. All 18 are required.
+`DIR` holds these files for K = 1, 2, 3. All 15 are required.
 
 | File | From |
 |---|---|
@@ -21,14 +21,16 @@ defines them. Python 3, standard library only.
 
 The log needs `RESULT` and `VERDICT` lines. Without `--refresh-us`,
 `trace-to-metrics.py` gives no `M-1.outliers` or `M-3.late` and the summary
-cannot be made.
+cannot be made. For a [variant run](#a-variant-set) `run-K.metrics.txt` is empty,
+and must still be there.
 
 ## Output
 
 For each run `run-K VERDICT ...`, a line of `key=value` figures and a
 `utime= stime=` line; then `summary over runs 1-3: median (min-max) spread`
-with one row per figure. A session with a failed run has no such summary (see
-[Failed runs](#failed-runs)).
+with one row per figure. A session with a failed or refused run has no such
+summary (see [Failed runs](#failed-runs) and [Refused scenes](#refused-scenes)).
+A variant set is marked (see [A variant set](#a-variant-set)).
 
 - `validate` and `commit` `dur` come from the log: validate without frame 0 and
   the final empty frame (`layers=0`); commit without `sub=1` (the first commit,
@@ -45,7 +47,7 @@ with one row per figure. A session with a failed run has no such summary (see
 | Status | Meaning |
 |---|---|
 | 0 | figures printed |
-| 1 | error: a missing file or figure, or malformed input (Python traceback) |
+| 1 | error: a missing file or figure, or malformed input (Python traceback); or scene and variant runs, or two plane alphas, in one set of passing runs (one message) |
 | 2 | the script itself could not be run (Python's own status) |
 | 3 | the scene was refused in one or more runs and no other run failed; no figures |
 | 4 | one or more runs failed; per-run values only, no median or spread |
@@ -77,8 +79,9 @@ the failed runs and their `failed:` lines, then
 
     no median or spread: the scene was refused in N of 3 runs and M failed
 
-with status 4. All six files of every run must exist. A log with no `VERDICT`
-line (a run cut off) is an error, status 1.
+with status 4. All five files of every run must exist. A log with no `VERDICT`
+line (a run cut off) is an error, status 1, except when another run of the set
+was refused: then the cut-off run is not listed and the status may be 3.
 
 ## Refused scenes
 
@@ -92,7 +95,7 @@ line), then one of
 
 and the exit status is 3. Nothing else is printed, also not for the complete
 runs of a mixed set; take those from their own files (a mixed set with a failed
-run is different, see above). All six files of every
+run is different, see above). All five files of every
 run must still exist, but those of a refused run other than the log are not
 read. Any other failure, such as a device that cannot be used, is not reported
 as a refusal; it is a failed run.
@@ -104,6 +107,26 @@ too (see [the sampler](m2scene-sampler-README.md)), make its `.metrics.txt`
 and `.extra.txt` files there, and name it here:
 
     python3 -I scripts/m2scene-run-summary.py variant > variant/summary-figures.txt
+
+A run is a variant run when its log's `RUN` line has `alpha=`, which `m2scene`
+writes for a `--plane-alpha` other than the scene's. Its figures are not figures
+of the fixed scene, and are marked:
+
+    run-1 VARIANT (plane alpha 0xffff) VERDICT m2scene: DONE
+      VARIANT committed=... latched=... ...
+      VARIANT utime=... stime=...
+
+The summary's heading is `summary over runs 1-3 of the VARIANT (plane alpha
+0xffff), not the fixed scene: median (min-max) spread` and every row begins with
+`VARIANT`. A failed run has `FAILED VARIANT` on its lines.
+
+`trace-to-metrics.py` writes no `METRIC` line for a variant run, so the `M-1`,
+`M-2a`, `M-3.late` and `M-6` figures are `None` in the run lines, and their rows
+read `none: trace-to-metrics.py gives no figure for a variant run`. This script
+does not derive them from the log. The other figures are required as for the
+scene, `X-1` included (make `.extra.txt` with
+`trace-extra-metrics.py --variant plane-alpha`). A refused variant set prints as
+[any refused set](#refused-scenes), without the mark.
 
 ## Test
 
