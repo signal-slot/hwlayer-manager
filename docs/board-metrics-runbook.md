@@ -197,8 +197,14 @@ takes the same `-p -i -n -l` arguments (`-i` is ignored), waits about 2 s for
 the `m2scene` child, and runs `proc-sample.sh` on it every 0.1 s. It also
 writes `VmHWM` to `runs/run-K.hwm`, which `proc-sample.sh` does not read. Copy
 it into the session directory beside `proc-sample.sh` and
-`board-metrics-run.sh`, and run from that directory with `-o runs`: the adapter
-looks for both next to itself.
+`board-metrics-run.sh`, and run from that directory. The adapter looks for
+`proc-sample.sh` next to itself and by default writes the `.hwm` files to
+`runs/` next to itself, so the scene runs use `-o runs`. The runner does not
+tell the sampler its `-o` directory: for any other one, set
+`M2SCENE_SAMPLER_OUT` to the same directory as `-o` (step 6), or the `.hwm`
+files go to `runs/` and overwrite those already there (read from source:
+[scripts/m2scene-sampler-README.md](../scripts/m2scene-sampler-README.md)).
+Leave the variable unset for the scene runs.
 
 ```sh
 cd /tmp/SESSION_DIR
@@ -230,8 +236,8 @@ so the display units go down once per session, not per run. It writes
 board without its display until the restore ends; keep the ssh and console
 path open. The exit table below has the guarded rows.
 
-The adapter writes into `runs/`, which the runner creates. Omit `-s` to use
-`proc-sample.sh` directly; there is then no `.hwm` file.
+With these commands the adapter writes into `runs/`, which the runner creates.
+Omit `-s` to use `proc-sample.sh` directly; there is then no `.hwm` file.
 
 Each `runs/run-K.proc` then holds `proc-sample.sh` output (`cpu_total_ms`,
 `rss_max_kib`, per-sample lines;
@@ -262,16 +268,21 @@ master", so the `VERDICT` line is the one to quote.)
 
 `plan.no_plane ... reasons=0x10` means no plane can do the scene's plane
 alpha on `top`. Report the refusal as the scene's result first, with the
-`VERDICT` line. Then re-run the three runs into a separate directory:
+`VERDICT` line. Then re-run the three runs into a separate directory, from the
+session directory:
 
 ```sh
-sh board-metrics-run.sh -b ./m2scene -o variant -s ./m2scene-sampler.sh -- --device /dev/dri/cardN --plane-alpha 0xffff
+M2SCENE_SAMPLER_OUT=variant sh board-metrics-run.sh -b ./m2scene -o variant -s ./m2scene-sampler.sh -- --device /dev/dri/cardN --plane-alpha 0xffff
+echo "exit=$?" >> variant/summary.txt
 ```
 
-Where the adapter puts the `.hwm` files of an output directory other than
-`runs` is in
-[its README](../scripts/m2scene-sampler-README.md); read it before these runs
-(read from source). The `RUN` line then carries `alpha=0xffff`. This is a
+`M2SCENE_SAMPLER_OUT` must name the same directory as `-o`, so that the `.hwm`
+files land in `variant/` and leave those in `runs/` alone (read from source:
+[scripts/m2scene-sampler-README.md](../scripts/m2scene-sampler-README.md)). In
+guarded mode add the `-g` and `-d` options of step 5; `restore.log` of these
+runs is then `variant/restore.log`, and step 10 checks it too (read from
+source: [board-metrics-run.sh](../scripts/board-metrics-run.sh)).
+The `RUN` line then carries `alpha=0xffff`. This is a
 **variant**, not the scene: label every figure from it "variant (plane alpha 0xffff)" on the page
 and never put it in the same column or median as scene figures.
 `trace-to-metrics.py` prints no `METRIC` lines for such a log (it notes it on
@@ -310,7 +321,10 @@ board with no KVM records the picture as "not available".
 - Check each log first:
   `sh scripts/check-cetrace-log.sh run-K.log 300`
   ([scripts/check-cetrace-log-README.md](../scripts/check-cetrace-log-README.md)).
-  A log that fails is reported, not converted.
+  A log that fails is reported, not converted. A refused run fails this check
+  (it has no latched frame); for a refused set still run the
+  `trace-to-metrics.py` and `trace-extra-metrics.py` commands below, because
+  the summariser needs their output files (inferred).
 - Per log:
   `python3 -I scripts/trace-to-metrics.py --refresh-us N run-K.log > run-K.metrics.txt`
   with `N` the refresh period in microseconds from the log's `MODE` line
@@ -333,9 +347,27 @@ board with no KVM records the picture as "not available".
   files:
   `python3 -I scripts/m2scene-run-summary.py runs > summary-figures.txt`
   ([scripts/m2scene-run-summary-README.md](../scripts/m2scene-run-summary-README.md)).
-  It reads runs 1 to 3 and needs the metrics files made with `--refresh-us`. It
-  is not for a refused scene (record that from its logs) or for the variant of
-  step 6, which has no `METRIC` lines from `trace-to-metrics.py`.
+  It reads runs 1 to 3 and needs the metrics files made with `--refresh-us`.
+- Refused scene: the same command exits 3 and ends with
+  `no figures: the scene was refused`. That is the expected result, not a tool
+  failure; record the refusal (step 6) from the run lines it prints. If only
+  some runs were refused, it says `no figures: the scene was refused in N of 3
+  runs; no median over the remaining runs`, also with exit 3. The five files of
+  each run (`.log`, `.metrics.txt`, `.extra.txt`, `.proc`, `.hwm`) must still
+  exist. `trace-extra-metrics.py` exits 2 on a log with no latched frame, but
+  the empty file its redirect leaves is enough (read from source:
+  [scripts/m2scene-run-summary-README.md](../scripts/m2scene-run-summary-README.md)).
+- Variant set of step 6: make the two files in `variant/`, with
+  `trace-extra-metrics.py --variant plane-alpha`, then
+  `python3 -I scripts/m2scene-run-summary.py variant > variant/summary-figures.txt`.
+  A refused variant ends as above. For an accepted one,
+  `trace-to-metrics.py` writes an empty `.metrics.txt`, so at this commit the
+  summariser prints the lines of the three runs (with `M-1`, `M-2a`, `M-3` and
+  `M-6` as `None`) and the `committed`, `latched`, `dropped` and `timeouts`
+  rows of the summary, then stops with `KeyError: 'M-1.median'` and exit 1.
+  Keep that output, and work out the median and spread of the other figures
+  from the run lines (read from source:
+  [m2scene-run-summary.py](../scripts/m2scene-run-summary.py)).
 - Check `RESULT`: `latched + dropped` should equal `committed`. Report any
   difference as it is.
 
@@ -382,6 +414,25 @@ check before the `rm -rf` below, since the STATEFILE and `restore.log` live in t
 - `rm -rf` the session directory under `/tmp` (only that directory).
 - Look once more at the panel through the KVM: it shows what it showed
   before (text console or compositor picture).
+
+Save the results of these checks as files in the evidence directory (the raw
+directory of step 12), not only as sentences on the page (inferred 2026-12-29,
+after an audit found most pages state them without a file):
+
+- the `pgrep` output for `m2scene`, with its exit status, since no match
+  prints nothing. In the session directory, before it is removed (then copy
+  the file back):
+  `pgrep -x m2scene > pgrep-m2scene.txt; echo "exit=$?" >> pgrep-m2scene.txt`
+  (exit 1: no process; where there is no `pgrep`, save the `ps` output);
+- the confirmation that the session directory on the board was removed, taken
+  after the `rm -rf`, for example run over ssh and saved on the host:
+  `ssh <board> 'ls -d /tmp/SESSION_DIR; echo "exit=$?"' > session-removed.txt 2>&1`
+  (`ls` reports that there is no such file and the exit status is not 0);
+- any KVM check made after the restore: the capture, or a text file saying
+  what it showed and when.
+
+These files are written after step 9, so scrub them the same way and run its
+two checks again.
 
 If anything differs, write it on the page as a finding and tell the
 planner. Do not "fix" it by restarting services that the session did not
