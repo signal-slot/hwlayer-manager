@@ -56,7 +56,7 @@ All with `--seconds 1`: `two-planes`, `zorder-alpha`, `move`, `combos`, `rotate`
 
 ### `--fences`
 
-Runs the in-fence group (F1-F4 of `docs/fences/imx95-board-check-design.md`) in the VM, with the engine trace written to the console. The verdicts are the result: the script prints a header tagging the run as a vkms VM with the kernel image and date, then runs `scripts/check-fence-order.sh` on the group's output (trace lines included); the `FENCE-SOURCE` and `VERDICT` lines are also kept in `target/vkms-harness/verdicts.txt`. Exit 0 if the group printed VERDICT lines and the checker found no violation, whatever the verdicts say; exit 1 on no VERDICT line, `--- timeout`, a `vm-init:` line or an order violation. Expected on vkms (`docs/fences/vkms-source.md`): F1 FAIL (vkms does not wait on a non-blocking commit); F3a BLOCKED (sw_sync cannot signal an error). `sw_sync` exists only if the VM kernel has `CONFIG_SW_SYNC` and vm-init mounted debugfs; otherwise the scenarios are BLOCKED `no fence source`. Record the result with kernel and date, tagged vkms; it never stands for hardware.
+Runs the in-fence group (F1-F4 of `docs/fences/imx95-board-check-design.md`) in the VM, with the engine trace written to the console. The verdicts are the result: the script prints a header tagging the run as a vkms VM with the kernel image and date, then runs `scripts/check-fence-order.sh` on the group's output (trace lines included); the `FENCE-SOURCE` and `VERDICT` lines are also kept in `target/vkms-harness/verdicts.txt`. Exit 0 if the VM finished (a `VM_TEST_RESULT=` line, with 0 or 1), the group printed VERDICT lines and the checker found no violation, whatever the verdicts say; exit 1 on no `VM_TEST_RESULT=` line (the VM stalled, panicked or hit `VKMS_TIMEOUT`; stderr names the timeout and `console.log`), no VERDICT line, `--- timeout`, a `vm-init:` line or an order violation. Expected on vkms (`docs/fences/vkms-source.md`): F1 FAIL (vkms does not wait on a non-blocking commit); F3a BLOCKED (sw_sync cannot signal an error). `sw_sync` exists only if the VM kernel has `CONFIG_SW_SYNC` and vm-init mounted debugfs; otherwise the scenarios are BLOCKED `no fence source`. Record the result with kernel and date, tagged vkms; it never stands for hardware.
 
 ## Output
 
@@ -72,7 +72,7 @@ Runs the in-fence group (F1-F4 of `docs/fences/imx95-board-check-design.md`) in 
 | 2 | Setup failed before the VM: kernel image not readable, no `modules.dep`, `COMMANDS-FILE` not readable, vkms module not found, or a compressed module. |
 | other | `cargo build` failed (set -e), with cargo's status. |
 
-With `--fences`, 0 and 1 follow the rule of the `--fences` section instead; `VM_TEST_RESULT` is not looked at, so a VM run cut off by `VKMS_TIMEOUT` after a `VERDICT` line was printed can still exit 0 if the order check passes. Check `console.log` for `VM_TEST_RESULT=`.
+With `--fences`, 0 and 1 follow the rule of the `--fences` section instead: a `VM_TEST_RESULT=` line must be there, but its value may be 0 or 1.
 
 ## Test
 

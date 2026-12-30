@@ -17,7 +17,8 @@
 #                  F1-F4): `drm-harness --fence-source auto --trace /dev/console
 #                  fences`. Without COMMANDS-FILE this is the whole list. The
 #                  VERDICT lines are printed and the exit status is 0 if the
-#                  group ran and printed VERDICT lines, whatever they say: a
+#                  VM finished (VM_TEST_RESULT= on the console) and the group
+#                  printed VERDICT lines, whatever they say: a
 #                  FAIL (F1 is expected to FAIL on vkms, which does not wait
 #                  on a non-blocking commit) or BLOCKED is the result, not a
 #                  script error. The trace goes to the console and
@@ -145,6 +146,11 @@ if [ -n "$fences" ]; then
     # The group's own verdicts are the result; its exit code (1 on a FAIL,
     # 3 on BLOCKED) is not a failure of the run. Only a VM that broke is.
     if grep -q '^--- timeout\|^vm-init:' "$work/console.log"; then exit 1; fi
+    # Without the result line the VM did not finish, whatever it printed.
+    grep -q '^VM_TEST_RESULT=' "$work/console.log" || {
+        echo "no VM_TEST_RESULT= line: the VM stalled, panicked or hit the timeout (VKMS_TIMEOUT=$vm_timeout s); see $work/console.log" >&2
+        exit 1
+    }
     echo "--- vkms VM, kernel image $kernel, $(date +%Y-%m-%d): not a board"
     grep '^VERDICT \|^FENCE-SOURCE ' "$work/console.log" > "$work/verdicts.txt" || true
     [ -s "$work/verdicts.txt" ] || { echo "no VERDICT line from the fences group" >&2; exit 1; }
