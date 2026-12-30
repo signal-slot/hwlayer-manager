@@ -35,6 +35,26 @@ a=$(timeout 60 python3 "$tool" --width 1920 --height 1080)
 b=$(timeout 60 python3 "$tool" --width 1920 --height 1080 --plane-alpha 32768)
 check "decimal alpha equals default 0x8000" "$a" "$b"
 
+c=$(timeout 60 python3 "$tool" --width 1920 --height 1080 --top-format AR24)
+check "--top-format AR24 equals the default" "$a" "$c"
+
+# 800x480: top 266x160 is even already. 1000x600: 333x200 becomes 332x200.
+for f in NV12 YUYV; do
+    got=$(timeout 60 python3 "$tool" --width 1000 --height 600 --top-format $f | compact)
+    check "1000x600 $f" "$got" "$head"'{"name":"top_over_base","rect":[0.473,0.458333,0.639,0.625],"expect":[16,112,144]}]}'
+done
+got=$(timeout 60 python3 "$tool" --width 1000 --height 600 | compact)
+check "1000x600 AR24" "$got" "$head"'{"name":"top_over_base","rect":[0.47325,0.458333,0.63975,0.625],"expect":[16,112,144]}]}'
+got=$(timeout 60 python3 "$tool" --width 3 --height 3 --top-format NV12 | compact)
+check "minimum top size 2x2" "$got" "$head"'{"name":"top_over_base","rect":[0.5,0.5,0.833333,0.833333],"expect":[16,112,144]}]}'
+
+if timeout 60 python3 "$tool" --width 1920 --height 1080 --top-format XR24 >/dev/null 2>&1; then
+    echo "FAIL --top-format XR24 accepted"
+    fail=1
+else
+    echo "ok   --top-format XR24 rejected"
+fi
+
 if timeout 60 python3 "$tool" --width 1920 >/dev/null 2>&1; then
     echo "FAIL missing --height accepted"
     fail=1

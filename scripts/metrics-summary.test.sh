@@ -74,5 +74,17 @@ case $got in
 *) echo "FAIL stdin"; fail=1 ;;
 esac
 
+# top_format= keeps runs apart: from the scene, from another format, and from
+# the same plane alpha or variant= label without it
+got=$(for f in '' top_format=NV12 top_format=YUYV alpha=0xffff \
+    'alpha=0xffff top_format=NV12' variant=yuv-top 'variant=yuv-top top_format=NV12'; do
+    printf 'RUN date=2026-01-02 %s\nMETRIC id=X value=1\n' "$f"
+done | timeout 20 python3 -I "$s" 2>&1 | grep '^SUMMARY')
+want=$(for v in none alpha=0xffff alpha=0xffff,top_format=NV12 top_format=NV12 \
+    top_format=YUYV yuv-top yuv-top,top_format=NV12; do
+    echo "SUMMARY dates=2026-01-02 runs=1 variant=$v"
+done)
+if [ "$got" = "$want" ]; then echo "ok   top_format groups"; else echo "FAIL top_format groups"; printf '%s\n' "$got"; fail=1; fi
+
 [ "$fail" = 0 ] && echo "metrics-summary.test.sh: all passed"
 exit "$fail"

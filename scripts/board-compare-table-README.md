@@ -17,8 +17,11 @@ with a message), and `METRIC` lines in the style of
 `median` is required; `spread` is optional and copied verbatim. Accepted ids:
 `commit_to_latched` (or `M-2a.median`), `latched_to_released`, `late_frames`
 (or `M-3.late`), `dropped` (`M-3.dropped`), `timeouts` (`M-3.timeouts`), `cpu`,
-`rss`. Other ids, including any `bandwidth` or `power`, are ignored. The token
-`variant=plane-alpha` on any line marks the board as a variant run.
+`rss`. Other ids, including any `bandwidth` or `power`, are ignored. On any line,
+`variant=plane-alpha`, `variant=yuv-top` or a `top_format=F` token (as on the
+`RUN` line of `m2scene --top-format`, or inside a `metrics-summary.py` label such
+as `variant=top_format=NV12`) marks the board as a variant run. A YUV-top run is
+not like-for-like with the RGB boards.
 This input line format (`median=`/`spread=`) is this script's own choice; the
 README of the summarising script, not this one, defines how it is produced.
 

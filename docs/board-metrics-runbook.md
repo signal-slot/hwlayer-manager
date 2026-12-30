@@ -268,6 +268,7 @@ After each run read `summary.txt` and the `VERDICT` line of the log:
 | 2 | `FAIL DRM master unavailable ...` | Hard rule 1: report and stop measuring. In guarded mode `summary.txt` says `run k: exit 2 (not DRM master; display units were stopped by -g)`: still stop, no retry, no more stopping; restore is done by the runner. |
 | 2 | `FAIL cannot open ...`, or a usage message | Wrong device or arguments. Fix the command, not the board. |
 | 1 | `FAIL ... no_plane layer=top reasons=0x10` | The board refuses the scene: step 6. |
+| 1 | `FAIL ... no_plane` with `FORMAT` 0x2 in `reasons` | No plane takes an RGB `top`: step 6, YUV-top variant, if the board's only second plane takes no RGB. |
 | 124 | none | The run hit the `-t` timeout. Report it; look at the last `CETRACE` lines. |
 | 1 | any other `FAIL` | Report it as the result, with the log. |
 | 70 | `display-guard: stop FAILED` or `restore FAILED` in `summary.txt`, or a unit not `active` in `restore.log` | Guarded mode only. A failed restore is a finding: recover the board over console or reset (without stopping anything else), confirm over ssh as in hard rule 1 (`systemctl is-active`, or `pidof weston` and `drm-holders.sh` without `systemctl`), and write it on the page. A failed stop: no runs were measured; check `restore.log`, restore, report. |
@@ -278,7 +279,9 @@ covers an unopenable device and bad arguments, so always read the `VERDICT`
 line before deciding. `board-metrics-run.sh` writes every exit 2 as "not DRM
 master", so the `VERDICT` line is the one to quote.)
 
-### 6. If the scene is refused: the `--plane-alpha` variant (read from source)
+### 6. If the scene is refused: a variant (read from source)
+
+#### Plane alpha: `--plane-alpha`
 
 `plan.no_plane ... reasons=0x10` means no plane can do the scene's plane
 alpha on `top`. Report the refusal as the scene's result first, with the
@@ -307,6 +310,34 @@ to latched figure from the `CETRACE` lines with the definition of
 used next to the raw logs. `metrics-summary.py` keeps runs with `alpha=` or
 `variant=` apart from the scene runs.
 
+#### YUV top layer: `--top-format`
+
+For a board whose only second plane takes no RGB: the refusal's `reasons`
+include `FORMAT` 0x2 (for example the `0x413` of
+[sl1680-luna-metrics-2026-12-29.md](observed/sl1680-luna-metrics-2026-12-29.md)).
+`reasons` is the union over all planes, so confirm the plane's formats in the
+step 3 `props` dump. Report the scene's refusal first, as above. Then run the
+variant into its own directory (use another name if `variant/` already holds
+plane-alpha runs):
+
+```sh
+M2SCENE_SAMPLER_OUT=variant sh board-metrics-run.sh -b ./m2scene -o variant -s ./m2scene-sampler.sh -- --device /dev/dri/cardN --top-format NV12
+echo "exit=$?" >> variant/summary.txt
+```
+
+`--top-format YUYV` is the packed alternative, for a plane or driver that does
+not take NV12. The guarded-mode options are as above. The `RUN` line then ends
+with ` top_format=NV12` (after `alpha=` if `--plane-alpha` was also given). The
+top colour is converted to limited-range BT.601 and the top size rounded down
+to even numbers.
+
+These figures are a **variant**: label them "variant (top format NV12)", never
+mix them with scene figures (same column or median), and do not treat them as
+like-for-like with boards that ran the RGB scene. `trace-to-metrics.py` prints
+no `METRIC` lines for such a log. Use
+`trace-extra-metrics.py --variant yuv-top` and `frame-interval-metrics.py`, and
+derive commit to latched as above (read from source).
+
 ### 7. Picture: one KVM capture (read from source)
 
 While a run holds the scene on the panel, take one picture from the board's
@@ -319,7 +350,8 @@ python3 -I scripts/camera-check.py frame.png expect.json --panel full --rotation
 
 ([scripts/m2scene-expect-README.md](../scripts/m2scene-expect-README.md),
 [scripts/camera-check-README.md](../scripts/camera-check-README.md)). Add
-`--plane-alpha 0xffff` to `m2scene-expect.py` for a variant picture. The
+`--plane-alpha 0xffff` to `m2scene-expect.py` for a plane-alpha variant picture,
+and `--top-format NV12` (or `YUYV`, as run) for a YUV-top variant picture. The
 geometry follows [docs/m2-linux-scene.md](m2-linux-scene.md). The KVM lags
 the output by many seconds
 ([docs/camera-check-boards.md](camera-check-boards.md)), so start a longer
@@ -372,12 +404,14 @@ board with no KVM records the picture as "not available".
   the empty file its redirect leaves is enough (read from source:
   [scripts/m2scene-run-summary-README.md](../scripts/m2scene-run-summary-README.md)).
 - Variant set of step 6: make the two files in `variant/`, with
-  `trace-extra-metrics.py --variant plane-alpha`, then
+  `trace-extra-metrics.py --variant plane-alpha` (`--variant yuv-top` for the
+  YUV-top variant), then
   `python3 -I scripts/m2scene-run-summary.py variant > variant/summary-figures.txt`.
   A refused variant ends as above. For an accepted one,
   `trace-to-metrics.py` writes an empty `.metrics.txt`; keep it. The summariser
   marks every line of figures `VARIANT` and heads the summary `of the VARIANT
-  (plane alpha 0xffff), not the fixed scene`. Its `M-1`, `M-2a`, `M-3.late` and
+  (plane alpha 0xffff), not the fixed scene` (for the YUV-top variant
+  `(top format NV12)`). Its `M-1`, `M-2a`, `M-3.late` and
   `M-6` figures are `None`, and their summary rows say that there is no figure;
   take commit to latched as step 6 says (read from source:
   [m2scene-run-summary.py](../scripts/m2scene-run-summary.py)).
@@ -505,7 +539,8 @@ For a session that ran, write `docs/observed/<soc>-metrics-<date>.md` with
 the real date of the session, and put the scrubbed raw files in
 `docs/observed/<soc>-metrics-<date>/`. Start from
 `scripts/metrics-page-skeleton.sh --soc SLUG --date DATE --board NAME
---drm-info FILE --metrics FILE` (add `--variant plane-alpha` if step 6 ran;
+--drm-info FILE --metrics FILE` (add `--variant plane-alpha` or
+`--variant yuv-top` if step 6 ran that variant;
 [scripts/metrics-page-skeleton-README.md](../scripts/metrics-page-skeleton-README.md))
 and replace every `TODO`. The page holds, in this order:
 

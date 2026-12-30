@@ -39,5 +39,18 @@ rc=$?
 [ "$rc" -eq 2 ] || bad "undated input: exit $rc, want 2"
 grep -q "date" "$tmp/err" || bad "undated input: no message about date"
 
+# YUV-top marks, one per spelling (SYNTHETIC input, written here).
+i=0
+for line in "RUN variant=yuv-top" "RUN date=2026-01-02 mode=dry-run top_format=NV12" \
+    "SUMMARY runs=1 variant=top_format=YUYV" \
+    "SUMMARY runs=1 variant=alpha=0xffff,top_format=NV12"; do
+    i=$((i + 1))
+    printf '%s\n' "# date: 2026-01-02" "# board: synthetic-yuv" \
+        "# page: docs/observed/synthetic-yuv.md" "$line" \
+        'METRIC id=latched_to_released unit=ms median=16.7' > "$tmp/yuv$i.txt"
+    out=$(python3 -I "$here/board-compare-table.py" "$tmp/yuv$i.txt") || bad "yuv input $i: exit"
+    has "| metric | synthetic-yuv (variant) |"
+done
+
 [ "$fail" -eq 0 ] && echo "board-compare-table: ok"
 exit "$fail"

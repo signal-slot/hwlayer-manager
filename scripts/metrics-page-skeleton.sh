@@ -1,13 +1,13 @@
 #!/bin/sh
 # metrics-page-skeleton.sh - print a dated skeleton of an observed board-metrics page.
 # Usage: metrics-page-skeleton.sh --soc SLUG --date YYYY-MM-DD --board NAME
-#          [--drm-info FILE] [--metrics FILE] [--variant plane-alpha] [--runs N] [--guarded]
+#          [--drm-info FILE] [--metrics FILE] [--variant plane-alpha|yuv-top] [--runs N] [--guarded]
 # See scripts/metrics-page-skeleton-README.md. Prints markdown to stdout.
 # Exit: 0 ok, 2 usage error.
 set -eu
 
 usage() {
-    echo "usage: $0 --soc SLUG --date YYYY-MM-DD --board NAME [--drm-info FILE] [--metrics FILE] [--variant plane-alpha] [--runs N] [--guarded]" >&2
+    echo "usage: $0 --soc SLUG --date YYYY-MM-DD --board NAME [--drm-info FILE] [--metrics FILE] [--variant plane-alpha|yuv-top] [--runs N] [--guarded]" >&2
     exit 2
 }
 
@@ -34,7 +34,7 @@ case $date in
 esac
 case $soc in *[!a-z0-9._-]*) echo "bad --soc (use a slug)" >&2; exit 2 ;; esac
 case $runs in ''|*[!0-9]*|0) echo "bad --runs" >&2; exit 2 ;; esac
-case $variant in ''|plane-alpha) ;; *) echo "unknown --variant: $variant" >&2; exit 2 ;; esac
+case $variant in ''|plane-alpha|yuv-top) ;; *) echo "unknown --variant: $variant" >&2; exit 2 ;; esac
 [ -z "$info" ] || [ -r "$info" ] || { echo "cannot read $info" >&2; exit 2; }
 [ -z "$metrics" ] || [ -r "$metrics" ] || { echo "cannot read $metrics" >&2; exit 2; }
 [ -n "$board" ] || board=TODO
@@ -122,6 +122,14 @@ VARIANT: plane-alpha. The board refused the default scene (TODO: the refusal
 reason, for example plan.no_plane reasons=0x10) and the runs above were
 repeated with the documented --plane-alpha option. These runs are a variant
 and are not comparable with default-scene runs. $tag
+EOT
+elif [ "$variant" = yuv-top ]; then
+    cat <<EOT
+VARIANT: yuv-top. The board refused the default scene (TODO: the refusal
+reason, for example plan.no_plane with FORMAT 0x2 in reasons) and the runs
+above were repeated with --top-format (TODO: NV12 or YUYV). These runs are a
+variant, are never mixed with scene figures and are not like-for-like with
+boards that ran the RGB scene. $tag
 EOT
 else
     echo "none"

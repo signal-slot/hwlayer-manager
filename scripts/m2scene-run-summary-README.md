@@ -47,7 +47,7 @@ A variant set is marked (see [A variant set](#a-variant-set)).
 | Status | Meaning |
 |---|---|
 | 0 | figures printed |
-| 1 | error: a missing file or figure, or malformed input (Python traceback); or scene and variant runs, or two plane alphas, in one set of passing runs (one message) |
+| 1 | error: a missing file or figure, or malformed input (Python traceback); or scene and variant runs, two plane alphas or two top formats, in one set of passing runs (one message) |
 | 2 | the script itself could not be run (Python's own status) |
 | 3 | the scene was refused in one or more runs and no other run failed; no figures |
 | 4 | one or more runs failed; per-run values only, no median or spread |
@@ -109,15 +109,19 @@ and `.extra.txt` files there, and name it here:
     python3 -I scripts/m2scene-run-summary.py variant > variant/summary-figures.txt
 
 A run is a variant run when its log's `RUN` line has `alpha=`, which `m2scene`
-writes for a `--plane-alpha` other than the scene's. Its figures are not figures
-of the fixed scene, and are marked:
+writes for a `--plane-alpha` other than the scene's, or `top_format=`, which it
+writes for `--top-format NV12` or `YUYV`. Its figures are not figures of the
+fixed scene, and are marked. The mark names the variant: `(plane alpha 0xffff)`,
+`(top format NV12)`, or `(plane alpha 0xffff, top format NV12)`. A set that
+mixes variants, or scene and variant runs, is not summarised.
 
     run-1 VARIANT (plane alpha 0xffff) VERDICT m2scene: DONE
       VARIANT committed=... latched=... ...
       VARIANT utime=... stime=...
 
 The summary's heading is `summary over runs 1-3 of the VARIANT (plane alpha
-0xffff), not the fixed scene: median (min-max) spread` and every row begins with
+0xffff), not the fixed scene: median (min-max) spread` (with the variant's own
+name in the brackets) and every row begins with
 `VARIANT`. A failed run has `FAILED VARIANT` on its lines.
 
 `trace-to-metrics.py` writes no `METRIC` line for a variant run, so the `M-1`,
@@ -125,8 +129,11 @@ The summary's heading is `summary over runs 1-3 of the VARIANT (plane alpha
 read `none: trace-to-metrics.py gives no figure for a variant run`. This script
 does not derive them from the log. The other figures are required as for the
 scene, `X-1` included (make `.extra.txt` with
-`trace-extra-metrics.py --variant plane-alpha`). A refused variant set prints as
-[any refused set](#refused-scenes), without the mark.
+`trace-extra-metrics.py --variant plane-alpha`, or `--variant yuv-top`). A
+refused variant set prints as [any refused set](#refused-scenes). With `alpha=`
+alone it has no mark. A refused run with `top_format=` is marked
+`VARIANT (...)` after its run name, and the closing line then says
+`the VARIANT was refused` instead of `the scene was refused`.
 
 ## Test
 

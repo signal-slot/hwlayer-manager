@@ -41,6 +41,16 @@ EOF
 out=$(timeout 20 $py "$fx/b.log" 2>&1)
 [ "$out" = "$expb" ] && ok board-metrics-b-uses-latched-t || { bad board-metrics-b-uses-latched-t; echo "$out"; }
 
+# a top_format= RUN line: variant yuv-top unless --variant names another
+{ echo 'RUN date=2026-01-01 side=linux top_format=NV12'; cat "$fx/ok.log"; } >"${TMPDIR:-.}/tey.$$"
+out=$(timeout 20 $py "${TMPDIR:-.}/tey.$$" 2>&1)
+want=$(echo "$exp" | sed -e 's/variant=none$/variant=yuv-top/' -e '1s/$/ top_format=NV12/')
+[ "$out" = "$want" ] && ok top-format || { bad top-format; echo "$out"; }
+out=$(timeout 20 $py --variant other "${TMPDIR:-.}/tey.$$" 2>&1)
+want=$(echo "$exp" | sed -e 's/variant=none$/variant=other/' -e '1s/$/ top_format=NV12/')
+[ "$out" = "$want" ] && ok top-format-named || { bad top-format-named; echo "$out"; }
+rm -f "${TMPDIR:-.}/tey.$$"
+
 for c in nodate nolatched; do
     timeout 20 $py "$fx/$c.log" >/dev/null 2>"${TMPDIR:-.}/tem.$$"
     rc=$?

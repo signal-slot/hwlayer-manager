@@ -10,6 +10,10 @@ performance figures outside the milestones; they say nothing about M1, M2 or M3.
 `LOG` is a file, or stdin when omitted. `--refresh-hz` is required (take it
 from the connector mode); `--late-factor` defaults to 1.5.
 
+For a log whose `RUN` line has `top_format=F` (`m2scene --top-format`, a
+variant run), the output `RUN` line ends with ` top_format=F`, so that
+`metrics-summary.py` does not group it with scene runs.
+
 ## Input
 
 Only `latched` lines are used; the time is `tev` when present, else `t`,

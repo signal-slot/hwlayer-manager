@@ -17,7 +17,10 @@ runs that produced them.
 - `RUN date=YYYY-MM-DD key=value ...` starts a run. `date=` is required.
   A `variant=LABEL` field (or an `alpha=A` field, as `m2scene` writes for
   `--plane-alpha`) labels the run as a variant; `alpha=A` becomes the label
-  `alpha=A`. Files can be concatenated: each `RUN` line starts a new run.
+  `alpha=A`. A `top_format=F` field (`m2scene --top-format`) is added to the
+  label as `top_format=F`, after a comma if there is one already (for example
+  `alpha=0xffff,top_format=NV12`), so each combination is its own group.
+  Files can be concatenated: each `RUN` line starts a new run.
 - `METRIC id=ID name="..." [unit=U] value=V` belongs to the latest `RUN`.
   `id` and `value` are required. The same `id` twice in one run is an error.
 - Fields are `key=value`, separated by spaces. A value with spaces is quoted

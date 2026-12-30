@@ -4,6 +4,9 @@ docs/trace-format.md). Standard library only.
 
     python3 -I scripts/trace-extra-metrics.py [--variant NAME] [LOG]
 
+A log whose RUN line has top_format= is a variant run: its RUN line here keeps
+the field, and without --variant the name is yuv-top.
+
 LOG is a file, or stdin when omitted. Exit 0 ok, 2 input error (no
 '# date: YYYY-MM-DD' line, no latched event, bad option, unreadable file,
 malformed CETRACE line). See trace-extra-metrics-README.md.
@@ -41,6 +44,7 @@ def read(fh):
     date = None
     hdr = {}
     events = []
+    top_format = None
     for n, line in enumerate(fh, 1):
         line = line.rstrip("\n")
         m = re.match(r"#\s*date\s*[:=]\s*(\d{4}-\d{2}-\d{2})\s*$", line)
@@ -48,6 +52,10 @@ def read(fh):
             if date and date != m.group(1):
                 raise Bad("line %d: two different dates" % n)
             date = m.group(1)
+        elif line.startswith("RUN "):
+            m = re.search(r"\stop_format=(\S+)", line)
+            if m:
+                top_format = m.group(1)
         elif line.startswith("CETRACE"):
             f = fields(line, n)
             if f["ev"] == "hdr":
@@ -56,7 +64,7 @@ def read(fh):
                 events.append(f)
     if not date:
         raise Bad("no '# date: YYYY-MM-DD' comment line in the log")
-    return date, hdr, events
+    return date, hdr, events, top_format
 
 
 def ms(ns):
@@ -108,7 +116,7 @@ def derive(hdr, events):
 
 
 def main(argv):
-    variant = "none"
+    variant = None
     args = argv[1:]
     if args[:1] == ["--variant"]:
         if len(args) < 2 or not re.fullmatch(r"[A-Za-z0-9_.-]+", args[1]):
@@ -127,15 +135,18 @@ def main(argv):
             except OSError as e:
                 raise Bad("cannot read %s: %s" % (args[0], e.strerror))
             with fh:
-                date, hdr, events = read(fh)
+                date, hdr, events, top_format = read(fh)
         else:
-            date, hdr, events = read(sys.stdin)
+            date, hdr, events, top_format = read(sys.stdin)
         deltas, nlatched, unreleased = derive(hdr, events)
     except Bad as e:
         sys.stderr.write("trace-extra-metrics: %s\n" % e)
         return 2
-    print("RUN date=%s side=%s tool=trace-extra-metrics variant=%s"
-          % (date, hdr.get("src", "linux"), variant))
+    if variant is None:
+        variant = "yuv-top" if top_format else "none"
+    print("RUN date=%s side=%s tool=trace-extra-metrics variant=%s%s"
+          % (date, hdr.get("src", "linux"), variant,
+             " top_format=" + top_format if top_format else ""))
 
     def m(id_, name, value, unit):
         print('METRIC id=%s name="%s" unit=%s value=%s variant=%s'
