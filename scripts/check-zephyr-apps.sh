@@ -22,6 +22,12 @@
 # any other variable are ignored. if() blocks are not evaluated.
 # Prints "ok <dir>" or "fail <dir>: <reason>" per directory; exits 1 on any
 # failure.
+# Shared source: if it names no such file, an app under tests/board may still
+# have no src/ when its CMakeLists.txt names the src directory of a sibling app
+# there, as ../<app>/src, optionally after ${CMAKE_CURRENT_SOURCE_DIR}/ or
+# ${CMAKE_CURRENT_LIST_DIR}/ (and optionally followed by /<file>). Every
+# directory so named must exist and hold a source file. Text after # does not
+# count. Any other app without src/ fails.
 set -u
 
 root=${1:-$(cd "$(dirname "$0")/.." && pwd)}
@@ -35,6 +41,38 @@ is_app() {
         return 1
     fi
     [ -f "$1/CMakeLists.txt" ] || [ -f "$1/prj.conf" ] || [ -d "$1/src" ]
+}
+
+has_source() {
+    [ -n "$(find "$1" -type f \( -name '*.c' -o -name '*.cpp' -o -name '*.cc' -o -name '*.S' -o -name '*.rs' \) | head -n 1)" ]
+}
+
+# The sibling apps whose src/ $1/CMakeLists.txt names, one per line.
+shared_siblings() {
+    [ -f "$1/CMakeLists.txt" ] || return 0
+    sed 's/#.*//' "$1/CMakeLists.txt" | tr ' \t\r()";' '\n\n\n\n\n\n\n' |
+        sed -nE 's#^([$][{]CMAKE_CURRENT_(SOURCE|LIST)_DIR[}]/)?[.][.]/([A-Za-z0-9_-]+)/src(/.*)?$#\3#p' |
+        sort -u | grep -vxF -- "${1##*/}"
+}
+
+# For the app $1, which has no src/ and names no source file outside itself:
+# add to $reasons unless it is under tests/board and every sibling src/ it
+# names holds a source file.
+check_shared_source() {
+    siblings=""
+    if [ "${1%/*}" = "$root/tests/board" ]; then
+        siblings=$(shared_siblings "$1")
+    fi
+    if [ -z "$siblings" ]; then
+        reasons="$reasons missing src/ and CMakeLists.txt names no source file outside the app;"
+        return
+    fi
+    for sibling in $siblings; do
+        dir=${1%/*}/$sibling/src
+        if [ ! -d "$dir" ] || ! has_source "$dir"; then
+            reasons="$reasons missing src/ and ../$sibling/src is missing or has no source file;"
+        fi
+    done
 }
 
 # Print, one per line, the normalised form of every source file that
@@ -137,7 +175,7 @@ outside_sources() {
 }
 
 # Add to $reasons unless the app $1, which has no src/, compiles sources that
-# exist outside it.
+# exist outside it, or, naming no such file, shares a sibling's src/.
 check_sibling_sources() {
     found=""
     missing=""
@@ -145,7 +183,7 @@ check_sibling_sources() {
         found=$(outside_sources "$1")
     fi
     if [ -z "$found" ]; then
-        reasons="$reasons missing src/ and CMakeLists.txt names no source file outside the app;"
+        check_shared_source "$1"
         return
     fi
     rootabs=$(cd "$root" && pwd)
@@ -168,7 +206,7 @@ check_app() {
         done
         if [ ! -d "$app/src" ]; then
             check_sibling_sources "$app"
-        elif [ -z "$(find "$app/src" -type f \( -name '*.c' -o -name '*.cpp' -o -name '*.cc' -o -name '*.S' -o -name '*.rs' \) | head -n 1)" ]; then
+        elif ! has_source "$app/src"; then
             reasons="$reasons src/ has no source file;"
         fi
         if [ -f "$app/README.md" ] && ! grep -q 'west build' "$app/README.md"; then

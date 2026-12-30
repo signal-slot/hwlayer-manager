@@ -16,7 +16,7 @@ parent directory is skipped.
 | check | failure text |
 |---|---|
 | `CMakeLists.txt`, `prj.conf` and `README.md` exist | `missing <file>` |
-| `src/` exists, or the app compiles sources outside it (below) | `missing src/ and CMakeLists.txt names no source file outside the app`, or `missing src/ and source file not found: <path>...` |
+| `src/` exists, or the app compiles sources outside it (below), or it is in the [shared-source case](#shared-source) | `missing src/ and CMakeLists.txt names no source file outside the app`, `missing src/ and source file not found: <path>...`, or `missing src/ and ../<app>/src is missing or has no source file` |
 | `src/` holds at least one `*.c`, `*.cpp`, `*.cc`, `*.S` or `*.rs` file | `src/ has no source file` |
 | `README.md` contains the text `west build` | `README.md has no west build command` |
 | no IPv4 address anywhere in the app (version-like numbers such as `1.2.3` do not match) | `contains an IPv4 address` |
@@ -58,6 +58,23 @@ No apps at all prints nothing.
 | 0 | every app passed (or there are none) |
 | 1 | at least one app failed |
 
+## Shared source
+
+An app under `tests/board/` whose `CMakeLists.txt` names no source file outside
+the app (as described above) may still have no `src/`, if it names a sibling's
+source directory, for instance to pass it to a variable or an include path:
+
+- its `CMakeLists.txt` names `../<app>/src`, optionally after
+  `${CMAKE_CURRENT_SOURCE_DIR}/` or `${CMAKE_CURRENT_LIST_DIR}/` and
+  optionally followed by `/<file>`, where `<app>` is another directory under
+  `tests/board/`; and
+- every such directory exists and holds a source file, else the failure is
+  `missing src/ and ../<app>/src is missing or has no source file`.
+
+This case reads the text and does not run CMake: text after `#` is ignored, and
+a path built from other variables is not recognised. It does not apply under
+`tests/zephyr/`. The other rules apply unchanged.
+
 ## Self-test
 
 `scripts/check-zephyr-apps.test.sh` builds fixture apps in a temporary
@@ -65,5 +82,5 @@ directory and checks one case per rule above (for an app without `src/`: a
 sibling source that exists, one that does not, none, and variables that refer
 to themselves), plus empty trees, apps in both
 parent directories, a mixed good/bad tree, the `/dev/ttyRPMSG` exception and
-the version-number case. It prints `pass <name>` or `FAIL <name>` and exits
+the version-number case, and the shared-source cases. It prints `pass <name>` or `FAIL <name>` and exits
 non-zero if any case fails. It runs on the host only.
