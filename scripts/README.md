@@ -278,6 +278,7 @@ Data that tests read is under [`testdata/`](testdata/).
 - [`picture-hook`](picture-hook-README.md)
 - [`plane-count-expect`](plane-count-expect-README.md)
 - [`plane-props-expect`](plane-props-expect-README.md)
+- [`precomposition-budget`](precomposition-budget-README.md): pre-composition latch budget from its terms; a term not measured gives an upper bound only.
 - [`prepare-libdrm`](prepare-libdrm-README.md)
 - [`prepare-zephyr`](prepare-zephyr-README.md)
 - [`proc-sample`](proc-sample-README.md)
