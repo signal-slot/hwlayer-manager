@@ -104,6 +104,47 @@ if [ -n "$gstate" ]; then
     esac
 fi
 
+# Proc root of the child lookup only (tests override it).
+proc=${M2SCENE_PROC_ROOT:-/proc}
+# comm holds at most 15 characters.
+bname=$(printf '%s\n' "${bin##*/}" | cut -c1-15)
+
+comm_of() { cat "$proc/$1/comm" 2>/dev/null; }
+
+# children_of PID SCAN: the children of PID, from the children file. If that
+# is missing or empty (no CONFIG_PROC_CHILDREN) and SCAN is 1, from the PPid
+# line of each status file.
+children_of() {
+    _c=$(cat "$proc/$1/task/$1/children" 2>/dev/null)
+    if [ -z "$_c" ] && [ "$2" -eq 1 ]; then
+        for _f in $(grep -l "^PPid:[[:space:]]*$1\$" "$proc"/[0-9]*/status 2>/dev/null); do
+            _f=${_f%/status}
+            _c="$_c ${_f##*/}"
+        done
+    fi
+    echo $_c
+}
+
+# Set target to the m2scene PID and found=1: the child of timeout, or $tpid
+# itself (busybox timeout execs in place). Waits up to about 2 s for it. Else
+# found=0 and target is the last child seen, or $tpid.
+find_target() {
+    target=$tpid; found=0; last=; n=0
+    while [ "$n" -lt 200 ]; do
+        [ "$(comm_of "$tpid")" = "$bname" ] && { found=1; return; }
+        scan=0
+        [ $((n % 5)) -eq 0 ] && scan=1
+        for c in $(children_of "$tpid" "$scan"); do
+            [ "$(comm_of "$c")" = "$bname" ] && { target=$c; found=1; return; }
+            last=$c
+        done
+        kill -0 "$tpid" 2>/dev/null || break
+        sleep 0.01 2>/dev/null || { sleep 1; n=$((n + 99)); }
+        n=$((n + 1))
+    done
+    [ -n "$last" ] && kill -0 "$last" 2>/dev/null && target=$last
+}
+
 k=1
 while [ "$k" -le "$repeats" ]; do
     log=$out/run-$k.log
@@ -114,13 +155,11 @@ while [ "$k" -le "$repeats" ]; do
 
     timeout "$tmo" "$bin" --profile generic --frames "$frames" "$@" >> "$log" 2>&1 &
     tpid=$!
-    target=$tpid
-    # Sample the m2scene child of timeout when /proc tells us; else timeout itself.
-    child=
-    if [ -r "/proc/$tpid/task/$tpid/children" ]; then
-        child=$(cut -d' ' -f1 "/proc/$tpid/task/$tpid/children" 2>/dev/null)
+    found=1; target=$tpid; tcomm=
+    if [ -r "$sampler" ]; then
+        find_target
+        [ "$found" -eq 1 ] || tcomm=$(cat "/proc/$target/comm" 2>/dev/null)
     fi
-    [ -n "$child" ] && target=$child
     spid=
     if [ -r "$sampler" ]; then
         # -n is a sample count; at -i 1 that is TIMEOUT_S samples. The sampler
@@ -131,6 +170,12 @@ while [ "$k" -le "$repeats" ]; do
     wait "$tpid"
     rc=$?
     [ -n "$spid" ] && wait "$spid" 2>/dev/null
+    # Say so in .proc if the figures are not known to be m2scene's. An adapter
+    # that names its PID itself has the last word.
+    if [ "$found" -eq 0 ] && [ -s "$out/run-$k.proc" ] &&
+        ! grep -q '^# adapter: sampled pid=' "$out/run-$k.proc"; then
+        echo "# runner: no $bname process found; sampler given pid=$target comm=$tcomm, not m2scene's figures" >> "$out/run-$k.proc"
+    fi
 
     case $rc in
         0)   echo "run $k: exit 0" >> "$out/summary.txt" ;;

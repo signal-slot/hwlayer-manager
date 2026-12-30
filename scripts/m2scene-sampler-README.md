@@ -43,13 +43,19 @@ creates the directory. Empty or unset means `runs/` next to the adapter.
 ## What it does
 
 1. If `PID` is not `m2scene` (the `timeout` wrapper), it waits up to about 2 s
-   for an `m2scene` child, listed in `/proc/PID/task/PID/children`, and samples
-   that. Without one it samples `PID` itself.
+   for an `m2scene` child and samples that. Without one it samples `PID` itself.
+   The child is listed in `/proc/PID/task/PID/children`. If that file is
+   missing or empty (a kernel without `CONFIG_PROC_CHILDREN` has none), the
+   adapter looks for `PPid: PID` in `/proc/*/status`.
 2. It runs `proc-sample.sh` on that process every 0.1 s.
 3. In parallel it writes `VmHWM` every 0.1 s to `OUT/LABEL.hwm`, where `OUT` is
    `M2SCENE_SAMPLER_OUT` or `runs/`.
 
 It ends when the sampled process is gone.
+
+`M2SCENE_PROC_ROOT` replaces `/proc` for the child lookup of step 1 only
+(sampling still reads `/proc`). It is for the host tests; leave it unset on a
+board.
 
 ## Output
 

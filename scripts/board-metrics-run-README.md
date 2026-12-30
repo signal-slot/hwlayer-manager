@@ -40,11 +40,33 @@ m2scene exit 2 is recorded as
 
 The sampler is called as
 `sh SAMPLER -p PID -i 1 -n TIMEOUT_S -l run-k > OUTDIR/run-k.proc`, the
-real interface in `proc-sample-README.md`. PID is the m2scene process; `-n`
+real interface in `proc-sample-README.md`. PID is the m2scene process (see
+below); `-n`
 is a maximum sample count, so with a 1 s interval it equals TIMEOUT_S. The
 sampler ends when the PID is gone or after `-n` samples, and the script waits
 for it after m2scene exits. Its stdout (`# date:`, `RUN`, `METRIC` lines) is
 the `.proc` file.
+
+### Finding the m2scene process
+
+m2scene is the process whose `comm` is the file name of `M2SCENE_BIN` (first
+15 characters): the child of `timeout`, or the started process itself where
+`timeout` execs in place (busybox). Children come from
+`/proc/PID/task/PID/children`; if that file is missing or empty (a kernel
+without `CONFIG_PROC_CHILDREN` has none), from the `PPid:` lines of
+`/proc/*/status`. The runner waits up to about 2 s for it.
+
+If it is still not found, the sampler gets the last child seen, or else the
+`timeout` wrapper, and a `.proc` file with output ends with
+
+    # runner: no m2scene process found; sampler given pid=P comm=C, not m2scene's figures
+
+Do not use CPU or RSS of such a file. A sampler that prints its own
+`# adapter: sampled pid=P comm=C` line (`m2scene-sampler.sh`) searches again;
+then that line counts and the runner adds none.
+
+`M2SCENE_PROC_ROOT` replaces `/proc` for this lookup only. It is for the host
+test; leave it unset on a board.
 
 ## Output layout
 

@@ -6,6 +6,7 @@ t=$(mktemp -d) || exit 1
 sf=$(mktemp /tmp/bmr-test-state.XXXXXX) || exit 1
 trap 'rm -rf "$t" "$sf"' EXIT
 fail=0
+unset M2SCENE_PROC_ROOT
 ck() { if eval "$1"; then :; else echo "FAIL: $2"; fail=1; fi; }
 
 cat > "$t/stub" <<'S'
@@ -28,6 +29,7 @@ while [ $# -gt 0 ]; do
     shift 2
 done
 [ -n "$pid" ] && [ -n "$n" ] && [ -n "$l" ] || { echo "stub sampler: missing option" >&2; exit 2; }
+[ -z "$GO" ] || : > "$GO"
 echo "# date: 2026-01-01T00:00:00Z"
 echo "RUN label=$l pid=$pid interval_s=${i:-1} clk_tck=100"
 echo "METRIC stub pid=$pid n=$n"
@@ -139,6 +141,74 @@ ck "grep -qx 'display-guard: restore ok' $t/o8/summary.txt" "sigterm restore ok"
 ck "[ \"\$(cat $t/sc/u.seatd-weston.service)\" = active ]" "seatd active after SIGTERM"
 ck "[ \"\$(cat $t/sc/u.weston-graphical-session.service)\" = active ]" "session active after SIGTERM"
 
+
+# 9: finding the m2scene child. A stub timeout on PATH plays the wrapper.
+#   detached: m2scene is not a real child of the wrapper; only the PPid line in
+#             a fake proc root says it is (kernel without CONFIG_PROC_CHILDREN,
+#             whatever the host kernel is)
+#   late:     the child starts 0.5 s after the wrapper
+#   nochild:  the wrapper never starts it
+mkdir "$t/wrap"
+cat > "$t/wrap/timeout" <<'S'
+#!/bin/sh
+shift
+case $MODE in
+    detached) W=$$; export W; ("$@" &); sleep 3 ;;
+    late) sleep 0.5; "$@" ;;
+    nochild) # builtins only, so there is no child; alive until the sampler runs
+        i=0
+        while [ ! -e "$GO" ] && [ $i -lt 3000000 ]; do i=$((i + 1)); done ;;
+esac
+exit 0
+S
+cat > "$t/m2scene" <<'S'
+#!/bin/sh
+echo $$ > "$M2PID"
+if [ -n "$W" ]; then
+    mkdir -p "$FAKE/$$"
+    echo m2scene > "$FAKE/$$/comm"
+    sleep "${PUB_DELAY:-0}"
+    printf 'PPid:\t%s\n' "$W" > "$FAKE/$$/status"
+    if [ -n "$EMPTY" ]; then
+        mkdir -p "$FAKE/$W/task/$W"
+        : > "$FAKE/$W/task/$W/children"
+    fi
+fi
+sleep 2
+:
+S
+chmod +x "$t/wrap/timeout" "$t/m2scene"
+M2PID=$t/m2.pid; export M2PID
+GO=$t/go; export GO
+realto=$(command -v timeout)
+
+# find_case NAME MODE ENV...: one run with the stub sampler, output in $t/NAME.
+find_case() {
+    name=$1; mode=$2; shift 2
+    rm -f "$M2PID" "$GO"
+    env "$@" MODE="$mode" PATH="$t/wrap:$PATH" "$realto" 30 \
+        sh "$run" -b "$t/m2scene" -o "$t/$name" -s "$t/sampler" -r 1 -t 5
+    frc=$?
+    ck "[ $frc -eq 0 ]" "$name rc=$frc"
+}
+found_child() { # name
+    ck "grep -q \"^RUN label=run-1 pid=\$(cat $M2PID) \" $t/$1/run-1.proc" "$1: m2scene pid sampled"
+    ck "! grep -q '^# runner:' $t/$1/run-1.proc" "$1: no runner note"
+}
+
+mkdir "$t/pm" "$t/pe" "$t/pl"
+find_case missing detached FAKE="$t/pm" M2SCENE_PROC_ROOT="$t/pm"
+found_child missing
+find_case empty detached FAKE="$t/pe" M2SCENE_PROC_ROOT="$t/pe" EMPTY=1
+found_child empty
+find_case late-ppid detached FAKE="$t/pl" M2SCENE_PROC_ROOT="$t/pl" PUB_DELAY=0.5
+found_child late-ppid
+find_case late late
+found_child late
+find_case nochild nochild
+ck "[ ! -e $M2PID ]" "nochild: m2scene did not run"
+ck "grep -q '^# runner: no m2scene process found; sampler given pid=[0-9]* comm=timeout,' $t/nochild/run-1.proc" "nochild: wrapper figures marked"
+ck "head -n 1 $t/nochild/run-1.proc | grep -q '^# date: '" "nochild: date line stays first"
 
 [ $fail -eq 0 ] && echo "board-metrics-run.test.sh: ok"
 exit $fail
