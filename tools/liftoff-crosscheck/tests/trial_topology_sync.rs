@@ -17,6 +17,10 @@ use std::collections::BTreeSet;
 use std::fs;
 use std::path::PathBuf;
 
+// provenance: synthetic
+// This file holds no recorded board data: the board and file names below
+// are only strings. The plane data is read at test time from the
+// `.xcheck` files they name.
 /// (board, topology file, trial file)
 const PAIRS: [(&str, &str, &str); 4] = [
     ("rk3588", "rk3588-nanopc-t6", "rk3588-nanopc-t6"),

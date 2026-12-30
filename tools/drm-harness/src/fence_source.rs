@@ -2103,6 +2103,12 @@ pub(crate) mod fake_kbase {
                 fail_step: None,
                 fail_delete: Vec::new(),
                 fail_gate_to: false,
+                // `api_minor` and `ddk` were read from source, not copied from a board
+                // run: docs/fences/kbase-kcpu-fence-design.md §2 and
+                // docs/fences/gpu-driver-ok3572-c-2026-12-19.md §3.1. The OK3572-C later
+                // printed the same two values (observed 2026-12-21,
+                // docs/fences/kbase-kcpu-fences-ok3572-c-2026-12-21.md). The other
+                // values of this fake are synthetic.
                 api_minor: 38,
                 ddk: Some("K:g29p1-11eac0(GPL)".into()),
             }
@@ -3643,6 +3649,12 @@ pub(crate) mod fake_galcore {
                 next_id: 1,
                 clients: 0,
                 closed: Vec::new(),
+                // `abi`, `version`, `build` and `hw_type` are recorded board values:
+                // docs/platform-capabilities.md, "galcore ABI" of the i.MX 8M Nano
+                // (observed 2026-12-25), has the same ones. That row is newer than this
+                // fake; the version and build were first taken for the Armadillo-X2
+                // (docs/fences/vendor-gpu-fence-sources-design.md §4). The other values
+                // of this fake are synthetic.
                 abi: Abi::Nxp6_4_11,
                 version: (6, 4, 11),
                 build: 1190909,
@@ -5009,6 +5021,9 @@ mod tests {
         assert_eq!(v3d_runout_floor_ms(14_982), 11_985);
         assert_eq!(v3d_runout_floor_ms(0), 0);
         // The 2026-12-19 Pi 5 values: 14982 passes, 3 does not.
+        // 3 is recorded (first Pi 5 run of 2026-12-19, comparison table of
+        // docs/fences/v3d-producer-run-rpi5-2026-12-20.md). No page under docs/
+        // has 14982; that table gives 14965 for the 2026-12-19 rerun.
         assert!(!v3d_runout_too_short(15000, 14_982));
         assert!(v3d_runout_too_short(15000, 3));
         assert!(!v3d_runout_too_short(15000, 12_000));
@@ -6689,6 +6704,10 @@ mod galcore_tests {
         assert!(!signalled(&sim, &fd));
     }
 
+    // 6.4.21 and build 1058597 are the STM32MP257F-DK's, as in
+    // docs/fences/vendor-gpu-fence-sources-design.md §5 (observed
+    // 2026-12-21). `hw_type: 1` is synthetic: the board answered 2
+    // (docs/fences/in-fence-stm32mp257f-dk-2026-12-22.md).
     #[test]
     fn galcore_self_test_uses_its_own_signal_and_leaves_the_source_fresh() {
         let sim = fake_galcore::new(Sim {
