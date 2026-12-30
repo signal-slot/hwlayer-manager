@@ -86,6 +86,22 @@ sed -e '/^BENCH case=64x64-opaque-blend /s/.*/BENCH-ERROR case=64x64-opaque-blen
 sh "$extract" "$work/stopped.txt" "$date" > "$work/out" 2> "$work/err"; rc=$?
 [ $rc -eq 1 ] && [ ! -s "$work/out" ] && grep -q 'cycle counter stopped' "$work/err" \
     && ok "stopped cycle counter refused and shown" || bad "stopped rc $rc"
+# Binary bytes, as a capture across a power cycle can hold: NUL and 0xFF in
+# lines of their own and in front of the first line of the boot.
+binary_noise() {
+    printf '\000\377\376 U\200\000\r\n\377\000'
+    cat "$1"
+}
+binary_noise "$work/good.txt" > "$work/good-bin.txt"
+sh "$extract" "$work/good-bin.txt" "$date" > "$work/out" 2> "$work/err"; rc=$?
+[ $rc -eq 0 ] && [ ! -s "$work/err" ] && cmp -s "$work/bench.log" "$work/out" \
+    && ok "binary bytes in the boot noise: same output as the clean log" \
+    || bad "binary good rc $rc: $(cat "$work/err")"
+binary_noise "$work/stopped.txt" > "$work/stopped-bin.txt"
+sh "$extract" "$work/stopped-bin.txt" "$date" > "$work/out" 2> "$work/err"; rc=$?
+[ $rc -eq 1 ] && [ ! -s "$work/out" ] && grep -a -q 'cycle counter stopped' "$work/err" \
+    && ! grep -a -q 'inary file' "$work/err" \
+    && ok "binary bytes in a failing log: reason shown" || bad "binary stopped rc $rc: $(cat "$work/err")"
 grep -v 'PRECOMPOSE-BENCH' "$work/good.txt" > "$work/nohead.txt"
 sh "$extract" "$work/nohead.txt" "$date" > "$work/out" 2> "$work/err"; rc=$?
 [ $rc -eq 1 ] && ok "no header refused" || bad "no header rc $rc"
