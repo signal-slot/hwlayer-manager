@@ -7,7 +7,8 @@
  * fill, a gradient in which every pixel differs, and a memcpy of a complete
  * frame from an SDRAM buffer. Each is timed with the DWT cycle counter twice:
  * the drawing alone (path=draw), and the drawing followed by a D-cache clean
- * of the written rows (path=draw+clean).
+ * of the written rows (path=draw+clean). The SDRAM cases also time the drawing
+ * followed by a clean of the whole D-cache (path=draw+clean-all).
  *
  * Portability and timing evidence only: never part of M1 to M3, and not the
  * M3-06 choice.
@@ -18,8 +19,9 @@
  *   CLOCK ...            core clock read at run time, and the build-time one
  *   CACHE ...            SCB->CCR D-cache and I-cache bits at run time
  *   DWT ...              cycle counter set-up and a check that it counts
- *   PRODUCER-CASE case=<name> op=<fill|gradient|memcpy> path=<draw|draw+clean>
- *       size=<WxH> bytes=<n> dst=<SDRAM|OCRAM> src=<SDRAM|none>     (one line)
+ *   PRODUCER-CASE case=<name> op=<fill|gradient|memcpy>
+ *       path=<draw|draw+clean|draw+clean-all> size=<WxH> bytes=<n>
+ *       dst=<SDRAM|OCRAM> src=<SDRAM|none>                          (one line)
  *   PRODUCER-CHECK case=<name> <ok|fail> sum=<hex> want=<hex>
  *   PRODUCER-RESULT case=<name> cycles_min=<n> cycles_median=<n> cycles_max=<n>
  *       ns_min=<n> ns_median=<n> ns_max=<n> ns_per_px_median=<n.nnn> (one line)
@@ -79,6 +81,11 @@ static uint32_t ocram_dst[OCRAM_W * OCRAM_H] OCRAM1_SECTION __aligned(32);
 
 enum op { OP_FILL, OP_GRADIENT, OP_MEMCPY };
 static const char *const op_name[] = {"fill", "gradient", "memcpy"};
+
+/* What follows the redraw inside the timing: nothing, a D-cache clean of D by
+ * address, or a clean of the whole D-cache. */
+enum path { PATH_DRAW, PATH_CLEAN, PATH_CLEAN_ALL };
+static const char *const path_name[] = {"draw", "draw+clean", "draw+clean-all"};
 
 struct target {
 	uint32_t w, h;
@@ -344,16 +351,17 @@ static uint64_t cycles_to_ns(uint32_t cycles)
 	return ((uint64_t)cycles * 1000000000ull + core_hz / 2u) / core_hz;
 }
 
-static void run_case(enum op op, const struct target *t, bool clean)
+static void run_case(enum op op, const struct target *t, enum path path)
 {
 	size_t pixels = (size_t)t->w * t->h;
 	size_t bytes = pixels * sizeof(uint32_t);
+	bool clean = path != PATH_DRAW;
 	char name[48];
 
 	snprintk(name, sizeof(name), "%s-%ux%u-%s-%s", op_name[op], t->w, t->h,
-		 t->dst == ocram_dst ? "ocram" : "sdram", clean ? "draw+clean" : "draw");
+		 t->dst == ocram_dst ? "ocram" : "sdram", path_name[path]);
 	printk("PRODUCER-CASE case=%s op=%s path=%s size=%ux%u bytes=%zu dst=%s src=%s\n", name,
-	       op_name[op], clean ? "draw+clean" : "draw", t->w, t->h, bytes, t->mem,
+	       op_name[op], path_name[path], t->w, t->h, bytes, t->mem,
 	       op == OP_MEMCPY ? "SDRAM" : "none");
 
 	if (clean && !(SCB->CCR & SCB_CCR_DC_Msk)) {
@@ -401,8 +409,16 @@ static void run_case(enum op op, const struct target *t, bool clean)
 		compiler_barrier();
 		draw(op, t, seed);
 		compiler_barrier();
-		/* The rows are contiguous: one call covers all the written rows. */
-		rc = clean ? sys_cache_data_flush_range(t->dst, bytes) : 0;
+		/* The rows are contiguous: one call covers all the written rows.
+		 * The whole-cache clean only writes dirty lines back, so it is
+		 * safe with the stack cached (README, "The whole-cache clean"). */
+		if (path == PATH_CLEAN) {
+			rc = sys_cache_data_flush_range(t->dst, bytes);
+		} else if (path == PATH_CLEAN_ALL) {
+			rc = sys_cache_data_flush_all();
+		} else {
+			rc = 0;
+		}
 
 		uint32_t c1 = DWT->CYCCNT;
 		uint32_t t1 = k_uptime_get_32();
@@ -464,8 +480,12 @@ int main(void)
 	printk("PRODUCER-INFO at=header uptime_ms=%" PRId64 "\n", k_uptime_get());
 	for (size_t s = 0; s < ARRAY_SIZE(targets); s++) {
 		for (int op = OP_FILL; op <= OP_MEMCPY; op++) {
-			run_case((enum op)op, &targets[s], false);
-			run_case((enum op)op, &targets[s], true);
+			run_case((enum op)op, &targets[s], PATH_DRAW);
+			run_case((enum op)op, &targets[s], PATH_CLEAN);
+			/* A redraw of D in OCRAM1 has no whole-cache case. */
+			if (targets[s].dst == sdram_dst) {
+				run_case((enum op)op, &targets[s], PATH_CLEAN_ALL);
+			}
 		}
 	}
 	printk("PRODUCER-INFO at=end uptime_ms=%" PRId64 "\n", k_uptime_get());

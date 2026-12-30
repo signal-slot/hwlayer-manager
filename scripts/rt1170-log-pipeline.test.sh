@@ -395,11 +395,12 @@ def producer_cases(app):
     return [(app.name_format() % (op, w, h, mem.lower(), path), op, path, w, h,
              mem)
             for w, h, mem in targets for op in names(app, "op_name")
-            for path in ("draw", "draw+clean")]
+            for path in ("draw", "draw+clean", "draw+clean-all")
+            if path != "draw+clean-all" or mem == "SDRAM"]
 
 
 def producer_log(noisy=(), stop=None):
-    """One run. Median cycles: 4 per pixel, 1 more with the clean. stop: the
+    """One run. Median cycles: 4 per pixel, 1 more with either clean. stop: the
     cycle counter stops after that many cases."""
     app = App("rt1170_producer_bench")
     lines = app.boot() + [
@@ -414,7 +415,7 @@ def producer_log(noisy=(), stop=None):
     count = errors = 0
     for name, op, path, w, h, mem in producer_cases(app):
         px = w * h
-        med = px * (5 if path == "draw+clean" else 4)
+        med = px * (4 if path == "draw" else 5)
         lines.append(app.line("PRODUCER-CASE ", name, op, path, w, h, px * 4,
                               mem, "SDRAM" if op == "memcpy" else "none"))
         if stop is not None and count >= stop:
@@ -651,18 +652,21 @@ check("| composed-present | - | 99500 | 100000 |" in text
 
 data, count = producer_log(noisy=("PRODUCER-BENCH",))
 rc, producer_path, got = capture("producer", data, "PRODUCER-DONE")
-check(rc == 0 and got == data and count == 18,
-      "producer bench: capture exit 0, 18 cases")
+check(rc == 0 and got == data and count == 24,
+      "producer bench: capture exit 0, 24 cases")
 check_boot("producer bench", got)
 rc, text = tool(EP, *DATED, producer_path)
 check(rc == 0 and len(re.findall(r"^\| (?:fill|gradient|memcpy)-", text,
-                                 re.M)) == 18
-      and "| producer.log | %s | 20 | 996000000 Hz, from m7_root | 18 |" % BOARD
-      in text, "capture -> producer report: exit 0, 18 rows, run facts")
+                                 re.M)) == 24
+      and "| producer.log | %s | 20 | 996000000 Hz, from m7_root | 24 |" % BOARD
+      in text, "capture -> producer report: exit 0, 24 rows, run facts")
 # 65536 px x 5 = 327680 cycles = 328996 ns, 5.020 ns/px.
 check("| memcpy-256x256-ocram-draw+clean | memcpy | draw+clean | 256x256 | OCRAM "
       "| SDRAM | 328496 | 328996 | 329996 | 5.020 |" in text,
       "producer report: case row")
+check(len(re.findall(r"^\| [^|]*-sdram-draw\+clean-all \| \w+ \| "
+                     r"draw\+clean-all \|", text, re.M)) == 6,
+      "producer report: 6 draw+clean-all rows, SDRAM only")
 
 # --- stopped cycle counter: the apps' guards ---------------------------------
 
