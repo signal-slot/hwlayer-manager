@@ -27,23 +27,23 @@ fixed sleeps.
 ## Result
 
 All ratios, counts and fits below are inferred from medians observed 2026-12-30. "Rises" means a median ratio to back to
-back above 1.02; that threshold is this page's choice (back to back and 2000 us differ by 0.972 to 1.003).
+back above 1.02; that threshold is this page's choice (back to back and 2000 us differ by 0.972 to 1.003, inferred).
 
 - **Where the cost starts to rise (session B, 30 rows):**
 
   | gap | rows above 1.02 | which |
   |---|---|---|
-  | 2000 us | 0 | none |
-  | 4000 us | 1 | 64x64 `premul25` heap (0.032 to 0.041 ms) |
-  | 8000 us | 7 | the six 256x256 rows (1.118 to 1.406), and 64x64 `premul25` heap |
-  | 16667 us | 12 | 64x64 `premul100` and `premul25`, all six 256x256 rows, 1920x120 `premul25` (1.124 to 1.412) |
+  | 2000 us | 0 | none (inferred) |
+  | 4000 us | 1 | 64x64 `premul25` heap (0.032 to 0.041 ms) (inferred) |
+  | 8000 us | 7 | the six 256x256 rows (1.118 to 1.406), and 64x64 `premul25` heap (inferred) |
+  | 16667 us | 12 | 64x64 `premul100` and `premul25`, all six 256x256 rows, 1920x120 `premul25` (1.124 to 1.412) (inferred) |
 
-  So on this board and in this session the rise starts between 4000 and 8000 us for 256x256, between 8000 and 16667 us
-  for 1920x120 `premul25`, and not up to 16667 us for 960x540 and 1920x1080.
+  So (inferred) on this board and in this session the rise starts between 4000 and 8000 us for 256x256, between 8000 and 16667 us
+  for 1920x120 `premul25`, and not up to 16667 us for 960x540 and 1920x1080 (inferred).
 - **Session A shows no rise at any gap**: all 48 paced-to-b2b ratios of its 12 rows are 0.997 to 1.009.
 - **The rise depends on what ran before, not on the gap alone.** The same 960x540 and 1920x1080 cases at the same gaps
   are in both sessions and rise in neither, but they rose on the earlier page (960x540 heap `opaque` 1.380 there, 1.004
-  here in session B). The earlier page had all 30 rows larger at 16667 us; session B has 12. The reason is **not
+  here in session B). By inferred ratios, the earlier page had all 30 rows larger at 16667 us; session B has 12. The reason is **not
   determined**.
 - A likely part of it (inferred): `ondemand` here reads `up_threshold` 50, `sampling_rate` 100000 us and
   `sampling_down_factor` 50, so after a busy group it can hold the top clock for seconds. Session A has only long
