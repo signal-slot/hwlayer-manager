@@ -58,7 +58,7 @@ SHA-256 check of
 **Host only.** Run both and go on only if both exit 0:
 
 ```sh
-sh "$REPO/scripts/rt1170-log-pipeline.test.sh"    # synthetic logs through the blend, mem and sync log tools
+sh "$REPO/scripts/rt1170-log-pipeline.test.sh"    # synthetic logs through the capture script and log tools
 sh "$REPO/scripts/build-rt1170-apps.sh" --out "$BUILD/apps"    # every app, revisions A and B
 ```
 
@@ -69,9 +69,9 @@ not build the `rk055hdmipi4m` shield; that is built as in step 7.
 
 **Boot delay.** The nine apps of step 7 that are in this tree set
 `CONFIG_BOOT_DELAY=45000` in `prj.conf`, and each calls `wait_boot_delay()`
-first in `main()`, which busy-waits until 45000 ms of uptime.
+first in `main()`, which busy-waits until 45000 ms of uptime (read from source).
 
-| App | Before its own first line in `main` | Printed before the wait |
+| App | Before its own first line in `main` (read from source) | Printed before the wait |
 |---|---|---|
 | blend-bench | 45 s of uptime | Zephyr's two lines |
 | blend-check (flash and RAM builds) | 45 s of uptime | Zephyr's two lines |
@@ -85,7 +85,8 @@ first in `main()`, which busy-waits until 45000 ms of uptime.
 
 - Zephyr's own wait for `CONFIG_BOOT_DELAY` is one `k_busy_wait` before `main`
   (`lib/os/boot_banner.c` of Zephyr v4.5.0, read from source). In these cm7
-  builds it multiplies 45000000 us by 996 cycles/us in 32 bits, which wraps to
+  builds it multiplies 45000000 us by 996 cycles/us in 32 bits (inferred),
+  which wraps to
   about 1.88 s at 996 MHz (inferred from the source and the built images; not
   measured on the board). A larger `CONFIG_BOOT_DELAY` does not give 45 s: no
   value gives more than about 4.3 s on this clock (inferred). The rest of the
@@ -95,11 +96,12 @@ On the console, with each line's text from the source (**not seen on a board**):
 
 1. `VSYNC-BOOT ...` or `LATCH-BOOT ...` (vsync-probe and latch-probe only),
    and any errors their display drivers print while they start.
-2. `***** delaying boot 45000ms (per build configuration) *****`
+2. `***** delaying boot 45000ms (per build configuration) *****` (read from source)
 3. About 1.9 s of silence (inferred).
-4. `*** Booting Zephyr OS build v4.5.0 (delayed boot 45000ms) ***`. Both lines
-   say 45000ms.
-5. Silence until 45 s of uptime, then the app's output.
+4. `*** Booting Zephyr OS build v4.5.0 (delayed boot 45000ms) ***` (read from source).
+   Both lines say 45000ms (read from source).
+5. Silence until 45 s of uptime (read from source; not measured), then the
+   app's output.
 
 After a power cycle the console probably attaches too late for lines 1 to 4
 (inferred). To see which apps have the wait in `main` (**host only**):
@@ -112,8 +114,28 @@ grep -l wait_boot_delay "$REPO"/tests/board/rt1170_*/src/main.c
 
 **Not run on a board.**
 
+Check the access first, in this order, and **stop at the first failure**. A
+session that stops here reports which of the four it was.
+
 ```sh
-usbip list -r <usbip-host>
+getent ahosts <usbip-host>                 # 1: the name resolves
+timeout 10 bash -c '</dev/tcp/<usbip-host>/3240'    # 2: the port answers
+usbip list -r <usbip-host>                 # 3: a device is listed
+modinfo vhci-hcd                           # 4: the module is there
+```
+
+| Check that fails | Report as | What it means |
+|---|---|---|
+| 1: `getent` prints nothing | name does not resolve | the task machine has no name or route for the adapter; it says nothing about the adapter |
+| 2: the connection is refused or times out | port unreachable | the adapter or the network. A `No route to host` or `Network is unreachable` error goes here too: report the error text, without the address |
+| 3: `usbip list` shows no device | no device | the board may be off. A device that another lease has attached is expected not to be listed either (inferred) |
+| 4: `modinfo` does not find `vhci-hcd` (after step 1's install) | `vhci-hcd` not found | the machine's image or its module package |
+
+3240 is the default USB/IP port (inferred); if the farm's access route gives
+another, use it and add `--tcp-port <port>` right after `usbip`. When all four
+pass, attach:
+
+```sh
 sudo usbip attach -r <usbip-host> -b <busid>
 sudo usbip port            # gives <vhci-port>
 "$PYOCD" list
@@ -291,6 +313,11 @@ date -u +%Y-%m-%dT%H:%M:%SZ    # right after it exits: the done line's time
 `<file>` and `<PREFIX>` are in step 7. 600 s is an upper bound chosen for the
 blend bench, not a measured time.
 
+**Frame bench:** its 10 cases take longer than the earlier 5, and its README
+gives no run time (not measured). A run of 50 iterations plus 2 warm-up frames
+per case is 520 frames, so (inferred) 600 s holds the 45 s wait and frames of up to about
+1 s each, checks and printing not counted; keep 600 s.
+
 **Latch probe:** its README expects 5 to 6 minutes from reset to `LATCH-DONE`,
 the 45 s wait included in that count, and about 300 kB of log (inferred). The
 script's `--timeout` counts from the start of the capture to the done line and
@@ -326,8 +353,8 @@ host's clock, to set against the times the app reports.
 | vsync-probe | `VSYNC-BOOT` | `VSYNC-BOOT` alone may be lost. Without `VSYNC-PROBE` or the `VSYNC-INFO` lines the run's facts are missing: rerun |
 | engine-bench | `ENGINE-INFO app=` | without `ENGINE-BENCH v1` the report script refuses; if only earlier lines are lost, its table may say `not in the log` for the board or clock: rerun |
 | producer-bench | `PRODUCER-BENCH v1` | the report script refuses: rerun |
-| frame-bench | `FRAME-INFO app=` | the run's facts (`FRAME-INFO`, `CLOCK`, `CACHE`, `DWT`, `FRAME-BENCH v1`) are missing: rerun |
-| latch-probe | `LATCH-BOOT` | `LATCH-BOOT` alone may be lost. Without `LATCH-PROBE v1` or the `LATCH-INFO` lines the run's facts are missing: rerun |
+| frame-bench | `FRAME-INFO app=` | without `FRAME-BENCH v1` the report script refuses; if only earlier lines are lost, its table may say `not in the log` for the board or clock: rerun. A lost `FRAME-SPAN` line is not noticed while its case keeps another: count 59 span rows |
+| latch-probe | `LATCH-BOOT` | `LATCH-BOOT` alone may be lost. Without `LATCH-PROBE v1` the report script refuses; without the `LATCH-INFO` lines it may say `not in the log` for the core clock or underflow figures: rerun |
 
 Capture exit codes: 0 `status=ok`; 1 another status; 2 timeout, lost port or
 setup error. An existing `--out` file is refused; keep failed logs and use a new
@@ -358,8 +385,8 @@ Run the host commands from `$REPO`. `DATE` is the `date -u` value of step 6;
 | [rt1170_sync_bench](../tests/board/rt1170_sync_bench/README.md) (sync) | `@<rev>` | `SYNC-DONE status=ok cases=8 errors=0` | 8 | `python3 -I tests/board/rt1170_sync_bench/host/summary.py "$OUT/sync-bench.log"` | `sync-bench.log` |
 | [rt1170_engine_bench](../tests/board/rt1170_engine_bench/README.md) (engine) | `@<rev>` | `ENGINE-DONE status=ok cases=13 errors=0` | 13 `ENGINE-CASE` and 8 `ENGINE-SPAN` lines | [`python3 -I scripts/rt1170-engine-producer-report.py`](../scripts/rt1170-engine-producer-report-README.md) `--date DAY "$OUT/engine-bench.log" > "$OUT/engine-bench.md"` | `engine-bench.log`, `engine-bench.md` |
 | [rt1170_producer_bench](../tests/board/rt1170_producer_bench/README.md) (engine) | `@<rev>` | `PRODUCER-DONE status=ok cases=24 errors=0` | 24 `PRODUCER-RESULT` lines | `python3 -I scripts/rt1170-engine-producer-report.py --date DAY "$OUT/producer-bench.log" > "$OUT/producer-bench.md"` (one app per call) | `producer-bench.log`, `producer-bench.md` |
-| [rt1170_frame_bench](../tests/board/rt1170_frame_bench/README.md) (engine) | `@<rev>` | `FRAME-DONE status=ok cases=<n> errors=0` | `<n>` and the `FRAME-SPAN` count: see [its README](../tests/board/rt1170_frame_bench/README.md#console-output) | no reader script in this tree: read `FRAME-CHECK`, `FRAME-CASE` and `FRAME-SPAN` by [the README's formats](../tests/board/rt1170_frame_bench/README.md#console-output) | `frame-bench.log` |
-| [rt1170_latch_probe](../tests/board/rt1170_latch_probe/README.md) (latch) | `@<rev>`; the default shield is `rk055hdmipi4ma0`, add `--shield rk055hdmipi4m` for that panel label (own build directory) | `LATCH-DONE status=ok` | no case count; 2200 `LATCH-TRIAL` lines with the default repeats when both passes run | no reader script in this tree: read `LATCH-CAL`, `LATCH-OFFSET`, `LATCH-CUR` and `LATCH-RESULT` by [the README's formats](../tests/board/rt1170_latch_probe/README.md#console-output). `status=ok` does not mean a result was found | `latch-probe.log` |
+| [rt1170_frame_bench](../tests/board/rt1170_frame_bench/README.md) (engine) | `@<rev>` | `FRAME-DONE status=ok cases=10 errors=0` | 10 `FRAME-CASE` and 59 `FRAME-SPAN` lines | [`python3 -I scripts/rt1170-frame-bench-report.py`](../scripts/rt1170-frame-bench-report-README.md) `--date DAY "$OUT/frame-bench.log" > "$OUT/frame-bench.md"` | `frame-bench.log`, `frame-bench.md` |
+| [rt1170_latch_probe](../tests/board/rt1170_latch_probe/README.md) (latch) | `@<rev>`; the default shield is `rk055hdmipi4ma0`, add `--shield rk055hdmipi4m` for that panel label (own build directory) | `LATCH-DONE status=ok` | no case count; 2200 `LATCH-TRIAL` lines with the default repeats when both passes run | [`python3 -I scripts/rt1170-latch-report.py`](../scripts/rt1170-latch-report-README.md) `--date DAY "$OUT/latch-probe.log" > "$OUT/latch-probe.md"`. `status=ok` does not mean a result was found | `latch-probe.log`, `latch-probe.md` |
 
 The `--done` prefix is the first word of the done line. The hello app should
 wait 45 s as the blend bench does and end with a done line such as
@@ -374,8 +401,9 @@ From the [flash path page](rt1170-flash-path.md):
 
 | Seen | Do |
 |---|---|
-| `vhci-hcd` or `cdc-acm` not found | step 1's module package |
+| `vhci-hcd` or `cdc-acm` not found | step 1's module package; if `vhci-hcd` is still missing, report it (step 2, check 4) |
 | pyOCD waits for ever | stop it; give `-W` |
+| Name does not resolve, port unreachable or no device listed | stop and report which (step 2) |
 | `No connected debug probes` | check the attach (step 2), then udev rule or root |
 | `--skip-rebuild` rejected | the option is `--no-rebuild` |
 | `west flash -r probe-rs`: runner not supported | there is no west form; call probe-rs directly |
