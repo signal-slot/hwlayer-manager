@@ -13,6 +13,8 @@ quotients, differences and conclusions computed here), **not measured**. Board i
 nothing was committed. Commit and latch are not included. A CPU blend is not hardware composition: this is a
 non-milestone timing on dumb buffers and it never counts toward M1, M2 or M3.
 
+Corrected 2026-12-30: derived figures on this page were recomputed from the raw `ns_median` values; logs and measured medians are unchanged.
+
 ## Largest size that fits
 
 Two periods are compared (both inferred): the frame period 16.667 ms of a hypothetical 60 Hz display, and the panel's
@@ -184,9 +186,9 @@ Sums, differences and fits are inferred (computed) from observed medians. A CPU 
 
 ## Against the earlier page
 
-No size here was run on the earlier page. Per pixel of the rectangle (`dst`), the one-frame medians here are 246 to 252
+No size here was run on the earlier page. Per pixel of the rectangle (`dst`), the one-frame medians here are 246 to 251
 ns (mapped) and 81 to 84 ns (heap) for `opaque`, and 259 to 264 and 86 to 88 ns for `premul100` (inferred). For its
-256x256 and 960x540 cases (set A) the earlier page has 245 to 250 and 81 to 84 ns, and 258 to 263 and 86 to 89 ns. The
+256x256 and 960x540 cases (set A) the earlier page has 245 to 250 and 81 to 83 ns, and 258 to 263 and 86 to 89 ns. The
 two sessions agree (inferred).
 
 ## What an earlier session had left

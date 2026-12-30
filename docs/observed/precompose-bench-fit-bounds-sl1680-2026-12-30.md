@@ -13,6 +13,8 @@ differences and conclusions computed here), **not measured**. Board identifiers 
 This is CPU time only. Nothing was displayed, and commit and latch are not included. A CPU blend is
 not hardware composition: this is a non-milestone timing of a CPU blend on dumb buffers and it never counts toward M1, M2 or M3.
 
+Corrected 2026-12-30: derived figures on this page were recomputed from the raw `ns_median` values; logs and measured medians are unchanged.
+
 ## Largest size that fits
 
 Frame period 16.667 ms (inferred from the 60 Hz of the active mode 1920x1080@60, observed 2026-12-30). "Fits" means the
@@ -50,7 +52,7 @@ Table: `shadow-frame-heapsrc` one-frame total per run, ms, observed 2026-12-30. 
   whole does not fit by `ns_max`.
 - **960x540 premul100, heap:** the spread does not decide the fit in this set. All five medians are over the period, the
   lowest by only 0.031 ms, and all five `ns_max` are over it (inferred). The margin of the median of medians, 0.097 ms,
-  is smaller than the 0.181 ms between the lowest and highest run, so another session could read differently for single
+  is smaller than the 0.180 ms between the lowest and highest run, so another session could read differently for single
   runs (inferred). The [earlier page](precompose-bench-sl1680-2026-12-30.md) has 16.923 ms, also over.
 - 960x540 opaque, heap, read 15.713 ms on that earlier page and 15.873 ms here (+1.0 %, inferred), from another build
   and session. The cause of the difference is not measured.

@@ -12,6 +12,8 @@ differences and conclusions computed here), **not measured**. Board identifiers 
 This is CPU time only. Nothing was displayed, and commit and latch are not included. A CPU blend is
 not hardware composition: this is a non-milestone timing on dumb buffers and it never counts toward M1, M2 or M3.
 
+Corrected 2026-12-30: derived figures on this page were recomputed from the raw `ns_median` values; logs and measured medians are unchanged.
+
 ## Largest size that fits
 
 Frame period 16.667 ms (inferred from the 60.000 Hz of the active mode 1920x1080, observed 2026-12-30). "Fits" means
@@ -179,7 +181,7 @@ runs of `ns_median`; `ns_max` is the largest over all runs; fits and ratios are 
 - `opaque` and `premul100`: the one-frame total is 0.68 to 0.70 of `blend+sync` with the mapped overlay and 0.24 to 0.26
   with the heap overlay (inferred).
 - `premul25`: with the mapped overlay the one-frame total is 1.02 to 1.03 of `blend+sync`, so the shadow does not help
-  there; with the heap overlay it is 0.29 to 0.30 (inferred). This kind blends a quarter of the pixels (`covered`), while
+  there; with the heap overlay it is 0.28 to 0.30 (inferred). This kind blends a quarter of the pixels (`covered`), while
   the one-frame path refreshes and copies the rectangle (read from source); that this is the cause is inferred.
 - `blend+sync` fits the frame period only for `premul25` at 384x216 (inferred).
 - The two sides are not the same work (read from source,

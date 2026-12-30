@@ -16,6 +16,8 @@ Tags: **observed 2026-12-30** (seen in this session; board `date -u`), **read fr
 This is CPU time only. Nothing was committed or displayed, and commit and latch are not included. These are
 non-milestone timings of a CPU blend, which is not hardware composition, and this page never counts toward M1, M2 or M3.
 
+Corrected 2026-12-30: derived figures on this page were recomputed from the raw `ns_median` values; logs and measured medians are unchanged.
+
 ## Summary
 
 The frame period is 16.667 ms (HDMI-A-1 1920x1080 at 60 Hz: pixel clock 148500 kHz over 2200 x 1125, observed
@@ -430,7 +432,7 @@ lines, are `bench-<core>-<set>-frame-fit.txt` in the log directory.
 
 - The largest run-to-run spread of a one-frame total is 1.49 % (A53 set A), 1.84 % (A53 set B), 3.65 % (A73 set A) and
   3.87 % (A73 set B), all on heap-source cases (observed 2026-12-30).
-- The 960x540 totals against the earlier page of the same day (commit `702fa5c0ae96`, pinned): within 0.3 % on the A53;
+- The 960x540 totals against the earlier page of the same day (commit `702fa5c0ae96`, pinned): within about 0.7 % on the A53;
   on the A73 heap source `opaque` 15.553 against 14.946 ms (+4.1 %), `premul100` 16.220 against 15.976 ms (+1.5 %),
   `premul25` 8.618 against 8.630 ms (inferred). The cause was not measured.
 

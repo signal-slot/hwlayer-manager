@@ -15,6 +15,8 @@ Tags: **observed 2026-12-30** (seen in this session; board `date -u`), **read fr
 copy is not hardware composition. This is non-milestone timing evidence, and it never counts toward M1, M2 or M3. No decision
 on a shadow buffer is made here.
 
+Corrected 2026-12-30: derived figures on this page were recomputed from the raw `ns_median` values; logs and measured medians are unchanged.
+
 ## Session
 
 | Item | Value | Tag |
@@ -78,7 +80,7 @@ Figures are medians observed 2026-12-30; ranges, shares and ratios are inferred 
   `shadow-frame-heapsrc` parts is 0.085 to 0.116 on A76 and 0.031 to 0.039 on A55.
 - **`K` against in-place `blend+sync`** (mapped overlay, sync brackets included): `direct` is 0.012 to 0.015 of it on A76 and
   0.056 to 0.059 on A55.
-- **A76 run-to-run noise:** the direct paths spread 19 to 46 % (`direct`) and 43 to 95 % (`direct-heapsrc`)
+- **A76 run-to-run noise:** the direct paths spread 19 to 46 % (`direct`) and 43 to 94 % (`direct-heapsrc`)
   across runs, against at most 2.1 % on A55. At 1920x1080 the fifth A76 run gave 4.81 ms (`direct`) and 0.87 ms
   (`direct-heapsrc`) against about 7.7 and 2.0 ms in most others. The cause was not measured; take the A76 direct medians
   as that uncertain.

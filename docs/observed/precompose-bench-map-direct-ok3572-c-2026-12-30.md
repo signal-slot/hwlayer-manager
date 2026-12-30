@@ -13,6 +13,8 @@ Tags: **observed 2026-12-30** (seen in this session; board `date -u`), **read fr
 **These are CPU times only.** Nothing was committed or displayed, and commit and latch are not included. A CPU blend is
 not hardware composition. This is non-milestone timing on dumb buffers and it never counts toward M1, M2 or M3.
 
+Corrected 2026-12-30: derived figures on this page were recomputed from the raw `ns_median` values; logs and measured medians are unchanged.
+
 ## Summary
 
 All figures are medians of 5 runs, observed 2026-12-30; ratios and sums are inferred.
@@ -20,8 +22,8 @@ All figures are medians of 5 runs, observed 2026-12-30; ratios and sums are infe
 | figure | A53 (cpu0) | A73 (cpu6) |
 | --- | --- | --- |
 | `map-unmap`, 64x64 to 1920x1080 overlay | 0.82 to 1.79 ms (4.9 to 10.7 % of the frame period) | 0.49 to 1.05 ms (3.0 to 6.3 %) |
-| `map-unmap` / one-frame total, 64x64, mapped and heap source | 112 to 479 % | 74.5 to 693 % |
-| `map-unmap` / one-frame total, 256x256, mapped and heap source | 7.3 to 31.1 % | 4.8 to 47.2 % |
+| `map-unmap` / one-frame total, 64x64, mapped and heap source | 112 to 479 % | 74.5 to 694 % |
+| `map-unmap` / one-frame total, 256x256, mapped and heap source | 7.3 to 31.1 % | 4.9 to 47.2 % |
 | `direct` / `blend+sync`, opaque | 0.040 to 0.058 | 0.035 to 0.084 |
 | `direct` / shadow-frame blend + copy | 0.108 to 0.118 | 0.138 to 0.152 |
 | `direct-heapsrc` / shadow-frame-heapsrc blend + copy | 0.031 to 0.077 | 0.031 to 0.039 |
@@ -103,7 +105,7 @@ files. Standard error of all 10 runs was empty.
 - `blend` + copy of the one-frame path leaves out the refresh, which an opaque copy does not need (read from source).
   The `direct / total` columns include it.
 - Spread is `(max-min)/median` over the 5 per-run medians. It is at most 5.8 % for `map-unmap` and `map`, and at most
-  7.0 % for `map-touch`. It reaches 23.6 % for `direct` on the A53 (1920x1080; 20.7 % at 1920x120) and 16.4 % on the A73
+  7.0 % for `map-touch`. It reaches 23.6 % for `direct` on the A53 (1920x1080; 20.6 % at 1920x120) and 16.4 % on the A73
   (1920x1080); for `direct-heapsrc` it reaches 12.5 % (A53, 1920x120) (inferred from the run tables of 2026-12-30). The
   cause was not measured, so read those `direct` ratios as less precise.
 
@@ -137,9 +139,9 @@ Table: map-unmap as a share of the one-frame blend totals, cpu0, inferred from o
 
 | size | kind | map-unmap ms | shadow-frame total ms | share % | shadow-frame-heapsrc total ms | share % |
 |---|---|---|---|---|---|---|
-| 64x64 | opaque | 0.826 | 0.707 | 116.8 | 0.223 | 370.4 |
-| 64x64 | premul100 | 0.837 | 0.748 | 111.9 | 0.232 | 360.8 |
-| 64x64 | premul25 | 0.823 | 0.666 | 123.6 | 0.172 | 478.5 |
+| 64x64 | opaque | 0.826 | 0.707 | 116.7 | 0.223 | 370.8 |
+| 64x64 | premul100 | 0.837 | 0.748 | 111.8 | 0.232 | 360.2 |
+| 64x64 | premul25 | 0.823 | 0.666 | 123.7 | 0.172 | 478.6 |
 | 256x256 | opaque | 0.864 | 11.306 | 7.6 | 3.616 | 23.9 |
 | 256x256 | premul100 | 0.866 | 11.930 | 7.3 | 3.813 | 22.7 |
 | 256x256 | premul25 | 0.852 | 10.609 | 8.0 | 2.736 | 31.1 |
@@ -160,11 +162,11 @@ Table: direct-heapsrc against the shadow-frame-heapsrc blend and copy parts, opa
 
 | size | direct-heapsrc | spread % | blend+sync | direct-heapsrc / blend+sync | shadow-frame-heapsrc refresh | blend | copy | total | blend + copy | direct-heapsrc / (blend + copy) | direct-heapsrc / total | direct-heapsrc / frame period % |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
-| 64x64 | 0.004 | 0.00 | 1.710 | 0.002 | 0.132 | 0.086 | 0.004 | 0.223 | 0.090 | 0.044 | 0.018 | 0.0 |
-| 256x256 | 0.049 | 0.34 | 18.928 | 0.003 | 2.037 | 1.479 | 0.101 | 3.616 | 1.580 | 0.031 | 0.014 | 0.3 |
+| 64x64 | 0.004 | 0.00 | 1.710 | 0.002 | 0.132 | 0.086 | 0.004 | 0.223 | 0.091 | 0.042 | 0.017 | 0.0 |
+| 256x256 | 0.049 | 0.34 | 18.928 | 0.003 | 2.037 | 1.479 | 0.101 | 3.616 | 1.581 | 0.031 | 0.013 | 0.3 |
 | 1920x120 | 0.353 | 12.47 | 61.223 | 0.006 | 7.121 | 5.089 | 0.440 | 12.669 | 5.529 | 0.064 | 0.028 | 2.1 |
 | 960x540 | 0.958 | 3.99 | 146.451 | 0.007 | 16.391 | 11.761 | 1.208 | 29.377 | 12.969 | 0.074 | 0.033 | 5.7 |
-| 1920x1080 | 3.856 | 2.14 | 565.062 | 0.007 | 65.682 | 45.775 | 4.526 | 116.203 | 50.301 | 0.077 | 0.033 | 23.1 |
+| 1920x1080 | 3.856 | 2.14 | 565.062 | 0.007 | 65.682 | 45.775 | 4.526 | 116.203 | 50.300 | 0.077 | 0.033 | 23.1 |
 
 ### In-place blend and one-frame totals
 
@@ -221,11 +223,11 @@ Table: map-unmap as a share of the one-frame blend totals, cpu6, inferred from o
 
 | size | kind | map-unmap ms | shadow-frame total ms | share % | shadow-frame-heapsrc total ms | share % |
 |---|---|---|---|---|---|---|
-| 64x64 | opaque | 0.493 | 0.608 | 81.1 | 0.124 | 397.6 |
-| 64x64 | premul100 | 0.494 | 0.663 | 74.5 | 0.132 | 374.2 |
-| 64x64 | premul25 | 0.492 | 0.576 | 85.4 | 0.071 | 693.0 |
+| 64x64 | opaque | 0.493 | 0.608 | 81.1 | 0.124 | 396.6 |
+| 64x64 | premul100 | 0.494 | 0.663 | 74.5 | 0.132 | 373.2 |
+| 64x64 | premul25 | 0.492 | 0.576 | 85.4 | 0.071 | 694.5 |
 | 256x256 | opaque | 0.518 | 9.695 | 5.3 | 1.981 | 26.1 |
-| 256x256 | premul100 | 0.513 | 10.578 | 4.8 | 2.145 | 23.9 |
+| 256x256 | premul100 | 0.513 | 10.578 | 4.9 | 2.145 | 23.9 |
 | 256x256 | premul25 | 0.513 | 9.162 | 5.6 | 1.088 | 47.2 |
 
 ### Direct opaque copy
@@ -234,7 +236,7 @@ Table: direct against blend+sync and the shadow-frame blend plus copy parts, opa
 
 | size | direct | spread % | blend+sync | direct / blend+sync | shadow-frame refresh | blend | copy | total | blend + copy | direct / (blend + copy) | direct / total |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| 64x64 | 0.080 | 1.66 | 2.277 | 0.035 | 0.037 | 0.568 | 0.004 | 0.608 | 0.572 | 0.140 | 0.132 |
+| 64x64 | 0.080 | 1.66 | 2.277 | 0.035 | 0.037 | 0.568 | 0.004 | 0.608 | 0.572 | 0.141 | 0.132 |
 | 256x256 | 1.274 | 0.77 | 22.187 | 0.057 | 0.521 | 9.087 | 0.085 | 9.695 | 9.172 | 0.139 | 0.131 |
 | 1920x120 | 4.498 | 6.17 | 53.491 | 0.084 | 1.893 | 32.089 | 0.251 | 34.256 | 32.340 | 0.139 | 0.131 |
 | 960x540 | 10.066 | 0.75 | 141.272 | 0.071 | 4.369 | 72.110 | 0.716 | 77.221 | 72.826 | 0.138 | 0.130 |
@@ -244,9 +246,9 @@ Table: direct-heapsrc against the shadow-frame-heapsrc blend and copy parts, opa
 
 | size | direct-heapsrc | spread % | blend+sync | direct-heapsrc / blend+sync | shadow-frame-heapsrc refresh | blend | copy | total | blend + copy | direct-heapsrc / (blend + copy) | direct-heapsrc / total | direct-heapsrc / frame period % |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
-| 64x64 | 0.003 | 2.72 | 2.277 | 0.001 | 0.037 | 0.083 | 0.005 | 0.124 | 0.088 | 0.034 | 0.024 | 0.0 |
+| 64x64 | 0.003 | 2.72 | 2.277 | 0.001 | 0.037 | 0.083 | 0.005 | 0.124 | 0.088 | 0.035 | 0.025 | 0.0 |
 | 256x256 | 0.045 | 1.01 | 22.187 | 0.002 | 0.523 | 1.327 | 0.121 | 1.981 | 1.448 | 0.031 | 0.023 | 0.3 |
-| 1920x120 | 0.185 | 5.26 | 53.491 | 0.003 | 1.907 | 4.578 | 0.209 | 6.743 | 4.787 | 0.039 | 0.027 | 1.1 |
+| 1920x120 | 0.185 | 5.26 | 53.491 | 0.003 | 1.907 | 4.578 | 0.209 | 6.743 | 4.787 | 0.039 | 0.028 | 1.1 |
 | 960x540 | 0.403 | 1.53 | 141.272 | 0.003 | 4.389 | 10.455 | 0.696 | 15.551 | 11.151 | 0.036 | 0.026 | 2.4 |
 | 1920x1080 | 1.614 | 4.21 | 578.821 | 0.003 | 18.855 | 41.313 | 1.671 | 61.834 | 42.984 | 0.038 | 0.026 | 9.7 |
 
