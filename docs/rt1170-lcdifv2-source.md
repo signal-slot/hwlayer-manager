@@ -1,14 +1,14 @@
 # i.MX RT1170 display path (eLCDIF, LCDIFv2, PXP), read from source (SoW §5.4)
 
-Date: 2026-11-28. **No claim here comes from a board run.** No device was used
-and none exists on the farm for this target. Every row is tagged
-`read from source` (the cited file and line say it) or `inferred` (a conclusion
-drawn from what was read, or a statement that needs a document that was not
-available). Rows say what the code does, not what a running RT1170 does.
-This is the first step of SoW §5.4 ("NXP i.MX RT1170 / LCDIFv2", subject to
-board availability; open-issues M3-06): the SoC's display topology, before any
-backend is written. Style follows [imx8mp-lcdif-source.md](imx8mp-lcdif-source.md)
-and [am62p-dss-source.md](am62p-dss-source.md).
+Date: 2026-11-28. **No claim here comes from a board run.** No device was used, and none existed on the farm for
+this target on that date. The farm's device list has an RT1170 board as of 2026-12-30 (the farm's record, not
+observed here); its revision and panel are open until the first board session records them.
+**Source reading in support of portability and timing evidence only:** it never counts toward M1 to M3, and the
+choice of the M3-06 third target stays with the owner. Every row is tagged `read from source` (the cited file and
+line say it) or `inferred` (a conclusion drawn from what was read, or a statement that needs a document that was not
+available). Rows say what the code does, not what a running RT1170 does. This is the first step of SoW §5.4
+("NXP i.MX RT1170 / LCDIFv2", subject to board availability; open-issues M3-06): the SoC's display topology, before
+any backend is written. Style follows [imx8mp-lcdif-source.md](imx8mp-lcdif-source.md) and [am62p-dss-source.md](am62p-dss-source.md).
 
 ## Trees
 
@@ -186,7 +186,7 @@ the planner would have to refuse them or route them through the PXP.
 | The panel `width`/`height`/`pixel-format` are set on the LCDIF node in the shield overlay | Z: `boards/shields/rk055hdmipi4ma0/rk055hdmipi4ma0.overlay:35-38` | read from source |
 | So the controller node's size is the panel's size | the row above | inferred |
 | The board's parallel RGB output is wired to the MIPI DSI bridge for the MIPI panels; a LVDS or HDMI route is not configured by these shields | shield overlays | inferred |
-| A board to evaluate would be the MIMXRT1170-EVK (or EVKB) with an RK055 MIPI panel on the MIPI connector; no such board is on this farm | rows above | inferred |
+| A board to evaluate would be the MIMXRT1170-EVK (or EVKB) with an RK055 MIPI panel on the MIPI connector; no such board was on this farm on 2026-11-28 (the farm's device list has an RT1170 board as of 2026-12-30, its revision and panel open) | rows above | inferred |
 
 ## Topology summary (for the later items)
 

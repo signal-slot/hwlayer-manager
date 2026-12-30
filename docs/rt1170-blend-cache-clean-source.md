@@ -7,8 +7,9 @@ Support for plan #490: `tests/board/rt1170_blend_bench` times the blend alone
 consist of, so that the board figures can be judged when they arrive. No cycle
 or time figure on this page is a measurement, and none is given.
 
-**Timing background only.** It never counts toward M1 to M3, and it does not
-choose the M3-06 third target.
+**Source reading in support of portability and timing evidence only.** It
+never counts toward M1 to M3, and the choice of the
+M3-06 third target stays with the owner.
 
 Trees: Zephyr `v4.5.0` at `$ZEPHYR_WORKSPACE/zephyr`, and beside it the
 `cmsis_6` module (commit `1c1840af7a7e757d6e2fec3ddb0e5ce0dfcc93c8`, the
