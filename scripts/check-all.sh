@@ -1,5 +1,6 @@
 #!/bin/sh
-# Run the checks of the pull-request CI locally.
+# Run the steps of the "checks" job of the pull-request CI locally (the
+# arm-backend and msrv jobs of ci.yml are not run).
 #
 # The step list below must follow .github/workflows/ci.yml (documented in
 # docs/ci.md). When a step is added, changed or removed there, change it here
@@ -25,17 +26,21 @@
 #                 check-wp5-claims.test.sh, check-wp5-docs.test.sh and
 #                 imx95-m7-uart-capture.test.sh (no tools needed; the last
 #                 one reads a regular-file fixture, no serial device),
-#                 every other scripts/*.test.sh not run unconditionally, each
-#                 skipped with a message when a tool it needs is missing,
+#                 further self-tests named one by one in the script (there is
+#                 no glob: a test that is not named is not run;
+#                 scripts/run-script-tests.sh runs every one), each skipped
+#                 with a message when it or a tool it needs is missing,
 #                 the WP0 Later tests (check-wp0-later-pages, wp0-later-run,
 #                 wp0-later-summary, wp0-later-synthetic),
-#                 m2-pipeline.test.sh and m2scene-trace.test.sh (the last two
-#                 are skipped when python3 or cargo is missing),
+#                 m2-pipeline.test.sh and m2scene-trace.test.sh (the first is
+#                 skipped when python3 is missing, the second when python3 or
+#                 cargo is),
 #                 the M3-03 host tests (GO-bit sampler, params, console
 #                 compare, trace-extract, r5f-run, report check, map-symbol,
 #                 photo manifest, scenes, params-check, sanitize, report skeleton, link probe; python3 or
-#                 cc needed, no device; the link-probe check itself prints
-#                 SKIP without the Zephyr environment).
+#                 cc needed except by the report check, no device; the
+#                 link-probe check itself prints SKIP without the Zephyr
+#                 environment).
 #                 the AM62P R5F run-script, driver and summary tests
 #                 (am62p-r5f-run*, exit-session, repeat-runs, sweep-summary,
 #                 pmu-calib, board-report-skeleton, linkprobe-session-dryrun),
@@ -59,10 +64,13 @@
 # The board timing ones are registered the same way: the self-tests
 # cpu-governor-pin, liftoff-apply-timing (python3) and
 # check-liftoff-timing-page, and the lint check-liftoff-timing-page (over the
-# docs/liftoff-board-timing-* pages that exist; SKIP when there are none).
+# docs/liftoff-board-timing-* and liftoff-board-nanopc-t6-cluster-afbc-* pages
+# that exist; SKIP when there are none).
 #
-# Nothing is installed by this script. A missing thumbv7em-none-eabihf target
-# is reported with the rustup command to run.
+# Nothing is installed by this script, except that with --cross
+# scripts/cross-aarch64.sh may add a rustup target or a private rustup (see
+# above). A missing thumbv7em-none-eabihf target is reported with the rustup
+# command to run.
 set -eu
 
 keep_going=0
@@ -300,7 +308,9 @@ if [ "$lint" -eq 1 ]; then
         check-am62p-r5f-linkprobe-repeat-report: check-torizon-final: \
         check-x10-am62p-citations: compose-latch-metrics:python3 \
         precompose-bench-board-run:python3 precompose-bench-runs:python3 \
-        precompose-frame-fit:python3 check-precompose-page:; do
+        precompose-frame-fit:python3 check-precompose-page: \
+        precompose-bench-summary:python3 precompose-board-conditions: \
+        check-precompose-observed-page:; do
         t=${tt%%:*}
         tools=${tt#*:}
         f=scripts/$t.test.sh
