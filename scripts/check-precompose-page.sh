@@ -99,6 +99,18 @@ if [ "$shape" = bench ]; then
     grep -Ei 'mapping attribute' "$f" |
         grep -Eiq 'not measured|write-combin|uncached|non-cacheable|cacheable|cached|`[^`]+`' ||
         fail 1 "no line recording the dumb-buffer mapping attribute (a value or 'not measured')"
+    # (5b) only for a page that names the one-frame path
+    if grep -Fq 'shadow-frame' "$f"; then
+        { grep -E '^[[:space:]]*\|' "$f" | grep -Fq 'shadow-frame'; } ||
+            fail 1 "page names shadow-frame but no table line names it"
+        grep -i 'frame period' "$f" | grep -Eq '[0-9][[:space:]]*ms([^A-Za-z]|$)' ||
+            fail 1 "page names shadow-frame but has no 'frame period' line with a number in ms"
+        # a 'fit' line that names a size (or none/all/every/no size), or 'not measured' about it
+        { grep -Ei '(^|[^a-z])fits?([^a-z]|$)' "$f" |
+            grep -Eiq '[0-9]+x[0-9]+|(^|[^a-z])(none|(all|every|no)( [a-z]+)? sizes?)([^a-z]|$)'; } ||
+            { grep -Ei 'shadow-frame|frame period|(^|[^a-z])fits?([^a-z]|$)' "$f" | grep -Fq 'not measured'; } ||
+            fail 1 "page names shadow-frame but does not say which overlay sizes fit (or 'not measured')"
+    fi
 fi
 
 # (6) privacy

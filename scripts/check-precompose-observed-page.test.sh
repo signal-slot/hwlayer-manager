@@ -90,6 +90,21 @@ run benchwrongname 1 "CHECK name-date FAIL" "$d/k/precompose-bench-board-today.m
 mkdir "$d/l"; bench >"$d/l/precompose-bench-Bad_Board-2026-12-27.md"
 run benchbadboard 1 "CHECK name-date FAIL" "$d/l/precompose-bench-Bad_Board-2026-12-27.md"
 
+# A bench page whose tables use the one-frame path names.
+mkdir "$d/m"; { bench | grep -v '^|'
+cat <<'EOP'
+| size | path | median ms |
+|---|---|---|
+| 256x256 | shadow-frame-refresh | 1.0 |
+| 256x256 | shadow-frame-blend | 3.1 |
+| 256x256 | shadow-frame-copy | 0.5 |
+| 256x256 | shadow-frame | 4.6 |
+| 256x256 | shadow-frame-heapsrc-blend | 1.5 |
+| 256x256 | shadow-frame-heapsrc | 3.0 |
+EOP
+} >"$d/m/$bname"
+run benchframepaths 0 "CHECK bench-rows ok" "$d/m/$bname"
+
 sh "$chk" >/dev/null 2>&1; [ $? -eq 2 ] && echo "pass usage" || { echo "FAIL usage"; fails=$((fails + 1)); }
 
 [ "$fails" -eq 0 ] && echo "all passed" || { echo "$fails failed"; exit 1; }
