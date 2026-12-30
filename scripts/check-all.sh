@@ -48,6 +48,16 @@
 #                 link-probe repeat reports and check-torizon-final on the
 #                 reports that exist, and check-x10-am62p-citations without
 #                 --require; each is skipped with a message when missing.
+#                 The pre-composition budget and RT1170 self-tests
+#                 (precomposition-budget, build-rt1170-apps,
+#                 rt1170-engine-producer-report, rt1170-blend-bench-report,
+#                 rt1170-blend-vs-memory, rt1170-log-pipeline,
+#                 rt1170-frame-bench-report, rt1170-latch-report) and the host
+#                 tests under tests/board/ (rt1170_blend_bench/host/extract-test,
+#                 rt1170_mem_bench/host/summary-test,
+#                 rt1170_sync_bench/host/summary-test); all but
+#                 build-rt1170-apps need python3, none needs a board or Zephyr,
+#                 and each is skipped with a message when missing.
 #                 The three that take a base ref get origin/main and are
 #                 skipped with a message when it does not resolve.
 #                 These are not CI steps; without --lint nothing changes.
@@ -310,7 +320,11 @@ if [ "$lint" -eq 1 ]; then
         precompose-bench-board-run:python3 precompose-bench-runs:python3 \
         precompose-frame-fit:python3 check-precompose-page: \
         precompose-bench-summary:python3 precompose-board-conditions: \
-        check-precompose-observed-page:; do
+        check-precompose-observed-page: precomposition-budget:python3 \
+        build-rt1170-apps: rt1170-engine-producer-report:python3 \
+        rt1170-blend-bench-report:python3 rt1170-blend-vs-memory:python3 \
+        rt1170-log-pipeline:python3 rt1170-frame-bench-report:python3 \
+        rt1170-latch-report:python3; do
         t=${tt%%:*}
         tools=${tt#*:}
         f=scripts/$t.test.sh
@@ -336,6 +350,22 @@ if [ "$lint" -eq 1 ]; then
     else
         step "script test check-readiness-log" sh "$f"
     fi
+    # The host tests of the RT1170 board apps' log readers live next to the
+    # apps; each needs python3 (no board, no Zephyr).
+    for t in rt1170_blend_bench/host/extract-test \
+        rt1170_mem_bench/host/summary-test \
+        rt1170_sync_bench/host/summary-test; do
+        f=tests/board/$t.sh
+        if [ ! -f "$f" ]; then
+            echo "SKIP  script test $t: $f does not exist"
+            continue
+        fi
+        if ! command -v python3 >/dev/null 2>&1; then
+            echo "SKIP  script test $t: missing tool(s): python3"
+            continue
+        fi
+        step "script test $t" sh "$f"
+    done
     # The link-probe check needs the Zephyr environment (ZEPHYR_WORKSPACE,
     # ZEPHYR_SDK_INSTALL_DIR, YAKOGL_DIR); without it the script prints a
     # "SKIP: <reason>" line and exits 0, which is a skip, not a pass.
