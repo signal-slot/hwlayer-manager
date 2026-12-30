@@ -73,12 +73,12 @@ the line's state (**read from source**).
 ## 2. What the difference `blend+sync` − `blend` consists of
 
 The timed interval is `ce_blend` then `clean_dst` between two `CYCCNT` reads
-(`bench:335-340`). `path=blend` starts after a `ce_blend` with nothing cleaned,
+(`bench:396-401`). `path=blend` starts after a `ce_blend` with nothing cleaned,
 and `blend+sync` makes an untimed `ce_blend` first for the same reason
-(`bench:333-336`). `clean_dst` calls `sys_cache_data_flush_range` once per
-`range.calls` and checks each return (`bench:299-311`). The range is one call
+(`bench:394-397`). `clean_dst` calls `sys_cache_data_flush_range` once per
+`range.calls` and checks each return (`bench:360-372`). The range is one call
 over all written rows when the overlay is as wide as the destination, else one
-call per row (`bench:445-452`). All **read from source**.
+call per row (`bench:512-518`). All **read from source**.
 
 So the difference should be the sum of these (**inferred**; each **not
 measured**):
@@ -98,8 +98,8 @@ measured**):
    rows do not drain in parallel.
 5. The `clean_dst` loop itself.
 
-Not in it: no source invalidate is done or timed (`bench:454-455`), and there
-is no line of the source, map or stack in the clean (`bench:448`).
+Not in it: no source invalidate is done or timed (`bench:520-521`), and there
+is no line of the source, map or stack in the clean (`bench:514`).
 
 What follows for judging the figures (**inferred**): items 2 and 4 grow with
 `N` and `calls`, item 3 stops growing at 1024 lines. So the difference per line
@@ -123,14 +123,14 @@ have `D = N`: everything it wrote may still be dirty.
 - For the ranges below, mapping each line to one of 256 sets and allowing 4 per
   set gives the same bound `min(N, 1024)` in every row, so set conflicts do not
   lower it further. **inferred** (arithmetic; assumes 32-byte-aligned buffers,
-  `bench:93,109`, and index = address / 32 mod 256)
+  `bench:94,110`, and index = address / 32 mod 256)
 
 ## 3. Every `blend+sync` case: bytes, lines, dirty bound
 
-The cases are `bench:147-162` without the DTCM one, which is not cacheable and
-has no `blend+sync` form (`bench:132-134,575-578`), times three kinds
-(`bench:579-581`): 7 × 3 = 21 per output size. Destination position and size
-are `bench:445-452`; `premul25` cleans only the top `ceil(h/4)` rows.
+The cases are `bench:148-163` without the DTCM one, which is not cacheable and
+has no `blend+sync` form (`bench:133-135,658-661`), times three kinds
+(`bench:662-664`): 7 × 3 = 21 per output size. Destination position and size
+are `bench:501-518`; `premul25` cleans only the top `ceil(h/4)` rows.
 
 All figures are **inferred** (arithmetic from those lines, the line loop of §1
 and, for `D`, the 1024-line assumption). Columns: *bytes* = bytes passed to the
@@ -169,7 +169,7 @@ lines were already out of the cache, or were never in it.
 
 The overlay is clipped to the output (`1920x120` keeps its name at 720 wide).
 The half-size case starts 720 bytes into a row, 16 bytes into a line
-(`bench:153-157`), so each call visits 46 lines for 1440 bytes: `N × 32` is
+(`bench:154-158`), so each call visits 46 lines for 1440 bytes: `N × 32` is
 more than *bytes* in those three rows only.
 
 | Case | Buffers | bytes | calls | N | D | N − D |
@@ -255,7 +255,7 @@ None of these is in the bench app today, and none is measured.
   (`ffi-touched-ranges`).
 - **Inferred.** In the bench's own cases this changes no line count: every
   pixel of a written row has a non-zero alpha, and the bench already cleans
-  only the written rows (`bench:444-452`), so the merged ranges are the same
+  only the written rows (`bench:501-518`), so the merged ranges are the same
   bytes, one range when the overlay spans the destination and one per row
   otherwise. It differs from a caller that cleans the whole overlay rectangle
   (`premul25`: four times the rows), and on sparse content with gaps inside
