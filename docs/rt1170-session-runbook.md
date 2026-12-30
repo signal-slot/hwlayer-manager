@@ -58,18 +58,18 @@ SHA-256 check of
 **Host only.** Run both and go on only if both exit 0:
 
 ```sh
-sh "$REPO/scripts/rt1170-log-pipeline.test.sh"    # synthetic logs through every log tool
+sh "$REPO/scripts/rt1170-log-pipeline.test.sh"    # synthetic logs through the blend, mem and sync log tools
 sh "$REPO/scripts/build-rt1170-apps.sh" --out "$BUILD/apps"    # every app, revisions A and B
 ```
 
 [The build script](../scripts/build-rt1170-apps-README.md) leaves
-`$BUILD/apps/<app>_<rev>` for each app. It does not build the 720x1280 bench,
-the `rk055hdmipi4m` shield or the RAM image; those are built as in steps 7
-and 4.
+`$BUILD/apps/<app>_<rev>` for each app, plus the variants
+`rt1170_blend_bench_<rev>_720x1280` and `rt1170_blend_check_<rev>_ram`. It does
+not build the `rk055hdmipi4m` shield; that is built as in step 7.
 
-**Boot delay.** The five apps of this runbook set `CONFIG_BOOT_DELAY=45000` in
-`prj.conf`, and each calls `wait_boot_delay()` first in `main()`, which
-busy-waits until 45000 ms of uptime.
+**Boot delay.** The nine apps of step 7 that are in this tree set
+`CONFIG_BOOT_DELAY=45000` in `prj.conf`, and each calls `wait_boot_delay()`
+first in `main()`, which busy-waits until 45000 ms of uptime.
 
 | App | Before its own first line in `main` | Printed before the wait |
 |---|---|---|
@@ -78,6 +78,10 @@ busy-waits until 45000 ms of uptime.
 | mem-bench | 45 s of uptime | Zephyr's two lines |
 | sync-bench | 45 s of uptime | Zephyr's two lines |
 | vsync-probe | 45 s of uptime | `VSYNC-BOOT`, display driver messages, Zephyr's two lines |
+| engine-bench | 45 s of uptime | Zephyr's two lines |
+| producer-bench | 45 s of uptime | Zephyr's two lines |
+| frame-bench | 45 s of uptime | Zephyr's two lines |
+| latch-probe | 45 s of uptime | `LATCH-BOOT`, display driver messages, Zephyr's two lines |
 
 - Zephyr's own wait for `CONFIG_BOOT_DELAY` is one `k_busy_wait` before `main`
   (`lib/os/boot_banner.c` of Zephyr v4.5.0, read from source). In these cm7
@@ -89,8 +93,8 @@ busy-waits until 45000 ms of uptime.
 
 On the console, with each line's text from the source (**not seen on a board**):
 
-1. `VSYNC-BOOT ...` (vsync-probe only), and any errors its display drivers
-   print while they start.
+1. `VSYNC-BOOT ...` or `LATCH-BOOT ...` (vsync-probe and latch-probe only),
+   and any errors their display drivers print while they start.
 2. `***** delaying boot 45000ms (per build configuration) *****`
 3. About 1.9 s of silence (inferred).
 4. `*** Booting Zephyr OS build v4.5.0 (delayed boot 45000ms) ***`. Both lines
@@ -115,7 +119,9 @@ sudo usbip port            # gives <vhci-port>
 "$PYOCD" list
 ```
 
-The probe and the console are one USB device. Find `SERIAL_DEVICE` among the
+The probe and the console are one USB device, and the farm exports them as one
+USB/IP device that only one lease can attach: **a session leases the board and
+its power control, not the console as well.** Find `SERIAL_DEVICE` among the
 new serial devices. If `pyocd list` shows no probe, the USB node may need a udev
 rule or root (inferred).
 
@@ -269,9 +275,10 @@ The image starts by itself at power-on and each app prints its run once. The
 time to attach is not measured. The power cycle was the reset, so **do nothing
 at `ready`**.
 
-- **All five apps:** the capture must be running within 45 s of power-on.
-- **vsync-probe:** `VSYNC-BOOT` and the display drivers' messages come before
-  the wait (step 1), so expect to lose them (inferred).
+- **Every app:** the capture must be running within 45 s of power-on.
+- **vsync-probe and latch-probe:** `VSYNC-BOOT` or `LATCH-BOOT` and the display
+  drivers' messages come before the wait (step 1), so expect to lose them
+  (inferred).
 
 The capture, on the board's console (**not run on a board**):
 
@@ -283,6 +290,15 @@ date -u +%Y-%m-%dT%H:%M:%SZ    # right after it exits: the done line's time
 
 `<file>` and `<PREFIX>` are in step 7. 600 s is an upper bound chosen for the
 blend bench, not a measured time.
+
+**Latch probe:** its README expects 5 to 6 minutes from reset to `LATCH-DONE`,
+the 45 s wait included in that count, and about 300 kB of log (inferred). The
+script's `--timeout` counts from the start of the capture to the done line and
+it sets no size limit
+([source](../scripts/board-console-capture.py), read from source), so 600 s
+leaves about 4 minutes of room (inferred). Do not stop the capture early. **An
+attached panel flickers strongly** during the run; that is the probe swapping
+two inverse buffers, not a fault.
 
 **If the header line is missing, power-cycle and try again**: attach, and
 capture into a new file. The same way gives a repeat. If the attach keeps taking
@@ -308,6 +324,10 @@ host's clock, to set against the times the app reports.
 | mem-bench | `MEM-BENCH v1` | `summary.py` refuses: rerun |
 | sync-bench | `SYNC-BENCH v1` | the same: rerun |
 | vsync-probe | `VSYNC-BOOT` | `VSYNC-BOOT` alone may be lost. Without `VSYNC-PROBE` or the `VSYNC-INFO` lines the run's facts are missing: rerun |
+| engine-bench | `ENGINE-INFO app=` | without `ENGINE-BENCH v1` the report script refuses; if only earlier lines are lost, its table may say `not in the log` for the board or clock: rerun |
+| producer-bench | `PRODUCER-BENCH v1` | the report script refuses: rerun |
+| frame-bench | `FRAME-INFO app=` | the run's facts (`FRAME-INFO`, `CLOCK`, `CACHE`, `DWT`, `FRAME-BENCH v1`) are missing: rerun |
+| latch-probe | `LATCH-BOOT` | `LATCH-BOOT` alone may be lost. Without `LATCH-PROBE v1` or the `LATCH-INFO` lines the run's facts are missing: rerun |
 
 Capture exit codes: 0 `status=ok`; 1 another status; 2 timeout, lost port or
 setup error. An existing `--out` file is refused; keep failed logs and use a new
@@ -322,7 +342,8 @@ Step 1's build script has built most targets. To build one by hand, from
 west build -p always -b mimxrt1170_evk@<rev>/mimxrt1176/cm7 -d "$BUILD/apps/<app>_<rev>" "$REPO/tests/board/<app>"
 ```
 
-Run the host commands from `$REPO`. `DATE` is the `date -u` value of step 6.
+Run the host commands from `$REPO`. `DATE` is the `date -u` value of step 6;
+`DAY` is its date part, `YYYY-MM-DD`.
 
 | App (session) | Build target and options | Done line | Expected | Host command for the result | Output files in `$OUT` |
 |---|---|---|---|---|---|
@@ -335,6 +356,10 @@ Run the host commands from `$REPO`. `DATE` is the `date -u` value of step 6.
 | [rt1170_mem_bench](../tests/board/rt1170_mem_bench/README.md) (probes) | `@<rev>` | `MEM-DONE status=ok cases=40 errors=0` | 40 | `python3 -I tests/board/rt1170_mem_bench/host/summary.py "$OUT/mem-bench.log"`; with the bench log, [`python3 -I scripts/rt1170-blend-vs-memory.py "$OUT/blend-bench.log" "$OUT/mem-bench.log"`](../scripts/rt1170-blend-vs-memory-README.md) | `mem-bench.log` |
 | [rt1170_vsync_probe](../tests/board/rt1170_vsync_probe/README.md) (probes) | `@<rev>`, `--shield rk055hdmipi4ma0` or `rk055hdmipi4m` by the panel's label | `VSYNC-DONE status=ok` | no case count; `VSYNC intervals=600` | read the `VSYNC` and `VSYNC-NEAREST` lines; check the pattern on the camera | `vsync.log` |
 | [rt1170_sync_bench](../tests/board/rt1170_sync_bench/README.md) (sync) | `@<rev>` | `SYNC-DONE status=ok cases=8 errors=0` | 8 | `python3 -I tests/board/rt1170_sync_bench/host/summary.py "$OUT/sync-bench.log"` | `sync-bench.log` |
+| [rt1170_engine_bench](../tests/board/rt1170_engine_bench/README.md) (engine) | `@<rev>` | `ENGINE-DONE status=ok cases=13 errors=0` | 13 `ENGINE-CASE` and 8 `ENGINE-SPAN` lines | [`python3 -I scripts/rt1170-engine-producer-report.py`](../scripts/rt1170-engine-producer-report-README.md) `--date DAY "$OUT/engine-bench.log" > "$OUT/engine-bench.md"` | `engine-bench.log`, `engine-bench.md` |
+| [rt1170_producer_bench](../tests/board/rt1170_producer_bench/README.md) (engine) | `@<rev>` | `PRODUCER-DONE status=ok cases=18 errors=0` | 18 `PRODUCER-RESULT` lines | `python3 -I scripts/rt1170-engine-producer-report.py --date DAY "$OUT/producer-bench.log" > "$OUT/producer-bench.md"` (one app per call) | `producer-bench.log`, `producer-bench.md` |
+| [rt1170_frame_bench](../tests/board/rt1170_frame_bench/README.md) (engine) | `@<rev>` | `FRAME-DONE status=ok cases=<n> errors=0` | `<n>` and the `FRAME-SPAN` count: see [its README](../tests/board/rt1170_frame_bench/README.md#console-output) | no reader script in this tree: read `FRAME-CHECK`, `FRAME-CASE` and `FRAME-SPAN` by [the README's formats](../tests/board/rt1170_frame_bench/README.md#console-output) | `frame-bench.log` |
+| [rt1170_latch_probe](../tests/board/rt1170_latch_probe/README.md) (latch) | `@<rev>`; the default shield is `rk055hdmipi4ma0`, add `--shield rk055hdmipi4m` for that panel label (own build directory) | `LATCH-DONE status=ok` | no case count; 2200 `LATCH-TRIAL` lines with the default repeats when both passes run | no reader script in this tree: read `LATCH-CAL`, `LATCH-OFFSET`, `LATCH-CUR` and `LATCH-RESULT` by [the README's formats](../tests/board/rt1170_latch_probe/README.md#console-output). `status=ok` does not mean a result was found | `latch-probe.log` |
 
 The `--done` prefix is the first word of the done line. The hello app should
 wait 45 s as the blend bench does and end with a done line such as
