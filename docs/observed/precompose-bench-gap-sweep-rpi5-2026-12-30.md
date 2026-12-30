@@ -47,8 +47,8 @@ back above 1.02; that threshold is this page's choice (back to back and 2000 us 
   determined**.
 - A likely part of it (inferred): `ondemand` here reads `up_threshold` 50, `sampling_rate` 100000 us and
   `sampling_down_factor` 50, so after a busy group it can hold the top clock for seconds. Session A has only long
-  cases (3 to 145 ms per iteration b2b), with busy groups between the lighter ones. `time_in_state` agrees: below
-  2.4 GHz for 1.3 % of session A's 16667 us set and 20.2 % of session B's (Tables 7 and 8). The tunables of the earlier
+  cases (3 to 145 ms per iteration b2b, observed 2026-12-30), with busy groups between the lighter ones. `time_in_state` agrees: below
+  2.4 GHz for 1.3 % of session A's 16667 us set and 20.2 % of session B's (inferred, Tables 7 and 8). The tunables of the earlier
   session were not recorded.
 - **Frame period 16.667 ms** (60 Hz, inferred from the active mode on HDMI-A-1: 1920x1080, 148500 kHz, totals
   2200x1125; observed 2026-12-30,
