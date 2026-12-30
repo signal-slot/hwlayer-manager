@@ -6,8 +6,9 @@ the EVK's MIPI panel: eLCDIF through `display_mcux_elcdif.c`. It serves the
 terms `g`, `d` and `c` of
 [`precomposition-latch-budget.md`](precomposition-latch-budget.md) §2.
 
-**This is portability evidence only. It never counts toward M1 to M3 and does
-not choose the M3-06 third target; that stays the owner's decision.**
+**This is source reading in support of portability and timing evidence only.
+It never counts toward M1 to M3 and does not choose the M3-06 third target;
+that stays the owner's decision.**
 
 Tags: **read from source** (file and line below), **inferred** (concluded or
 computed from those lines, not observed), **not measured**. The reference
@@ -100,9 +101,9 @@ run on a board** (2026-12-30), so it has produced no figure.
 
 | It gives, once run | Where | Tag |
 |---|---|---|
-| The frame period `T`, from 600 intervals between frame-done callbacks, timed with `CYCCNT` | `tests/board/rt1170_vsync_probe/src/main.c:112-135`, `:339-363` | read from source |
-| A check that `CYCCNT` counts, the core and LCDIF root clocks, and the nearer of the two candidate periods | `main.c:263-285`, `:295-299`, `:364-367` | read from source |
-| That the public frame-done, VSYNC and underflow events arrive; VSYNC and underflow are only counted | `main.c:129-133`, `:305-308`, `:332-333` | read from source |
+| The frame period `T`, from 600 intervals between frame-done callbacks, timed with `CYCCNT` | `tests/board/rt1170_vsync_probe/src/main.c:112-135`, `:352-376` | read from source |
+| A check that `CYCCNT` counts, the core and LCDIF root clocks, and the nearer of the two candidate periods | `main.c:276-298`, `:308-312`, `:377-380` | read from source |
+| That the public frame-done, VSYNC and underflow events arrive; VSYNC and underflow are only counted | `main.c:129-133`, `:318-321`, `:345-346` | read from source |
 | A way to keep the core out of WFI while waiting | `main.c:209-234` | read from source |
 
 It does **not** give: the VSYNC edge's position relative to frame-done, any
@@ -112,8 +113,10 @@ the driver's `CUR_BUF` test cannot tell an old frame from a new one (inferred).
 
 ## 5. Design of the measurement
 
-A later app. Nothing below has been built or run; all of it is design, and every
-expectation about the hardware in it is inferred.
+[`tests/board/rt1170_latch_probe`](../tests/board/rt1170_latch_probe/README.md)
+implements this design, with the differences its README lists, and has not been
+run on a board. All of what follows is design, and every expectation about the
+hardware in it is inferred.
 
 ### 5.1 Public API and HAL steps
 
