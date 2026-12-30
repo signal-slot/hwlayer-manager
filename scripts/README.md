@@ -174,6 +174,7 @@ Data that tests read is under [`testdata/`](testdata/).
 
 - [`build-rt1170-apps`](build-rt1170-apps-README.md)
 - [`rt1170-blend-bench-report`](rt1170-blend-bench-report-README.md)
+- [`rt1170-engine-producer-report.py`](rt1170-engine-producer-report-README.md): tables from engine-bench and producer-bench console logs.
 - [`rt1170-blend-vs-memory.py`](rt1170-blend-vs-memory-README.md): RT1170 blend cycles per pixel next to the mem-bench cycles per word; the ratio is inferred.
 
 ## libliftoff cross-check
