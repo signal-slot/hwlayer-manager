@@ -1,0 +1,90 @@
+#!/bin/sh
+# Self-test for summary.py. Run: sh tests/board/rt1170_sync_bench/host/summary-test.sh
+# SYNTHETIC: the console logs below are made up (invented numbers, written by
+# hand in the app's format). They are not a board run and no figure in them is
+# a measurement.
+here=$(cd "$(dirname "$0")" && pwd)
+summary=$here/summary.py
+work=$(mktemp -d "${TMPDIR:-/tmp}/rt1170-sync-summary-test.XXXXXX") || exit 2
+trap 'rm -rf "$work"' EXIT HUP INT TERM
+fail=0
+ok() { echo "ok: $1"; }
+bad() { echo "FAIL: $1"; fail=1; }
+
+# A good run: CR LF, a boot banner, a log prefix and serial noise.
+printf '%s\r\n' \
+    '*** Booting Zephyr OS build v4.5.0 ***' \
+    'SYNC-BENCH v1 board=synthetic core_hz=1000000000 clock_from=m7_root dcache=on icache=on dcache_bytes=32768 iterations=20' \
+    'SYNC-BENCH info clock m7_root_hz=1000000000' \
+    'SYNC-BENCH case=960x540-text5 dst=SDRAM src=SDRAM map=SDRAM surface=1920x1080 rect=960x540 at=480,270 covered=25920 alpha_px=9720 ranges=1620 rect_lines=64800 range_lines=3240' \
+    'SYNC-BENCH time case=960x540-text5 op=blend cycles_min=7900000 cycles_median=8000000 cycles_max=8100000' \
+    '[00:00:01.000,000] <inf> app: SYNC-BENCH time case=960x540-text5 op=rect cycles_min=390000 cycles_median=400000 cycles_max=410000' \
+    'SYNC-BENCH time case=960x540-text5 op=ranges-list cycles_min=190000 cycles_median=200000 cycles_max=210000' \
+    'SYNC-BENCH time case=960x540-text5 op=ranges-flush cycles_min=90000 cycles_median=100000 cycles_max=110000' \
+    'xx@@SYNC-BENCH time case=960x540-text5 op=ranges-total cycles_min=280000 cycles_median=300000 cycles_max=320000' \
+    'SYNC-BENCH time case=960x540-text5 op=all cycles_min=7000 cycles_median=8000 cycles_max=9000' \
+    'SYNC-BENCH check case=960x540-text5 rect=ok ranges=ok all=ok control=differs crc=0123abcd' \
+    'SYNC-BENCH case=256x256-empty.ocram dst=OCRAM src=OCRAM map=OCRAM surface=256x256 rect=256x256 at=0,0 covered=0 alpha_px=0 ranges=0 rect_lines=8192 range_lines=0' \
+    'SYNC-BENCH time case=256x256-empty.ocram op=blend cycles_min=900 cycles_median=1000 cycles_max=1100' \
+    'SYNC-BENCH time case=256x256-empty.ocram op=rect cycles_min=900 cycles_median=1000 cycles_max=1100' \
+    'SYNC-BENCH time case=256x256-empty.ocram op=ranges-list cycles_min=90 cycles_median=100 cycles_max=110' \
+    'SYNC-BENCH time case=256x256-empty.ocram op=ranges-flush cycles_min=9 cycles_median=10 cycles_max=11' \
+    'SYNC-BENCH time case=256x256-empty.ocram op=ranges-total cycles_min=99 cycles_median=110 cycles_max=121' \
+    'SYNC-BENCH time case=256x256-empty.ocram op=all cycles_min=900 cycles_median=1000 cycles_max=1100' \
+    'SYNC-BENCH check case=256x256-empty.ocram rect=ok ranges=ok all=ok control=none crc=89abcdef' \
+    'SYNC-DONE status=ok cases=2 errors=0' \
+    > "$work/good.txt"
+
+python3 -I "$summary" "$work/good.txt" > "$work/table" 2> "$work/err"; rc=$?
+[ $rc -eq 0 ] && ok "good log exits 0" || bad "good log rc $rc: $(cat "$work/err")"
+# has NAME LINE: the tables have exactly this line.
+has() { grep -qxF -e "$2" "$work/table" && ok "$1" || bad "$1"; }
+has "case facts" '| 960x540-text5 | SDRAM / SDRAM / SDRAM | 960x540 at 480,270 of 1920x1080 | 25920 | 5.0 | 9720 | 64800 | 1620 | 3240 | ok |'
+has "time row, log prefix stripped" '| 960x540-text5 | rect | 390000 | 400000 | 410000 | 400.0 | 5.0 |'
+has "time row, noise stripped" '| 960x540-text5 | ranges-total | 280000 | 300000 | 320000 | 300.0 | 3.8 |'
+has "empty case" '| 256x256-empty.ocram | ranges-flush | 9 | 10 | 11 | 0.0 | 1.0 |'
+grep -q 'core 1000000000 Hz (m7_root), D-cache on (32768 bytes)' "$work/table" && ok "header facts" || bad "caption"
+
+# refused NAME EXPECTED_MESSAGE: $work/NAME.txt exits 1, says why, prints no table.
+refused() {
+    python3 -I "$summary" "$work/$1.txt" > "$work/out" 2> "$work/err"; rc=$?
+    [ $rc -eq 1 ] && [ ! -s "$work/out" ] && grep -q "$2" "$work/err" \
+        && ok "$1 refused" || bad "$1 rc $rc: $(cat "$work/err")"
+}
+# Incomplete logs.
+grep -v 'SYNC-DONE' "$work/good.txt" > "$work/cut.txt"
+refused cut 'no SYNC-DONE'
+grep -v 'SYNC-BENCH v1' "$work/good.txt" > "$work/nohead.txt"
+refused nohead 'out of place'
+grep -v 'case=256x256-empty' "$work/good.txt" > "$work/lostcase.txt"
+refused lostcase 'says 2 cases, the log has 1'
+grep -v 'text5 op=ranges-list' "$work/good.txt" > "$work/losttime.txt"
+refused losttime 'no time line: 960x540-text5 ranges-list'
+grep -v 'check case=960x540' "$work/good.txt" > "$work/lostcheck.txt"
+refused lostcheck 'no check line: 960x540-text5'
+: > "$work/empty.txt"
+refused empty 'no SYNC-BENCH v1'
+# Failed runs.
+sed 's/status=ok cases=2 errors=0/status=fail cases=2 errors=1/' "$work/good.txt" > "$work/failed.txt"
+refused failed 'reported a failure'
+sed 's/^SYNC-BENCH info .*$/SYNC-BENCH error case=x a D-cache clean failed (-5)/' "$work/good.txt" > "$work/apperror.txt"
+refused apperror 'clean failed'
+sed 's/rect=ok ranges=ok all=ok control=differs/rect=ok ranges=fail all=ok control=differs/' "$work/good.txt" > "$work/badcheck.txt"
+refused badcheck 'check of a case is not ok: 960x540-text5'
+sed 's/control=differs/control=same/' "$work/good.txt" > "$work/nocontrol.txt"
+refused nocontrol 'check of a case is not ok: 960x540-text5'
+# Inconsistent logs.
+sed 's/cycles_max=410000/cycles_ma/' "$work/good.txt" > "$work/garbled.txt"
+refused garbled 'malformed'
+sed '/text5 op=rect/p' "$work/good.txt" > "$work/twice.txt"
+refused twice 'time twice'
+cat "$work/good.txt" "$work/good.txt" > "$work/tworuns.txt"
+refused tworuns 'more than one SYNC-BENCH v1'
+sed 's/cycles_median=8000000/cycles_median=1/' "$work/good.txt" > "$work/order.txt"
+refused order 'impossible'
+
+python3 -I "$summary" "$work/missing.txt" > /dev/null 2>&1; [ $? -eq 2 ] && ok "missing log exits 2" || bad "missing log"
+python3 -I "$summary" > /dev/null 2>&1; [ $? -eq 2 ] && ok "usage exits 2" || bad "usage"
+
+[ $fail -eq 0 ] && echo "all passed (synthetic logs, not a board run)" || echo "FAILED"
+exit $fail
