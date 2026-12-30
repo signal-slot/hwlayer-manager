@@ -585,9 +585,10 @@ opaque row times 518400, which is **inferred** from the cost per pixel being
 flat across sizes on every page (the 2026-12-24 X2 row blends measured 123.7
 to 124.3 ms against 122.9 ms from this scaling, observed 2026-12-24; the
 2026-12-26 pages show the opaque ns per covered pixel flat across the sizes). The mapped, heap and shadow columns use the medians of 2026-12-26;
-the Pi 4 and OK3572-C rows keep their 2026-12-25 single runs (the Pi 4 output
-is 1080x1080, so a 540x540 overlay would be 291600 pixels; **not measured**
-at 960x540).
+the Pi 4 and OK3572-C rows keep their 2026-12-25 single runs in the mapped and
+heap columns, and their shadow cells are scaled from the 2026-12-27 medians of
+Table 9.1a (the Pi 4 output is 1080x1080, so a 540x540 overlay would be 291600
+pixels; **not measured** at 960x540).
 
 | board / core | mapped blend, 518400 px | fits 16.7 ms? | heap blend | fits? | shadow plus copy | fits? |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -596,27 +597,37 @@ at 960x540).
 | NanoPC-T6, A76 | 146.8 ms | no | 4.7 ms | yes | 39.8 ms | no |
 | NanoPC-T6, A55 | 106.8 ms | no | 12.8 ms | yes | 57.4 ms | no |
 | STM32MP257F-DK, A35 | 186.2 ms | no | 23.2 ms | no | 92.2 ms | no |
-| OK3572-C, A53 (2026-12-25) | 148.1 ms | no | 11.5 ms | yes | not measured | |
-| OK3572-C, A73 (2026-12-25) | 168.3 ms | no | 10.4 ms | yes | not measured | |
-| Raspberry Pi 4, A72 (2026-12-25) | 122.1 ms | no | 9.2 ms | yes | not measured | |
+| OK3572-C, A53 (2026-12-25) | 148.1 ms | no | 11.5 ms | yes | 74.2 ms (inferred from Table 9.1a, [observed 2026-12-27](observed/precompose-bench-ok3572-c-2026-12-27.md)) | no |
+| OK3572-C, A73 (2026-12-25) | 168.3 ms | no | 10.4 ms | yes | 72.9 ms (inferred from Table 9.1a, [observed 2026-12-27](observed/precompose-bench-ok3572-c-2026-12-27.md)) | no |
+| Raspberry Pi 4, A72 (2026-12-25) | 122.1 ms | no | 9.2 ms | yes | 79.2 ms (inferred from Table 9.1a, [observed 2026-12-27](observed/precompose-bench-rpi4-2026-12-27.md); ns/px of the clipped 1080x1080 run) | no |
 
 Everything in the table is **inferred** from observed numbers (dates above);
 the A1-A6 row on the X2 is the only direct observation. So the blend of the
 board-scenarios overlay does not fit one 60 Hz frame on any measured board
 when the destination is the mapped dumb buffer, by 6.4 to 11 times; the
-shadow plus copy takes 2 to 5.5 times the frame on the five boards that ran
-it, so it does not fit either, with the overlay read from a mapped buffer. In
+shadow plus copy takes 2 to 5.5 times the frame on all eight rows (six
+boards), so it does not fit either, with the overlay read from a mapped buffer. In
 heap memory the blend fits on seven of the eight rows (all but the A35, which
 takes 23.2 ms). The `shadow` column is the bench's
-shadow with the overlay in a mapped buffer; a shadow whose overlay source is
-cacheable would cost about the `heap` blend plus the copy (about 1 ms at
-518400 pixels on the T6 A76, from 2.1 ms for the full frame), which is
-inferred, not measured. The smaller overlays measured by the pages fit mapped
+shadow with the overlay in a mapped buffer. With the overlay source in
+cacheable memory (`shadow-heapsrc`, Table 9.1c and §9.5), the same scaling gives
+15.8 ms on the X2, 5.3 ms on the T6 A76 and 12.8 ms on the T6 A55 (inferred from
+runs observed 2026-12-27:
+[X2](observed/precompose-bench-armadillo-x2-2026-12-27.md),
+[T6](observed/precompose-bench-nanopc-t6-2026-12-27.md)), and 11.4 ms on the
+SL1680, which has no row above (inferred from a run
+[observed 2026-12-29](observed/precompose-bench-sl1680-2026-12-29.md)), so all
+four are within 16.7 ms. This assumes the shadow already holds the base;
+refreshing it is not in these figures. The Pi 5, A35, OK3572-C and Pi 4 rows were
+not run with `shadow-heapsrc` (**not measured**). The smaller overlays measured by the pages fit mapped
 at 64x64 on every board (0.8 to 3.4 ms) and at 256x256 opaque only on the Pi 4
 (13.2 ms) and the T6 (A76 10.2 ms on 2026-12-25 and 16.3 ms on 2026-12-26, narrowly;
 A55 13.4 to 13.7 ms); the shadow path fits 256x256 opaque on the
 Pi 5 (4.1 ms), the T6 A76 (5.0 ms), the T6 A55 (7.3 ms), the A35 (11.6 ms) and
-the X2 (8.8 ms) (observed 2026-12-26). Other refresh rates, other outputs and
+the X2 (8.8 ms) (observed 2026-12-26), and on the OK3572-C (A53 9.3 ms, A73
+9.2 ms; [observed 2026-12-27](observed/precompose-bench-ok3572-c-2026-12-27.md))
+and the Pi 4 (9.9 ms;
+[observed 2026-12-27](observed/precompose-bench-rpi4-2026-12-27.md)). Other refresh rates, other outputs and
 scenes other than A1-A6 are **not measured**; the cost scales with the covered
 pixels (inferred).
 
