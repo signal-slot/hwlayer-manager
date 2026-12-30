@@ -1,0 +1,14 @@
+# Zephyr's mps2/an500 does not declare the Cortex-M7's FPU, so CONFIG_FPU=y is
+# dropped with a warning and the hard-float thumbv7em-none-eabihf library does
+# not link. QEMU's mps2-an500 CPU has an FPU: declare it for this app.
+config MPS2_AN500_ENGINE_CHECK2_FPU
+	def_bool y
+	select CPU_HAS_FPU
+
+config ENGINE_CHECK2_WRONG_PIXEL
+	bool "Expect one wrong pixel, to see the check fail"
+	help
+	  Flips the lowest bit of one expected pixel inside the overlay of the
+	  first scene. The run must then end with status=fail.
+
+source "Kconfig.zephyr"
