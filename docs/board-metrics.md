@@ -260,6 +260,7 @@ End-to-end latency: not measured.
 | OK3572-C, RK3572, rockchip | [rk3572-ok3572-c-metrics-2026-12-29](observed/rk3572-ok3572-c-metrics-2026-12-29.md) | observed 2026-12-29 | default scene (accepted; no `--plane-alpha` variant run), guarded, 3 x 300 frames; KVM capture of an unmeasured run camera-check PASS; second round after 2026-12-14 |
 | NanoPC-T6, RK3588, rockchip VOP2 | [rk3588-nanopc-t6-metrics-2026-12-29](observed/rk3588-nanopc-t6-metrics-2026-12-29.md) | observed 2026-12-29 | default scene (accepted; no `--plane-alpha` variant run), unguarded, 3 x 300 frames; KVM still of an unmeasured run camera-check PASS; next round after 2026-12-13; portability evidence only |
 | Luna SL1680, synaptics | [sl1680-luna-metrics-2026-12-29](observed/sl1680-luna-metrics-2026-12-29.md) | observed 2026-12-29 | default scene refused, `plan.no_plane layer=1 reasons=0x413`, unguarded; the `--plane-alpha 0xffff` variant was refused too (`reasons=0x403`); picture: not available |
+| Luna SL1680, synaptics: YUV variant (top layer NV12) | [sl1680-luna-metrics-2026-12-30](observed/sl1680-luna-metrics-2026-12-30.md) | observed 2026-12-30 | **YUV variant (top layer NV12), not like-for-like with the RGB boards**: accepted, unguarded, 3 x 300 frames; default scene refused again (`reasons=0x413`); KVM capture of an unmeasured run camera-check **FAIL**: the top layer is opaque instead of half transparent |
 | i.MX 8M Nano EVK | [imx8mn-nano-evk-metrics-2026-12-29](observed/imx8mn-nano-evk-metrics-2026-12-29.md) | observed 2026-12-29 | not run (board in use by another program): neither accepted nor refused; picture: not available |
 | NanoPC-T6-2, RK3588 | [rk3588-nanopc-t6-metrics-2026-12-29](observed/rk3588-nanopc-t6-metrics-2026-12-29.md), section 9 | observed 2026-12-29 | not run: no connected output (`HDMI-A-1` and `HDMI-A-2` disconnected); picture: not available |
 
@@ -283,6 +284,7 @@ End-to-end latency: not measured.
 | OK3572-C (second round) | `6.12.58` (same as 2026-12-14) | `rockchip-drm` | HDMI-A-1 1920x1080@60.000 Hz, period 16667 us used | observed 2026-12-29 |
 | NanoPC-T6 (next round) | `6.18.55-current-rockchip64` (same as 2026-12-13) | `rockchip-drm` | HDMI-A-1 1920x1080@60.000 Hz, period 16667 us used | observed 2026-12-29 |
 | Luna SL1680 | `6.12.11` | `synaptics` | HDMI-A-1 1920x1080@60.000 Hz, period 16667 us passed to the converters (no figure depends on it) | observed 2026-12-29 |
+| Luna SL1680, YUV variant (top layer NV12) | `6.12.11` (same as 2026-12-29) | `synaptics` | HDMI-A-1 1920x1080@60.000 Hz, period 16667 us used | observed 2026-12-30 |
 | i.MX 8M Nano EVK | not measured (nothing read from the board's system) | not measured | not measured | not measured 2026-12-29 |
 
 ### Figures, median (spread)
@@ -424,6 +426,25 @@ a finding about M1, M2 or M3):
   overlap, but the difference is smaller than either spread. The binary
   differs; no difference is attributed to it (inferred 2026-12-29).
 
+Luna SL1680, **YUV variant (top layer NV12), not like-for-like with the RGB
+boards**, in its own table so it does not mix with scene figures: the top layer is
+NV12 instead of ARGB, and on screen it was opaque instead of half transparent.
+Median (spread) over three runs of 300 frames at 1920x1080@60.000 (observed 2026-12-30),
+copied from the [page](observed/sl1680-luna-metrics-2026-12-30.md). The default
+scene has no figure on this board. These figures say nothing about M1, M2 or M3.
+
+| Metric | Luna SL1680, YUV variant (top layer NV12), not like-for-like with the RGB boards (observed 2026-12-30) |
+| --- | --- |
+| Scene | variant, `--top-format NV12`; base on plane 40, top on plane 32 |
+| Commit to latched, median, derived from the `CETRACE` lines | 16.366 (0.009) |
+| Latched to released, X-1 | 16.678 (0.001), release `t` minus latched `t` |
+| Late frames | 0 (0) |
+| Dropped / timeouts | 0 / 0 (0) |
+| CPU time, ms | 90 (10), from a second set of three runs (the first sampled the `timeout` wrapper) |
+| RSS max, kB | 624 (0), `VmHWM`, from the same second set |
+| Bandwidth | not available |
+| Power | not available |
+
 ### Raspberry Pi 4 "elegance" (BCM2711)
 
 Measured, observed 2026-11-29 ([page](platform-capabilities.md#bcm2711-raspberry-pi-4-observed-2026-11-28-2026-11-29-and-2026-12-03)):
@@ -478,7 +499,7 @@ Current X-04 row of `docs/open-issues.md`:
 Proposed replacement:
 
 ```text
-| X-04 | Performance metrics: plane assignment time is measured by `plan_time` on a development host (`docs/host-metrics.md`, host only). Board-side figures of the fixed `m2scene` scene, `--profile generic`, are outside the milestones and say nothing about M1, M2 or M3. Newest round per board, commit to latched as the median over three runs: Raspberry Pi 5 (BCM2712) 17.236 ms, reTerminal (BCM2711 CM4) HDMI 16.963 ms and DSI 17.121 ms, Raspberry Pi 4 16.747 ms (all observed 2026-12-21); STM32MP257F-DK 16.399 ms, OK3572-C 16.297 ms and NanoPC-T6 16.166 ms (portability evidence only) (all observed 2026-12-29); on each of these late frames 0, dropped 0 and timeouts 0. Without figures, all 2026-12-29: Luna SL1680 refused the scene (`plan.no_plane`, `reasons=0x413`; the `--plane-alpha 0xffff` variant `reasons=0x403`) (observed 2026-12-29); the i.MX 8M Nano EVK was not run (board in use by another program; not measured 2026-12-29); the NanoPC-T6-2 was not run (no connected output, observed 2026-12-29). CPU, RSS and older rounds: [Board figures](board-metrics.md#board-figures-non-milestone). First rounds: BCM2712 ([page](platform-capabilities.md#broadcom-bcm2712-hvs-raspberry-pi-5)) and BCM2711 CM4 ([page](platform-capabilities.md#broadcom-bcm2711-vc4-hvs-cm4--reterminal)). Runs of 2026-12-21: BCM2712 ([runs](observed/bcm2712-metrics-2026-12-21.md)), BCM2711 CM4 ([runs](observed/bcm2711-cm4-metrics-2026-12-21.md)), BCM2711 Raspberry Pi 4 ([runs](observed/bcm2711-rpi4-metrics-2026-12-21.md)). Pages of 2026-12-29: [sl1680-luna](observed/sl1680-luna-metrics-2026-12-29.md), [imx8mn-nano-evk](observed/imx8mn-nano-evk-metrics-2026-12-29.md), [stm32mp257-stm32mp257f-dk](observed/stm32mp257-stm32mp257f-dk-metrics-2026-12-29.md), [rk3572-ok3572-c](observed/rk3572-ok3572-c-metrics-2026-12-29.md), [rk3588-nanopc-t6](observed/rk3588-nanopc-t6-metrics-2026-12-29.md). End-to-end latency (ready buffer to light) is not measured; bandwidth and power are not available (no instrument on the farm). X-04 still needs the i.MX95 M1 figures, the M2 comparison and the AM62P M3 regression | `docs/host-metrics.md` ("Nothing here is a hardware result"); SoW §10 | Board measurements in `docs/m1-imx95-report.md`; bandwidth and power only if an instrument exists (record "not available" otherwise) |
+| X-04 | Performance metrics: plane assignment time is measured by `plan_time` on a development host (`docs/host-metrics.md`, host only). Board-side figures of the fixed `m2scene` scene, `--profile generic`, are outside the milestones and say nothing about M1, M2 or M3. Newest round per board, commit to latched as the median over three runs: Raspberry Pi 5 (BCM2712) 17.236 ms, reTerminal (BCM2711 CM4) HDMI 16.963 ms and DSI 17.121 ms, Raspberry Pi 4 16.747 ms (all observed 2026-12-21); STM32MP257F-DK 16.399 ms, OK3572-C 16.297 ms and NanoPC-T6 16.166 ms (portability evidence only) (all observed 2026-12-29); on each of these late frames 0, dropped 0 and timeouts 0. Luna SL1680: the scene is refused (`plan.no_plane`, `reasons=0x413`; the `--plane-alpha 0xffff` variant `reasons=0x403`) (observed 2026-12-29); its YUV variant (top layer NV12), not like-for-like with the RGB boards, gives 16.366 ms with late frames, dropped and timeouts 0, but the top layer is opaque on screen (picture check FAIL) (observed 2026-12-30, [page](observed/sl1680-luna-metrics-2026-12-30.md)). Without figures, both 2026-12-29: the i.MX 8M Nano EVK was not run (board in use by another program; not measured 2026-12-29); the NanoPC-T6-2 was not run (no connected output, observed 2026-12-29). CPU, RSS and older rounds: [Board figures](board-metrics.md#board-figures-non-milestone). First rounds: BCM2712 ([page](platform-capabilities.md#broadcom-bcm2712-hvs-raspberry-pi-5)) and BCM2711 CM4 ([page](platform-capabilities.md#broadcom-bcm2711-vc4-hvs-cm4--reterminal)). Runs of 2026-12-21: BCM2712 ([runs](observed/bcm2712-metrics-2026-12-21.md)), BCM2711 CM4 ([runs](observed/bcm2711-cm4-metrics-2026-12-21.md)), BCM2711 Raspberry Pi 4 ([runs](observed/bcm2711-rpi4-metrics-2026-12-21.md)). Pages of 2026-12-29: [sl1680-luna](observed/sl1680-luna-metrics-2026-12-29.md), [imx8mn-nano-evk](observed/imx8mn-nano-evk-metrics-2026-12-29.md), [stm32mp257-stm32mp257f-dk](observed/stm32mp257-stm32mp257f-dk-metrics-2026-12-29.md), [rk3572-ok3572-c](observed/rk3572-ok3572-c-metrics-2026-12-29.md), [rk3588-nanopc-t6](observed/rk3588-nanopc-t6-metrics-2026-12-29.md). End-to-end latency (ready buffer to light) is not measured; bandwidth and power are not available (no instrument on the farm). X-04 still needs the i.MX95 M1 figures, the M2 comparison and the AM62P M3 regression | `docs/host-metrics.md` ("Nothing here is a hardware result"); SoW §10 | Board measurements in `docs/m1-imx95-report.md`; bandwidth and power only if an instrument exists (record "not available" otherwise) |
 ```
 
 Current WP5 Benchmark evidence row of `docs/sow-traceability.md`:
