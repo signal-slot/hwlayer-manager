@@ -110,12 +110,12 @@ runner's §6.5 checks. Every committed frame named one plane, `assign=0:35` (667
 
 | Row | log (VERDICT) | §6.5 evidence | picture (KVM, distance / tolerance) | trace (trace-check) |
 | --- | --- | --- | --- | --- |
-| A1 startup | master and kernel-lease each `VERDICT two-planes PASS 2 buffers on planes 35 (bottom,top); composed 1 (layer 1 into layer 0, 518400 pixels)`; the lease held connector 41, CRTC 37, primary 35, `overlays=-` | composed=1 and compose=1 for each run | 2 pictures; blue 21.1, red 32.0 / 40 | 2 files, 7 lines each: commit 1, compose 1, latched 1, released 1 |
-| A2 steady-state | `VERDICT rotate PASS 4800 frames, 3 buffers per plane, 9599 releases in order, 0 dropped, 33591 missed vblanks; composed 4800 (layer 1 into layer 0, 2488320000 pixels)` | composed=4800 = presented 4800; `composed=4800 blend_releases=4800`; trace compose=4800 | 1 picture, rotate scene with two bars (layer 0's and layer 1's own); blue 21.1, red 32.0 / 48, median | 33600 lines: commit 4800, compose 4800, latched 4800, released 9599 |
-| A3 stop-restart | TERM exit 0 `stopped by SIGTERM or SIGINT during the hold, buffers released; composed 1 (...)`; KILL exit 137 after 1 commit; both restarts `VERDICT two-planes PASS ...; composed 1 (...)` | composed=1 on TERM and both restarts; compose=1 in all four traces, the KILL one included | 4 pictures; blue 21.1, red 32.0 / 40 each | 4 files, 7 lines each |
-| A4 lease-loss | `VERDICT revoke PASS 60 frames on planes 35, then revoked: DeviceLost once, buffers 2 released; composed 83 (...)`; `first_attempt=Err(Backend(DeviceLost)) device_lost_events=1 still_busy=- outputs_after=0 planes_after=0`, no commit after `before_revoke` | composed=83 = commits 83 (60 frames plus the frames of the `--pre-revoke-ms 3000` hold, inferred); compose=83 | 1 picture after the revoke; blue 21.1, red 32.0, "no white frame" 39.1, "no yellow frame" 30.8 / 48 | 586 lines: commit 83, compose 83, latched 83, released 166, device_lost 1 |
-| A5 modeset | `VERDICT modeset PASS 1920x1080@60 -> 1920x1080@50: 8 commits latched before, 572 after the switch; 1920x1080@60 restored; composed 580 (...)`, 15 modes | composed=580 = commits 580; compose=580 | 1 picture (two-planes, `drawing`); blue 21.1, red 32.0 / 40 | 4059 lines: commit 580, compose 580, latched 580, released 1158 |
-| A6 display-recovery | `VERDICT recovery PASS master loss reported as error:validate:Backend(Platform(13)) after 0 ms; no buffer held beyond the last latched frame (7); a new run latched 600 commits; composed 1200 (...)`; `second=error:commit:Backend(Rejected)`, `relatched=600 crtc_active_end=true` | composed=1200 (600 before and 600 after, counted together); compose=1200 | 2 pictures: before (blue 21.1, red 32.0) and after the recovery (`RECOVERED`: green 31.8, yellow 29.3) / 40 | 8405 lines: commit 1201 (1 `commit_err`), compose 1200, latched 1200, released 2399 |
+| A1 startup | master and kernel-lease each `VERDICT two-planes PASS 2 buffers on planes 35 (bottom,top); composed 1 (layer 1 into layer 0, 518400 pixels)`; the lease held connector 41, CRTC 37, primary 35, `overlays=-`, observed 2026-12-24 | composed=1 and compose=1 for each run | 2 pictures; blue 21.1, red 32.0 / 40, observed 2026-12-24 | 2 files, 7 lines each: commit 1, compose 1, latched 1, released 1, observed 2026-12-24 |
+| A2 steady-state | `VERDICT rotate PASS 4800 frames, 3 buffers per plane, 9599 releases in order, 0 dropped, 33591 missed vblanks; composed 4800 (layer 1 into layer 0, 2488320000 pixels)`, observed 2026-12-24 | composed=4800 = presented 4800; `composed=4800 blend_releases=4800`; trace compose=4800 | 1 picture, rotate scene with two bars (layer 0's and layer 1's own); blue 21.1, red 32.0 / 48, median, observed 2026-12-24 | 33600 lines: commit 4800, compose 4800, latched 4800, released 9599, observed 2026-12-24 |
+| A3 stop-restart | TERM exit 0 `stopped by SIGTERM or SIGINT during the hold, buffers released; composed 1 (...)`; KILL exit 137 after 1 commit; both restarts `VERDICT two-planes PASS ...; composed 1 (...)`, observed 2026-12-24 | composed=1 on TERM and both restarts; compose=1 in all four traces, the KILL one included | 4 pictures; blue 21.1, red 32.0 / 40 each, observed 2026-12-24 | 4 files, 7 lines each, observed 2026-12-24 |
+| A4 lease-loss | `VERDICT revoke PASS 60 frames on planes 35, then revoked: DeviceLost once, buffers 2 released; composed 83 (...)`; `first_attempt=Err(Backend(DeviceLost)) device_lost_events=1 still_busy=- outputs_after=0 planes_after=0`, no commit after `before_revoke`, observed 2026-12-24 | composed=83 = commits 83 (60 frames plus the frames of the `--pre-revoke-ms 3000` hold, inferred); compose=83 | 1 picture after the revoke; blue 21.1, red 32.0, "no white frame" 39.1, "no yellow frame" 30.8 / 48, observed 2026-12-24 | 586 lines: commit 83, compose 83, latched 83, released 166, device_lost 1, observed 2026-12-24 |
+| A5 modeset | `VERDICT modeset PASS 1920x1080@60 -> 1920x1080@50: 8 commits latched before, 572 after the switch; 1920x1080@60 restored; composed 580 (...)`, 15 modes, observed 2026-12-24 | composed=580 = commits 580; compose=580 | 1 picture (two-planes, `drawing`); blue 21.1, red 32.0 / 40, observed 2026-12-24 | 4059 lines: commit 580, compose 580, latched 580, released 1158, observed 2026-12-24 |
+| A6 display-recovery | `VERDICT recovery PASS master loss reported as error:validate:Backend(Platform(13)) after 0 ms; no buffer held beyond the last latched frame (7); a new run latched 600 commits; composed 1200 (...)`; `second=error:commit:Backend(Rejected)`, `relatched=600 crtc_active_end=true`, observed 2026-12-24 | composed=1200 (600 before and 600 after, counted together); compose=1200 | 2 pictures: before (blue 21.1, red 32.0) and after the recovery (`RECOVERED`: green 31.8, yellow 29.3) / 40, observed 2026-12-24 | 8405 lines: commit 1201 (1 `commit_err`), compose 1200, latched 1200, released 2399, observed 2026-12-24 |
 
 - **A6, the commit that failed after its blend (board-scenarios.md §6.4).** The harness log has 1201 `compose` records.
   One of them is `compose submission=- destination=0 destination_buffer=3 blended=1 pixels=518400 blend_us=126342 result=Backend(Rejected)`:
@@ -140,11 +140,11 @@ notes). — observed 2026-12-24.
 
 | Row run | compose records | blend_us min | blend_us median | blend_us max | median per covered pixel |
 | --- | --- | --- | --- | --- | --- |
-| A1 master | 1 | 124813 | 124813 | 124813 | 240.8 ns |
-| A2 rotate | 4800 | 123269 | 123737 | 128288 | 238.7 ns |
-| A4 revoke | 83 | 123753 | 124267 | 126881 | 239.7 ns |
-| A5 modeset | 580 | 123252 | 123813 | 133383 | 238.8 ns |
-| A6 recovery | 1201 | 123327 | 124022 | 133999 | 239.2 ns |
+| row A1 master | 1 | 124813 | 124813 | 124813 | 240.8 ns |
+| row A2 rotate | 4800 | 123269 | 123737 | 128288 | 238.7 ns |
+| row A4 revoke | 83 | 123753 | 124267 | 126881 | 239.7 ns |
+| row A5 modeset | 580 | 123252 | 123813 | 133383 | 238.8 ns |
+| row A6 recovery | 1201 | 123327 | 124022 | 133999 | 239.2 ns |
 
 ### Compare against the 2026-12-20 baseline
 
