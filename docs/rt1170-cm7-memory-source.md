@@ -1,6 +1,11 @@
 # RT1170 cm7 memory regions, placement, cache and clock in Zephyr v4.5.0 (read from source)
 
 Host-only source read, 2026-12-24. No board access, no measurement.
+
+**Source reading in support of portability and timing evidence only.** It
+never counts toward M1 to M3, and the choice of the
+M3-06 third target stays with the owner.
+
 Support for the blend bench of plan #490 (`docs/precomposition-design.md` §9): it must put each case's buffers in SDRAM, OCRAM or DTCM and say which.
 
 Tree: Zephyr `v4.5.0` (`VERSION` 4.5.0) at `/opt/zephyrproject/zephyr`. All paths below are relative to it. Target `mimxrt1170_evk/mimxrt1176/cm7`, revisions `A` and `B` (`boards/nxp/mimxrt1170_evk/board.yml:7-12`, default revision `B`).

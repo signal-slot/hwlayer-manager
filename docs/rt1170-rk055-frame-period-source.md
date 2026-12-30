@@ -5,6 +5,10 @@ figure exists yet**, so this page makes no statement on whether the blend fits
 before the next latch (`precomposition-design.md` §9, third bullet). It only
 fixes the number that figure will be compared with.
 
+**Source reading in support of portability and timing evidence only.** It
+never counts toward M1 to M3, and the choice of the
+M3-06 third target stays with the owner.
+
 Tags: **read from source** (a file and line in the tree named below),
 **inferred** (computed or concluded from those rows, not measured).
 

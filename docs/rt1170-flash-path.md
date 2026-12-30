@@ -3,8 +3,8 @@
 Date: 2026-12-30. Host preparation only. **No board was used:** nothing was
 attached, flashed, reset or read, and no USB/IP server was contacted.
 
-**Portability evidence only.** Nothing here counts toward M1 to M3, and it does
-not choose the M3-06 third target; that choice stays with the owner.
+**Portability and timing evidence only.** Nothing here counts toward M1 to M3,
+and it does not choose the M3-06 third target; that choice stays with the owner.
 
 Tags: `observed 2026-12-30` = a command run in the task machine on that date;
 `read from source` = the cited file or URL says it; `inferred` = reasoned, not

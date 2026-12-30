@@ -6,9 +6,9 @@ blends an overlay in place into the buffer beneath it with the CPU
 could the 2D engine PXP do the same operation? This is a study, not a proposal
 to build it.
 
-**State.** No device was used and nothing was run: **not measured**. Portability
-evidence only. A PXP blend would not be a display-plane result, this page never
-counts toward M1 to M3, and the M3-06 third target is the owner's decision.
+**State.** No device was used and nothing was run: **not measured**. Source
+reading in support of portability and timing evidence only. A PXP blend would
+not be a display-plane result, this page never counts toward M1 to M3, and the M3-06 third target is the owner's decision.
 
 Tags: **read from source** (the cited lines say it), **inferred** (a conclusion
 from what was read), **not determined** (with what was searched).
