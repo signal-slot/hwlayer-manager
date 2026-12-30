@@ -102,8 +102,8 @@ screen (inferred; the drop and timeout events are in
 | `d` | none as a term. The committed "latched to released" figures are about one period and measure something else (the wait for the *next* latch) | **not measured** |
 | `p` | none: no page times a producer redrawing a full frame into *D*. The bench holds its buffers fixed | **not measured** |
 | `e` | `validate` call, median: OK3572-C 93.7 to 95.8 µs, STM32MP257F-DK 97.8 to 99.9 µs, NanoPC-T6 90.4 µs, AM62P 141.5 µs. Two-plane `m2scene` scene, no composition | observed: [OK3572 2026-12-14](observed/rk3572-ok3572-c-metrics-2026-12-14.md) and [2026-12-29](observed/rk3572-ok3572-c-metrics-2026-12-29.md), [STM32 2026-12-14](observed/stm32mp257-metrics-2026-12-14.md) and [2026-12-29](observed/stm32mp257-stm32mp257f-dk-metrics-2026-12-29.md), [T6 2026-12-29](observed/rk3588-nanopc-t6-metrics-2026-12-29.md), [AM62P 2026-12-14](observed/am62p-tidss-metrics-2026-12-14.md). A one-plane composed frame: not measured. MCU: not measured |
-| `m_pre + m_post`, Linux DMA-BUF sync | inside the `blend+sync` figures; at most 0.5 % of the large blends (design §9.3) | observed (dates in §9.3); the cacheable-mapping case is not measured |
-| `m` (mapping), Linux dumb buffers | the bench's `map-unmap` line, nine cores of seven boards: 0.095 to 2.47 ms with a 960x540 overlay (0.6 to 14.8 % of 16.667 ms), 0.127 to 3.93 ms with a 1920x1080 overlay (0.8 to 23.5 %); limits in §6 item 7. X2 rows measured 123.7 to 124.3 ms through the harness path against 122.9 ms scaled from the bench; the X2 `map-unmap` at 960x540, 0.20 ms, is too small to explain that difference | `map-unmap`: observed 2026-12-30 ([Pi 5](observed/precompose-bench-map-direct-rpi5-2026-12-30.md), [OK3572-C](observed/precompose-bench-map-direct-ok3572-c-2026-12-30.md), [Pi 4](observed/precompose-bench-map-direct-rpi4-2026-12-30.md), [AM62P](observed/precompose-bench-map-direct-verdin-am62p-2026-12-30.md), [X2](observed/precompose-bench-map-direct-armadillo-x2-2026-12-30.md), [T6](observed/precompose-bench-map-direct-nanopc-t6-2026-12-30.md), [SL1680](observed/precompose-bench-map-direct-sl1680-2026-12-30.md)), in the bench and **not in a presented frame**; X2 rows: observed 2026-12-24 (design §9.4); shares and the X2 comparison inferred. Inside a composed frame: **not measured** |
+| `m_pre + m_post`, Linux DMA-BUF sync | inside the `blend+sync` figures. `blend+sync` minus `blend` at 1920x1080, all three kinds, over the sessions with two or more runs on the eight boards that have both lines (ten core types): -0.5 to +1.5 % of `blend`, the largest on the OK3572-C A73 (`premul25`, 334.736 to 339.786 ms, [2026-12-28](observed/precompose-bench-ok3572-c-2026-12-28.md)). Above 0.1 % only on the T6 A76 and the OK3572-C, where each difference is smaller than the run-to-run spread of its session; the OK3572-C ones are all positive, so a small cost there is not excluded. Design §9.3 says at most 0.5 % | observed 2026-12-26 to 2026-12-30 (the bench pages' raw logs); differences and percentages inferred; the cacheable-mapping case is not measured |
+| `m` (mapping), Linux dumb buffers | the bench's `map-unmap` line, nine cores of seven boards: 0.095 to 2.47 ms with a 960x540 overlay (0.6 to 14.8 % of 16.667 ms), 0.127 to 3.92 ms with a 1920x1080 overlay (0.8 to 23.5 %); limits in §6 item 7. X2 rows measured 123.7 to 124.3 ms through the harness path against 122.9 ms scaled from the bench; the X2 `map-unmap` at 960x540, 0.20 ms, is too small to explain that difference | `map-unmap`: observed 2026-12-30 ([Pi 5](observed/precompose-bench-map-direct-rpi5-2026-12-30.md), [OK3572-C](observed/precompose-bench-map-direct-ok3572-c-2026-12-30.md), [Pi 4](observed/precompose-bench-map-direct-rpi4-2026-12-30.md), [AM62P](observed/precompose-bench-map-direct-verdin-am62p-2026-12-30.md), [X2](observed/precompose-bench-map-direct-armadillo-x2-2026-12-30.md), [T6](observed/precompose-bench-map-direct-nanopc-t6-2026-12-30.md), [SL1680](observed/precompose-bench-map-direct-sl1680-2026-12-30.md)), in the bench and **not in a presented frame**; X2 rows: observed 2026-12-24 (design §9.4); shares and the X2 comparison inferred. Inside a composed frame: **not measured** |
 | `m`, MCU clean and invalidate | the bench times the clean as `blend+sync`; no board run | **not measured** |
 | `c` | `commit` call, median: OK3572-C 107.3 to 110.7 µs, STM32MP257F-DK 123.7 to 126.8 µs, NanoPC-T6 113.2 µs, AM62P 167.1 µs (same scene and pages as `e`). This is the call of `Engine::commit` in a scene without a blend | observed (dates as for `e`); the kernel's work after a nonblocking commit returns, and a composed frame: not measured |
 
@@ -123,22 +123,22 @@ it fit a single frame.
 A `t_blend` value with a link is a median timed directly at 960x540 `opaque`
 (**observed** on the date shown). A value without a link is **inferred**: ns per
 covered pixel of the 1920x1080 opaque figures times 518400, as in design §9.4,
-mostly from 2026-12-26; the OK3572-C and Pi 4 heap values and the Pi 4 mapped
-value are from single runs of 2026-12-25. Time in ms; all remainders inferred.
+mostly from 2026-12-26; the OK3572-C and Pi 4 heap values are from single runs of
+2026-12-25. Time in ms; all remainders inferred.
 None of these paths includes a refresh of the shadow; the one-frame table below
 does. The linked values are under the `performance` governor, except on the Pi 4
 (`ondemand`).
 
 | board / core | `T` | mapped in place (`blend+sync`): `t_blend` / left | shadow plus copy: `t_blend` / left | heap blend only (not a scanout path): `t_blend` / left |
 |---|---|---|---|---|
-| Raspberry Pi 5, A76 | 16.667 | 98.113 / -81.4 ([observed 2026-12-30](observed/precompose-bench-fit-bounds-rpi5-2026-12-30.md)) | 33.084 / -16.4 ([observed 2026-12-30](observed/precompose-bench-rpi5-2026-12-30.md)) | 4.3 / 12.4 |
-| Armadillo-X2, A53 | 16.667 | 122.012 / -105.3 ([observed 2026-12-30](observed/precompose-bench-fit-bounds-armadillo-x2-2026-12-30.md)) | 70.252 / -53.6 ([observed 2026-12-30](observed/precompose-bench-armadillo-x2-2026-12-30.md)) | 14.9 / 1.8 |
-| NanoPC-T6, A76 | 16.667 | 138.705 / -122.0 ([observed 2026-12-30](observed/precompose-bench-fit-bounds-nanopc-t6-2026-12-30.md)) | 40.342 / -23.7 ([observed 2026-12-30](observed/precompose-bench-nanopc-t6-2026-12-30.md)) | 4.7 / 12.0 |
-| NanoPC-T6, A55 | 16.667 | 108.595 / -91.9 ([observed 2026-12-30](observed/precompose-bench-fit-bounds-nanopc-t6-2026-12-30.md)) | 58.929 / -42.3 ([observed 2026-12-30](observed/precompose-bench-nanopc-t6-2026-12-30.md)) | 12.8 / 3.9 |
-| STM32MP257F-DK, A35 | 16.667 | 186.2 / -169.5 | 92.2 / -75.5 | 23.2 / -6.5 |
+| Raspberry Pi 5, A76 | 16.667 | 98.113 / -81.4 ([observed 2026-12-30](observed/precompose-bench-fit-bounds-rpi5-2026-12-30.md)) | 33.084 / -16.4 ([observed 2026-12-30](observed/precompose-bench-rpi5-2026-12-30.md)) | 4.3 / 12.3 |
+| Armadillo-X2, A53 | 16.667 | 122.012 / -105.3 ([observed 2026-12-30](observed/precompose-bench-fit-bounds-armadillo-x2-2026-12-30.md)) | 70.252 / -53.6 ([observed 2026-12-30](observed/precompose-bench-armadillo-x2-2026-12-30.md)) | 14.9 / 1.7 |
+| NanoPC-T6, A76 | 16.667 | 138.705 / -122.0 ([observed 2026-12-30](observed/precompose-bench-fit-bounds-nanopc-t6-2026-12-30.md)) | 40.342 / -23.7 ([observed 2026-12-30](observed/precompose-bench-nanopc-t6-2026-12-30.md)) | 4.7 / 11.9 |
+| NanoPC-T6, A55 | 16.667 | 108.595 / -91.9 ([observed 2026-12-30](observed/precompose-bench-fit-bounds-nanopc-t6-2026-12-30.md)) | 58.929 / -42.3 ([observed 2026-12-30](observed/precompose-bench-nanopc-t6-2026-12-30.md)) | 12.8 / 3.8 |
+| STM32MP257F-DK, A35 | 16.667 | 186.2 / -169.6 | 92.2 / -75.5 | 23.2 / -6.5 |
 | OK3572-C, A53 | 16.667 | 146.734 / -130.1 ([observed 2026-12-30](observed/precompose-bench-fit-bounds-ok3572-c-2026-12-30.md)) | 74.484 / -57.8 ([observed 2026-12-30](observed/precompose-bench-ok3572-c-2026-12-30.md)) | 11.5 / 5.2 |
 | OK3572-C, A73 | 16.667 | 141.965 / -125.3 ([observed 2026-12-30](observed/precompose-bench-fit-bounds-ok3572-c-2026-12-30.md)) | 72.910 / -56.2 ([observed 2026-12-30](observed/precompose-bench-ok3572-c-2026-12-30.md)) | 10.4 / 6.3 |
-| Raspberry Pi 4, A72 (bench output 1080x1080, where 960x540 is not clipped; its sink offers no 1920x1080; mapped and heap scaled by ns/px) | 16.647 | 122.1 / -105.5 | 78.673 / -62.0 ([observed 2026-12-30](observed/precompose-bench-rpi4-2026-12-30.md), `ondemand`) | 9.2 / 7.4 |
+| Raspberry Pi 4, A72 (bench output 1080x1080, where 960x540 is not clipped; its sink offers no 1920x1080; heap scaled by ns/px; mapped: 1920x1080 buffers, `ondemand`, **not displayed**) | 16.647 | 107.292 / -90.6 ([observed 2026-12-30](observed/precompose-bench-fit-bounds-rpi4-2026-12-30.md), full-size buffers) | 78.673 / -62.0 ([observed 2026-12-30](observed/precompose-bench-rpi4-2026-12-30.md), `ondemand`) | 9.2 / 7.5 |
 | RT1170, cm7 (see §5) | 16.035 or 17.041 | **not measured** | **not measured** | **not measured** |
 
 So the in-place mapped blend and the shadow path do not fit this window on any
@@ -149,8 +149,9 @@ include.
 
 Where the measured values differ from the scaled ones this table held before
 (inferred): the in-place blend is 16 % lower on the OK3572-C A73, 11 % lower on
-the Pi 5 and 5.5 % lower on the T6 A76, and within 2 % on the X2, the T6 A55 and
-the OK3572-C A53. Shadow plus copy is 2.7 % higher on the T6 A55 and within 1.5 %
+the Pi 5, 5.5 % lower on the T6 A76 and 12 % lower on the Pi 4 (measured with
+full-size buffers), and within 2 % on the X2, the T6 A55 and the OK3572-C A53.
+Shadow plus copy is 2.7 % higher on the T6 A55 and within 1.5 %
 on the others. No sign of a remainder changes. A scaled in-place value that is
 left can be off by as much.
 
@@ -175,11 +176,11 @@ would otherwise use. Time in ms.
 | Armadillo-X2, A53, unpinned | 16.667 | 85.068 / -68.4 | 30.961 / -14.3 | 32.020 | 84.400 / 30.592 ([observed 2026-12-30](observed/precompose-bench-fit-bounds-armadillo-x2-2026-12-30.md)) | +0.5 / +1.5 | [observed 2026-12-30](observed/precompose-bench-armadillo-x2-2026-12-30.md) |
 | NanoPC-T6, A76 | 16.667 | 42.618 / -26.0 | 7.742 / 8.9 | 9.070 | 42.697 / 7.650 ([observed 2026-12-30](observed/precompose-bench-fit-bounds-nanopc-t6-2026-12-30.md)) | -4.4 / +3.4 | [observed 2026-12-30](observed/precompose-bench-nanopc-t6-2026-12-30.md) |
 | NanoPC-T6, A55 | 16.667 | 70.439 / -53.8 | 25.156 / -8.5 | 34.769 | 70.170 / 25.034 ([observed 2026-12-30](observed/precompose-bench-fit-bounds-nanopc-t6-2026-12-30.md)) | +0.4 / +1.4 | [observed 2026-12-30](observed/precompose-bench-nanopc-t6-2026-12-30.md) |
-| Raspberry Pi 4, A72, `ondemand`; 1920x1080 buffers, **not displayed** | 16.667 (what-if) | 82.506 / -65.8 | 14.390 / 2.3 | 17.057, **over `T`** | none | +0.5 / +2.0 | [observed 2026-12-30](observed/precompose-bench-rpi4-2026-12-30.md) |
+| Raspberry Pi 4, A72, `ondemand`; 1920x1080 buffers, **not displayed** | 16.667 (what-if) | 82.506 / -65.8 | 14.390 / 2.3 | 17.057, **over `T`** (repeat: 16.485) | 82.627 / 14.478 ([observed 2026-12-30](observed/precompose-bench-fit-bounds-rpi4-2026-12-30.md)) | +0.5 / +2.0 | [observed 2026-12-30](observed/precompose-bench-rpi4-2026-12-30.md) |
 | Raspberry Pi 4, A72, `ondemand`; 1080x1080 output | 16.647 | 82.743 / -66.1 | 14.567 / 2.1 | 16.635 | none | n/a (its 1920x1080 case is clipped) | [observed 2026-12-30](observed/precompose-bench-rpi4-2026-12-30.md) |
 | Verdin AM62P, A53, display demo on the other cores; 1920x1080 buffers, **not displayed** | 16.667 (what-if) | 127.214 / -110.5 | 41.963 / -25.3 | 45.166 | none | +0.7 / +2.9 | [observed 2026-12-30](observed/precompose-bench-verdin-am62p-2026-12-30.md) |
 | Verdin AM62P, A53, same load; 1024x600 panel | 16.994 | 125.906 / -108.9 | 41.399 / -24.4 | 44.284 | none | n/a (its 1920x1080 case is clipped) | [observed 2026-12-30](observed/precompose-bench-verdin-am62p-2026-12-30.md) |
-| Luna SL1680, A73, `schedutil` | 16.667 | 75.581 / -58.9 | 15.713 / 0.95 | 16.631 | none | -0.1 / -0.5 | [observed 2026-12-30](observed/precompose-bench-sl1680-2026-12-30.md) |
+| Luna SL1680, A73, `schedutil` | 16.667 | 75.581 / -58.9 | 15.713 / 0.95 | 16.631 (repeat: 17.234, **over `T`**) | 75.762 / 15.873 ([observed 2026-12-30](observed/precompose-bench-fit-bounds-sl1680-2026-12-30.md)) | -0.1 / -0.5 | [observed 2026-12-30](observed/precompose-bench-sl1680-2026-12-30.md) |
 
 **The total contains no commit, latch wait, producer or mapping cost**, so a
 positive remainder says that the blend alone fits, not that a frame can be
@@ -192,9 +193,11 @@ and `p`, which are not measured. (inferred)
   T6 A76 (8.9 ms left) and the Pi 5 (10.6 ms) are the only ones with more than
   2.3 ms left.
 - **The other three fits are narrow.** The SL1680 has 0.95 ms left, and 0.036 ms
-  in its largest iteration. The OK3572-C A73 has 1.7 ms, and 1.1 ms in the
-  repeat. The Pi 4 has 2.1 ms at 1080x1080, and 0.012 ms in its largest
-  iteration; with the full-size buffers its largest iteration misses the period.
+  in its largest iteration; in the repeat 0.79 ms is left by median and the
+  largest iteration misses the period. The OK3572-C A73 has 1.7 ms, and 1.1 ms in
+  the repeat. The Pi 4 has 2.1 ms at 1080x1080, and 0.012 ms in its largest
+  iteration; with the full-size buffers its largest iteration misses the period
+  in the first session and not in the repeat (16.485 ms).
 - The X2, the T6 A55, the OK3572-C A53 and the AM62P do not fit with either
   overlay source.
 
@@ -289,8 +292,8 @@ The order is a judgement (inferred). Item 2 has been measured as a CPU timing
 
    | overlay | `map-unmap` | of the period | smallest | largest | next largest |
    |---|---|---|---|---|---|
-   | 960x540 | 0.095 to 2.47 ms | 0.6 to 14.8 % | SL1680, A73 | T6, A55 | 1.06 ms (OK3572-C, A53) |
-   | 1920x1080 | 0.127 to 3.93 ms | 0.8 to 23.5 % | SL1680, A73 | T6, A55 | 1.79 ms (OK3572-C, A53) |
+   | 960x540 | 0.095 to 2.47 ms | 0.6 to 14.8 % | SL1680, A73 | T6, A55 | 1.05 ms (OK3572-C, A53) |
+   | 1920x1080 | 0.127 to 3.92 ms | 0.8 to 23.5 % | SL1680, A73 | T6, A55 | 1.79 ms (OK3572-C, A53) |
 
    The governor was `performance`, except on the Pi 4 (`ondemand`) and the
    SL1680 (`schedutil`); the X2 runs were not pinned to a core. Limits of these
