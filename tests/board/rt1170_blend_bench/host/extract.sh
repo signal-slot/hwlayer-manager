@@ -17,6 +17,9 @@
 # Exit: 0 lines written; 1 the log is incomplete (no PRECOMPOSE-BENCH
 # header, no BENCH-END, no "BENCH-DONE status=ok"); 2 usage or read error.
 set -u
+# Serial noise need not be valid UTF-8, and in a UTF-8 locale `.*` of sed does
+# not match such bytes: the line would be lost.
+export LC_ALL=C
 
 if [ $# -ne 2 ]; then
     echo "usage: extract.sh CONSOLE_LOG UTC_DATE" >&2
