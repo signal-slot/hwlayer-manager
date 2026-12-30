@@ -374,8 +374,8 @@ def report(log, refresh_us):
         counts["latched"] = total - unknown
     else:
         counts["latched"] = None
-        missing[("latched", "no trace lines, and composed frames without a "
-                 "`commit` record with latency_us")] = unknown
+        missing[("latched", "no trace lines, and composed frames without "
+                 "latency_us in a `commit` or `frame_times` record")] = unknown
     for name, key in (("dropped", "dropped"), ("timed_out", "latch_timeout")):
         if log.has_trace:
             counts[name] = sum(1 for f in frames if f.get(key))
@@ -388,8 +388,8 @@ def report(log, refresh_us):
     else:
         counts["not_composed"] = None
         missing[("not_composed", "no trace lines: not every commit prints a "
-                 "record (%d `commit` records without a compose record were "
-                 "excluded)" % plain)] = plain
+                 "record (%d `commit` or `frame_times` records without a "
+                 "compose record were excluded)" % plain)] = plain
     counts["compose_failed"] = log.compose_failed
     for name, value in counts.items():
         out.append("COUNT %s=%s" % (name, show(value)))

@@ -27,6 +27,15 @@ Everything else is ignored. A submission is named by `(run, sub)`: the harness
 starts `sub` at 1 again when it reopens the engine (`modeset`, `recovery`), and
 the script then counts a new `run`, separately for records and trace.
 
+The trace lines may also stand between the records, as when one file receives
+both: the result is the same.
+
+A run without `--precompose` has no `compose` record. If it has `commit` or
+`frame_times` records, or commit trace lines, the exit code is 0 with no `FRAME`
+line, `composed=0`, every `STAT` at `n=0 of=0`, `latched=0`, and without trace
+lines `dropped`, `timed_out` and `not_composed` `n/a`. A log with none of these,
+for example `rotate` without `--precompose` or `--frame-records`, is exit 1.
+
 ## Output
 
 - `NOTE`: the line above about hardware composition.
@@ -42,7 +51,7 @@ the script then counts a new `run`, separately for records and trace.
   have run, but no frame was submitted).
 - `NA metric= frames= reason=`: why a value is `n/a`. Nothing is estimated in
   its place. `frames` is the number of frames concerned (for `not_composed`,
-  the number of excluded `commit` records).
+  the number of excluded `commit` or `frame_times` records).
 
 | Value | Meaning |
 |---|---|
@@ -193,10 +202,13 @@ Points 1 to 4 are closed for `rotate` by `--frame-records`. The rest is open.
 
     sh scripts/compose-latch-metrics.test.sh
 
-The data in `scripts/testdata/compose-latch-metrics/composed.log` is
+The data in `scripts/testdata/compose-latch-metrics/` is
 **synthetic** (written by hand, invented numbers), not a board run; so are the
-`frame_times` records inside the test script. No figure here comes from a
-display. The test compares the key order of its sample `compose`, `commit` and
+`frame_times` records inside the test script. The test also reads the live vkms
+log `docs/observed/vkms-precompose-frame-2026-12-30/rotate-with-records.log`
+(a virtual device, observed 2026-12-30): an unmodified excerpt, submissions 26
+to 33, against values worked out by hand, and the whole log's counts. None of
+it is a timing claim. The test compares the key order of its sample `compose`, `commit` and
 `frame_times` records with the
 `.field(` calls in the harness's sources, and of its trace lines with the golden
 lines of `crates/composition-trace/tests/golden_lines.rs`.

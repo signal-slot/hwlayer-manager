@@ -1,9 +1,13 @@
 #!/bin/sh
-# Self-test for compose-latch-metrics.py. All test data is synthetic. The
-# field order of the sample lines is compared with the real formatters' sources.
+# Self-test for compose-latch-metrics.py. The test data is synthetic, except the
+# excerpt of a live vkms log (a virtual device: no timing claim). The field
+# order of the synthetic lines is compared with the real formatters' sources.
 set -u
 cd "$(dirname "$0")" || exit 2
 D=testdata/compose-latch-metrics/composed.log
+N=testdata/compose-latch-metrics/no-precompose.log
+M=testdata/compose-latch-metrics/mixed-trace.log
+LIVE=../docs/observed/vkms-precompose-frame-2026-12-30/rotate-with-records.log
 fail=0
 ok() { echo "ok: $1"; }
 bad() { echo "FAIL: $1"; fail=1; }
@@ -116,10 +120,77 @@ has "$tmp/noflip" 'NA metric=flip_seq_diff frames=4 reason="flip_sequence=-: no 
 sed 's/flip_sequence=[0-9][0-9]*/flip_sequence=0/; s/flip_ns=1016000000/flip_ns=999999000/' "$tmp/times.log" >"$tmp/odd.log"
 run "$tmp/odd.log" >"$tmp/odd" || bad "odd flip exit"
 grepq "$tmp/odd" 'NA metric=flip_seq_diff frames=2 reason="the sequence number did not change' "sequence stuck at 0"
+has "$tmp/odd" "STAT metric=flip_seq_diff n=0 of=4 median=n/a p95=n/a max=n/a" "sequence stuck at 0: no figure"
 grepq "$tmp/odd" 'NA metric=commit_to_flip_us frames=1 reason="the flip timestamp is before' "flip before the commit start"
 sed 's/flip_sequence=4294967295/flip_sequence=4294967290/' "$tmp/times.log" >"$tmp/back.log"
 run "$tmp/back.log" >"$tmp/back" || bad "backwards exit"
 grepq "$tmp/back" 'NA metric=flip_seq_diff frames=1 reason="the sequence number went backwards"' "sequence backwards"
+
+# A log of a run without --precompose (synthetic): frames, none composed.
+run --refresh-us 16667 "$N" >"$tmp/nopre" || bad "no --precompose exit"
+if grep -q '^FRAME' "$tmp/nopre"; then bad "no --precompose: no FRAME line"; else ok "no --precompose: no FRAME line"; fi
+for m in blend_us commit_us commit_minus_blend_us latched_us periods commit_to_flip_us flip_seq_diff; do
+	has "$tmp/nopre" "STAT metric=$m n=0 of=0 median=n/a p95=n/a max=n/a" "no --precompose: $m"
+done
+for c in composed=0 latched=0 dropped=n/a timed_out=n/a not_composed=n/a compose_failed=0; do
+	has "$tmp/nopre" "COUNT $c" "no --precompose: $c"
+done
+has "$tmp/nopre" 'NA metric=not_composed frames=3 reason="no trace lines: not every commit prints a record (3 `commit` or `frame_times` records without a compose record were excluded)"' "no --precompose: excluded records"
+# Without --frame-records, `rotate` then prints no line that names a frame.
+grep -v '^frame_times' "$N" >"$tmp/bad.log"
+run "$tmp/bad.log" >"$tmp/out" 2>"$tmp/err"
+rc=$?
+if [ "$rc" = 1 ] && [ ! -s "$tmp/out" ]; then ok "no --precompose, no --frame-records: exit 1"; else bad "no --precompose, no --frame-records (rc=$rc)"; fi
+grepq "$tmp/err" "no frame in the log" "no --precompose, no --frame-records: reason"
+
+# `rotate --frame-records` output mixed with --trace lines (synthetic).
+run --refresh-us 16667 "$M" >"$tmp/mixed" || bad "mixed trace exit"
+has "$tmp/mixed" "FRAME n=1 run=1 sub=1 pixels=4 blend_us=9000 commit_us=9400 commit_minus_blend_us=400 latched_us=16200 periods=1 commit_to_flip_us=16000 flip_seq_diff=n/a outcome=latched" "mixed trace: frame 1"
+has "$tmp/mixed" "FRAME n=2 run=1 sub=2 pixels=4 blend_us=9100 commit_us=9500 commit_minus_blend_us=400 latched_us=12900 periods=1 commit_to_flip_us=12667 flip_seq_diff=1 outcome=latched" "mixed trace: frame 2"
+has "$tmp/mixed" "FRAME n=3 run=1 sub=3 pixels=4 blend_us=20000 commit_us=20400 commit_minus_blend_us=400 latched_us=30100 periods=2 commit_to_flip_us=30000 flip_seq_diff=2 outcome=latched" "mixed trace: frame 3"
+for c in composed=3 latched=3 dropped=0 timed_out=0 not_composed=0 compose_failed=0; do
+	has "$tmp/mixed" "COUNT $c" "mixed trace: $c"
+done
+# The same lines as records followed by the trace file give the same output.
+{ grep -v '^CETRACE' "$M"; grep '^CETRACE' "$M"; } >"$tmp/concat.log"
+run --refresh-us 16667 "$tmp/concat.log" >"$tmp/concat" || bad "concatenated exit"
+if cmp -s "$tmp/mixed" "$tmp/concat"; then ok "mixed and concatenated agree"; else bad "mixed and concatenated agree"; fi
+
+# A frame without a latch and no trace: the reason names both record kinds.
+has "$tmp/times" 'NA metric=latched frames=1 reason="no trace lines, and composed frames without latency_us in a `commit` or `frame_times` record"' "times: latched count reason"
+
+# Live vkms log (observed 2026-12-30, a virtual device, no timing claim):
+# submissions 26 to 33, unmodified. Expected values worked out by hand from the
+# records. 27 and 28 flip before the commit call returns; 27, 28 and 33 are
+# not two vertical blanks after the previous flip.
+sed -n '/^compose submission=26 /,/^frame_times step=rotate submission=33 /p' "$LIVE" >"$tmp/live.log"
+if [ "$(wc -l <"$tmp/live.log")" -eq 16 ]; then ok "live: excerpt is 8 frames"; else bad "live: excerpt is 8 frames"; fi
+run --refresh-us 16665 "$tmp/live.log" >"$tmp/live" || bad "live exit"
+if [ "$(grep -c '^FRAME ' "$tmp/live")" -eq 8 ]; then ok "live: frame count"; else bad "live: frame count"; fi
+has "$tmp/live" "FRAME n=2 run=1 sub=27 pixels=196608 blend_us=7140 commit_us=9000 commit_minus_blend_us=1860 latched_us=9093 periods=1 commit_to_flip_us=8094 flip_seq_diff=1 outcome=latched" "live: flip before the commit returned"
+while IFS= read -r line; do
+	has "$tmp/live" "$line" "live: ${line%% median=*}"
+done <<'X'
+STAT metric=blend_us n=8 of=8 median=8800 p95=15711 max=15711
+STAT metric=commit_us n=8 of=8 median=10457.5 p95=18835 max=18835
+STAT metric=commit_minus_blend_us n=8 of=8 median=1794.5 p95=3124 max=3124
+STAT metric=latched_us n=8 of=8 median=21356.5 p95=34870 max=34870
+STAT metric=periods n=8 of=8 median=2 p95=3 max=3
+STAT metric=commit_to_flip_us n=8 of=8 median=20741.5 p95=33100 max=33100
+STAT metric=flip_seq_diff n=7 of=8 median=2 p95=3 max=3
+COUNT composed=8
+COUNT latched=8
+COUNT dropped=n/a
+COUNT timed_out=n/a
+COUNT not_composed=n/a
+COUNT compose_failed=0
+X
+# The whole log: one composed frame per `compose` record, all latched.
+run --refresh-us 16665 "$LIVE" >"$tmp/whole" || bad "whole live log exit"
+if [ "$(grep -c '^compose ' "$LIVE")" -eq 60 ]; then ok "live: 60 compose records"; else bad "live: 60 compose records"; fi
+for c in composed=60 latched=60 dropped=n/a timed_out=n/a not_composed=n/a compose_failed=0; do
+	has "$tmp/whole" "COUNT $c" "whole live log: $c"
+done
 
 # Malformed input: exit 1, a reason on stderr, nothing on stdout.
 malformed() {
@@ -163,7 +234,7 @@ usage "missing file" "$tmp/none"
 # The sample lines against the real formatters. Harness records: the keys, in
 # order, of the `.field(` calls in the source. Trace lines: the keys of the
 # golden lines in the composition-trace tests (the harness writes no tev/dur).
-if python3 -I - "$D" "$tmp/times.log" <<'EOF_PY'
+if python3 -I - "$D" "$tmp/times.log" "$N" "$M" <<'EOF_PY'
 import re
 import sys
 
@@ -178,7 +249,7 @@ def rust_keys(path, start, end=".emit()"):
 def keys(line):
     return re.findall(r'(?:^| )([a-z][a-z0-9_]*)=', line)
 
-log = read(sys.argv[1]).splitlines() + read(sys.argv[2]).splitlines()
+log = [line for path in sys.argv[1:] for line in read(path).splitlines()]
 bad = []
 def first(prefix):
     return keys(next(l for l in log if l.startswith(prefix)))
@@ -197,12 +268,22 @@ for what, got, want in (
 golden = read("../crates/composition-trace/tests/golden_lines.rs")
 golden = [keys(l.replace("\\n", "")) for l in
           re.findall(r'"(CETRACE [^\n]*?)\\n"', golden.replace('\\"', "'"))]
-for ev in ("compose", "commit", "latched", "dropped", "latch_timeout"):
-    line = next(l for l in log if l.startswith("CETRACE v=1 ev=%s " % ev))
-    got = keys(line)
-    want = [[k for k in g if k not in ("tev", "dur")] for g in golden]
-    if got not in want:
-        bad.append("trace %s: no golden line with the keys %s" % (ev, got))
+want = [[k for k in g if k not in ("tev", "dur")] for g in golden]
+# Every record and trace line of every file, not only the first of each kind.
+for line in log:
+    for prefix, expected in (
+        ("compose ", rust_keys(h + "precompose.rs", 'Record::new("compose")')),
+        ("frame_times ", rust_keys(h + "scenarios.rs",
+                                   'Record::new("frame_times")', "\n    }\n")),
+    ):
+        if line.startswith(prefix) and keys(line) != expected:
+            bad.append("%s!= %s" % (prefix, expected))
+    for ev in ("compose", "commit", "latched", "released", "dropped",
+               "latch_timeout"):
+        if (line.startswith("CETRACE v=1 ev=%s " % ev)
+                and keys(line) not in want):
+            bad.append("trace %s: no golden line with the keys %s"
+                       % (ev, keys(line)))
 for b in bad:
     print(b)
 sys.exit(1 if bad else 0)
