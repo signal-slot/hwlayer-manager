@@ -5,8 +5,9 @@ about board behaviour that is not tagged as an observation is
 **not measured**. SL1680 is not listed in SoW §5.4. Non-milestone: this page
 says nothing about M1, M2 or M3.
 
-The plane alpha statements were corrected on 2026-12-30, after the session, from
-the observed [plane alpha page](observed/sl1680-luna-plane-alpha-2026-12-30.md).
+The plane alpha statements were corrected on 2026-12-30, after the sessions, from
+the observed [plane alpha page](observed/sl1680-luna-plane-alpha-2026-12-30.md)
+and [plane alpha bits page](observed/sl1680-luna-plane-alpha-bits-2026-12-30.md).
 
 It prepares a session that puts a 640x360 NV12 or YUYV layer, unscaled, plane
 alpha `0x8000`, on plane 32 over an RGB buffer on plane 40. Background is not
@@ -18,9 +19,13 @@ repeated: [display source](sl1680-display-source.md),
 
 1. **`0x8000` does not blend.** The backend turns it into property value 4095,
    and the NV12 layer was opaque at that value (observed 2026-12-30,
-   [plane alpha page](observed/sl1680-luna-plane-alpha-2026-12-30.md)). It
-   blended at 6143 and at 2047. The source reading gives 4095 and 2047 the same
-   global-alpha flag, 0, so flag 0 alone does not mean opaque (§5).
+   [plane alpha page](observed/sl1680-luna-plane-alpha-2026-12-30.md)). Its
+   opacity follows the low 12 bits of the property: 4096 is invisible, and 1023
+   looks the same as 5119 (observed 2026-12-30,
+   [bits page](observed/sl1680-luna-plane-alpha-bits-2026-12-30.md)); that it is
+   close to `low / 4095` is inferred from those colours. The flag bit `0x1000`
+   did not change the shown layer, only what stayed on screen after the program
+   exited (observed 2026-12-30, §5).
 2. **A commit that succeeds proves little.** The driver drops the results of
    the calls into the display firmware, and `alpha` and `zpos` are written to
    the hardware path even by `TEST_ONLY` commits (§5, §6).
@@ -154,7 +159,7 @@ A true half blend of BT.601 limited over the (32, 32, 32) base is near
   every plane (`D:drm/drm_syna_plane.c:173-186`). Whether the firmware applies
   plane alpha to YUV content on `PLANE_MAIN`, and what it does with the flag,
   is **not known from source** (§9). An NV12 layer did blend on the board
-  (observed 2026-12-30, table below). YUYV was not run.
+  (observed 2026-12-30, table below). YUYV was not run (not measured).
   NV12 and YUYV carry no per-pixel alpha.
 - Plane 32 starts with flag 0 and alpha `0xFFF`, so reads 4095; GFX1 starts
   with flag 1, so reads 8191 (`D:vpp/source/vsxxx/vpp_api_priv.c:409-410`;
@@ -168,7 +173,7 @@ A true half blend of BT.601 limited over the (32, 32, 32) base is near
 - `--plane-alpha 0xC000` gives 6143 = `0x17FF`: flag 1, alpha `0x7FF`.
   `--plane-alpha 0x4000` gives 2047 = `0x07FF`: flag 0, alpha `0x7FF`. Both are
   diagnostic variants, not the scene. `0xffff` gives 8191: flag 1, alpha
-  `0xFFF`; opaque is expected (inferred, not run on plane 32).
+  `0xFFF`; the NV12 layer was opaque there (observed 2026-12-30, table below).
 - `alpha` is applied at once, when the ioctl parses the property, not at
   vsync, and only if the stored display window is larger than 24x24
   (`D:vpp/source/vpp_api.c:264`, `:92`). Otherwise it is stored for the next
@@ -180,30 +185,62 @@ A true half blend of BT.601 limited over the (32, 32, 32) base is near
 
 ### What the board showed
 
-The NV12 top layer on plane 32. Property values and pictures: observed
-2026-12-30,
-[plane alpha page](observed/sl1680-luna-plane-alpha-2026-12-30.md#runs). The
-flag and low-bit columns are the split read from source.
+The NV12 top layer on plane 32. Property values, pictures and what stayed on
+screen: observed 2026-12-30,
+[plane alpha page](observed/sl1680-luna-plane-alpha-2026-12-30.md#runs) (2047,
+4095, 6143) and
+[plane alpha bits page](observed/sl1680-luna-plane-alpha-bits-2026-12-30.md#colours)
+(1023, 4095, 4096, 5119, 7167, 8191). The flag and low-bit columns are the split
+read from source. Colours are inside the layer over the grey base; the opacity in
+words is inferred from them. The last column is the colour left at the layer's
+place after `m2scene` exited
+([bits page](observed/sl1680-luna-plane-alpha-bits-2026-12-30.md#after-the-client-exits)).
 
-| Property value | `--plane-alpha` | Flag | Low 12 bits | Top layer (observed 2026-12-30) |
-|---|---|---|---|---|
-| 2047 | `0x4000` | 0 | `0x7FF` | blends, about one half |
-| 4095 | none (`0x8000`) | 0 | `0xFFF` | opaque |
-| 6143 | `0xC000` | 1 | `0x7FF` | blends, about one half |
+| Property value | `--plane-alpha` | Flag | Low 12 bits | Top layer while shown (observed 2026-12-30) | After exit (observed 2026-12-30) |
+|---|---|---|---|---|---|
+| 1023 | `0x1ff9` | 0 | `0x3FF` | about one quarter, (27, 73, 86) | nothing visible |
+| 2047 | `0x4000` | 0 | `0x7FF` | about one half, (22, 121, 140) | nothing visible |
+| 4095 | none (`0x8000`) | 0 | `0xFFF` | opaque, (13, 210, 252) and (14, 210, 252) | nothing visible |
+| 4096 | `0x8004` | 1 | `0x000` | invisible, (31, 31, 31) as the base | nothing visible |
+| 5119 | `0x9ffd` | 1 | `0x3FF` | about one quarter, (27, 73, 86) | (30, 1, 32) |
+| 6143 | `0xC000` | 1 | `0x7FF` | about one half, (22, 121, 140) | (60, 2, 63) |
+| 7167 | `0xdfff` | 1 | `0xBFF` | about three quarters, (20, 165, 196) | (91, 2, 96) |
+| 8191 | `0xffff` | 1 | `0xFFF` | opaque, (14, 210, 252) | (122, 0, 124) |
 
-- A reading of flag 0 as "no global alpha, so opaque" was inferred here from the
-  flag's name before the session. It does not hold as a general statement: 2047
-  has flag 0 and blends.
-- What fits the three runs is that the low 12 bits set the opacity (inferred
-  2026-12-30). The KVM capture is coarse, only two low-bit values were seen, and
-  2047 was run only after 6143, so this is not established.
-- The kernel code read here only passes the flag and the value on. Why the
-  pictures at 2047 and 6143 look alike **cannot be settled from what is in the
-  repository**: the firmware that receives the flag is not in these trees (§9),
-  and the trees are not proven to be the running code.
-- If the low-bit reading holds, values just above `0x8000` could make the layer
-  almost invisible: `0x8004` gives property 4096 = `0x1000`, low 12 bits 0
-  (inferred 2026-12-30, **not run**).
+- **The opacity follows the low 12 bits, close to `low / 4095`** (inferred
+  2026-12-30 from the colours). 4096 was invisible on the grey base and on eight
+  colour-bar regions, and 1023 and 5119 gave the same colours, as did 4095 and
+  8191, to within the capture (observed 2026-12-30). The KVM is no colour
+  instrument, and values between those above were not run, so the exact curve and
+  the number of bits used are not measured.
+- **The flag bit did not change the shown layer** (observed 2026-12-30). The
+  reading of flag 0 as "no global alpha, so opaque", inferred here from the
+  flag's name before the sessions, is wrong for the shown layer: 1023 and 2047
+  have flag 0 and blend.
+- **The flag bit changes what stays on screen after the program exits.** With the
+  flag set and low bits above 0 a purple rectangle stayed at the layer's place;
+  with the flag clear nothing was visible (observed 2026-12-30). Its red grows
+  with the low bits (inferred 2026-12-30).
+- The kernel code read here only passes the flag and the value on. How the flag
+  and the low bits produce these pictures **cannot be settled from what is in the
+  repository**: the firmware that receives them is not in these trees (§9), and
+  the trees are not proven to be the running code.
+- So values just above `0x8000` make the layer invisible: `0x8004` gives
+  property 4096 = `0x1000`, low 12 bits 0 (observed 2026-12-30).
+
+### What this means for the DRM backend
+
+[`lib.rs`](../crates/composition-drm/src/lib.rs) (the `props.alpha` branch of
+`request`) scales `alpha` linearly over the whole property range, so the default
+`0x8000` gives 4095, which this display shows as opaque, `0x8004` gives 4096,
+which it shows as invisible, and full opacity gives 8191, which leaves the
+brightest mark after exit (inferred 2026-12-30 from the code and the values
+above). A later fix would have to map the layer's `alpha` onto the low 12 bits
+(0..4095) for this driver only, keeping the linear scaling where it is right;
+decide how to recognise the driver, since the property range alone does not say
+how it is encoded; choose the flag bit, where leaving it clear avoided the mark
+at 1023, 2047 and 4095; and check plane 40 below full alpha and YUYV, both not
+measured. **No fix is made here.**
 
 ## 6. zpos and layer order
 
@@ -279,8 +316,8 @@ says "observed".
 
 | Symptom | Likely cause | What to record |
 |---|---|---|
-| Top layer opaque although alpha is `0x8000` | Observed 2026-12-30 ([plane alpha page](observed/sl1680-luna-plane-alpha-2026-12-30.md), §5): opaque at property 4095, blends at 6143 and 2047. Low 12 bits at their maximum (inferred) | `props` alpha of planes 32 and 40 before and after; capture pixel values; if wanted, a labelled `0xC000` run |
-| Alpha still opaque at `0xC000` (not so on 2026-12-30, §5), or wholly invisible | firmware treatment of alpha on YUV (§9); invisible just above `0x8000`: low 12 bits near 0 (inferred, not run, §5) | same, plus kernel log |
+| Top layer opaque although alpha is `0x8000` | Observed 2026-12-30 ([bits page](observed/sl1680-luna-plane-alpha-bits-2026-12-30.md), §5): opaque at property 4095, whose low 12 bits are at their maximum; the opacity follows those bits (inferred) | `props` alpha of planes 32 and 40 before and after; capture pixel values; if wanted, a labelled `0xC000` run |
+| Alpha still opaque at `0xC000` (not so on 2026-12-30, §5), or wholly invisible | firmware treatment of alpha on YUV (§9); invisible at `0x8004` (property 4096, observed 2026-12-30, §5): low 12 bits 0 (inferred) | same, plus kernel log |
 | Planner refuses (`plan.no_plane`) | our capability model, not the driver | the VERDICT line, `reasons`, `props` |
 | Framebuffer creation fails, `format ... not supported` | format or modifier not on the list (§1) | the kernel log line, fourcc, size, pitches, offsets |
 | `EINVAL` / `ERANGE` from a commit | core plane check or property range (§2) | errno, rectangles, `drm.debug` output only if already allowed |
@@ -292,7 +329,7 @@ says "observed".
 | Sheared or striped | stride taken from width (§1) | width, pitch returned by dumb create |
 | One frame with the layers out of step, or a soft edge when scaled unexpectedly | two queue writes (§7); scaler in path (§8) | capture; the fixed picture cannot show a tear |
 | Events on time, picture not changing | flip event is not a latch report (§7) | capture alongside timing; late-frame figures are event timing only |
-| Layer remains after `m2scene` disables or exits | disable is a no-op; only buffer release clears (§8) | capture after exit |
+| Layer remains after `m2scene` disables or exits | disable is a no-op; only buffer release clears (§8). A purple mark also stayed after exit with the flag bit set, and none with it clear (observed 2026-12-30, §5); why, though §8 reads a null frame on release, is not known | capture after exit, and the alpha value left on plane 32 |
 | Plane 32 `zpos` 1 after the run | driver global, never restored (§6) | `props` before and after; put it back or reboot, and say which |
 | Odd colour or alpha that depends on an earlier run | alpha, zpos and reference window are driver globals (§5, §6) | `props` before the first run; whether the board was rebooted |
 
