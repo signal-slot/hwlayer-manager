@@ -1,0 +1,20 @@
+#!/bin/sh
+# run in the task's own directory on the board
+cd "$(dirname "$0")" || exit 1
+state() {
+    printf 'date=%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+    vcgencmd get_throttled 2>/dev/null || echo get_throttled=NA
+    vcgencmd measure_temp 2>/dev/null || echo measure_temp=NA
+    printf 'cpu2_governor=%s\n' "$(cat /sys/devices/system/cpu/cpu2/cpufreq/scaling_governor)"
+    printf 'loadavg=%s\n' "$(cat /proc/loadavg)"
+    echo 'display clients (pgrep):'
+    pgrep -a -x 'weston|labwc|wayfire|Xorg|Xwayland|sway|cage|kwin_wayland|gnome-shell|lightdm|drm-harness' || echo none
+}
+state >state-before.txt
+sh ./precompose-bench-board-run.sh --harness ./drm-harness --out out --label a --cpu 2 --pin-governor -- \
+    --device /dev/dri/card1 --soc raspberrypi,4-model-b --output 1920x1080 \
+    --paths blend+sync,shadow-frame,shadow-frame-heapsrc \
+    --sizes 384x216,512x288,640x360,800x450,960x540,1280x720
+echo "runner_exit=$?" >runner-exit.txt
+state >state-after.txt
+touch SESSION.DONE
