@@ -307,8 +307,11 @@ iteration count, several runs each:
 - **The code size of the linked application**, and `CASE-CHECK ... ok` for
   every case.
 
-A change to the crate should also add a test that the opaque path at plane
-`0xFFFF` equals the general arithmetic.
+The test that the opaque path at plane `0xFFFF` equals the general arithmetic
+now exists, as
+[`opaque_path.rs`](../crates/composition-blend/tests/opaque_path.rs) in
+`crates/composition-blend/tests/`, and a change to the crate has to keep it
+passing.
 
 ### Existing figures describe the present loop
 

@@ -272,47 +272,26 @@ program LinkServer not found" (`observed 2026-12-30`).
 
 ## 5. Fallback that writes no flash
 
-**Built.** `tests/board/rt1170_blend_check` links into internal RAM with an
-extra overlay and an extra config file; the app is unchanged. Both files were in
-`$TMPDIR` and are not committed.
+**Built.** `tests/board/rt1170_blend_check` links into internal RAM with the
+committed [`ram.overlay`](../tests/board/rt1170_blend_check/ram.overlay) and
+[`ram.conf`](../tests/board/rt1170_blend_check/ram.conf); the app's code is
+unchanged.
 
-`ram.overlay`:
-
-```dts
-/ {
-	chosen {
-		zephyr,flash = &itcm;
-		zephyr,sram = &ocram;
-		/delete-property/ zephyr,flash-controller;
-		/delete-property/ zephyr,code-partition;
-		/delete-property/ zephyr,itcm;
-	};
-};
-
-&sdram0 {
-	status = "disabled";
-};
-```
-
-`ram.conf`:
-
-```
-CONFIG_NXP_IMXRT_BOOT_HEADER=n
-CONFIG_INIT_ARCH_HW_AT_BOOT=y
-```
-
-Command, from `$ZEPHYR_WORKSPACE` (exit 0, `observed 2026-12-30`):
+The build command of
+[the app's README](../tests/board/rt1170_blend_check/README.md#ram-image-writes-no-flash),
+from `$ZEPHYR_WORKSPACE`, for revision `B` (`@A` for revision `A`); exit 0 for
+both (`observed 2026-12-30`, host build):
 
 ```sh
-west build -p always -b mimxrt1170_evk@B/mimxrt1176/cm7 -d "$TMPDIR/b_ram" \
+west build -p always -b mimxrt1170_evk@B/mimxrt1176/cm7 -d <build>/rt1170_blend_check_ram \
   <repo>/tests/board/rt1170_blend_check -- \
-  -DEXTRA_DTC_OVERLAY_FILE="$TMPDIR/ramcfg/ram.overlay" \
-  -DEXTRA_CONF_FILE="$TMPDIR/ramcfg/ram.conf"
+  -DEXTRA_DTC_OVERLAY_FILE=<repo>/tests/board/rt1170_blend_check/ram.overlay \
+  -DEXTRA_CONF_FILE=<repo>/tests/board/rt1170_blend_check/ram.conf
 ```
 
 | Region | Used | Holds |
 |---|---|---|
-| ITCM `0x00000000` | 52852 B of 256 KiB | code, constants, initial data (the linker calls it FLASH) |
+| ITCM `0x00000000` | 52852 B of 256 KiB (revision B; revision A is 52656 B, `observed 2026-12-30`, host build) | code, constants, initial data (the linker calls it FLASH) |
 | OCRAM `0x20200000` | 53376 B of 256 KiB | data, bss, stacks, and the app's "SDRAM" buffers |
 | DTCM | 41216 B | the app's `.dtcm` buffers |
 | OCRAM1, OCRAM2 | 20480 B, 20736 B | the app's `.ocram` buffers |
@@ -340,7 +319,7 @@ Why each setting (read from source unless marked):
 ```sh
 "$PYOCD" commander -W -t mimxrt1170_cm7 \
   -c 'reset halt' \
-  -c "load $TMPDIR/b_ram/zephyr/zephyr.elf" \
+  -c "load <build>/rt1170_blend_check_ram/zephyr/zephyr.elf" \
   -c 'wreg sp 0x20202f00' -c 'wreg pc 0x00000e21' -c 'go'
 ```
 
