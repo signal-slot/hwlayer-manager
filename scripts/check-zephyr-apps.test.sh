@@ -59,6 +59,65 @@ variant tty '/dev/tty' sh -c 'echo "/dev/ttyUSB0" >> prj.conf'
 variant tty-with-rpmsg '/dev/tty' sh -c 'echo "/dev/ttyRPMSG0 /dev/ttyUSB0" >> prj.conf'
 variant password 'password' sh -c 'echo "Password=x" >> README.md'
 
+# An app without src/ may compile a sibling app's sources, named by a relative
+# path in its CMakeLists.txt, directly or through a variable.
+mksibling() { # root source-name
+    mkapp "$1/tests/board/base"
+    mkapp "$1/tests/board/x"
+    rm -r "$1/tests/board/x/src"
+    cat > "$1/tests/board/x/CMakeLists.txt" <<EOF
+# Not copied: target_sources(app PRIVATE ../gone/src/comment.c)
+get_filename_component(BASE_SRC
+  \${CMAKE_CURRENT_SOURCE_DIR}/../base/src ABSOLUTE)
+target_sources(app PRIVATE \${BASE_SRC}/$2)
+EOF
+}
+d=$tmp/sibling
+mksibling "$d" main.c
+expect sibling-source 0 '^ok .*/x$' "$d"
+echo 'target_sources(app PRIVATE "../base/src/main.c")' > "$d/tests/board/x/CMakeLists.txt"
+expect sibling-source-literal 0 '^ok .*/x$' "$d"
+
+# A variable may refer to itself, directly or through another, while unset
+# (CMake reads that as empty). The check must end and still see the sources.
+selfref() { # name cmake-line...
+    local name=$1
+    shift
+    d=$tmp/$name
+    mksibling "$d" main.c
+    printf '%s\n' "$@" > "$d/tests/board/x/CMakeLists.txt"
+    expect "$name" 0 '^ok .*/x$' "$d"
+}
+selfref sibling-append 'set(SRCS ${SRCS} ../base/src/main.c)' \
+    'target_sources(app PRIVATE ${SRCS})'
+selfref sibling-append-quoted 'set(SRCS "${SRCS};../base/src/main.c")' \
+    'target_sources(app PRIVATE ${SRCS})'
+selfref sibling-cycle 'set(A ${B})' 'set(B ${A} ../base/src/main.c)' \
+    'target_sources(app PRIVATE ${B})'
+selfref sibling-self-path 'get_filename_component(D ${D}/x ABSOLUTE)' \
+    'target_sources(app PRIVATE ${D} ../base/src/main.c)'
+# an unknown reference does not stop a later one from being expanded
+selfref sibling-after-unknown 'set(S ../base/src/main.c)' \
+    'target_sources(app PRIVATE "${NOPE};${S}")'
+
+d=$tmp/sibling-gone
+mksibling "$d" gone.c
+expect sibling-source-gone 1 \
+    'fail .*/x: missing src/ and source file not found: tests/board/base/src/gone\.c$' "$d"
+# one that exists does not excuse one that does not
+echo 'target_sources(app PRIVATE ../base/src/main.c ../base/src/gone.c)' \
+    > "$d/tests/board/x/CMakeLists.txt"
+expect sibling-source-one-gone 1 'fail .*/x: .*not found: tests/board/base/src/gone\.c$' "$d"
+
+# no src/ and no source outside the app: an empty CMakeLists.txt, and one that
+# only names a path inside the app
+d=$tmp/no-sibling
+mksibling "$d" main.c
+: > "$d/tests/board/x/CMakeLists.txt"
+expect no-src-no-sibling 1 'fail .*/x: missing src/ and CMakeLists.txt names no source file' "$d"
+echo 'target_sources(app PRIVATE ../x/main.c)' > "$d/tests/board/x/CMakeLists.txt"
+expect no-src-own-path 1 'fail .*/x: missing src/ and CMakeLists.txt names no source file' "$d"
+
 # mixed: one good, one bad -> non-zero, both reported
 d=$tmp/mixed
 mkapp "$d/tests/board/good"
