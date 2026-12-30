@@ -179,6 +179,7 @@ Data that tests read is under [`testdata/`](testdata/).
 - [`rt1170-engine-producer-report.py`](rt1170-engine-producer-report-README.md): tables from engine-bench and producer-bench console logs.
 - [`rt1170-blend-vs-memory.py`](rt1170-blend-vs-memory-README.md): RT1170 blend cycles per pixel next to the mem-bench cycles per word; the ratio is inferred.
 - [`rt1170-latch-report.py`](rt1170-latch-report-README.md): frame period, write offsets and latch window g from latch-probe console logs.
+- [`rt1170-frame-bench-report.py`](rt1170-frame-bench-report-README.md): tables from frame-bench console logs.
 
 ## libliftoff cross-check
 
