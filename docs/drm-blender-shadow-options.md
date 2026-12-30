@@ -5,13 +5,16 @@ note lists the options and the rules so that a decision can follow quickly once
 the figures exist.
 
 **Figures filled in (observed 2026-12-30):** the one-frame totals and parts, the
-mapping cost `M` and the direct opaque copy `K` of five boards (six cores):
-Raspberry Pi 5, OK3572-C (A53 and A73), Raspberry Pi 4, Verdin AM62P and Luna
-SL1680 (§11), with what each says about the per-board rules (§12).
+mapping cost `M` and the direct opaque copy `K` of seven boards (nine cores):
+Raspberry Pi 5, OK3572-C (A53 and A73), Raspberry Pi 4, Verdin AM62P, Luna
+SL1680, Armadillo-X2 and NanoPC-T6 (A76 and A55) (§11), with a reading of every
+rule (§12). The readings are evidence for the owner, not a decision.
 
-**Open:** the rows of the Armadillo-X2 and the NanoPC-T6 (A76 and A55), and the
-rules that count boards or name those two. A direct path in `composition-blend`
-(§8, option C) is not implemented; `K` is timed by a loop in the bench.
+**Open:** the fit-bounds pages of the Raspberry Pi 4, Verdin AM62P and SL1680
+are not entered in the table under 11.2. Every timing used here ran iterations
+back to back; the pages with an idle gap between frames are not read here. A
+direct path in `composition-blend` (§8, option C) is not implemented; `K` is
+timed by a loop in the bench.
 
 A CPU blend is not hardware composition and never counts toward M1, M2 or M3.
 This note does not choose the M3-06 third target; that is the owner's decision.
@@ -438,10 +441,10 @@ Reading rules:
 - All values are CPU times. Nothing was displayed, and commit and latch are not
   included.
 
-Every table below has one set of rows per board and core. Rows marked **open**
-wait for the Armadillo-X2 and NanoPC-T6 (A76 and A55) mapping pages; a later
-item fills them in. Times are ms. A figure is the median over 5 runs of the
-per-run medians unless the table says otherwise.
+Every table below has one set of rows per board and core. Times are ms. A figure
+is the median over the runs of the per-run medians unless the table says
+otherwise. Each session has 5 runs per core, except 6 in the one-frame sessions
+of the Armadillo-X2 and in both sessions of the NanoPC-T6.
 
 ### 11.1 Sessions, `T` and pages
 
@@ -455,13 +458,14 @@ All sessions observed 2026-12-30.
 | Raspberry Pi 4, A72 | 16.667 (what-if; the sink's mode is 16.647) | `ondemand`, clock at maximum | 1920x1080 buffers, **blend timing, not a displayed frame** | [2026-12-30](observed/precompose-bench-rpi4-2026-12-30.md) | [2026-12-30](observed/precompose-bench-map-direct-rpi4-2026-12-30.md) |
 | Verdin AM62P, A53 | 16.667 (what-if; the panel's is 16.994) | `performance` | 1920x1080 buffers, **blend timing, not a displayed frame**; display demo running | [2026-12-30](observed/precompose-bench-verdin-am62p-2026-12-30.md) | [2026-12-30](observed/precompose-bench-map-direct-verdin-am62p-2026-12-30.md) |
 | Luna SL1680, A73 | 16.667 | `schedutil`, clock at maximum in all but a few samples | 1920x1080 output | [2026-12-30](observed/precompose-bench-sl1680-2026-12-30.md) | [2026-12-30](observed/precompose-bench-map-direct-sl1680-2026-12-30.md) |
-| Armadillo-X2, A53 | **open** | **open** | **open** | **open** | **open** |
-| NanoPC-T6, A76 | **open** | **open** | **open** | **open** | **open** |
-| NanoPC-T6, A55 | **open** | **open** | **open** | **open** | **open** |
+| Armadillo-X2, A53 | 16.667 | `performance` | 1920x1080; no display client; **unpinned** (no `taskset`) | [2026-12-30](observed/precompose-bench-armadillo-x2-2026-12-30.md) | [2026-12-30](observed/precompose-bench-map-direct-armadillo-x2-2026-12-30.md) |
+| NanoPC-T6, A76 | 16.667 | `performance` | 1920x1080; no display client | [2026-12-30](observed/precompose-bench-nanopc-t6-2026-12-30.md) | [2026-12-30](observed/precompose-bench-map-direct-nanopc-t6-2026-12-30.md) |
+| NanoPC-T6, A55 | 16.667 | `performance` | 1920x1080; no display client | [2026-12-30](observed/precompose-bench-nanopc-t6-2026-12-30.md) | [2026-12-30](observed/precompose-bench-map-direct-nanopc-t6-2026-12-30.md) |
 
 The map-direct sessions ran `shadow-frame` and `shadow-frame-heapsrc` again. Their
-medians differ from those of the one-frame pages by -3.3 to +7.0 % over the six
-cores, and by -1.5 to +2.3 % if the OK3572-C A73 is left out (inferred). Tables
+medians differ from those of the one-frame pages by -10.4 to +20.1 % over the
+nine cores, by -3.3 to +7.0 % without the NanoPC-T6 A76, and by -1.7 to +2.3 %
+without the OK3572-C A73 as well (inferred). Tables
 11.2 to 11.6 use the one-frame pages; 11.7 to 11.9 use the map-direct pages.
 
 ### 11.2 `F_map` / `F_heap`
@@ -488,13 +492,18 @@ One-frame total, mapped overlay / heap overlay, observed 2026-12-30.
 | Luna SL1680, A73 | opaque | 0.594 / 0.126 | 9.424 / 1.897 | 33.371 / 6.750 | 75.581 / 15.713 | 302.654 / 63.149 |
 | Luna SL1680, A73 | premul100 | 0.647 / 0.135 | 10.276 / 2.035 | 36.195 / 7.276 | 82.158 / 16.923 | 328.438 / 66.383 |
 | Luna SL1680, A73 | premul25 | 0.565 / 0.068 | 8.961 / 0.986 | 31.600 / 3.576 | 71.640 / 8.628 | 286.585 / 34.148 |
-| Armadillo-X2, A53 | **open** | **open** | **open** | **open** | **open** | **open** |
-| NanoPC-T6, A76 | **open** | **open** | **open** | **open** | **open** | **open** |
-| NanoPC-T6, A55 | **open** | **open** | **open** | **open** | **open** | **open** |
+| Armadillo-X2, A53 | opaque | 0.658 / 0.236 | 10.537 / 3.791 | 37.595 / 13.499 | 85.068 / 30.961 | 338.742 / 122.042 |
+| Armadillo-X2, A53 | premul100 | 0.697 / 0.248 | 11.115 / 4.022 | 39.609 / 14.453 | 89.568 / 32.768 | 356.339 / 129.041 |
+| Armadillo-X2, A53 | premul25 | 0.594 / 0.168 | 9.486 / 2.663 | 33.575 / 9.527 | 76.068 / 22.055 | 303.356 / 86.617 |
+| NanoPC-T6, A76 | opaque | 0.335 / 0.060 | 5.355 / 0.949 | 18.827 / 3.285 | 42.618 / 7.742 | 178.275 / 29.959 |
+| NanoPC-T6, A76 | premul100 | 0.351 / 0.063 | 6.208 / 1.066 | 19.775 / 3.522 | 44.960 / 8.061 | 192.322 / 31.988 |
+| NanoPC-T6, A76 | premul25 | 0.158 / 0.036 | 2.531 / 0.567 | 9.908 / 1.978 | 20.172 / 4.753 | 81.685 / 18.076 |
+| NanoPC-T6, A55 | opaque | 0.561 / 0.205 | 8.968 / 3.208 | 31.243 / 11.066 | 70.439 / 25.156 | 280.687 / 99.217 |
+| NanoPC-T6, A55 | premul100 | 0.593 / 0.215 | 9.476 / 3.350 | 32.988 / 11.541 | 74.438 / 26.375 | 296.660 / 104.369 |
+| NanoPC-T6, A55 | premul25 | 0.502 / 0.142 | 8.015 / 2.187 | 27.929 / 7.464 | 63.045 / 17.152 | 251.829 / 69.071 |
 
-The OK3572-C and Pi 5 fit-bounds pages add 16:9 sizes between these. Largest
-tested size whose median total fits 16.667 ms / smallest that does not, with the
-medians in ms (design §9.4; observed 2026-12-30, fits inferred):
+The fit-bounds pages add 16:9 sizes between these. Largest tested size whose
+median total fits 16.667 ms / smallest that does not, with the medians in ms (design §9.4; observed 2026-12-30, fits inferred):
 
 | board / core | kind | mapped overlay: fits / does not | heap overlay: fits / does not | page |
 | --- | --- | --- | --- | --- |
@@ -510,9 +519,19 @@ medians in ms (design §9.4; observed 2026-12-30, fits inferred):
 | Raspberry Pi 4, A72 | all | no fit-bounds page: **not measured** | **not measured** | none |
 | Verdin AM62P, A53 | all | no fit-bounds page: **not measured** | **not measured** | none |
 | Luna SL1680, A73 | all | no fit-bounds page: **not measured** | **not measured** | none |
-| Armadillo-X2, A53 | all | **open** | **open** | **open** |
-| NanoPC-T6, A76 | all | **open** | **open** | **open** |
-| NanoPC-T6, A55 | all | **open** | **open** | **open** |
+| Armadillo-X2, A53 (unpinned) | opaque | 384x216 (13.196) / 512x288 (24.006) | 640x360 (13.716) / 800x450 (21.282) | [2026-12-30](observed/precompose-bench-fit-bounds-armadillo-x2-2026-12-30.md) |
+| Armadillo-X2, A53 (unpinned) | premul100 | 384x216 (13.994) / 512x288 (25.325) | 640x360 (14.647) / 800x450 (22.581) | [2026-12-30](observed/precompose-bench-fit-bounds-armadillo-x2-2026-12-30.md) |
+| Armadillo-X2, A53 (unpinned) | premul25 | 384x216 (11.887) / 512x288 (21.420) | 800x450 (15.135) / 960x540 (21.828) | [2026-12-30](observed/precompose-bench-fit-bounds-armadillo-x2-2026-12-30.md) |
+| NanoPC-T6, A76 | opaque | none tested / 640x360 (18.909) | 1280x720 (13.550) / 1600x900 (21.407) | [2026-12-30](observed/precompose-bench-fit-bounds-nanopc-t6-2026-12-30.md) |
+| NanoPC-T6, A76 | premul100 | none tested / 640x360 (19.784) | 1280x720 (14.370) / 1600x900 (22.623) | [2026-12-30](observed/precompose-bench-fit-bounds-nanopc-t6-2026-12-30.md) |
+| NanoPC-T6, A76 | premul25 | 800x450 (13.937) / 960x540 (20.127) | 1600x900 (12.948) / none tested | [2026-12-30](observed/precompose-bench-fit-bounds-nanopc-t6-2026-12-30.md) |
+| NanoPC-T6, A55 | opaque | 384x216 (11.232) / 512x288 (19.915) | 640x360 (10.986) / 800x450 (17.362) | [2026-12-30](observed/precompose-bench-fit-bounds-nanopc-t6-2026-12-30.md) |
+| NanoPC-T6, A55 | premul100 | 384x216 (11.890) / 512x288 (21.072) | 640x360 (11.485) / 800x450 (18.332) | [2026-12-30](observed/precompose-bench-fit-bounds-nanopc-t6-2026-12-30.md) |
+| NanoPC-T6, A55 | premul25 | 384x216 (10.086) / 512x288 (17.893) | 800x450 (11.992) / 960x540 (16.996) | [2026-12-30](observed/precompose-bench-fit-bounds-nanopc-t6-2026-12-30.md) |
+
+On the NanoPC-T6 A76 the mapped 640x360 `opaque` and `premul100` misses are
+smaller than the run-to-run range, so the page counts them as deciding nothing
+(inferred).
 
 ### 11.3 `F_max`
 
@@ -538,9 +557,15 @@ Largest `ns_max` of the total over all runs, mapped / heap, observed 2026-12-30.
 | Luna SL1680, A73 | opaque | 1.101 / 0.161 | 10.363 / 2.204 | 36.088 / 7.445 | 76.754 / 16.631 | 307.235 / 64.688 |
 | Luna SL1680, A73 | premul100 | 0.771 / 0.179 | 11.219 / 2.421 | 37.419 / 7.795 | 85.389 / 17.738 | 331.190 / 67.777 |
 | Luna SL1680, A73 | premul25 | 0.753 / 0.125 | 9.876 / 1.302 | 32.663 / 4.017 | 73.135 / 9.453 | 288.392 / 35.510 |
-| Armadillo-X2, A53 | **open** | **open** | **open** | **open** | **open** | **open** |
-| NanoPC-T6, A76 | **open** | **open** | **open** | **open** | **open** | **open** |
-| NanoPC-T6, A55 | **open** | **open** | **open** | **open** | **open** | **open** |
+| Armadillo-X2, A53 | opaque | 0.755 / 0.321 | 12.016 / 4.637 | 38.372 / 14.082 | 86.103 / 32.020 | 342.673 / 126.522 |
+| Armadillo-X2, A53 | premul100 | 0.986 / 0.318 | 12.110 / 4.688 | 41.143 / 14.849 | 90.976 / 33.967 | 360.329 / 131.384 |
+| Armadillo-X2, A53 | premul25 | 0.710 / 0.230 | 10.268 / 3.087 | 34.284 / 10.045 | 77.695 / 23.528 | 307.103 / 91.065 |
+| NanoPC-T6, A76 | opaque | 0.444 / 0.079 | 6.565 / 1.137 | 23.047 / 3.862 | 52.624 / 9.070 | 211.266 / 34.355 |
+| NanoPC-T6, A76 | premul100 | 0.464 / 0.086 | 6.924 / 1.249 | 24.275 / 4.108 | 55.012 / 10.946 | 222.465 / 37.146 |
+| NanoPC-T6, A76 | premul25 | 0.219 / 0.068 | 3.236 / 0.754 | 11.183 / 2.571 | 25.278 / 5.975 | 100.088 / 22.843 |
+| NanoPC-T6, A55 | opaque | 0.705 / 0.279 | 9.192 / 3.404 | 31.498 / 11.356 | 80.110 / 34.769 | 290.099 / 108.800 |
+| NanoPC-T6, A55 | premul100 | 0.766 / 0.320 | 9.696 / 3.592 | 40.994 / 11.762 | 75.041 / 26.894 | 306.252 / 113.876 |
+| NanoPC-T6, A55 | premul25 | 0.638 / 0.230 | 8.222 / 2.357 | 28.202 / 7.637 | 72.607 / 17.544 | 261.244 / 69.618 |
 
 ### 11.4 `spread`
 
@@ -567,9 +592,15 @@ medians of 2026-12-30).
 | Luna SL1680, A73 | opaque | 0.08 / 0.09 | 0.15 / 0.24 | 0.10 / 0.69 | 0.08 / 0.85 | 0.09 / 1.56 |
 | Luna SL1680, A73 | premul100 | 0.08 / 0.18 | 0.09 / 0.58 | 0.06 / 1.19 | 0.21 / 0.80 | 0.06 / 1.47 |
 | Luna SL1680, A73 | premul25 | 0.11 / 0.18 | 0.15 / 0.88 | 0.23 / 1.06 | 0.10 / 0.82 | 0.05 / 1.41 |
-| Armadillo-X2, A53 | **open** | **open** | **open** | **open** | **open** | **open** |
-| NanoPC-T6, A76 | **open** | **open** | **open** | **open** | **open** | **open** |
-| NanoPC-T6, A55 | **open** | **open** | **open** | **open** | **open** | **open** |
+| Armadillo-X2, A53 | opaque | 0.09 / 0.21 | 0.54 / 0.75 | 0.36 / 0.42 | 0.87 / 2.16 | 0.82 / 1.67 |
+| Armadillo-X2, A53 | premul100 | 0.05 / 0.15 | 0.33 / 0.91 | 0.31 / 0.51 | 0.89 / 2.25 | 0.95 / 1.81 |
+| Armadillo-X2, A53 | premul25 | 0.06 / 0.22 | 0.42 / 1.37 | 0.49 / 1.74 | 1.04 / 3.46 | 0.75 / 2.82 |
+| NanoPC-T6, A76 | opaque | 27.81 / 29.95 | 48.37 / 16.78 | 1.50 / 0.67 | 3.64 / 3.83 | 4.27 / 10.56 |
+| NanoPC-T6, A76 | premul100 | 48.01 / 29.03 | 42.37 / 13.35 | 1.20 / 15.00 | 0.93 / 12.49 | 3.38 / 0.75 |
+| NanoPC-T6, A76 | premul25 | 58.17 / 50.60 | 24.05 / 0.41 | 21.52 / 24.40 | 0.40 / 21.37 | 5.55 / 1.18 |
+| NanoPC-T6, A55 | opaque | 0.26 / 0.29 | 0.28 / 0.27 | 0.09 / 0.25 | 0.18 / 0.16 | 0.04 / 0.11 |
+| NanoPC-T6, A55 | premul100 | 0.29 / 0.27 | 0.14 / 0.15 | 0.15 / 0.12 | 0.14 / 0.40 | 0.04 / 0.11 |
+| NanoPC-T6, A55 | premul25 | 0.35 / 0.21 | 0.23 / 0.35 | 0.27 / 0.37 | 0.07 / 0.34 | 0.03 / 0.16 |
 
 ### 11.5 `r`, `b`, `c`
 
@@ -615,9 +646,24 @@ the last two values here (inferred).
 | Luna SL1680, A73 | premul100 | heap | 0.032 / 0.098 / 0.005 | 0.452 / 1.525 / 0.055 | 1.648 / 5.406 / 0.209 | 3.842 / 12.142 / 0.935 | 17.894 / 46.751 / 1.721 |
 | Luna SL1680, A73 | premul25 | mapped | 0.032 / 0.529 / 0.004 | 0.453 / 8.443 / 0.065 | 1.634 / 29.743 / 0.222 | 3.834 / 66.877 / 0.899 | 17.352 / 267.577 / 1.774 |
 | Luna SL1680, A73 | premul25 | heap | 0.032 / 0.032 / 0.004 | 0.454 / 0.474 / 0.058 | 1.629 / 1.756 / 0.183 | 3.826 / 3.942 / 0.856 | 17.411 / 14.916 / 1.710 |
-| Armadillo-X2, A53 | **open** | **open** | **open** | **open** | **open** | **open** | **open** |
-| NanoPC-T6, A76 | **open** | **open** | **open** | **open** | **open** | **open** | **open** |
-| NanoPC-T6, A55 | **open** | **open** | **open** | **open** | **open** | **open** | **open** |
+| Armadillo-X2, A53 | opaque | mapped | 0.116 / 0.538 / 0.004 | 1.770 / 8.657 / 0.104 | 6.333 / 30.670 / 0.579 | 14.683 / 69.044 / 1.296 | 59.018 / 276.124 / 3.502 |
+| Armadillo-X2, A53 | opaque | heap | 0.116 / 0.115 / 0.005 | 1.771 / 1.919 / 0.097 | 6.373 / 6.624 / 0.500 | 14.674 / 15.024 / 1.228 | 58.926 / 59.569 / 3.400 |
+| Armadillo-X2, A53 | premul100 | mapped | 0.116 / 0.577 / 0.004 | 1.770 / 9.230 / 0.108 | 6.344 / 32.690 / 0.587 | 14.636 / 73.615 / 1.237 | 58.723 / 294.067 / 3.506 |
+| Armadillo-X2, A53 | premul100 | heap | 0.116 / 0.127 / 0.005 | 1.769 / 2.113 / 0.125 | 6.355 / 7.576 / 0.500 | 14.654 / 16.937 / 1.151 | 59.015 / 66.392 / 3.453 |
+| Armadillo-X2, A53 | premul25 | mapped | 0.115 / 0.474 / 0.004 | 1.769 / 7.596 / 0.109 | 6.350 / 26.752 / 0.441 | 14.629 / 60.198 / 1.181 | 58.654 / 240.705 / 3.884 |
+| Armadillo-X2, A53 | premul25 | heap | 0.116 / 0.047 / 0.005 | 1.781 / 0.751 / 0.128 | 6.360 / 2.805 / 0.339 | 14.620 / 6.273 / 1.127 | 58.842 / 24.241 / 3.465 |
+| NanoPC-T6, A76 | opaque | mapped | 0.019 / 0.313 / 0.003 | 0.285 / 5.012 / 0.057 | 0.979 / 17.641 / 0.203 | 2.287 / 39.759 / 0.612 | 8.727 / 166.535 / 2.158 |
+| NanoPC-T6, A76 | opaque | heap | 0.019 / 0.038 / 0.003 | 0.284 / 0.607 / 0.057 | 0.976 / 2.112 / 0.195 | 2.290 / 4.848 / 0.573 | 8.780 / 19.024 / 2.104 |
+| NanoPC-T6, A76 | premul100 | mapped | 0.019 / 0.329 / 0.003 | 0.334 / 5.804 / 0.070 | 0.975 / 18.601 / 0.203 | 2.268 / 42.040 / 0.622 | 8.809 / 179.810 / 2.130 |
+| NanoPC-T6, A76 | premul100 | heap | 0.019 / 0.041 / 0.003 | 0.333 / 0.660 / 0.071 | 0.999 / 2.322 / 0.210 | 2.235 / 5.237 / 0.587 | 8.838 / 21.065 / 2.094 |
+| NanoPC-T6, A76 | premul25 | mapped | 0.019 / 0.136 / 0.003 | 0.284 / 2.188 / 0.057 | 1.160 / 8.494 / 0.248 | 2.255 / 17.335 / 0.600 | 8.849 / 69.822 / 2.098 |
+| NanoPC-T6, A76 | premul25 | heap | 0.019 / 0.015 / 0.003 | 0.283 / 0.226 / 0.058 | 0.985 / 0.789 / 0.204 | 2.301 / 1.812 / 0.621 | 8.783 / 7.202 / 2.049 |
+| NanoPC-T6, A55 | opaque | mapped | 0.100 / 0.458 / 0.003 | 1.520 / 7.376 / 0.065 | 5.286 / 25.823 / 0.125 | 11.589 / 58.229 / 0.601 | 46.608 / 232.800 / 1.272 |
+| NanoPC-T6, A55 | opaque | heap | 0.100 / 0.101 / 0.004 | 1.520 / 1.617 / 0.064 | 5.286 / 5.641 / 0.126 | 11.483 / 12.953 / 0.707 | 46.758 / 51.108 / 1.318 |
+| NanoPC-T6, A55 | premul100 | mapped | 0.100 / 0.491 / 0.003 | 1.521 / 7.888 / 0.064 | 5.285 / 27.570 / 0.127 | 11.615 / 62.192 / 0.656 | 47.110 / 248.267 / 1.259 |
+| NanoPC-T6, A55 | premul100 | heap | 0.100 / 0.111 / 0.004 | 1.520 / 1.763 / 0.064 | 5.282 / 6.124 / 0.127 | 11.543 / 14.091 / 0.724 | 47.498 / 55.540 / 1.330 |
+| NanoPC-T6, A55 | premul25 | mapped | 0.100 / 0.399 / 0.003 | 1.524 / 6.408 / 0.063 | 5.276 / 22.518 / 0.127 | 11.671 / 50.736 / 0.592 | 48.232 / 202.334 / 1.271 |
+| NanoPC-T6, A55 | premul25 | heap | 0.100 / 0.038 / 0.004 | 1.522 / 0.597 / 0.062 | 5.261 / 2.077 / 0.125 | 11.651 / 4.748 / 0.740 | 48.850 / 18.909 / 1.309 |
 
 ### 11.6 `sum`, and the total's difference from it
 
@@ -644,16 +690,22 @@ from observed medians of 2026-12-30.
 | Luna SL1680, A73 | opaque | 0.591 (+0.46) / 0.123 (+2.44) | 9.418 (+0.06) / 1.889 (+0.44) | 33.367 (+0.01) / 6.834 (-1.23) | 75.816 (-0.31) / 16.144 (-2.67) | 303.476 (-0.27) / 63.965 (-1.28) |
 | Luna SL1680, A73 | premul100 | 0.644 (+0.47) / 0.132 (+2.09) | 10.251 (+0.24) / 2.018 (+0.86) | 36.224 (-0.08) / 7.207 (+0.95) | 82.026 (+0.16) / 16.549 (+2.26) | 329.253 (-0.25) / 66.440 (-0.09) |
 | Luna SL1680, A73 | premul25 | 0.563 (+0.43) / 0.066 (+3.83) | 8.962 (-0.00) / 0.982 (+0.40) | 31.579 (+0.07) / 3.558 (+0.51) | 71.445 (+0.27) / 8.445 (+2.17) | 287.216 (-0.22) / 34.447 (-0.87) |
-| Armadillo-X2, A53 | **open** | **open** | **open** | **open** | **open** | **open** |
-| NanoPC-T6, A76 | **open** | **open** | **open** | **open** | **open** | **open** |
-| NanoPC-T6, A55 | **open** | **open** | **open** | **open** | **open** | **open** |
+| Armadillo-X2, A53 | opaque | 0.657 (+0.10) / 0.235 (+0.32) | 10.519 (+0.17) / 3.755 (+0.97) | 37.700 (-0.28) / 13.682 (-1.34) | 84.964 (+0.12) / 30.967 (-0.02) | 338.458 (+0.08) / 122.297 (-0.21) |
+| Armadillo-X2, A53 | premul100 | 0.696 (+0.13) / 0.247 (+0.18) | 11.084 (+0.28) / 3.978 (+1.12) | 39.675 (-0.17) / 14.406 (+0.33) | 89.389 (+0.20) / 32.599 (+0.52) | 356.514 (-0.05) / 128.567 (+0.37) |
+| Armadillo-X2, A53 | premul25 | 0.594 (+0.03) / 0.168 (+0.34) | 9.456 (+0.31) / 2.617 (+1.76) | 33.612 (-0.11) / 9.583 (-0.58) | 75.907 (+0.21) / 21.879 (+0.81) | 303.531 (-0.06) / 86.418 (+0.23) |
+| NanoPC-T6, A76 | opaque | 0.334 (+0.09) / 0.060 (+0.73) | 5.384 (-0.54) / 0.949 (-0.05) | 19.014 (-0.98) / 3.462 (-5.10) | 42.647 (-0.07) / 7.711 (+0.41) | 180.853 (-1.43) / 30.201 (-0.80) |
+| NanoPC-T6, A76 | premul100 | 0.351 (-0.04) / 0.063 (+0.46) | 5.625 (+10.37) / 0.994 (+7.20) | 19.801 (-0.13) / 3.457 (+1.89) | 45.864 (-1.97) / 8.463 (-4.75) | 189.004 (+1.76) / 32.003 (-0.05) |
+| NanoPC-T6, A76 | premul25 | 0.158 (-0.09) / 0.036 (+0.81) | 2.578 (-1.84) / 0.620 (-8.51) | 8.909 (+11.21) / 1.977 (+0.05) | 20.154 (+0.09) / 4.737 (+0.35) | 80.788 (+1.11) / 18.008 (+0.38) |
+| NanoPC-T6, A55 | opaque | 0.560 (+0.13) / 0.204 (+0.43) | 8.954 (+0.15) / 3.193 (+0.50) | 31.232 (+0.03) / 11.052 (+0.13) | 70.507 (-0.10) / 25.277 (-0.48) | 280.470 (+0.08) / 98.938 (+0.28) |
+| NanoPC-T6, A55 | premul100 | 0.592 (+0.15) / 0.214 (+0.27) | 9.467 (+0.09) / 3.342 (+0.24) | 32.964 (+0.07) / 11.524 (+0.15) | 74.508 (-0.09) / 26.425 (-0.19) | 296.207 (+0.15) / 103.785 (+0.56) |
+| NanoPC-T6, A55 | premul25 | 0.501 (+0.23) / 0.141 (+0.21) | 7.985 (+0.37) / 2.173 (+0.66) | 27.909 (+0.07) / 7.473 (-0.12) | 63.003 (+0.07) / 17.111 (+0.24) | 252.316 (-0.19) / 68.559 (+0.75) |
 
 ### 11.7 `I`
 
 In-place `blend+sync`, mapped overlay, observed 2026-12-30. It does not include
 `M`. On the OK3572-C some of these medians vary widely from run to run (up
-to about 40 % of the median at 1920x1080), which limits what "beats" can show
-there (inferred).
+to about 40 % of the median at 1920x1080), and on the NanoPC-T6 A76 by up to
+about 30 % (small sizes), which limits what "beats" can show there (inferred).
 
 | board / core | kind | 64x64 | 256x256 | 1920x120 | 960x540 | 1920x1080 |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -675,9 +727,15 @@ there (inferred).
 | Luna SL1680, A73 | opaque | 0.925 | 14.674 | 50.115 | 116.032 | 563.578 |
 | Luna SL1680, A73 | premul100 | 0.976 | 15.502 | 52.583 | 121.962 | 591.884 |
 | Luna SL1680, A73 | premul25 | 0.622 | 9.873 | 34.215 | 77.906 | 337.809 |
-| Armadillo-X2, A53 | **open** | **open** | **open** | **open** | **open** | **open** |
-| NanoPC-T6, A76 | **open** | **open** | **open** | **open** | **open** | **open** |
-| NanoPC-T6, A55 | **open** | **open** | **open** | **open** | **open** | **open** |
+| Armadillo-X2, A53 | opaque | 0.969 | 15.432 | 54.145 | 121.973 | 491.035 |
+| Armadillo-X2, A53 | premul100 | 1.007 | 16.009 | 56.219 | 126.597 | 509.326 |
+| Armadillo-X2, A53 | premul25 | 0.582 | 9.250 | 32.483 | 73.130 | 293.187 |
+| NanoPC-T6, A76 | opaque | 1.036 | 16.416 | 61.735 | 141.004 | 601.988 |
+| NanoPC-T6, A76 | premul100 | 1.051 | 16.642 | 62.520 | 137.869 | 607.164 |
+| NanoPC-T6, A76 | premul25 | 0.317 | 6.349 | 18.639 | 39.747 | 180.207 |
+| NanoPC-T6, A55 | opaque | 0.864 | 13.805 | 48.540 | 109.028 | 435.767 |
+| NanoPC-T6, A55 | premul100 | 0.899 | 14.359 | 50.410 | 113.472 | 452.946 |
+| NanoPC-T6, A55 | premul25 | 0.503 | 8.040 | 28.225 | 63.468 | 254.035 |
 
 ### 11.8 `M`
 
@@ -704,16 +762,23 @@ The kind has no material effect, as the path blends nothing (inferred).
 | Luna SL1680, A73 | opaque | 0.076 | 0.079 | 0.086 | 0.095 | 0.127 |
 | Luna SL1680, A73 | premul100 | 0.077 | 0.079 | 0.086 | 0.095 | 0.127 |
 | Luna SL1680, A73 | premul25 | 0.077 | 0.079 | 0.086 | 0.095 | 0.127 |
-| Armadillo-X2, A53 | **open** | **open** | **open** | **open** | **open** | **open** |
-| NanoPC-T6, A76 | **open** | **open** | **open** | **open** | **open** | **open** |
-| NanoPC-T6, A55 | **open** | **open** | **open** | **open** | **open** | **open** |
+| Armadillo-X2, A53 | opaque | 0.152 | 0.159 | 0.173 | 0.202 | 0.278 |
+| Armadillo-X2, A53 | premul100 | 0.153 | 0.159 | 0.173 | 0.201 | 0.278 |
+| Armadillo-X2, A53 | premul25 | 0.153 | 0.159 | 0.172 | 0.201 | 0.278 |
+| NanoPC-T6, A76 | opaque | 0.452 | 0.474 | 0.517 | 0.644 | 1.000 |
+| NanoPC-T6, A76 | premul100 | 0.450 | 0.469 | 0.513 | 0.590 | 1.000 |
+| NanoPC-T6, A76 | premul25 | 0.447 | 0.476 | 0.511 | 0.595 | 0.977 |
+| NanoPC-T6, A55 | opaque | 1.969 | 2.036 | 2.186 | 2.473 | 3.925 |
+| NanoPC-T6, A55 | premul100 | 1.971 | 2.032 | 2.185 | 2.473 | 3.924 |
+| NanoPC-T6, A55 | premul25 | 1.968 | 2.031 | 2.187 | 2.473 | 3.924 |
 
 ### 11.9 `K`, and what it is set against
 
 `K`: `direct` (mapped overlay) and `direct-heapsrc` (heap overlay), `opaque`,
 median with the spread over runs in percent in brackets (observed 2026-12-30,
 spreads inferred). The large spreads on the Pi 4 (64x64 heap, 256x256 mapped) come
-from one run of five (page of 11.1).
+from one run of five. The NanoPC-T6 A76 spreads of 19 to 95 % have no measured
+cause (pages of 11.1).
 
 | board / core | source | 64x64 | 256x256 | 1920x120 | 960x540 | 1920x1080 |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -729,9 +794,12 @@ from one run of five (page of 11.1).
 | Verdin AM62P, A53 | heap | 0.005 (2.4) | 0.086 (14.9) | 0.588 (9.3) | 1.349 (6.9) | 5.266 (2.6) |
 | Luna SL1680, A73 | mapped | 0.078 (0.2) | 1.249 (0.0) | 4.330 (0.0) | 9.893 (0.0) | 43.723 (0.0) |
 | Luna SL1680, A73 | heap | 0.003 (0.0) | 0.046 (0.5) | 0.138 (6.2) | 0.410 (0.6) | 1.622 (2.0) |
-| Armadillo-X2, A53 | **open** | **open** | **open** | **open** | **open** | **open** |
-| NanoPC-T6, A76 | **open** | **open** | **open** | **open** | **open** | **open** |
-| NanoPC-T6, A55 | **open** | **open** | **open** | **open** | **open** | **open** |
+| Armadillo-X2, A53 | mapped | 0.059 (0.2) | 0.933 (0.1) | 3.191 (0.1) | 7.337 (0.0) | 32.942 (0.1) |
+| Armadillo-X2, A53 | heap | 0.004 (0.0) | 0.064 (0.4) | 0.339 (13.5) | 0.848 (3.1) | 3.289 (27.9) |
+| NanoPC-T6, A76 | mapped | 0.015 (19.2) | 0.198 (21.6) | 0.798 (20.0) | 1.890 (27.9) | 7.683 (46.3) |
+| NanoPC-T6, A76 | heap | 0.005 (47.0) | 0.056 (49.2) | 0.246 (42.9) | 0.489 (52.6) | 2.010 (94.5) |
+| NanoPC-T6, A55 | mapped | 0.049 (1.8) | 0.770 (0.3) | 2.854 (0.8) | 6.165 (0.2) | 25.726 (0.3) |
+| NanoPC-T6, A55 | heap | 0.004 (0.0) | 0.055 (2.1) | 0.182 (0.3) | 0.419 (1.0) | 1.798 (1.0) |
 
 `b + c` of the one-frame path **in the same logs** as `K`, `opaque` (inferred):
 
@@ -749,9 +817,12 @@ from one run of five (page of 11.1).
 | Verdin AM62P, A53 | heap | 0.138 | 2.706 | 8.480 | 19.680 | 76.070 |
 | Luna SL1680, A73 | mapped | 0.562 | 8.975 | 31.704 | 71.930 | 285.326 |
 | Luna SL1680, A73 | heap | 0.093 | 1.439 | 5.160 | 12.118 | 45.707 |
-| Armadillo-X2, A53 | **open** | **open** | **open** | **open** | **open** | **open** |
-| NanoPC-T6, A76 | **open** | **open** | **open** | **open** | **open** | **open** |
-| NanoPC-T6, A55 | **open** | **open** | **open** | **open** | **open** | **open** |
+| Armadillo-X2, A53 | mapped | 0.539 | 8.687 | 31.090 | 69.854 | 277.312 |
+| Armadillo-X2, A53 | heap | 0.120 | 1.993 | 7.080 | 16.229 | 62.899 |
+| NanoPC-T6, A76 | mapped | 0.376 | 5.083 | 17.833 | 40.381 | 170.401 |
+| NanoPC-T6, A76 | heap | 0.043 | 0.665 | 2.352 | 5.380 | 21.063 |
+| NanoPC-T6, A55 | mapped | 0.461 | 7.432 | 25.939 | 58.767 | 232.636 |
+| NanoPC-T6, A55 | heap | 0.105 | 1.682 | 5.727 | 13.632 | 52.491 |
 
 `K + M`, `opaque` (**inferred sum**; no path times the two together). `M` was
 taken with a mapped overlay, so for the heap source it includes a map that a heap
@@ -771,16 +842,19 @@ overlay would not need.
 | Verdin AM62P, A53 | heap | 0.179 | 0.306 | 0.813 | 1.655 | 5.668 |
 | Luna SL1680, A73 | mapped | 0.154 | 1.328 | 4.416 | 9.987 | 43.851 |
 | Luna SL1680, A73 | heap | 0.079 | 0.125 | 0.225 | 0.505 | 1.750 |
-| Armadillo-X2, A53 | **open** | **open** | **open** | **open** | **open** | **open** |
-| NanoPC-T6, A76 | **open** | **open** | **open** | **open** | **open** | **open** |
-| NanoPC-T6, A55 | **open** | **open** | **open** | **open** | **open** | **open** |
+| Armadillo-X2, A53 | mapped | 0.211 | 1.092 | 3.364 | 7.539 | 33.219 |
+| Armadillo-X2, A53 | heap | 0.157 | 0.223 | 0.511 | 1.049 | 3.567 |
+| NanoPC-T6, A76 | mapped | 0.467 | 0.672 | 1.314 | 2.535 | 8.683 |
+| NanoPC-T6, A76 | heap | 0.457 | 0.531 | 0.763 | 1.133 | 3.010 |
+| NanoPC-T6, A55 | mapped | 2.018 | 2.806 | 5.040 | 8.638 | 29.650 |
+| NanoPC-T6, A55 | heap | 1.973 | 2.092 | 2.367 | 2.891 | 5.723 |
 
 ## 12. Decision rules
 
 "Beats" means that the difference is larger than both run-to-run spreads. `F` is
 `F_map` or `F_heap`; for opaque overlays read `b + c` for it. What the figures
-of five boards show is in §12.1; the rules themselves are as they were before the
-figures.
+of the seven boards show is in §12.1 and §12.2; the rules themselves are as they
+were before the figures.
 
 **Is the measurement usable?**
 
@@ -842,7 +916,7 @@ proposal, not a finding. The owner or the planner may set others.
 
 ### 12.1 Readings of the per-board rules
 
-Five boards, six cores, from the figures of §11 (observed 2026-12-30). Every
+Seven boards, nine cores, from the figures of §11 (observed 2026-12-30). Every
 reading is **inferred**. Conventions used here, where a rule does not fix one:
 `F` for `opaque` is `b + c`; a spread is the range (max - min) of the per-run
 values, so "larger than the spreads" means larger than both ranges; `T` is
@@ -860,16 +934,18 @@ periods (16.647 and 16.994 ms) none of their median fits changes.
 | Raspberry Pi 4, A72 | No case. |
 | Verdin AM62P, A53 | Two cases, both `premul25`, mapped source: 64x64 (`F` 0.897, `I` 0.893) and 960x540 (116.213, 115.674). Those sizes decide nothing for that source and kind, and need a new run. |
 | Luna SL1680, A73 | No case. |
-| Armadillo-X2, A53 | **open** |
-| NanoPC-T6, A76 | **open** |
-| NanoPC-T6, A55 | **open** |
+| Armadillo-X2, A53 | No case. |
+| NanoPC-T6, A76 | No case. |
+| NanoPC-T6, A55 | One case: `premul25`, mapped source, 64x64 (`F` 0.502, `I` 0.503). That size decides nothing for that source and kind, and needs a new run. |
 
 **Rule 2** (does the total differ from `sum` by more than the spreads?). Count of
 the 30 cases where it does, and the largest such differences. The rule sets no
-smallest size for a difference, so by its wording it is met on all six cores,
-though no difference at 960x540 or 1920x1080 exceeds 3 %. Read that way, `sum`
-and scaled values are not to be used for these boards; the figures of §11.2 are
-all directly timed.
+smallest size for a difference, so by its wording it is met on eight of the nine
+cores (not on the NanoPC-T6 A76, whose spreads are large), though no such
+difference at 960x540 or 1920x1080 exceeds 3 %. Read that way, `sum` and scaled
+values are not to be used for those eight; the totals of §11.2 are all directly
+timed. `b + c` for an opaque overlay is itself a sum of two medians of one
+session; rules 7 and 13 say where that matters.
 
 | board / core | cases of 30 | largest, in percent | largest at 960x540 or 1920x1080 |
 | --- | --- | --- | --- |
@@ -879,9 +955,9 @@ all directly timed.
 | Raspberry Pi 4, A72 | 9 | +3.78 % (0.14 ms), 1920x120 `premul25` heap | 2.92 % |
 | Verdin AM62P, A53 | 1 | +0.95 % (0.42 ms), 960x540 `premul100` heap | 0.95 % |
 | Luna SL1680, A73 | 16 | +3.83 % (0.003 ms), 64x64 `premul25` heap | 2.67 % |
-| Armadillo-X2, A53 | **open** | **open** | **open** |
-| NanoPC-T6, A76 | **open** | **open** | **open** |
-| NanoPC-T6, A55 | **open** | **open** | **open** |
+| Armadillo-X2, A53 | 5 | +1.76 % (0.05 ms), 256x256 `premul25` heap | none |
+| NanoPC-T6, A76 | 0 | none | none |
+| NanoPC-T6, A55 | 11 | +0.75 % (0.51 ms), 1920x1080 `premul25` heap | 0.75 % |
 
 **Rule 4** (does `F_map` beat `I` and still exceed `T` everywhere `I` does, so
 that S1 only shortens a late frame?). "Brought within `T`" lists sizes where `I`
@@ -895,11 +971,15 @@ exceeds `T` and `F_map` does not.
 | Raspberry Pi 4, A72 | So for all three kinds: none brought within `T`. |
 | Verdin AM62P, A53 | Not so for `opaque` (256x256). So for `premul100` and `premul25`: none; `F_map` beats `I` for `premul25` at 1920x1080 only. |
 | Luna SL1680, A73 | So for all three kinds: none brought within `T`. |
-| Armadillo-X2, A53 | **open** |
-| NanoPC-T6, A76 | **open** |
-| NanoPC-T6, A55 | **open** |
+| Armadillo-X2, A53 | So for `opaque` and `premul100`: none brought within `T`. For `premul25` the condition does not arise: `F_map` beats `I` at no size (in place is faster at all five). |
+| NanoPC-T6, A76 | Not so for `premul25` (1920x120). So for `opaque` and `premul100`: none brought within `T`. |
+| NanoPC-T6, A55 | So for all three kinds: none brought within `T`; `F_map` beats `I` for `premul25` at 960x540 and 1920x1080 only. |
 
 `F_map` beats `I` at every size and kind not named above.
+
+So the mapped shadow (S1) brings a size within `T` on the Pi 5, both OK3572-C
+cores, the AM62P and the NanoPC-T6 A76, and on those cores at no more than one
+size of a kind. On the Pi 4, SL1680, Armadillo-X2 and NanoPC-T6 A55 it brings none.
 
 **Rule 5** (is `F_heap` at most `T` at a size where `I` is not?). Sizes where it
 is, subject to rule 10.
@@ -912,13 +992,13 @@ is, subject to rule 10.
 | Raspberry Pi 4, A72 | Yes. `opaque`, `premul100`: 1920x120, 960x540. `premul25`: 960x540. |
 | Verdin AM62P, A53 | Yes. `opaque`: 256x256, 1920x120. `premul100`: 256x256. `premul25`: 1920x120. |
 | Luna SL1680, A73 | Yes. `opaque`, `premul25`: 1920x120, 960x540. `premul100`: 1920x120. |
-| Armadillo-X2, A53 | **open** |
-| NanoPC-T6, A76 | **open** |
-| NanoPC-T6, A55 | **open** |
+| Armadillo-X2, A53 | Yes. `opaque`: 1920x120, 960x540. `premul100`, `premul25`: 1920x120. |
+| NanoPC-T6, A76 | Yes. All three kinds: 1920x120, 960x540. |
+| NanoPC-T6, A55 | Yes. `opaque`: 1920x120, 960x540. `premul100`, `premul25`: 1920x120. |
 
 **Rule 8** (does `F_heap` fit where `F_map` does not?). The rule's next step, S3
 timed in one frame, has no bench path: **not measured** on any board, so S3 or S2
-is not settled.
+is not settled: the second half of the rule cannot be judged.
 
 | board / core | reading |
 | --- | --- |
@@ -928,15 +1008,18 @@ is not settled.
 | Raspberry Pi 4, A72 | 1920x120 (`opaque`, `premul100`), 960x540 (all kinds). |
 | Verdin AM62P, A53 | 1920x120 (`opaque`, `premul25`), 256x256 (`premul100`). |
 | Luna SL1680, A73 | 1920x120 (all kinds), 960x540 (`opaque`, `premul25`). |
-| Armadillo-X2, A53 | **open** |
-| NanoPC-T6, A76 | **open** |
-| NanoPC-T6, A55 | **open** |
+| Armadillo-X2, A53 | 1920x120 (all kinds), 960x540 (`opaque`). |
+| NanoPC-T6, A76 | 1920x120 (`opaque`, `premul100`), 960x540 (all kinds). |
+| NanoPC-T6, A55 | 1920x120 (all kinds), 960x540 (`opaque`). |
 
 **Rule 9** (do only opaque overlays fit, and does `K` beat `b + c`?). "Only
 opaque" is not defined per board or per size. Every board has translucent sizes
 that fit, so read per board the condition is met on none; read per size it is met
-in one case. `K` beats `b + c` (same logs) by more than both spreads at every
-size, with both sources, on all six cores.
+in three cases (960x540 with a heap source on the OK3572-C A53, Armadillo-X2 and
+NanoPC-T6 A55). `K` beats `b + c` (same logs) by more than both spreads at every
+size, with both sources, on all nine cores. So where the condition is met, the
+rule says to implement and time C first, and the bench loop's `K` favours C over
+a shadow for opaque overlays. C itself is not implemented or timed.
 
 | board / core | size where only `opaque` fits | `K / (b + c)`, mapped / heap | sizes where mapped `K` is at most `T` |
 | --- | --- | --- | --- |
@@ -946,17 +1029,19 @@ size, with both sources, on all six cores.
 | Raspberry Pi 4, A72 | No size. | 0.034-0.038 / 0.067-0.080 | all five |
 | Verdin AM62P, A53 | No size (at 1920x120 heap and 256x256 mapped, `premul25` fits too). | 0.105-0.121 / 0.032-0.069 | up to 960x540 |
 | Luna SL1680, A73 | No size. | 0.137-0.153 / 0.027-0.036 | up to 960x540 |
-| Armadillo-X2, A53 | **open** | **open** | **open** |
-| NanoPC-T6, A76 | **open** | **open** | **open** |
-| NanoPC-T6, A55 | **open** | **open** | **open** |
+| Armadillo-X2, A53 | 960x540, heap source only. | 0.103-0.119 / 0.032-0.052 | up to 960x540 |
+| NanoPC-T6, A76 | No size. | 0.039-0.047 / 0.085-0.116 | all five |
+| NanoPC-T6, A55 | 960x540, heap source only. | 0.104-0.111 / 0.031-0.039 | up to 960x540 |
 
-`K` with a heap source is at most `T` at all five sizes on all six cores.
+`K` with a heap source is at most `T` at all five sizes on all nine cores.
 
 **Rule 10** (does `F_max + M` leave room for the known part of `O`?). Applied to
 the cases whose median fits. The known part of `O` is `e + c` of the latch budget
 §3, about 0.21 ms on the OK3572-C and 0.31 ms on the AM62P, from a two-plane
-scene without composition; none is known for the other three boards. `g`, `d` and
-`p` are unknown everywhere, so **no case here can be called "the frame fits"**:
+scene without composition, and about 0.20 ms on the NanoPC-T6 (the same two terms
+in the latch budget's table; which core ran them is not taken into account); none
+is known for the Pi 5, Pi 4, SL1680 and Armadillo-X2. `g`, `d` and `p` are
+unknown everywhere, so **no case here can be called "the frame fits"**:
 the most is "the blend alone fits". For `opaque`, `F_max` is taken as the blend
 `ns_max` plus the copy `ns_max`, an upper bound.
 
@@ -968,14 +1053,19 @@ the most is "the blend alone fits". For `opaque`, `F_max` is taken as the blend
 | Raspberry Pi 4, A72 | Mapped 1920x120 `premul25` and heap 960x540 `premul100` fail. | over by 2.65 ms |
 | Verdin AM62P, A53 | Mapped 256x256 `premul25` fails. | over by 1.97 ms |
 | Luna SL1680, A73 | None fails. | 4.21 ms (heap 960x540 `opaque`) |
-| Armadillo-X2, A53 | **open** | **open** |
-| NanoPC-T6, A76 | **open** | **open** |
-| NanoPC-T6, A55 | **open** | **open** |
+| Armadillo-X2, A53 | Heap 960x540 `opaque` fails. | over by 0.36 ms |
+| NanoPC-T6, A76 | None of the fitting cases fails. | 4.77 ms (mapped 1920x120 `premul25`) |
+| NanoPC-T6, A55 | Heap 960x540 `opaque` fails. | over by 5.41 ms |
 
 **Rule 11** (is `M` a large part of the 64x64 or 256x256 time?). `M` as a percent
 of the one-frame total, range over the kinds. The rule gives no threshold for
 "large". At 64x64 with the heap source `M` is at least half the total on every
-core, and often more than the total.
+core, and often more than the total. On both NanoPC-T6 cores it is more than the
+whole 64x64 total with either source, so there the condition is met on any
+reading of "large", and the rule says to keep the dumb mappings open first and
+compare again. For the other cores it depends on a threshold that the rule does
+not give. `M` applies to dumb-buffer bindings; a DMA-BUF is mapped once, at bind
+(§5.1).
 
 | board / core | 64x64 mapped | 64x64 heap | 256x256 mapped | 256x256 heap |
 | --- | --- | --- | --- | --- |
@@ -985,13 +1075,14 @@ core, and often more than the total.
 | Raspberry Pi 4, A72 | 14-34 | 76-136 | 0.9-2.2 | 5.0-9.5 |
 | Verdin AM62P, A53 | 17-20 | 52-75 | 1.3-1.4 | 3.8-5.4 |
 | Luna SL1680, A73 | 12-14 | 57-112 | 0.8-0.9 | 3.9-8.0 |
-| Armadillo-X2, A53 | **open** | **open** | **open** | **open** |
-| NanoPC-T6, A76 | **open** | **open** | **open** | **open** |
-| NanoPC-T6, A55 | **open** | **open** | **open** | **open** |
+| Armadillo-X2, A53 | 22-26 | 62-91 | 1.4-1.7 | 4.0-6.0 |
+| NanoPC-T6, A76 | 128-283 | 712-1231 | 7.6-19 | 44-84 |
+| NanoPC-T6, A55 | 332-392 | 919-1390 | 21-25 | 61-93 |
 
 **Rule 12** (is `F` per pixel clearly worse at 1920x1080 than at 256x256?).
 Change in ns per pixel. Some small increases exceed the very small spreads; the
-rule does not say how much "clearly" is.
+rule does not say how much "clearly" is, so it cannot be judged firmly. No core
+shows an increase of 10 % or more, and only these two sizes are compared.
 
 | board / core | reading |
 | --- | --- |
@@ -1001,20 +1092,53 @@ rule does not say how much "clearly" is.
 | Raspberry Pi 4, A72 | +0.3 to +3.8 %. Beyond the spreads for heap `premul25` (+3.8 %) only. |
 | Verdin AM62P, A53 | Lower at 1920x1080 in every case (-10.8 to -2.4 %). |
 | Luna SL1680, A73 | -0.1 to +9.5 %. Beyond the spreads except heap `opaque`; the largest is heap `premul25`. |
-| Armadillo-X2, A53 | **open** |
-| NanoPC-T6, A76 | **open** |
-| NanoPC-T6, A55 | **open** |
+| Armadillo-X2, A53 | -1.3 to +2.8 %. Increases beyond the spreads for the three mapped cases only (at most +1.3 %). |
+| NanoPC-T6, A76 | -5.2 to +5.2 %, none beyond the spreads. |
+| NanoPC-T6, A55 | Lower at 1920x1080 in every case (-1.5 to -0.2 %). |
 
-### 12.2 Rules waiting for the Armadillo-X2 and NanoPC-T6 pages
+### 12.2 Rules that count boards or name one
 
-These count boards or name those two, so they are **not read here**.
+Readings from the figures of all seven boards (observed 2026-12-30), every one
+**inferred**. They are evidence for the owner, **not a decision**.
 
-| Rule | State | What the five boards contribute |
-| --- | --- | --- |
-| 3 | **waiting** | `F_map` beats `I` for translucent overlays at one size or more on each of the five (rule 4) |
-| 6 | **waiting** | Names the NanoPC-T6 A76. Rule 5 results of the five boards are in §12.1 |
-| 7 | **waiting** | Rule 5 results in §12.1; the A53 boards among the five are the OK3572-C and the Verdin AM62P |
-| 13 | **waiting** | A1-A6 is `opaque`, so `F_heap` here is `b + c` at 960x540, heap (map-direct logs): Pi 5 4.749, OK3572-C A53 12.969 and A73 11.151, Pi 4 10.454, AM62P 19.680, SL1680 12.118 ms (inferred) |
+**Rule 3** (is there no board where `F_map` beats `I` for translucent overlays?).
+**Condition not met: S1 is not dropped by this rule.** `F_map` beats `I` for
+`premul100` at one size or more on every core, and for `premul25` on every core
+but the Armadillo-X2. What that gain is worth is rule 4's question.
+
+**Rule 6** (does rule 5 hold on the NanoPC-T6 A76 only?). **Condition not met:**
+rule 5 holds on all nine cores.
+
+**Rule 7** (does rule 5 hold on two or more boards, at least one of them an A53
+or A55?). **Condition met:** rule 5 holds on all seven boards, among them the
+A53 or A55 cores of the Armadillo-X2, OK3572-C, Verdin AM62P and NanoPC-T6. It
+stays met with the translucent kinds alone, which are directly timed totals, and
+with the cases that pass rule 10. The rule's text then says to write the
+implementation item, with the default off. That is what the rule reads, and the
+owner or the planner decides. What it rests on:
+
+- Rule 5 uses a **heap** overlay, so it speaks for S2 or S3. S2 needs a new
+  binding kind, and S3 is not measured (rule 8).
+- A case within `T` shows at most that the blend alone fits (rule 10). No case
+  here shows that a frame fits.
+- The thresholds of rules 6 and 7 are a proposal.
+
+**Rule 13** (does `F_heap` exceed `T` for the A1-A6 overlay on every board?).
+**Condition not met:** it exceeds `T` on the Verdin AM62P only. A1-A6 is
+`opaque`, so `F_heap` is `b + c` at 960x540 with a heap source, from the
+one-frame pages (ms, inferred):
+
+| Pi 5 | OK3572-C A53 | OK3572-C A73 | Pi 4 | AM62P | SL1680 | X2 | T6 A76 | T6 A55 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 4.753 | 13.047 | 10.638 | 10.441 | 19.850 | 11.991 | 16.252 | 5.421 | 13.660 |
+
+The Armadillo-X2 is 0.42 ms inside `T` by median; in this case it and the
+NanoPC-T6 A55 fail rule 10 (inferred).
+The map-direct logs give the same verdict on every core (11.9). `b + c` leaves
+out the refresh, which an opaque overlay does not need (§4.1). It is a sum, which
+rule 2 would set aside on eight cores. The directly timed totals, refresh
+included, also leave the condition unmet: they are within `T` on the Pi 5,
+OK3572-C A73, Pi 4, SL1680 and NanoPC-T6 A76 (11.2).
 
 ## 13. Open questions
 
