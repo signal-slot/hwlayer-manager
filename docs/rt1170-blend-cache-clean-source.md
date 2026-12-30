@@ -251,8 +251,9 @@ None of these is in the bench app today, and none is measured.
   is widened to bound the rest (`blend:436-449,468-482`). Without a map (always
   for an opaque source) a span is the whole clipped row; with one, it is each
   run of set map bits (`blend:317-343,450`). `ce_blend`, which the bench calls,
-  does not report them; a C entry point is another item of the plan
-  (`ffi-touched-ranges`).
+  does not report them; the C entry point
+  [`ce_blend_touched_ranges`](../crates/composition-ffi/include/composition_engine.h)
+  does.
 - **Inferred.** In the bench's own cases this changes no line count: every
   pixel of a written row has a non-zero alpha, and the bench already cleans
   only the written rows (`bench:501-518`), so the merged ranges are the same

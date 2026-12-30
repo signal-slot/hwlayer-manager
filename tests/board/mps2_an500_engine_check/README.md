@@ -56,8 +56,10 @@ The expected pixel is the exact blend rounded once to nearest, computed in
 64-bit integers. It must match exactly, except under plane alpha, where the
 header's 1 LSB per channel is allowed.
 
-Not covered: ARGB8888 destinations, `CE_BLEND_COVERAGE`, two compositions per
-frame, `ce_fill_buffer`, device loss, timeouts and `replace_pending`.
+Not covered here, but in
+[`mps2_an500_engine_check2`](../mps2_an500_engine_check2/README.md): ARGB8888
+destinations, `CE_BLEND_COVERAGE`, two compositions per frame, `ce_fill_buffer`,
+device loss and timeouts. Neither app covers `replace_pending`.
 
 ## Build
 
