@@ -417,8 +417,21 @@ static void run_region(const char *region, uint32_t *dst, uint32_t *src, const s
 	}
 }
 
+/* Waits until CONFIG_BOOT_DELAY ms after boot. Zephyr's own wait for that
+ * option (lib/os/boot_banner.c, before main) is one k_busy_wait, which counts
+ * in 32-bit cycles: at 996 MHz it wraps every 4.3 s, and 45000 ms lasts only
+ * about 1.9 s. The uptime is 64 bits. Busy, as Zephyr's: no WFI. */
+static void wait_boot_delay(void)
+{
+	while (k_uptime_get() < CONFIG_BOOT_DELAY) {
+		k_busy_wait(1000);
+	}
+}
+
 int main(void)
 {
+	wait_boot_delay();
+
 	static const size_t chip_sizes[] = {SMALL_BYTES, MID_BYTES};
 	static const size_t sdram_sizes[] = {SMALL_BYTES, MID_BYTES, LARGE_BYTES};
 

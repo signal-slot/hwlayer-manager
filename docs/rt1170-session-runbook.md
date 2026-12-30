@@ -67,25 +67,25 @@ sh "$REPO/scripts/build-rt1170-apps.sh" --out "$BUILD/apps"    # every app, revi
 the `rk055hdmipi4m` shield or the RAM image; those are built as in steps 7
 and 4.
 
-**Boot delay.** All five apps set `CONFIG_BOOT_DELAY=45000` in `prj.conf`, but
-**only the blend bench waits 45 s**. The others have no effective delay.
+**Boot delay.** The five apps of this runbook set `CONFIG_BOOT_DELAY=45000` in
+`prj.conf`, and each calls `wait_boot_delay()` first in `main()`, which
+busy-waits until 45000 ms of uptime.
 
-| App | How it waits | Before its own first line in `main` |
+| App | Before its own first line in `main` | Printed before the wait |
 |---|---|---|
-| blend-bench | `CONFIG_BOOT_DELAY`, then `wait_boot_delay()`, called first in `main()`, busy-waits until 45000 ms of uptime | 45 s of uptime |
-| blend-check (flash and RAM builds) | `CONFIG_BOOT_DELAY` only | about 1.88 s of waiting (inferred) |
-| mem-bench | `CONFIG_BOOT_DELAY` only | about 1.88 s of waiting (inferred) |
-| sync-bench | `CONFIG_BOOT_DELAY` only | about 1.88 s of waiting (inferred) |
-| vsync-probe | `CONFIG_BOOT_DELAY` only | about 1.88 s of waiting (inferred); `VSYNC-BOOT` comes before it |
+| blend-bench | 45 s of uptime | Zephyr's two lines |
+| blend-check (flash and RAM builds) | 45 s of uptime | Zephyr's two lines |
+| mem-bench | 45 s of uptime | Zephyr's two lines |
+| sync-bench | 45 s of uptime | Zephyr's two lines |
+| vsync-probe | 45 s of uptime | `VSYNC-BOOT`, display driver messages, Zephyr's two lines |
 
-- `CONFIG_BOOT_DELAY` is one `k_busy_wait` before `main`
+- Zephyr's own wait for `CONFIG_BOOT_DELAY` is one `k_busy_wait` before `main`
   (`lib/os/boot_banner.c` of Zephyr v4.5.0, read from source). In these cm7
   builds it multiplies 45000000 us by 996 cycles/us in 32 bits, which wraps to
   about 1.88 s at 996 MHz (inferred from the source and the built images; not
   measured on the board). A larger `CONFIG_BOOT_DELAY` does not give 45 s: no
-  value gives more than about 4.3 s on this clock (inferred).
-- Where an app's README says that it busy-waits 45 s before `main`, that does
-  not hold for the four apps without `wait_boot_delay()` (inferred).
+  value gives more than about 4.3 s on this clock (inferred). The rest of the
+  45 s is the wait in `main`.
 
 On the console, with each line's text from the source (**not seen on a board**):
 
@@ -94,9 +94,8 @@ On the console, with each line's text from the source (**not seen on a board**):
 2. `***** delaying boot 45000ms (per build configuration) *****`
 3. About 1.9 s of silence (inferred).
 4. `*** Booting Zephyr OS build v4.5.0 (delayed boot 45000ms) ***`. Both lines
-   say 45000ms whatever the wait really is.
-5. blend-bench: silence until 45 s of uptime, then `BENCH-INFO`. The other
-   apps: their output at once.
+   say 45000ms.
+5. Silence until 45 s of uptime, then the app's output.
 
 After a power cycle the console probably attaches too late for lines 1 to 4
 (inferred). To see which apps have the wait in `main` (**host only**):
@@ -223,12 +222,10 @@ from another shell (**not run on a board**):
   -c 'wreg sp <SP>' -c 'wreg pc <PC>' -c 'go'
 ```
 
-- **The RAM build does not wait 45 s after `go`.** It has no
-  `wait_boot_delay()`, and its built image has the same wrapping wait: about
-  1.88 s (inferred; not measured). Expect the delay line, about 1.9 s of
-  silence, the banner, then `BLEND-CHECK v1`. The capture is already running
-  and there is no power cycle, so the short wait should lose nothing
-  (inferred).
+- **The RAM build waits until 45 s of uptime after `go`**, as the flash build
+  does. Expect the delay line, about 1.9 s of silence (inferred), the banner,
+  silence until 45 s, then `BLEND-CHECK v1`. Do not read that silence as a
+  hang.
 - There is no SDRAM in this image: cases without a suffix run in OCRAM. Say so
   wherever this log is used.
 
@@ -272,11 +269,9 @@ The image starts by itself at power-on and each app prints its run once. The
 time to attach is not measured. The power cycle was the reset, so **do nothing
 at `ready`**.
 
-- **blend-bench:** the capture must be running within 45 s of power-on.
-- **blend-check, mem-bench, sync-bench, vsync-probe:** they start to print after
-  about 1.88 s of waiting (inferred, step 1). Expect to lose the header, and
-  possibly the whole output with its done line, which ends the capture as a
-  timeout (inferred). Do not read that silence as a hang.
+- **All five apps:** the capture must be running within 45 s of power-on.
+- **vsync-probe:** `VSYNC-BOOT` and the display drivers' messages come before
+  the wait (step 1), so expect to lose them (inferred).
 
 The capture, on the board's console (**not run on a board**):
 
@@ -290,9 +285,8 @@ date -u +%Y-%m-%dT%H:%M:%SZ    # right after it exits: the done line's time
 blend bench, not a measured time.
 
 **If the header line is missing, power-cycle and try again**: attach, and
-capture into a new file. The same way gives a repeat. For the four apps without
-an effective delay, another try is not expected to help unless the attach takes
-less than the wait (inferred): record the loss and report it.
+capture into a new file. The same way gives a repeat. If the attach keeps taking
+longer than the 45 s wait, record the loss and report it.
 
 **Clock check.** Note the host time of the header line and of the done line.
 For the header line, run this in a second shell, started just before the
@@ -362,7 +356,7 @@ From the [flash path page](rt1170-flash-path.md):
 | `west flash -r probe-rs`: runner not supported | there is no west form; call probe-rs directly |
 | `required program LinkServer not found` | LinkServer needs an NXP login; use pyOCD |
 | App does not start after `pyocd flash` or `pyocd reset` | power-cycle |
-| Header line missing | power-cycle, attach, capture again (step 6); for an app without an effective delay (step 1), report it |
+| Header line missing | power-cycle, attach, capture again (step 6); if the attach keeps taking more than 45 s, report it |
 | A debugger connected before the done line | discard the run; power-cycle and capture again |
 | The flash step fails | note SW1's position and the silicon revision, then try probe-rs (`download --verify`, same algorithm, so it may fail the same way), then power-cycle as in step 5 |
 | SW1 is not where flashing needs it | it cannot be moved remotely; record it and report |

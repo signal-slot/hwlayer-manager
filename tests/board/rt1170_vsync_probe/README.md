@@ -54,11 +54,14 @@ to the panel (reads are not implemented, `drivers/mipi_dsi/dsi_mcux_2l.c:679-681
 so a wrong shield, or no panel, still reports ready. The build without a
 `--shield` stops with an `#error`.
 
-`prj.conf` sets `CONFIG_BOOT_DELAY=45000`: the image busy-waits 45 s before
-`main` (`lib/os/boot_banner.c` of Zephyr v4.5.0, run at the `APPLICATION` init
-level), so that the console can be attached again after a power cycle.
+`prj.conf` sets `CONFIG_BOOT_DELAY=45000`, so that the console can be attached
+again after a power cycle. Zephyr's own wait for that option
+(`lib/os/boot_banner.c` of Zephyr v4.5.0, before `main`) is one `k_busy_wait`
+counted in 32-bit cycles, which wraps at 996 MHz and lasts only about 1.9 s
+(inferred from source, not measured). So `main` first calls `wait_boot_delay()`,
+which busy-waits until **45 s of uptime**.
 `VSYNC-BOOT` and anything the display drivers print while they start come
-before the delay.
+before `main`, so they still print before this wait and can be lost.
 
 Options (`-- -DCONFIG_...=...`):
 
