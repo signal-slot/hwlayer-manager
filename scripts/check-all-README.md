@@ -69,7 +69,7 @@ Each step prints `==> name: command`, then `PASS  name` or `FAIL  name`. The run
 
 ## Relation to the CI gate
 
-[`docs/ci.md`](../docs/ci.md) describes the CI that gates every pull request to `main`. The first five steps here (plus `--cross`) are the CI steps; the script header says its step list must follow `ci.yml` and be changed in the same commit as it. A pass here is not the CI result: CI runs on a clean runner with the latest stable Rust, and its other job (`arm-backend`) is not run by this script. The extra self-tests and `--lint` scripts are local conveniences and do not gate a merge. Like CI, a pass says nothing about hardware.
+[`docs/ci.md`](../docs/ci.md) describes the CI that gates every pull request to `main`. The first five steps here (plus `--cross`) are the CI steps; the script header says its step list must follow `ci.yml` and be changed in the same commit as it. A pass here is not the CI result: the CI `checks` job runs on a clean runner with the latest stable Rust, and the two other jobs of `ci.yml`, `arm-backend` and `msrv` (build and test on the minimum Rust version, see [`docs/msrv.md`](../docs/msrv.md)), are not run by this script. The extra self-tests and `--lint` scripts are local conveniences and do not gate a merge. Like CI, a pass says nothing about hardware.
 
 ## Exit codes
 
