@@ -11,6 +11,9 @@
  *   wrote; then the backend's commit), the latch, and ce_poll_event until the
  *   next frame can start.
  *
+ * Every case runs twice: as above, and (+draw_clean) with the producer's clean
+ * of all of D from the D-cache between the redraw and ce_finish_write.
+ *
  * The backend is a C table that touches no hardware. Portability and timing
  * evidence only: never part of M1 to M3, and not the M3-06 choice.
  *
@@ -80,19 +83,26 @@ static uint32_t map_words[MAP_WORDS(OVER_W, OVER_H)] __noinit __aligned(32);
 #define MAX_RANGES (OVER_H + 1u)
 static ce_blend_range ranges[MAX_RANGES] __dtcm_noinit_section __aligned(32);
 
-/* A case: the overlay, centred on the output; w == 0 is a frame without one. */
+/* A case: the overlay, centred on the output; w == 0 is a frame without one.
+ * draw_clean: the producer cleans D from the D-cache after its redraw. */
 struct frame_case {
 	const char *name;
 	uint32_t w, h;
 	uint8_t blend;
+	bool draw_clean;
 };
 
 static const struct frame_case cases[] = {
-	{"360x640-opaque", OVER_W, OVER_H, CE_BLEND_OPAQUE},
-	{"360x640-premul", OVER_W, OVER_H, CE_BLEND_PREMULTIPLIED},
-	{"64x64-opaque", 64, 64, CE_BLEND_OPAQUE},
-	{"64x64-premul", 64, 64, CE_BLEND_PREMULTIPLIED},
-	{"no-overlay", 0, 0, CE_BLEND_OPAQUE},
+	{"360x640-opaque", OVER_W, OVER_H, CE_BLEND_OPAQUE, false},
+	{"360x640-premul", OVER_W, OVER_H, CE_BLEND_PREMULTIPLIED, false},
+	{"64x64-opaque", 64, 64, CE_BLEND_OPAQUE, false},
+	{"64x64-premul", 64, 64, CE_BLEND_PREMULTIPLIED, false},
+	{"no-overlay", 0, 0, CE_BLEND_OPAQUE, false},
+	{"360x640-opaque+draw_clean", OVER_W, OVER_H, CE_BLEND_OPAQUE, true},
+	{"360x640-premul+draw_clean", OVER_W, OVER_H, CE_BLEND_PREMULTIPLIED, true},
+	{"64x64-opaque+draw_clean", 64, 64, CE_BLEND_OPAQUE, true},
+	{"64x64-premul+draw_clean", 64, 64, CE_BLEND_PREMULTIPLIED, true},
+	{"no-overlay+draw_clean", 0, 0, CE_BLEND_OPAQUE, true},
 };
 
 /* The display model and the blender behind the callbacks. */
@@ -117,6 +127,7 @@ static uint8_t engine_storage[CE_ENGINE_SIZE] __aligned(CE_ENGINE_ALIGN);
  * a blend cannot be split at one: its engine time is SPAN_ENGINE. */
 enum span {
 	SPAN_DRAW,
+	SPAN_DRAW_CLEAN,
 	SPAN_BEFORE_BLEND,
 	SPAN_BLEND,
 	SPAN_CLEAN,
@@ -125,8 +136,8 @@ enum span {
 	SPAN_REST,
 	SPANS
 };
-static const char *const span_name[SPANS] = {"draw",        "before_blend", "blend", "clean",
-					     "after_blend", "engine",       "rest"};
+static const char *const span_name[SPANS] = {
+	"draw", "draw_clean", "before_blend", "blend", "clean", "after_blend", "engine", "rest"};
 
 static bool span_used(const struct frame_case *fc, int s)
 {
@@ -134,6 +145,8 @@ static bool span_used(const struct frame_case *fc, int s)
 	case SPAN_DRAW:
 	case SPAN_REST:
 		return true;
+	case SPAN_DRAW_CLEAN:
+		return fc->draw_clean;
 	case SPAN_ENGINE:
 		return fc->w == 0;
 	default:
@@ -703,6 +716,7 @@ static bool run_frame(ce_engine *engine, const struct frame_case *fc, int frame_
 	uint32_t written = UINT32_MAX;
 	int32_t polled = 0;
 	int events = 0;
+	int draw_clean_rc = 0;
 	ce_status begin_rc, finish_rc, present_rc;
 
 	backend.blends = 0;
@@ -720,6 +734,14 @@ static bool run_frame(ce_engine *engine, const struct frame_case *fc, int frame_
 	compiler_barrier();
 
 	uint32_t c_drawn = DWT->CYCCNT;
+	uint32_t c_ready = c_drawn; /* D is ready for ce_finish_write */
+
+	/* The producer's clean of all of D, as draw+clean of
+	 * tests/board/rt1170_producer_bench. It ends with a DSB. */
+	if (fc->draw_clean) {
+		draw_clean_rc = sys_cache_data_flush_range(dst_px[set], sizeof(dst_px[set]));
+		c_ready = DWT->CYCCNT;
+	}
 
 	finish_rc = ce_finish_write(engine, dst_id);
 	present_rc = ce_present_multi(engine, &frame, compose_mask, &submission, &comp, 1,
@@ -742,6 +764,7 @@ static bool run_frame(ce_engine *engine, const struct frame_case *fc, int frame_
 	uint32_t ms1 = k_uptime_get_32();
 
 	if (!status_ok(fc->name, frame_no, "ce_begin_write", begin_rc, CE_OK) ||
+	    !status_ok(fc->name, frame_no, "D-cache clean after the redraw", draw_clean_rc, 0) ||
 	    !status_ok(fc->name, frame_no, "ce_finish_write", finish_rc, CE_OK)) {
 		return false;
 	}
@@ -777,13 +800,14 @@ static bool run_frame(ce_engine *engine, const struct frame_case *fc, int frame_
 	uint32_t span[SPANS] = {0};
 
 	span[SPAN_DRAW] = c_drawn - c_draw;
+	span[SPAN_DRAW_CLEAN] = c_ready - c_drawn;
 	if (composed) {
-		span[SPAN_BEFORE_BLEND] = backend.blend_in - c_drawn;
+		span[SPAN_BEFORE_BLEND] = backend.blend_in - c_ready;
 		span[SPAN_BLEND] = backend.blend_out - backend.blend_in;
 		span[SPAN_CLEAN] = backend.clean_out - backend.blend_out;
 		span[SPAN_AFTER_BLEND] = c_presented - backend.clean_out;
 	} else {
-		span[SPAN_ENGINE] = c_presented - c_drawn;
+		span[SPAN_ENGINE] = c_presented - c_ready;
 	}
 	span[SPAN_REST] = (c_draw - c_start) + (c_end - c_presented);
 
