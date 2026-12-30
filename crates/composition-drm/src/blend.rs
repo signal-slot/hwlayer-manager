@@ -279,6 +279,28 @@ pub fn placement(op: &BlendOp) -> Option<(cb::Rect, (u32, u32))> {
     ))
 }
 
+/// The layout of a dumb buffer. YCbCr is refused: the size of an `NV12`
+/// allocation counts the CbCr rows, so it is not the picture's.
+fn dumb_layout(
+    (width, height): (u32, u32),
+    format: PixelFormat,
+    pitch: u32,
+) -> io::Result<BufferLayout> {
+    if format.is_known_yuv() {
+        return Err(io::Error::new(
+            io::ErrorKind::Unsupported,
+            "the blender does not take YCbCr dumb buffers",
+        ));
+    }
+    Ok(BufferLayout {
+        width,
+        height,
+        pitch,
+        offset: 0,
+        format,
+    })
+}
+
 fn blend_error(error: cb::Error) -> BlendError {
     match error {
         // The layouts were checked when bound and the map is sized here,
@@ -352,19 +374,18 @@ impl DrmBlender {
     /// buffer's GEM handle. Unbind the buffer ([`DrmBlender::unbind`])
     /// before [`DrmBackend::remove_buffer`] destroys it: the handle is not
     /// reference counted, and a later dumb buffer may reuse it.
+    ///
+    /// A YCbCr dumb buffer is refused with [`io::ErrorKind::Unsupported`]:
+    /// no blend reads or writes one.
     pub fn bind_dumb(&mut self, backend: &DrmBackend, buffer: BufferId) -> io::Result<()> {
         let dumb = backend
             .dumb_buffer(buffer)
             .ok_or_else(|| io::Error::new(io::ErrorKind::NotFound, "no such dumb buffer"))?;
-        let (width, height) = drm::buffer::Buffer::size(&dumb);
-        let format = PixelFormat(drm::buffer::Buffer::format(&dumb) as u32);
-        let layout = BufferLayout {
-            width,
-            height,
-            pitch: drm::buffer::Buffer::pitch(&dumb),
-            offset: 0,
-            format,
-        };
+        let layout = dumb_layout(
+            drm::buffer::Buffer::size(&dumb),
+            PixelFormat(drm::buffer::Buffer::format(&dumb) as u32),
+            drm::buffer::Buffer::pitch(&dumb),
+        )?;
         let card = Card::from_fd(backend.card().as_fd().try_clone_to_owned()?);
         let binding = Self::binding(buffer, layout, Store::Dumb { card, dumb })?;
         self.insert(binding)
@@ -992,6 +1013,27 @@ mod tests {
         );
         // The binding survives the failure.
         assert!(b.is_bound(BufferId(1)));
+    }
+
+    #[test]
+    fn a_yuv_dumb_buffer_has_no_blend_layout() {
+        // Pitches a blend could use, so that only the format refuses them.
+        for format in [PixelFormat::NV12, PixelFormat::YUYV] {
+            let error = dumb_layout((16, 24), format, 64).unwrap_err();
+            assert_eq!(error.kind(), io::ErrorKind::Unsupported);
+        }
+        for format in [XRGB, ARGB, PixelFormat::RGB565] {
+            assert_eq!(
+                dumb_layout((16, 24), format, 64).unwrap(),
+                BufferLayout {
+                    width: 16,
+                    height: 24,
+                    pitch: 64,
+                    offset: 0,
+                    format,
+                }
+            );
+        }
     }
 
     #[test]
