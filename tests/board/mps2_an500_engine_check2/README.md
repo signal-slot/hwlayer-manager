@@ -56,21 +56,37 @@ Not covered: `replace_pending`, `ce_validate_multi`, more than one output, and
 
 ## Findings
 
-No check failed. Two places where the documentation does not fit the code:
+No check failed. The run of 2026-12-30 found two places where the
+documentation did not fit the code. Both are settled in the header as it is
+now. Each finding is kept below as the record of the run, with a note on what
+the header states.
 
-- **Device loss with a frame on screen and nothing pending.** The header said
+- **Device loss with a frame on screen and nothing pending.** The header says
   at `CE_EVENT_DEVICE_LOST`: "With nothing pending, only this event is
-  reported." It now states the behaviour. The engine first reports
-  `CE_EVENT_RELEASED` for each buffer on screen. Seen in a changed copy of this
-  app (2026-12-30): releases of `D0` and `T0`, then `DEVICE_LOST`.
-  `Presentation::reset` in `composition-core` does it on purpose. The app has no
-  check for this case.
+  reported." The engine first reports `CE_EVENT_RELEASED` for each buffer on
+  screen. Seen in a changed copy of this app (2026-12-30): releases of `D0`
+  and `T0`, then `DEVICE_LOST`. `Presentation::reset` in `composition-core`
+  does it on purpose. The app has no check for this case.
+
+  *Settled (note of 2026-12-30).* The comment at `CE_EVENT_DEVICE_LOST` now
+  says that the buffers an output had on screen are released "whether or not a
+  frame was pending", and that "With nothing pending and nothing on screen,
+  only this event is reported."
 - **A fill of an ARGB8888 spare is not an exact copy.** The header says that
   `ce_fill_buffer` fills the spare "with the whole of background" and that
   `ce_blend` copies an opaque source "exactly". With `ce_blend` as the blender
   the colours are copied, but every alpha byte becomes 0xFF. That is what the
   documentation of `composition-blend` says of its opaque mode, and it is what
   `fill-argb-*` expects. A translucent background loses its transparency.
+
+  *Settled (note of 2026-12-30).* The behaviour is the same, and the header now
+  states it. The comment of `ce_fill_buffer` says: "with `ce_blend` the colour
+  channels are copied exactly and every alpha byte of spare becomes 0xFF, so a
+  translucent `CE_FORMAT_ARGB8888` background comes out opaque." The comment
+  of `ce_blend` says that an opaque source pixel at plane alpha
+  `CE_ALPHA_OPAQUE` "has its colour channels copied exactly, and 0xFF is
+  written to the destination's alpha byte in either dst_format, whatever the
+  source's alpha byte holds."
 
 ## Build
 
