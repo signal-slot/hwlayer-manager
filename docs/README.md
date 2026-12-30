@@ -52,6 +52,7 @@ and [`sow-traceability.md`](sow-traceability.md).
 - [`precomposition-q10-validate.md`](precomposition-q10-validate.md): decision note for §10 (a), whether `validate` returns the composition before commit (no code change).
 - [`precomposition-q10-stopped-producer.md`](precomposition-q10-stopped-producer.md): decision note for §10 (b), overlay changes while the producer of the destination has stopped; `Engine::fill_buffer`.
 - [`precomposition-q10-multi.md`](precomposition-q10-multi.md): decision note for §10 (c), two compositions per frame (opt-in) and the refusal of blends into a layer other than the lowest of a run.
+- [`precomposition-latch-budget.md`](precomposition-latch-budget.md): the time a CPU blend has before the next latch (from source and existing figures; no board was run and no new timing is claimed).
 - [`composition-blend-thumbv7em-codegen.md`](composition-blend-thumbv7em-codegen.md): composition-blend inner loop on thumbv7em-none-eabihf: code size, instruction mix, inferred (not measured) cycles per pixel.
 - [`imx8mp-dumb-buffer-cpu-access-source.md`](imx8mp-dumb-buffer-cpu-access-source.md): CPU mapping of i.MX8M Plus LCDIF dumb buffers and DMA-BUFs (write-combine, no sync maintenance) and what it means for the blend, read from Linux v6.12 source, not measured.
 - [`priority-vs-ownership.md`](priority-vs-ownership.md): Requested priority versus enforced ownership (SoW §7, safety paragraph).
@@ -724,6 +725,12 @@ and [`sow-traceability.md`](sow-traceability.md).
 - [`ra8p1-glcdc-source.md`](ra8p1-glcdc-source.md): Renesas RA8P1 / RA8D1 GLCDC display path, read from source.
 - [`cortex-m7-dwt-timing-source.md`](cortex-m7-dwt-timing-source.md): Cortex-M7 DWT cycle counter on the i.MX RT1170 in Zephyr v4.5.0 (enable sequence, wrap, core clock), read from source.
 - [`rt1170-cm7-memory-source.md`](rt1170-cm7-memory-source.md): i.MX RT1170 cm7 memory regions, section placement, cache/MPU defaults and core clock in Zephyr v4.5.0, read from source.
+- [`composition-blend-loop-study.md`](composition-blend-loop-study.md): what a specialised pixel loop would save in `composition-blend` on thumbv7em (host-only instruction counts from listings; no board was run and nothing was timed).
+- [`rt1170-blend-cache-clean-source.md`](rt1170-blend-cache-clean-source.md): what the D-cache clean after a blend consists of on the RT1170 cm7, read from source (no measurement).
+- [`rt1170-elcdif-latch-source.md`](rt1170-elcdif-latch-source.md): when the RT1170's eLCDIF takes a new frame buffer and how to measure it, read from source (nothing built or run).
+- [`rt1170-flash-path.md`](rt1170-flash-path.md): how to flash and reset the RT1170 EVKB cm7 from a task machine (host preparation only; its board commands are not run on a board).
+- [`rt1170-pxp-blend-source.md`](rt1170-pxp-blend-source.md): whether the RT1170's PXP could do the pre-composition blend, read from source (not measured).
+- [`rt1170-session-runbook.md`](rt1170-session-runbook.md): runbook for the RT1170 EVK(B) cm7 board sessions (no board command on it has been run on a board).
 - [`rt1170-lcdifv2-source.md`](rt1170-lcdifv2-source.md): i.MX RT1170 display path (eLCDIF, LCDIFv2, PXP), read from source.
 - [`rt1170-blend-expectation.md`](rt1170-blend-expectation.md): RT1170 cm7: lower bound and questionable-above figure for every blend-bench case, worked out before the measurement (inferred, nothing measured).
 - [`rt1170-rk055-frame-period-source.md`](rt1170-rk055-frame-period-source.md): RT1170 EVK RK055 panel timings, refresh rate and frame period, formats and latch, read from the Zephyr v4.5.0 shield (host-only; no blend figure, no fit verdict).
