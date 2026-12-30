@@ -1,0 +1,660 @@
+Booting from ROM..c[?7l[2J--- command: /opt/vkms --ignored --test-threads=1
+
+running 13 tests
+test a_descriptor_without_master_is_refused_but_not_lost ... ok
+test a_late_latch_is_reported_and_still_counted ... ok
+test an_nv12_dumb_buffer_shows_like_its_rgb_reference ... ok
+test buffers_are_released_only_after_the_next_page_flip ... ok
+test latches_keep_the_vblank_sequence_and_timestamp ... ok
+test leased_output_exposes_only_leased_planes_and_reports_revocation ... ok
+test overlay_hanging_over_the_edge_is_clipped ... ok
+test passive_revocation_is_found_by_the_probe ... ok
+test premultiplied_pixel_alpha_blends_with_the_plane_below ... ok
+test requiring_the_primary_plane_refuses_overlay_only_plans ... ok
+test two_planes_compose_like_the_flattened_reference ... ok
+test unsupported_frames_are_rejected_before_touching_the_display ... ok
+test z_order_decides_which_overlay_is_on_top ... ok
+
+test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 9.50s
+
+--- exit 0: /opt/vkms --ignored --test-threads=1
+--- command: /opt/vkms_fence --ignored --test-threads=1 --nocapture
+
+running 4 tests
+test a_descriptor_that_is_not_a_sync_file_is_refused_as_a_platform_error ... vkms: IN_FENCE_FD on all 10 planes, OUT_FENCE_PTR on output OutputId(61): true
+VERDICT vkms_fence not-a-sync-file: PASS (refused with EINVAL as Platform)
+ok
+test a_frame_whose_in_fence_is_an_earlier_flips_out_fence_is_presented ... vkms: IN_FENCE_FD on all 10 planes, OUT_FENCE_PTR on output OutputId(61): true
+VERDICT vkms_fence chained in-fence: PASS 2026-12-30 (frame 3 committed with IN_FENCE_FD = frame 2's OUT_FENCE_PTR sync_file and presented; vkms, not hardware)
+ok
+test a_frame_with_a_signalled_in_fence_is_presented ... vkms: IN_FENCE_FD on all 10 planes, OUT_FENCE_PTR on output OutputId(61): true
+VERDICT vkms_fence signalled: SKIP no sync_file source (syncobj: Not supported (os error 95)); nothing claimed
+ok
+test engine_presents_a_buffer_pending_on_an_imported_in_fence ... vkms: IN_FENCE_FD on all 10 planes, OUT_FENCE_PTR on output OutputId(61): true
+VERDICT vkms_fence engine token: PARTIAL no sync_file source (syncobj: Not supported (os error 95)); only the unknown-token refusal passed
+ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.21s
+
+--- exit 0: /opt/vkms_fence --ignored --test-threads=1 --nocapture
+--- command: /opt/vkms_outfence --ignored --test-threads=1 --nocapture
+
+running 2 tests
+test a_commit_with_an_out_fence_signals_after_the_flip ... VERDICT vkms_outfence: PASS (out-fence signalled after the flip)
+ok
+test a_replaced_buffer_gets_a_release_fence_that_signals_with_the_flip ... VERDICT vkms_release_fence: PASS (release fence at the commit, signalled with the flip, fd count 6 -> 7)
+ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.20s
+
+--- exit 0: /opt/vkms_outfence --ignored --test-threads=1 --nocapture
+--- command: /opt/vkms_implicit_sync --ignored --test-threads=1 --nocapture
+
+running 1 test
+test a_write_fence_on_the_dmabuf_is_the_implicit_fence_of_the_flip ... vkms_implicit_sync: commit of B returned after 5.01479ms, commit did not block
+VERDICT vkms_implicit_sync hold: PASS (the flip of B waited for the write fence and completed after the signal; vkms, not hardware)
+VERDICT vkms_implicit_sync override: PASS (explicit signalled IN_FENCE_FD flipped C while its implicit write fence was unsignalled; vkms, not hardware)
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.18s
+
+--- exit 0: /opt/vkms_implicit_sync --ignored --test-threads=1 --nocapture
+--- command: /opt/vkms_errored_fence --ignored --test-threads=1 --nocapture
+
+running 2 tests
+test a_blocking_commit_with_an_errored_in_fence ... ERRORED-FENCE blocking source: sw_sync fence at point 1, status 0 (sw_sync:0) before the timeline was dropped, -2 (sw_sync:-2) after
+ERRORED-FENCE blocking: committed (present returned after 36.421573ms)
+ERRORED-FENCE blocking frame: presented (page-flip event); acquire fence closed by the backend; last failure None
+VERDICT vkms_errored_fence blocking: PASS (committed and presented, as read from source: the error of a signalled in-fence is not looked at; vkms, not hardware)
+ok
+test a_nonblocking_flip_with_an_errored_in_fence ... ERRORED-FENCE nonblocking source: sw_sync fence at point 1, status 0 (sw_sync:0) before the timeline was dropped, -2 (sw_sync:-2) after
+ERRORED-FENCE nonblocking: committed
+ERRORED-FENCE nonblocking event: arrived (frame presented); acquire fence closed by the backend; last failure None
+VERDICT vkms_errored_fence nonblocking: PASS (committed and the flip event arrived, as read from source: vkms's commit tail does not wait for in-fences; vkms, not hardware)
+ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.09s
+
+--- exit 0: /opt/vkms_errored_fence --ignored --test-threads=1 --nocapture
+--- command: /opt/latch_two_events --ignored --test-threads=1 --nocapture
+
+running 3 tests
+test a_commit_and_its_event_latch_that_commit ... ok
+test a_second_commit_refused_with_ebusy_is_busy_and_the_first_latches ... (b) B right after A: Err(Busy)
+ok
+test two_accepted_commits_and_two_events_report_the_first_event_as_latched_for_b ... (c) B with A's event unread: Ok(())
+(c) first event: [Latched { output: OutputId(61), submission: SubmissionId(102) }], [LatchInfo { output: OutputId(61), submission: SubmissionId(102), sequence: 1499, timestamp: 28.742615s }]
+(c) second event: [], []
+VERDICT latch_two_events: (c) A's flip (vblank 1499) reported as Latched for B; B's flip ignored; A never reported
+ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.26s
+
+--- exit 0: /opt/latch_two_events --ignored --test-threads=1 --nocapture
+--- command: /opt/vkms_compose --ignored --test-threads=1 --nocapture
+
+running 2 tests
+test composed_frame_over_dma_buf_mappings_equals_flat_picture ... COMPOSE DmaBuf: composed crc 0xb760ba75
+COMPOSE DmaBuf: flat crc 0xb760ba75
+COMPOSE DmaBuf: base-only crc 0x2c593714
+COMPOSE DmaBuf: PASS (vkms, not a hardware result)
+ok
+test composed_frame_over_dumb_mappings_equals_flat_picture ... COMPOSE Dumb: composed crc 0xb760ba75
+COMPOSE Dumb: flat crc 0xb760ba75
+COMPOSE Dumb: base-only crc 0x2c593714
+COMPOSE Dumb: PASS (vkms, not a hardware result)
+ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 1 filtered out; finished in 3.61s
+
+--- exit 0: /opt/vkms_compose --ignored --test-threads=1 --nocapture
+--- command: /opt/twoplane /dev/dri/card0 --frames 60 --unsupported
+DATE 2026-12-30T13:10:52Z
+KERNEL 6.8.0-149-generic
+DEVICE /dev/dri/card0
+DRIVER vkms version 1.0.0 date 20180514 desc Virtual Kernel Mode Setting
+PROFILE Generic
+MODE 1024x768@60.003Hz output 0 (crtc 61) of 1
+PLANE index 0 id 31 Primary zpos fixed 0 plane-alpha false blend [premultiplied] scaling none transforms 0x0 formats AR24 XR24 XR48 AR48 RG16
+PLANE index 1 id 34 Overlay zpos fixed 1 plane-alpha false blend [premultiplied] scaling none transforms 0x0 formats AR24 XR24 XR48 AR48 RG16
+PLANE index 2 id 37 Overlay zpos fixed 2 plane-alpha false blend [premultiplied] scaling none transforms 0x0 formats AR24 XR24 XR48 AR48 RG16
+PLANE index 3 id 40 Overlay zpos fixed 3 plane-alpha false blend [premultiplied] scaling none transforms 0x0 formats AR24 XR24 XR48 AR48 RG16
+PLANE index 4 id 43 Overlay zpos fixed 4 plane-alpha false blend [premultiplied] scaling none transforms 0x0 formats AR24 XR24 XR48 AR48 RG16
+PLANE index 5 id 46 Overlay zpos fixed 5 plane-alpha false blend [premultiplied] scaling none transforms 0x0 formats AR24 XR24 XR48 AR48 RG16
+PLANE index 6 id 49 Overlay zpos fixed 6 plane-alpha false blend [premultiplied] scaling none transforms 0x0 formats AR24 XR24 XR48 AR48 RG16
+PLANE index 7 id 52 Overlay zpos fixed 7 plane-alpha false blend [premultiplied] scaling none transforms 0x0 formats AR24 XR24 XR48 AR48 RG16
+PLANE index 8 id 55 Overlay zpos fixed 8 plane-alpha false blend [premultiplied] scaling none transforms 0x0 formats AR24 XR24 XR48 AR48 RG16
+PLANE index 9 id 58 Cursor zpos fixed 2147483647 plane-alpha false blend [premultiplied] scaling none transforms 0x0 formats AR24 XR24 XR48 AR48 RG16
+BUFFERS 3 per layer: background XR24 1024x768, overlay AR24 204x384
+GEOMETRY output 1024x768
+GEOMETRY background layer 0 dst 0,0 1024x768 format XR24 rgb #202020
+GEOMETRY block red 102,96 204x384 rgb #ff0000
+GEOMETRY block green 409,96 204x384 rgb #00ff00
+GEOMETRY block blue 716,96 204x384 rgb #0000ff
+GEOMETRY bar strip 0,614 1024x115 bar 25x115 rgb #ffffff moving 8 px per frame
+GEOMETRY overlay layer 1 dst 512,192 204x384 format AR24 blend premultiplied plane-alpha 0xffff
+GEOMETRY overlay opaque 512,192 204x192 colour #ffff00 pixel-alpha 0xff
+GEOMETRY overlay translucent 512,384 204x192 colour #ff00ff pixel-alpha 0x80
+GEOMETRY overlay counter 8 squares of 8x8 from 616,194 step 10 px, most significant bit left, white #ffffff = 1, black #000000 = 0
+PLAN from frame 0:
+  layer 0 (background) -> plane 31 Primary zpos 0 src 0,0 1024x768 dst 0,0 1024x768
+  layer 1 (overlay) -> plane 34 Overlay zpos 1 src 0,0 204x384 dst 512,192 204x384
+EXPECT phase=normal "background" x=51 y=537 fx=0.0498 fy=0.6992 rgb=#202020
+EXPECT phase=normal "red block" x=204 y=288 fx=0.1992 fy=0.3750 rgb=#ff0000
+EXPECT phase=normal "blue block" x=818 y=288 fx=0.7988 fy=0.3750 rgb=#0000ff
+EXPECT phase=normal "green block uncovered" x=460 y=288 fx=0.4492 fy=0.3750 rgb=#00ff00
+EXPECT phase=normal "overlay opaque over green" x=562 y=288 fx=0.5488 fy=0.3750 rgb=#ffff00
+EXPECT phase=normal "overlay opaque over background" x=664 y=288 fx=0.6484 fy=0.3750 rgb=#ffff00
+EXPECT phase=normal "overlay translucent over green" x=562 y=432 fx=0.5488 fy=0.5625 rgb=#807f80
+EXPECT phase=normal "overlay translucent over background" x=664 y=480 fx=0.6484 fy=0.6250 rgb=#901090
+RESULT frames=60 committed=60 latched=60 released=118 dropped=0 late=7 period_ms=16.666 latch_interval_mean_ms=18.514 latch_interval_max_ms=34.434 elapsed_s=1.150
+RELEASE after the run: released 120 of 120 buffer uses, 0 still on screen
+UNSUPPORTED-BEGIN
+UNSUPPORTED format: caps=refuses:no plane on the output lists XB24 linear planner=error:NoPlane{layer:1,reasons:FORMAT} test_only=not reached (ADDFB2 refused XB24: Invalid argument (os error 22))
+UNSUPPORTED modifier: caps=refuses:no plane on the output lists AR24:I915_X_TILED planner=error:NoPlane{layer:1,reasons:FORMAT} test_only=not reached (dumb buffers are linear, so no buffer of this layout can be imported)
+UNSUPPORTED layers: caps=refuses:11 layers for 10 planes on the output planner=error:NoPlane{layer:10,reasons:IN_USE} test_only=not reached (no plan places more layers than there are planes)
+UNSUPPORTED scale-up: caps=refuses:no plane declares scaling planner=error:NoPlane{layer:1,reasons:SCALING} test_only=rejected (EINVAL/ERANGE/ENOSPC, 32 candidate(s) until the search limit) (hand-built plan: scaling by up to 16 claimed in the caps)
+UNSUPPORTED scale-down: caps=refuses:no plane declares scaling planner=error:NoPlane{layer:1,reasons:SCALING} test_only=rejected (EINVAL/ERANGE/ENOSPC, 32 candidate(s) until the search limit) (hand-built plan: scaling by up to 16 claimed in the caps)
+UNSUPPORTED rotation: caps=refuses:no plane on the output advertises Rotate180 planner=error:NoPlane{layer:1,reasons:TRANSFORM} test_only=not reached (composition-drm does not program the rotation property)
+UNSUPPORTED plane-alpha: caps=refuses:no plane on the output has an alpha property planner=error:NoPlane{layer:1,reasons:ALPHA} test_only=not reached (no alpha property to program)
+UNSUPPORTED blend-coverage: caps=refuses:no plane on the output offers blend coverage planner=error:NoPlane{layer:1,reasons:BLEND} test_only=not reached (no pixel blend mode value to program)
+UNSUPPORTED offscreen: caps=accepts (the planner clips to the output) planner=plan test_only=ok
+UNSUPPORTED odd: caps=accepts (the caps model has no alignment rule) planner=plan test_only=ok
+UNSUPPORTED-END
+VERDICT twoplane: PASS 60 frames on two planes, 60 latched, 118 released, 7 late, driver vkms mode 1024x768@60.003Hz, swapz=off
+--- exit 0: /opt/twoplane /dev/dri/card0 --frames 60 --unsupported
+--- command: /opt/probe --raw /dev/dri/card0
+device /dev/dri/card0, driver vkms
+output 0: crtc 61 1024x768 @ 60.003 Hz
+plane 31 Primary: outputs 0b1, zpos fixed 0, plane alpha false, blend [premultiplied], scaling not claimed
+  formats (5): AR24 XR24 XR48 AR48 RG16
+plane 34 Overlay: outputs 0b1, zpos fixed 1, plane alpha false, blend [premultiplied], scaling not claimed
+  formats (5): AR24 XR24 XR48 AR48 RG16
+plane 37 Overlay: outputs 0b1, zpos fixed 2, plane alpha false, blend [premultiplied], scaling not claimed
+  formats (5): AR24 XR24 XR48 AR48 RG16
+plane 40 Overlay: outputs 0b1, zpos fixed 3, plane alpha false, blend [premultiplied], scaling not claimed
+  formats (5): AR24 XR24 XR48 AR48 RG16
+plane 43 Overlay: outputs 0b1, zpos fixed 4, plane alpha false, blend [premultiplied], scaling not claimed
+  formats (5): AR24 XR24 XR48 AR48 RG16
+plane 46 Overlay: outputs 0b1, zpos fixed 5, plane alpha false, blend [premultiplied], scaling not claimed
+  formats (5): AR24 XR24 XR48 AR48 RG16
+plane 49 Overlay: outputs 0b1, zpos fixed 6, plane alpha false, blend [premultiplied], scaling not claimed
+  formats (5): AR24 XR24 XR48 AR48 RG16
+plane 52 Overlay: outputs 0b1, zpos fixed 7, plane alpha false, blend [premultiplied], scaling not claimed
+  formats (5): AR24 XR24 XR48 AR48 RG16
+plane 55 Overlay: outputs 0b1, zpos fixed 8, plane alpha false, blend [premultiplied], scaling not claimed
+  formats (5): AR24 XR24 XR48 AR48 RG16
+plane 58 Cursor: outputs 0b1, zpos fixed 2147483647, plane alpha false, blend [premultiplied], scaling not claimed
+  formats (5): AR24 XR24 XR48 AR48 RG16
+KEPT output=0 crtc=61 primary=31 overlay=34,37,40,43,46,49,52,55 cursor=58 dropped_reachable=-
+
+raw
+driver: name vkms version 1.0.0 date 20180514 description Virtual Kernel Mode Setting
+client caps: universal planes true, atomic true
+driver cap addfb2 modifiers: 1
+driver cap dumb buffers: 1
+driver cap dumb prefer shadow: 0
+driver cap cursor width: 512
+driver cap cursor height: 512
+driver cap async page flip: 0
+driver cap atomic async page flip: 0
+resources: 1 connectors, 1 crtcs, 2 encoders
+connectors
+connector 62 interface Virtual (15) state Connected
+  current encoder 63
+  encoder 63 possible crtcs 0b1 (61)
+  modes (34):
+    1024x768 @ 60.003 Hz
+    4096x2160 @ 59.999 Hz
+    4096x2160 @ 59.940 Hz
+    2560x1600 @ 59.986 Hz
+    2560x1600 @ 59.971 Hz
+    1920x1440 @ 60.000 Hz
+    1856x1392 @ 59.995 Hz
+    1792x1344 @ 59.999 Hz
+    2048x1152 @ 60.000 Hz
+    1920x1200 @ 59.884 Hz
+    1920x1200 @ 59.950 Hz
+    1920x1080 @ 60.000 Hz
+    1600x1200 @ 60.000 Hz
+    1680x1050 @ 59.954 Hz
+    1680x1050 @ 59.883 Hz
+    1400x1050 @ 59.978 Hz
+    1400x1050 @ 59.947 Hz
+    1600x900 @ 60.000 Hz
+    1280x1024 @ 60.019 Hz
+    1440x900 @ 59.887 Hz
+    1440x900 @ 59.901 Hz
+    1280x960 @ 60.000 Hz
+    1366x768 @ 59.789 Hz
+    1366x768 @ 60.000 Hz
+    1360x768 @ 60.015 Hz
+    1280x800 @ 59.810 Hz
+    1280x800 @ 59.909 Hz
+    1280x768 @ 59.870 Hz
+    1280x768 @ 59.994 Hz
+    1280x720 @ 60.000 Hz
+    800x600 @ 60.316 Hz
+    800x600 @ 56.250 Hz
+    848x480 @ 60.000 Hz
+    640x480 @ 59.940 Hz
+  properties:
+    DPMS: mutable enum [On=0, Standby=1, Suspend=2, Off=3] value 0
+    link-status: mutable enum [Good=0, Bad=1] value 0
+    non-desktop: immutable boolean value 0
+    TILE: immutable blob, unreadable value 0
+    CRTC_ID: mutable atomic value 61
+crtcs
+crtc 61 active 1024x768 @ 60.003 Hz
+  properties:
+    ACTIVE: mutable atomic boolean value 1
+    MODE_ID: mutable atomic blob, 68 bytes value 71
+    OUT_FENCE_PTR: mutable atomic range 0..=18446744073709551615 value 0
+    VRR_ENABLED: mutable boolean value 0
+    GAMMA_LUT: mutable blob, unreadable value 0
+    GAMMA_LUT_SIZE: immutable range 0..=4294967295 value 256
+planes
+plane 31 type primary possible crtcs 0b1 (61)
+  attached to crtc 61
+  IN_FORMATS (5): AR24:0x0 XR24:0x0 XR48:0x0 AR48:0x0 RG16:0x0
+  properties:
+    type: immutable enum [Overlay=0, Primary=1, Cursor=2] value 1
+    FB_ID: mutable atomic value 70
+    IN_FENCE_FD: mutable atomic range -1..=2147483647 value 18446744073709551615
+    CRTC_ID: mutable atomic value 61
+    CRTC_X: mutable atomic range -2147483648..=2147483647 value 0
+    CRTC_Y: mutable atomic range -2147483648..=2147483647 value 0
+    CRTC_W: mutable atomic range 0..=2147483647 value 1024
+    CRTC_H: mutable atomic range 0..=2147483647 value 768
+    SRC_X: mutable atomic range 0..=4294967295 value 0
+    SRC_Y: mutable atomic range 0..=4294967295 value 0
+    SRC_W: mutable atomic range 0..=4294967295 value 67108864
+    SRC_H: mutable atomic range 0..=4294967295 value 50331648
+    IN_FORMATS: immutable blob, 72 bytes value 32
+    rotation: mutable value 1
+plane 34 type overlay possible crtcs 0b1 (61)
+  attached to none
+  IN_FORMATS (5): AR24:0x0 XR24:0x0 XR48:0x0 AR48:0x0 RG16:0x0
+  properties:
+    type: immutable enum [Overlay=0, Primary=1, Cursor=2] value 0
+    FB_ID: mutable atomic value 0
+    IN_FENCE_FD: mutable atomic range -1..=2147483647 value 18446744073709551615
+    CRTC_ID: mutable atomic value 0
+    CRTC_X: mutable atomic range -2147483648..=2147483647 value 0
+    CRTC_Y: mutable atomic range -2147483648..=2147483647 value 0
+    CRTC_W: mutable atomic range 0..=2147483647 value 0
+    CRTC_H: mutable atomic range 0..=2147483647 value 0
+    SRC_X: mutable atomic range 0..=4294967295 value 0
+    SRC_Y: mutable atomic range 0..=4294967295 value 0
+    SRC_W: mutable atomic range 0..=4294967295 value 0
+    SRC_H: mutable atomic range 0..=4294967295 value 0
+    IN_FORMATS: immutable blob, 72 bytes value 35
+    rotation: mutable value 1
+plane 37 type overlay possible crtcs 0b1 (61)
+  attached to none
+  IN_FORMATS (5): AR24:0x0 XR24:0x0 XR48:0x0 AR48:0x0 RG16:0x0
+  properties:
+    type: immutable enum [Overlay=0, Primary=1, Cursor=2] value 0
+    FB_ID: mutable atomic value 0
+    IN_FENCE_FD: mutable atomic range -1..=2147483647 value 18446744073709551615
+    CRTC_ID: mutable atomic value 0
+    CRTC_X: mutable atomic range -2147483648..=2147483647 value 0
+    CRTC_Y: mutable atomic range -2147483648..=2147483647 value 0
+    CRTC_W: mutable atomic range 0..=2147483647 value 0
+    CRTC_H: mutable atomic range 0..=2147483647 value 0
+    SRC_X: mutable atomic range 0..=4294967295 value 0
+    SRC_Y: mutable atomic range 0..=4294967295 value 0
+    SRC_W: mutable atomic range 0..=4294967295 value 0
+    SRC_H: mutable atomic range 0..=4294967295 value 0
+    IN_FORMATS: immutable blob, 72 bytes value 38
+    rotation: mutable value 1
+plane 40 type overlay possible crtcs 0b1 (61)
+  attached to none
+  IN_FORMATS (5): AR24:0x0 XR24:0x0 XR48:0x0 AR48:0x0 RG16:0x0
+  properties:
+    type: immutable enum [Overlay=0, Primary=1, Cursor=2] value 0
+    FB_ID: mutable atomic value 0
+    IN_FENCE_FD: mutable atomic range -1..=2147483647 value 18446744073709551615
+    CRTC_ID: mutable atomic value 0
+    CRTC_X: mutable atomic range -2147483648..=2147483647 value 0
+    CRTC_Y: mutable atomic range -2147483648..=2147483647 value 0
+    CRTC_W: mutable atomic range 0..=2147483647 value 0
+    CRTC_H: mutable atomic range 0..=2147483647 value 0
+    SRC_X: mutable atomic range 0..=4294967295 value 0
+    SRC_Y: mutable atomic range 0..=4294967295 value 0
+    SRC_W: mutable atomic range 0..=4294967295 value 0
+    SRC_H: mutable atomic range 0..=4294967295 value 0
+    IN_FORMATS: immutable blob, 72 bytes value 41
+    rotation: mutable value 1
+plane 43 type overlay possible crtcs 0b1 (61)
+  attached to none
+  IN_FORMATS (5): AR24:0x0 XR24:0x0 XR48:0x0 AR48:0x0 RG16:0x0
+  properties:
+    type: immutable enum [Overlay=0, Primary=1, Cursor=2] value 0
+    FB_ID: mutable atomic value 0
+    IN_FENCE_FD: mutable atomic range -1..=2147483647 value 18446744073709551615
+    CRTC_ID: mutable atomic value 0
+    CRTC_X: mutable atomic range -2147483648..=2147483647 value 0
+    CRTC_Y: mutable atomic range -2147483648..=2147483647 value 0
+    CRTC_W: mutable atomic range 0..=2147483647 value 0
+    CRTC_H: mutable atomic range 0..=2147483647 value 0
+    SRC_X: mutable atomic range 0..=4294967295 value 0
+    SRC_Y: mutable atomic range 0..=4294967295 value 0
+    SRC_W: mutable atomic range 0..=4294967295 value 0
+    SRC_H: mutable atomic range 0..=4294967295 value 0
+    IN_FORMATS: immutable blob, 72 bytes value 44
+    rotation: mutable value 1
+plane 46 type overlay possible crtcs 0b1 (61)
+  attached to none
+  IN_FORMATS (5): AR24:0x0 XR24:0x0 XR48:0x0 AR48:0x0 RG16:0x0
+  properties:
+    type: immutable enum [Overlay=0, Primary=1, Cursor=2] value 0
+    FB_ID: mutable atomic value 0
+    IN_FENCE_FD: mutable atomic range -1..=2147483647 value 18446744073709551615
+    CRTC_ID: mutable atomic value 0
+    CRTC_X: mutable atomic range -2147483648..=2147483647 value 0
+    CRTC_Y: mutable atomic range -2147483648..=2147483647 value 0
+    CRTC_W: mutable atomic range 0..=2147483647 value 0
+    CRTC_H: mutable atomic range 0..=2147483647 value 0
+    SRC_X: mutable atomic range 0..=4294967295 value 0
+    SRC_Y: mutable atomic range 0..=4294967295 value 0
+    SRC_W: mutable atomic range 0..=4294967295 value 0
+    SRC_H: mutable atomic range 0..=4294967295 value 0
+    IN_FORMATS: immutable blob, 72 bytes value 47
+    rotation: mutable value 1
+plane 49 type overlay possible crtcs 0b1 (61)
+  attached to none
+  IN_FORMATS (5): AR24:0x0 XR24:0x0 XR48:0x0 AR48:0x0 RG16:0x0
+  properties:
+    type: immutable enum [Overlay=0, Primary=1, Cursor=2] value 0
+    FB_ID: mutable atomic value 0
+    IN_FENCE_FD: mutable atomic range -1..=2147483647 value 18446744073709551615
+    CRTC_ID: mutable atomic value 0
+    CRTC_X: mutable atomic range -2147483648..=2147483647 value 0
+    CRTC_Y: mutable atomic range -2147483648..=2147483647 value 0
+    CRTC_W: mutable atomic range 0..=2147483647 value 0
+    CRTC_H: mutable atomic range 0..=2147483647 value 0
+    SRC_X: mutable atomic range 0..=4294967295 value 0
+    SRC_Y: mutable atomic range 0..=4294967295 value 0
+    SRC_W: mutable atomic range 0..=4294967295 value 0
+    SRC_H: mutable atomic range 0..=4294967295 value 0
+    IN_FORMATS: immutable blob, 72 bytes value 50
+    rotation: mutable value 1
+plane 52 type overlay possible crtcs 0b1 (61)
+  attached to none
+  IN_FORMATS (5): AR24:0x0 XR24:0x0 XR48:0x0 AR48:0x0 RG16:0x0
+  properties:
+    type: immutable enum [Overlay=0, Primary=1, Cursor=2] value 0
+    FB_ID: mutable atomic value 0
+    IN_FENCE_FD: mutable atomic range -1..=2147483647 value 18446744073709551615
+    CRTC_ID: mutable atomic value 0
+    CRTC_X: mutable atomic range -2147483648..=2147483647 value 0
+    CRTC_Y: mutable atomic range -2147483648..=2147483647 value 0
+    CRTC_W: mutable atomic range 0..=2147483647 value 0
+    CRTC_H: mutable atomic range 0..=2147483647 value 0
+    SRC_X: mutable atomic range 0..=4294967295 value 0
+    SRC_Y: mutable atomic range 0..=4294967295 value 0
+    SRC_W: mutable atomic range 0..=4294967295 value 0
+    SRC_H: mutable atomic range 0..=4294967295 value 0
+    IN_FORMATS: immutable blob, 72 bytes value 53
+    rotation: mutable value 1
+plane 55 type overlay possible crtcs 0b1 (61)
+  attached to none
+  IN_FORMATS (5): AR24:0x0 XR24:0x0 XR48:0x0 AR48:0x0 RG16:0x0
+  properties:
+    type: immutable enum [Overlay=0, Primary=1, Cursor=2] value 0
+    FB_ID: mutable atomic value 0
+    IN_FENCE_FD: mutable atomic range -1..=2147483647 value 18446744073709551615
+    CRTC_ID: mutable atomic value 0
+    CRTC_X: mutable atomic range -2147483648..=2147483647 value 0
+    CRTC_Y: mutable atomic range -2147483648..=2147483647 value 0
+    CRTC_W: mutable atomic range 0..=2147483647 value 0
+    CRTC_H: mutable atomic range 0..=2147483647 value 0
+    SRC_X: mutable atomic range 0..=4294967295 value 0
+    SRC_Y: mutable atomic range 0..=4294967295 value 0
+    SRC_W: mutable atomic range 0..=4294967295 value 0
+    SRC_H: mutable atomic range 0..=4294967295 value 0
+    IN_FORMATS: immutable blob, 72 bytes value 56
+    rotation: mutable value 1
+plane 58 type cursor possible crtcs 0b1 (61)
+  attached to none
+  IN_FORMATS (5): AR24:0x0 XR24:0x0 XR48:0x0 AR48:0x0 RG16:0x0
+  properties:
+    type: immutable enum [Overlay=0, Primary=1, Cursor=2] value 2
+    FB_ID: mutable atomic value 0
+    IN_FENCE_FD: mutable atomic range -1..=2147483647 value 18446744073709551615
+    CRTC_ID: mutable atomic value 0
+    CRTC_X: mutable atomic range -2147483648..=2147483647 value 0
+    CRTC_Y: mutable atomic range -2147483648..=2147483647 value 0
+    CRTC_W: mutable atomic range 0..=2147483647 value 0
+    CRTC_H: mutable atomic range 0..=2147483647 value 0
+    SRC_X: mutable atomic range 0..=4294967295 value 0
+    SRC_Y: mutable atomic range 0..=4294967295 value 0
+    SRC_W: mutable atomic range 0..=4294967295 value 0
+    SRC_H: mutable atomic range 0..=4294967295 value 0
+    IN_FORMATS: immutable blob, 72 bytes value 59
+    rotation: mutable value 1
+--- exit 0: /opt/probe --raw /dev/dri/card0
+--- command: /opt/props /dev/dri/card0
+device /dev/dri/card0, driver vkms 1.0.0 (Virtual Kernel Mode Setting), date 20180514
+crtc 61 (index 0): 1024x768@60
+    ACTIVE (id 22): bool [atomic] = 1
+    GAMMA_LUT (id 28): blob = 0
+    GAMMA_LUT_SIZE (id 29): range 0..=4294967295 [immutable] = 256
+    MODE_ID (id 23): blob [atomic] = 71
+    OUT_FENCE_PTR (id 19): range 0..=18446744073709551615 [atomic] = 0
+    VRR_ENABLED (id 24): bool = 0
+connector 62 Virtual-1: Connected, 34 modes
+    CRTC_ID (id 20): object crtc [atomic] = 61
+    DPMS (id 2): enum {On=0, Standby=1, Suspend=2, Off=3} = 0 (On)
+    TILE (id 4): blob [immutable] = 0
+    link-status (id 5): enum {Good=0, Bad=1} = 0 (Good)
+    non-desktop (id 6): bool [immutable] = 0
+plane 31: possible_crtcs 0b1 (crtc indices [0]), current crtc Some(61), fb Some(70)
+    CRTC_H (id 16): range 0..=2147483647 [atomic] = 768
+    CRTC_ID (id 20): object crtc [atomic] = 61
+    CRTC_W (id 15): range 0..=2147483647 [atomic] = 1024
+    CRTC_X (id 13): signed range -2147483648..=2147483647 [atomic] = 0
+    CRTC_Y (id 14): signed range -2147483648..=2147483647 [atomic] = 0
+    FB_ID (id 17): object framebuffer [atomic] = 70
+    IN_FENCE_FD (id 18): signed range -1..=2147483647 [atomic] = 18446744073709551615
+    IN_FORMATS (id 30): blob [immutable] = 32
+      IN_FORMATS: 5 formats, 1 modifiers
+      modifier 0x0000000000000000: AR24 XR24 XR48 AR48 RG16
+    SRC_H (id 12): range 0..=4294967295 [atomic] = 50331648
+    SRC_W (id 11): range 0..=4294967295 [atomic] = 67108864
+    SRC_X (id 9): range 0..=4294967295 [atomic] = 0
+    SRC_Y (id 10): range 0..=4294967295 [atomic] = 0
+    rotation (id 33): bitmask = 1 (rotate-0)
+    type (id 8): enum {Overlay=0, Primary=1, Cursor=2} [immutable] = 1 (Primary)
+plane 34: possible_crtcs 0b1 (crtc indices [0]), current crtc None, fb None
+    CRTC_H (id 16): range 0..=2147483647 [atomic] = 0
+    CRTC_ID (id 20): object crtc [atomic] = 0
+    CRTC_W (id 15): range 0..=2147483647 [atomic] = 0
+    CRTC_X (id 13): signed range -2147483648..=2147483647 [atomic] = 0
+    CRTC_Y (id 14): signed range -2147483648..=2147483647 [atomic] = 0
+    FB_ID (id 17): object framebuffer [atomic] = 0
+    IN_FENCE_FD (id 18): signed range -1..=2147483647 [atomic] = 18446744073709551615
+    IN_FORMATS (id 30): blob [immutable] = 35
+      IN_FORMATS: 5 formats, 1 modifiers
+      modifier 0x0000000000000000: AR24 XR24 XR48 AR48 RG16
+    SRC_H (id 12): range 0..=4294967295 [atomic] = 0
+    SRC_W (id 11): range 0..=4294967295 [atomic] = 0
+    SRC_X (id 9): range 0..=4294967295 [atomic] = 0
+    SRC_Y (id 10): range 0..=4294967295 [atomic] = 0
+    rotation (id 36): bitmask = 1 (rotate-0)
+    type (id 8): enum {Overlay=0, Primary=1, Cursor=2} [immutable] = 0 (Overlay)
+plane 37: possible_crtcs 0b1 (crtc indices [0]), current crtc None, fb None
+    CRTC_H (id 16): range 0..=2147483647 [atomic] = 0
+    CRTC_ID (id 20): object crtc [atomic] = 0
+    CRTC_W (id 15): range 0..=2147483647 [atomic] = 0
+    CRTC_X (id 13): signed range -2147483648..=2147483647 [atomic] = 0
+    CRTC_Y (id 14): signed range -2147483648..=2147483647 [atomic] = 0
+    FB_ID (id 17): object framebuffer [atomic] = 0
+    IN_FENCE_FD (id 18): signed range -1..=2147483647 [atomic] = 18446744073709551615
+    IN_FORMATS (id 30): blob [immutable] = 38
+      IN_FORMATS: 5 formats, 1 modifiers
+      modifier 0x0000000000000000: AR24 XR24 XR48 AR48 RG16
+    SRC_H (id 12): range 0..=4294967295 [atomic] = 0
+    SRC_W (id 11): range 0..=4294967295 [atomic] = 0
+    SRC_X (id 9): range 0..=4294967295 [atomic] = 0
+    SRC_Y (id 10): range 0..=4294967295 [atomic] = 0
+    rotation (id 39): bitmask = 1 (rotate-0)
+    type (id 8): enum {Overlay=0, Primary=1, Cursor=2} [immutable] = 0 (Overlay)
+plane 40: possible_crtcs 0b1 (crtc indices [0]), current crtc None, fb None
+    CRTC_H (id 16): range 0..=2147483647 [atomic] = 0
+    CRTC_ID (id 20): object crtc [atomic] = 0
+    CRTC_W (id 15): range 0..=2147483647 [atomic] = 0
+    CRTC_X (id 13): signed range -2147483648..=2147483647 [atomic] = 0
+    CRTC_Y (id 14): signed range -2147483648..=2147483647 [atomic] = 0
+    FB_ID (id 17): object framebuffer [atomic] = 0
+    IN_FENCE_FD (id 18): signed range -1..=2147483647 [atomic] = 18446744073709551615
+    IN_FORMATS (id 30): blob [immutable] = 41
+      IN_FORMATS: 5 formats, 1 modifiers
+      modifier 0x0000000000000000: AR24 XR24 XR48 AR48 RG16
+    SRC_H (id 12): range 0..=4294967295 [atomic] = 0
+    SRC_W (id 11): range 0..=4294967295 [atomic] = 0
+    SRC_X (id 9): range 0..=4294967295 [atomic] = 0
+    SRC_Y (id 10): range 0..=4294967295 [atomic] = 0
+    rotation (id 42): bitmask = 1 (rotate-0)
+    type (id 8): enum {Overlay=0, Primary=1, Cursor=2} [immutable] = 0 (Overlay)
+plane 43: possible_crtcs 0b1 (crtc indices [0]), current crtc None, fb None
+    CRTC_H (id 16): range 0..=2147483647 [atomic] = 0
+    CRTC_ID (id 20): object crtc [atomic] = 0
+    CRTC_W (id 15): range 0..=2147483647 [atomic] = 0
+    CRTC_X (id 13): signed range -2147483648..=2147483647 [atomic] = 0
+    CRTC_Y (id 14): signed range -2147483648..=2147483647 [atomic] = 0
+    FB_ID (id 17): object framebuffer [atomic] = 0
+    IN_FENCE_FD (id 18): signed range -1..=2147483647 [atomic] = 18446744073709551615
+    IN_FORMATS (id 30): blob [immutable] = 44
+      IN_FORMATS: 5 formats, 1 modifiers
+      modifier 0x0000000000000000: AR24 XR24 XR48 AR48 RG16
+    SRC_H (id 12): range 0..=4294967295 [atomic] = 0
+    SRC_W (id 11): range 0..=4294967295 [atomic] = 0
+    SRC_X (id 9): range 0..=4294967295 [atomic] = 0
+    SRC_Y (id 10): range 0..=4294967295 [atomic] = 0
+    rotation (id 45): bitmask = 1 (rotate-0)
+    type (id 8): enum {Overlay=0, Primary=1, Cursor=2} [immutable] = 0 (Overlay)
+plane 46: possible_crtcs 0b1 (crtc indices [0]), current crtc None, fb None
+    CRTC_H (id 16): range 0..=2147483647 [atomic] = 0
+    CRTC_ID (id 20): object crtc [atomic] = 0
+    CRTC_W (id 15): range 0..=2147483647 [atomic] = 0
+    CRTC_X (id 13): signed range -2147483648..=2147483647 [atomic] = 0
+    CRTC_Y (id 14): signed range -2147483648..=2147483647 [atomic] = 0
+    FB_ID (id 17): object framebuffer [atomic] = 0
+    IN_FENCE_FD (id 18): signed range -1..=2147483647 [atomic] = 18446744073709551615
+    IN_FORMATS (id 30): blob [immutable] = 47
+      IN_FORMATS: 5 formats, 1 modifiers
+      modifier 0x0000000000000000: AR24 XR24 XR48 AR48 RG16
+    SRC_H (id 12): range 0..=4294967295 [atomic] = 0
+    SRC_W (id 11): range 0..=4294967295 [atomic] = 0
+    SRC_X (id 9): range 0..=4294967295 [atomic] = 0
+    SRC_Y (id 10): range 0..=4294967295 [atomic] = 0
+    rotation (id 48): bitmask = 1 (rotate-0)
+    type (id 8): enum {Overlay=0, Primary=1, Cursor=2} [immutable] = 0 (Overlay)
+plane 49: possible_crtcs 0b1 (crtc indices [0]), current crtc None, fb None
+    CRTC_H (id 16): range 0..=2147483647 [atomic] = 0
+    CRTC_ID (id 20): object crtc [atomic] = 0
+    CRTC_W (id 15): range 0..=2147483647 [atomic] = 0
+    CRTC_X (id 13): signed range -2147483648..=2147483647 [atomic] = 0
+    CRTC_Y (id 14): signed range -2147483648..=2147483647 [atomic] = 0
+    FB_ID (id 17): object framebuffer [atomic] = 0
+    IN_FENCE_FD (id 18): signed range -1..=2147483647 [atomic] = 18446744073709551615
+    IN_FORMATS (id 30): blob [immutable] = 50
+      IN_FORMATS: 5 formats, 1 modifiers
+      modifier 0x0000000000000000: AR24 XR24 XR48 AR48 RG16
+    SRC_H (id 12): range 0..=4294967295 [atomic] = 0
+    SRC_W (id 11): range 0..=4294967295 [atomic] = 0
+    SRC_X (id 9): range 0..=4294967295 [atomic] = 0
+    SRC_Y (id 10): range 0..=4294967295 [atomic] = 0
+    rotation (id 51): bitmask = 1 (rotate-0)
+    type (id 8): enum {Overlay=0, Primary=1, Cursor=2} [immutable] = 0 (Overlay)
+plane 52: possible_crtcs 0b1 (crtc indices [0]), current crtc None, fb None
+    CRTC_H (id 16): range 0..=2147483647 [atomic] = 0
+    CRTC_ID (id 20): object crtc [atomic] = 0
+    CRTC_W (id 15): range 0..=2147483647 [atomic] = 0
+    CRTC_X (id 13): signed range -2147483648..=2147483647 [atomic] = 0
+    CRTC_Y (id 14): signed range -2147483648..=2147483647 [atomic] = 0
+    FB_ID (id 17): object framebuffer [atomic] = 0
+    IN_FENCE_FD (id 18): signed range -1..=2147483647 [atomic] = 18446744073709551615
+    IN_FORMATS (id 30): blob [immutable] = 53
+      IN_FORMATS: 5 formats, 1 modifiers
+      modifier 0x0000000000000000: AR24 XR24 XR48 AR48 RG16
+    SRC_H (id 12): range 0..=4294967295 [atomic] = 0
+    SRC_W (id 11): range 0..=4294967295 [atomic] = 0
+    SRC_X (id 9): range 0..=4294967295 [atomic] = 0
+    SRC_Y (id 10): range 0..=4294967295 [atomic] = 0
+    rotation (id 54): bitmask = 1 (rotate-0)
+    type (id 8): enum {Overlay=0, Primary=1, Cursor=2} [immutable] = 0 (Overlay)
+plane 55: possible_crtcs 0b1 (crtc indices [0]), current crtc None, fb None
+    CRTC_H (id 16): range 0..=2147483647 [atomic] = 0
+    CRTC_ID (id 20): object crtc [atomic] = 0
+    CRTC_W (id 15): range 0..=2147483647 [atomic] = 0
+    CRTC_X (id 13): signed range -2147483648..=2147483647 [atomic] = 0
+    CRTC_Y (id 14): signed range -2147483648..=2147483647 [atomic] = 0
+    FB_ID (id 17): object framebuffer [atomic] = 0
+    IN_FENCE_FD (id 18): signed range -1..=2147483647 [atomic] = 18446744073709551615
+    IN_FORMATS (id 30): blob [immutable] = 56
+      IN_FORMATS: 5 formats, 1 modifiers
+      modifier 0x0000000000000000: AR24 XR24 XR48 AR48 RG16
+    SRC_H (id 12): range 0..=4294967295 [atomic] = 0
+    SRC_W (id 11): range 0..=4294967295 [atomic] = 0
+    SRC_X (id 9): range 0..=4294967295 [atomic] = 0
+    SRC_Y (id 10): range 0..=4294967295 [atomic] = 0
+    rotation (id 57): bitmask = 1 (rotate-0)
+    type (id 8): enum {Overlay=0, Primary=1, Cursor=2} [immutable] = 0 (Overlay)
+plane 58: possible_crtcs 0b1 (crtc indices [0]), current crtc None, fb None
+    CRTC_H (id 16): range 0..=2147483647 [atomic] = 0
+    CRTC_ID (id 20): object crtc [atomic] = 0
+    CRTC_W (id 15): range 0..=2147483647 [atomic] = 0
+    CRTC_X (id 13): signed range -2147483648..=2147483647 [atomic] = 0
+    CRTC_Y (id 14): signed range -2147483648..=2147483647 [atomic] = 0
+    FB_ID (id 17): object framebuffer [atomic] = 0
+    IN_FENCE_FD (id 18): signed range -1..=2147483647 [atomic] = 18446744073709551615
+    IN_FORMATS (id 30): blob [immutable] = 59
+      IN_FORMATS: 5 formats, 1 modifiers
+      modifier 0x0000000000000000: AR24 XR24 XR48 AR48 RG16
+    SRC_H (id 12): range 0..=4294967295 [atomic] = 0
+    SRC_W (id 11): range 0..=4294967295 [atomic] = 0
+    SRC_X (id 9): range 0..=4294967295 [atomic] = 0
+    SRC_Y (id 10): range 0..=4294967295 [atomic] = 0
+    rotation (id 60): bitmask = 1 (rotate-0)
+    type (id 8): enum {Overlay=0, Primary=1, Cursor=2} [immutable] = 2 (Cursor)
+--- exit 0: /opt/props /dev/dri/card0
+--- command: /opt/kms_sweep combos /dev/dri/card0 --max 3 --sets 4
+DATE 2026-12-30T13:10:54Z
+KERNEL 6.8.0-149-generic
+DEVICE /dev/dri/card0
+DRIVER vkms version 1.0.0 date 20180514 desc Virtual Kernel Mode Setting
+MODE 1024x768@60Hz connector 62 crtc 61
+PLANE id 31 Primary possible_on_crtc true zpos none in_formats 5 pairs formats AR24,XR24,XR48,AR48,RG16
+PLANE id 34 Overlay possible_on_crtc true zpos none in_formats 5 pairs formats AR24,XR24,XR48,AR48,RG16
+PLANE id 37 Overlay possible_on_crtc true zpos none in_formats 5 pairs formats AR24,XR24,XR48,AR48,RG16
+PLANE id 40 Overlay possible_on_crtc true zpos none in_formats 5 pairs formats AR24,XR24,XR48,AR48,RG16
+PLANE id 43 Overlay possible_on_crtc true zpos none in_formats 5 pairs formats AR24,XR24,XR48,AR48,RG16
+PLANE id 46 Overlay possible_on_crtc true zpos none in_formats 5 pairs formats AR24,XR24,XR48,AR48,RG16
+PLANE id 49 Overlay possible_on_crtc true zpos none in_formats 5 pairs formats AR24,XR24,XR48,AR48,RG16
+PLANE id 52 Overlay possible_on_crtc true zpos none in_formats 5 pairs formats AR24,XR24,XR48,AR48,RG16
+PLANE id 55 Overlay possible_on_crtc true zpos none in_formats 5 pairs formats AR24,XR24,XR48,AR48,RG16
+PLANE id 58 Cursor possible_on_crtc true zpos none in_formats 5 pairs formats AR24,XR24,XR48,AR48,RG16
+CANDIDATES 31,34,37,40,43,46,49,52,55 primary 31
+COMBO k=1 set=0 planes=31 scale=1.0000x1.0000 src=1024.0000x768.0000 dst=1024x768 result=ok
+COMBO k=2 set=0 planes=31,34 scale=1.0000x1.0000 src=1024.0000x768.0000 dst=1024x768 result=ok
+COMBO k=2 set=1 planes=31,37 scale=1.0000x1.0000 src=1024.0000x768.0000 dst=1024x768 result=ok
+COMBO k=2 set=2 planes=31,40 scale=1.0000x1.0000 src=1024.0000x768.0000 dst=1024x768 result=ok
+COMBO k=2 set=3 planes=31,46 scale=1.0000x1.0000 src=1024.0000x768.0000 dst=1024x768 result=ok
+COMBO k=2 set=4 planes=31,52 scale=1.0000x1.0000 src=1024.0000x768.0000 dst=1024x768 result=ok
+COMBO k=3 set=0 planes=31,34,37 scale=1.0000x1.0000 src=1024.0000x768.0000 dst=1024x768 result=ok
+COMBO k=3 set=1 planes=31,34,40 scale=1.0000x1.0000 src=1024.0000x768.0000 dst=1024x768 result=ok
+COMBO k=3 set=2 planes=31,37,40 scale=1.0000x1.0000 src=1024.0000x768.0000 dst=1024x768 result=ok
+COMBO k=3 set=3 planes=31,40,46 scale=1.0000x1.0000 src=1024.0000x768.0000 dst=1024x768 result=ok
+COMBO k=3 set=4 planes=31,43,55 scale=1.0000x1.0000 src=1024.0000x768.0000 dst=1024x768 result=ok
+COMBO_MAX accepted_k=3
+VERDICT kms_sweep: DONE combos
+--- exit 0: /opt/kms_sweep combos /dev/dri/card0 --max 3 --sets 4
+VM_TEST_RESULT=0
+(vkms is a virtual device: none of this is a hardware result)
+VERDICT-EXAMPLE probe: PASS (exit 0)
+VERDICT-EXAMPLE props: PASS (exit 0)
+VERDICT-EXAMPLE kms_sweep: PASS (exit 0)
+VERDICT-COMPOSE vkms_compose: PASS (exit 0)
