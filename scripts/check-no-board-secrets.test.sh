@@ -644,4 +644,190 @@ if [ $? -eq 0 ]; then echo "ok   msg-allow-both-clean"; else echo "FAIL msg-allo
 (cd "$al" && echo "board at $ip" >g.txt && git add g.txt && git commit -q -m "add g" && sh "$root/s.sh" main >"$root/out" 2>&1)
 if [ $? -eq 1 ] && grep -q "^ipv4: g.txt:1:" "$root/out"; then echo "ok   msg-allow-file-hit-still-fails"; else echo "FAIL msg-allow-file-hit-still-fails"; cat "$root/out"; fail=1; fi
 
+# Compressed and binary files. Every .gz is made here from the fake values.
+# zrun NAME WANT DIR ARGS...: run the script in DIR, output in $root/out.
+zrun() {
+    name=$1 want=$2 dir=$3
+    shift 3
+    (cd "$dir" && sh "$script" "$@" >"$root/out" 2>&1)
+    got=$?
+    if [ "$got" -eq "$want" ]; then
+        echo "ok   $name"
+    else
+        echo "FAIL $name: want $want got $got"
+        cat "$root/out" 2>/dev/null
+        fail=1
+    fi
+}
+# out_has NAME REGEX / out_lacks NAME REGEX: check the output of the last run.
+out_has() {
+    if grep -aEq -e "$2" "$root/out"; then echo "ok   $1"; else
+        echo "FAIL $1: no match for $2"; cat "$root/out"; fail=1; fi
+}
+out_lacks() {
+    if grep -aEq -e "$2" "$root/out"; then
+        echo "FAIL $1: unexpected match for $2"; cat "$root/out"; fail=1
+    else echo "ok   $1"; fi
+}
+# newrepo DIR: a repository on branch topic with one base commit on main.
+newrepo() {
+    rm -rf "$1"
+    mkdir -p "$1"
+    (
+        cd "$1" && git init -q -b main . &&
+            git config user.email t@example.invalid && git config user.name t &&
+            echo base >README && git add README && git commit -q -m base &&
+            git checkout -q -b topic
+    )
+}
+commit_all() { git -C "$1" add . && git -C "$1" commit -q -m "${2:-change}"; }
+png() { printf '\211PNG\r\n\032\n\000\000\000\015IHDR\000\000\000\001'; }
+
+z=$root/z
+zr=$root/zr
+rm -rf "$z"
+mkdir -p "$z/clean" "$z/hit" "$z/bad" "$z/bin"
+printf 'nothing to see\n' | gzip >"$z/clean/a.log.gz"
+printf 'first\nboard at %s\n' "$ip" | gzip >"$z/hit/a.log.gz"
+printf 'not gzip data\n' >"$z/bad/c.log.gz"
+png >"$z/bin/p.png"
+printf '\377\330\377\340\000\020JFIF\000' >"$z/bin/q.jpg"
+png | gzip >"$z/bin/r.png.gz"
+
+zrun gz-path-clean 0 "$z" clean
+out_has gz-path-clean-message 'clean \(files\)'
+zrun gz-path-hit 1 "$z" hit
+out_has gz-path-hit-line '^ipv4: hit/a\.log\.gz:2: board at '
+zrun gz-path-corrupt 3 "$z" bad
+out_has gz-path-corrupt-reason 'cannot scan bad/c\.log\.gz: .*gzip'
+out_lacks gz-path-corrupt-not-clean 'clean \('
+zrun gz-path-corrupt-and-hit 3 "$z" bad hit
+out_has gz-path-corrupt-and-hit-line '^ipv4: hit/a\.log\.gz:2: '
+: >"$z/bad/c.log.gz"
+zrun gz-path-empty 3 "$z" bad
+{ printf 'x\n' | gzip; printf 'junk'; } >"$z/bad/c.log.gz"
+zrun gz-path-trailing-garbage 3 "$z" bad
+zrun binary-path 0 "$z" bin
+out_has binary-path-png '^not scanned \(binary\): bin/p\.png$'
+out_has binary-path-jpg '^not scanned \(binary\): bin/q\.jpg$'
+out_has binary-path-png-gz '^not scanned \(binary\): bin/r\.png\.gz$'
+# The line goes to stderr, not stdout.
+(cd "$z" && sh "$script" bin/p.png >"$root/out" 2>/dev/null)
+out_lacks binary-path-stderr 'not scanned'
+
+# Text is scanned although it holds a NUL or a byte that is not UTF-8.
+printf 'x\000y\nboard at %s\n' "$ip" >"$z/nul.txt"
+zrun nul-text-path 1 "$z" nul.txt
+out_has nul-text-path-line '^ipv4: nul\.txt:2: '
+printf 'x\000y\nboard at %s\n' "$ip" >"$z/nul.unknown"
+zrun nul-unknown-ext-path 1 "$z" nul.unknown
+printf 'caf\351 %s\n' "$ip" >"$z/latin.txt"
+(cd "$z" && LC_ALL=C.UTF-8 sh "$script" latin.txt >"$root/out" 2>&1)
+if [ $? -eq 1 ]; then echo "ok   non-utf8-text"; else echo "FAIL non-utf8-text"; cat "$root/out"; fail=1; fi
+
+# A NUL inside a value and UTF-16 text, in both forms. utf16 adds a NUL after
+# every byte of its ASCII argument, behind a byte order mark.
+utf16() {
+    printf '\377\376'
+    printf 'board at %s\n' "$1" | od -An -v -to1 |
+        while read -r octets; do
+            for o in $octets; do printf "\\$o\\000"; done
+        done
+}
+split_ip() { printf 'board at %s\000%s\n' "${ip%.*}" ".${ip##*.}"; }
+nz=$root/nz
+rm -rf "$nz"
+mkdir -p "$nz"
+split_ip >"$nz/split.txt"
+split_ip | gzip >"$nz/split.log.gz"
+utf16 "$ip" >"$nz/wide.txt"
+utf16 "$ip" >"$nz/wide.unknown"
+printf 'x\000verdin-imx95-%s\n' 12345678 >"$nz/after.txt"
+for f in split.txt split.log.gz wide.txt wide.unknown; do
+    zrun "nul-path-$f" 1 "$nz" "$f"
+    out_has "nul-path-$f-line" "^ipv4: $f:1: "
+    newrepo "$zr"
+    cp "$nz/$f" "$zr/$f"
+    commit_all "$zr"
+    zrun "nul-diff-$f" 1 "$zr" main
+    out_has "nul-diff-$f-line" "^ipv4: $f:1: "
+done
+# A value right after a NUL keeps its boundary.
+zrun nul-before-value-path 1 "$nz" after.txt
+out_has nul-before-value-path-line '^hostname: after\.txt:1: '
+newrepo "$zr"
+cp "$nz/after.txt" "$zr/after.txt"
+commit_all "$zr"
+zrun nul-before-value-diff 1 "$zr" main
+out_has nul-before-value-diff-line '^hostname: after\.txt:1: '
+
+# Without a gzip program a .gz must not pass. PATH holds the other tools only.
+nogz=$root/nogz
+mkdir -p "$nogz"
+for t in git grep sed mktemp rm mv wc tr cat find sort; do
+    ln -s "$(command -v "$t")" "$nogz/$t"
+done
+shbin=$(command -v sh)
+(cd "$z" && PATH=$nogz "$shbin" "$script" clean >"$root/out" 2>&1)
+if [ $? -eq 3 ]; then echo "ok   gz-no-gzip"; else echo "FAIL gz-no-gzip"; cat "$root/out"; fail=1; fi
+out_has gz-no-gzip-reason 'cannot scan clean/a\.log\.gz: gzip program not found'
+
+# Diff form.
+newrepo "$zr"
+printf 'nothing to see\n' | gzip >"$zr/a.log.gz"
+commit_all "$zr"
+zrun gz-diff-clean 0 "$zr" main
+newrepo "$zr"
+mkdir -p "$zr/d/sub dir"
+printf 'first\nboard at %s\n' "$ip" | gzip >"$zr/d/sub dir/a b.log.gz"
+commit_all "$zr"
+zrun gz-diff-hit 1 "$zr" main
+out_has gz-diff-hit-line '^ipv4: d/sub dir/a b\.log\.gz:2: board at '
+# From a subdirectory the paths are still the repository's.
+zrun gz-diff-subdir 1 "$zr/d" main
+# The content comes from HEAD, not from the working tree.
+printf 'clean now\n' | gzip >"$zr/d/sub dir/a b.log.gz"
+zrun gz-diff-reads-head 1 "$zr" main
+# A modified .gz is scanned; one unchanged since the base is not.
+git -C "$zr" checkout -q -- . && git -C "$zr" branch -f main HEAD
+zrun gz-diff-unchanged 0 "$zr" main
+printf 'now %s\n' "$mac" | gzip >"$zr/d/sub dir/a b.log.gz"
+commit_all "$zr"
+zrun gz-diff-modified 1 "$zr" main
+out_has gz-diff-modified-line '^mac: d/sub dir/a b\.log\.gz:1: '
+# A deleted .gz is not read.
+git -C "$zr" branch -f main HEAD && git -C "$zr" rm -q -r d && git -C "$zr" commit -q -m del
+zrun gz-diff-deleted 0 "$zr" main
+
+newrepo "$zr"
+printf 'not gzip data\n' >"$zr/c.log.gz"
+commit_all "$zr"
+zrun gz-diff-corrupt 3 "$zr" main
+out_has gz-diff-corrupt-reason 'cannot scan c\.log\.gz: '
+
+newrepo "$zr"
+png >"$zr/p.png"
+printf 'x\000y\nboard at %s\n' "$ip" >"$zr/nul.txt"
+printf 'see %s\n' "$mac" >"$zr/t.txt"
+commit_all "$zr"
+zrun binary-diff 1 "$zr" main
+out_has binary-diff-png '^not scanned \(binary\): p\.png$'
+out_has binary-diff-nul-text '^ipv4: nul\.txt:2: '
+out_has binary-diff-other-text '^mac: t\.txt:1: '
+newrepo "$zr"
+png >"$zr/p.png"
+commit_all "$zr"
+zrun binary-diff-only 0 "$zr" main
+out_has binary-diff-only-listed '^not scanned \(binary\): p\.png$'
+
+# Full scan (no base ref) reads tracked .gz files and lists binaries too.
+newrepo "$zr"
+printf 'board at %s\n' "$ip" | gzip >"$zr/a.log.gz"
+png >"$zr/p.png"
+commit_all "$zr"
+git -C "$zr" branch -q -D main
+zrun gz-fullscan 1 "$zr"
+out_has gz-fullscan-line '^ipv4: a\.log\.gz:1: '
+out_has gz-fullscan-binary '^not scanned \(binary\): p\.png$'
+
 exit $fail
