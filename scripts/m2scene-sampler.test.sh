@@ -3,7 +3,7 @@
 set -u
 here=$(cd "$(dirname "$0")" && pwd)
 TSH=${M2SCENE_SAMPLER_TEST_SH:-sh}
-unset M2SCENE_SAMPLER_OUT
+unset M2SCENE_SAMPLER_OUT M2SCENE_PROC_ROOT
 tmp=$(mktemp -d "${TMPDIR:-/tmp}/m2scene-sampler-test.XXXXXX") || exit 1
 trap 'rm -rf "$tmp"' EXIT
 fail=0
@@ -74,6 +74,54 @@ w=$!
 timeout 20 $TSH "$s/m2scene-sampler.sh" -p "$w" -i 1 -n 20 -l other >"$tmp/other.proc" 2>/dev/null
 wait "$w"
 has "no m2scene: given pid kept" "$tmp/other.proc" "^# adapter: sampled pid=$w comm=other\$"
+
+# A kernel without CONFIG_PROC_CHILDREN, simulated in a proc root for the
+# lookup: the m2scene process is not a real child of the given PID, only the
+# fake PPid line says so, so the result does not depend on the host kernel.
+publish() { # root pid ppid comm
+    mkdir -p "$1/$2"
+    echo "$4" >"$1/$2/comm"
+    printf 'Name:\t%s\nPPid:\t%s\n' "$4" "$3" >"$1/$2/status"
+}
+for case in missing empty late none; do
+    root=$tmp/proc-$case
+    mkdir "$root"
+    "$s/other" &
+    w=$!
+    STUB_S=3 "$s/m2scene" &
+    m=$!
+    # Decoys: a parent PID that only starts with $w, and another child of $w.
+    publish "$root" 999999901 "${w}1" m2scene
+    publish "$root" 999999902 "$w" sleep
+    if [ "$case" = empty ]; then
+        mkdir -p "$root/$w/task/$w"
+        : >"$root/$w/task/$w/children"
+    fi
+    case $case in
+    missing | empty) publish "$root" "$m" "$w" m2scene ;;
+    late) (sleep 0.5 && publish "$root" "$m" "$w" m2scene) & ;;
+    esac
+    M2SCENE_PROC_ROOT=$root timeout 20 $TSH "$s/m2scene-sampler.sh" -p "$w" -i 1 -n 2 -l "$case" >"$tmp/$case.proc" 2>/dev/null
+    wait
+    if [ "$case" = none ]; then
+        has "no child at all: given pid and comm shown" "$tmp/$case.proc" "^# adapter: sampled pid=$w comm=other\$"
+    else
+        has "children file $case: m2scene found by PPid" "$tmp/$case.proc" "^# adapter: sampled pid=$m comm=m2scene\$"
+    fi
+done
+
+# A children file that lists the child is used without any status file.
+root=$tmp/proc-listed
+"$s/other" &
+w=$!
+STUB_S=3 "$s/m2scene" &
+m=$!
+mkdir -p "$root/$w/task/$w" "$root/$m"
+printf '%s ' "$m" >"$root/$w/task/$w/children"
+echo m2scene >"$root/$m/comm"
+M2SCENE_PROC_ROOT=$root timeout 20 $TSH "$s/m2scene-sampler.sh" -p "$w" -i 1 -n 2 -l listed >"$tmp/listed.proc" 2>/dev/null
+wait
+has "children file listed: used" "$tmp/listed.proc" "^# adapter: sampled pid=$m comm=m2scene\$"
 
 # As used in a session: board-metrics-run.sh -s.
 (cd "$s" && timeout 60 $TSH ./board-metrics-run.sh -b ./m2scene -o runs -r 2 -s ./m2scene-sampler.sh) >"$tmp/run.log" 2>&1

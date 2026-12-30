@@ -196,8 +196,9 @@ by `trace-to-metrics.py` without editing (read from source: `main()` in
 **Sampler call (read from source).** `board-metrics-run.sh` starts its
 sampler as `sh SAMPLER -p PID -i 1 -n TIMEOUT_S -l run-K`, with stdout
 redirected to `runs/run-K.proc` and stderr discarded; `PID` is the `m2scene`
-child of the `timeout` wrapper when `/proc/PID/task/PID/children` shows one,
-else the wrapper itself
+child of the `timeout` wrapper, found through `/proc/PID/task/PID/children`
+or, without that file, through the `PPid:` lines of `/proc/*/status`; if none
+is found, it can be the wrapper itself
 ([scripts/board-metrics-run.sh](../scripts/board-metrics-run.sh), the
 `sh "$sampler"` line). `proc-sample.sh` accepts `-p -i -n -r -l` and `-o`
 ([scripts/proc-sample.sh](../scripts/proc-sample.sh), its `getopts` string
@@ -257,7 +258,9 @@ Each `runs/run-K.proc` then holds `proc-sample.sh` output (`cpu_total_ms`,
 `rss_max_kib`, per-sample lines;
 [scripts/proc-sample-README.md](../scripts/proc-sample-README.md)). If a
 `.proc` file is empty, record CPU and memory for that run as "not measured"
-with the reason. More runs are fine (`-r`); fewer than three is not a
+with the reason.
+Before using CPU or RSS, check for `comm=m2scene` in the `.proc` file (without the adapter: no `# runner:` line).
+More runs are fine (`-r`); fewer than three is not a
 session.
 
 After each run read `summary.txt` and the `VERDICT` line of the log:
