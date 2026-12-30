@@ -503,7 +503,8 @@ One-frame total, mapped overlay / heap overlay, observed 2026-12-30.
 | NanoPC-T6, A55 | premul25 | 0.502 / 0.142 | 8.015 / 2.187 | 27.929 / 7.464 | 63.045 / 17.152 | 251.829 / 69.071 |
 
 The fit-bounds pages add 16:9 sizes between these. Largest tested size whose
-median total fits 16.667 ms / smallest that does not, with the medians in ms (design §9.4; observed 2026-12-30, fits inferred):
+median total fits 16.667 ms / smallest that does not, with the medians in ms
+(design §9.4; observed 2026-12-30, fits inferred):
 
 | board / core | kind | mapped overlay: fits / does not | heap overlay: fits / does not | page |
 | --- | --- | --- | --- | --- |
