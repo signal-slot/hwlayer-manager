@@ -1,0 +1,8 @@
+# Zephyr's mps2/an500 does not declare the Cortex-M7's FPU, so CONFIG_FPU=y is
+# dropped with a warning and the hard-float thumbv7em-none-eabihf library does
+# not link. QEMU's mps2-an500 CPU has an FPU: declare it for this app.
+config MPS2_AN500_BLEND_CHECK_FPU
+	def_bool y
+	select CPU_HAS_FPU
+
+source "Kconfig.zephyr"
