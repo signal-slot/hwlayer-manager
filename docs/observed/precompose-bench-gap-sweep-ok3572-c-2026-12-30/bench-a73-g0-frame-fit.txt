@@ -1,0 +1,20 @@
+Table: precompose-bench one-frame path (refresh, blend, copy) over 5 runs, observed 2026-12-30T19:42:04Z to 2026-12-30T20:47:03Z
+
+| size asked | dst | kind | source | shadow-frame refresh ms | shadow-frame blend ms | shadow-frame copy ms | shadow-frame total ms | total spread % | total ns_max ms | frame period ms | median fits | max fits | separate sum ms | total vs sum % |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| 960x540 | 960x540 | opaque | mapped | 4.095 | 72.435 | 0.697 | 77.240 | 0.27 | 78.965 | 16.667 | no | no | n/a | n/a |
+| 960x540 | 960x540 | opaque | heap | 4.379 | 10.460 | 0.701 | 15.551 | 1.48 | 16.102 | 16.667 | yes | yes | n/a | n/a |
+| 960x540 | 960x540 | premul100 | mapped | 4.304 | 78.626 | 0.709 | 83.717 | 0.25 | 84.804 | 16.667 | no | no | n/a | n/a |
+| 960x540 | 960x540 | premul100 | heap | 4.169 | 11.097 | 0.682 | 15.965 | 1.56 | 16.864 | 16.667 | yes | no | n/a | n/a |
+| 960x540 | 960x540 | premul25 | mapped | 4.374 | 67.658 | 0.690 | 72.774 | 0.64 | 74.397 | 16.667 | no | no | n/a | n/a |
+| 960x540 | 960x540 | premul25 | heap | 4.400 | 3.531 | 0.695 | 8.634 | 1.64 | 9.226 | 16.667 | yes | yes | n/a | n/a |
+| 1920x1080 | 1920x1080 | opaque | mapped | 18.031 | 289.305 | 1.794 | 309.158 | 0.21 | 310.809 | 16.667 | no | no | n/a | n/a |
+| 1920x1080 | 1920x1080 | opaque | heap | 17.342 | 41.296 | 1.664 | 60.254 | 1.68 | 62.110 | 16.667 | no | no | n/a | n/a |
+| 1920x1080 | 1920x1080 | premul100 | mapped | 17.943 | 315.234 | 1.683 | 335.032 | 0.18 | 336.722 | 16.667 | no | no | n/a | n/a |
+| 1920x1080 | 1920x1080 | premul100 | heap | 18.207 | 43.630 | 1.594 | 63.495 | 2.89 | 64.717 | 16.667 | no | no | n/a | n/a |
+| 1920x1080 | 1920x1080 | premul25 | mapped | 17.936 | 271.071 | 1.666 | 290.693 | 0.19 | 292.749 | 16.667 | no | no | n/a | n/a |
+| 1920x1080 | 1920x1080 | premul25 | heap | 17.574 | 13.700 | 1.832 | 32.948 | 2.60 | 34.878 | 16.667 | no | no | n/a | n/a |
+
+Sizes whose median total fits the frame period 16.667 ms (60 Hz), by size asked for: opaque mapped: none; opaque heap: 960x540; premul100 mapped: none; premul100 heap: 960x540; premul25 mapped: none; premul25 heap: 960x540.
+
+Sums, differences and fits are inferred (computed) from observed medians. A CPU blend timing is not a display result and never counts toward M1, M2 or M3.
