@@ -1473,6 +1473,10 @@ fn main() -> ExitCode {
     }
 }
 
+// provenance: synthetic
+// No recorded board data: the command lines, device paths, connector
+// names, plane and signal ids below are made up for the tests. The board
+// names in this file are only words in help and comment text.
 #[cfg(test)]
 mod tests {
     use super::*;
