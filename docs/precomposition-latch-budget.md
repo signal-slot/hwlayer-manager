@@ -20,7 +20,8 @@ stays the owner's decision.**
 Tags: **observed <date>** (a bench or board page, linked), **read from source**
 (file:line in this tree, or the named page's citation), **inferred**
 (arithmetic or reasoning), **not measured**. Line numbers are those of the tree
-this page was written against.
+this page was written against; those into the RT1170 bench's `src/main.c` were
+updated on 2026-12-30.
 
 ## 1. From "buffer ready" to the latch
 
@@ -50,7 +51,7 @@ The budget therefore starts at the previous latch, not at "buffer ready".
 |---|---|---|---|
 | Linux, `DrmBlender` over DMA-BUF | `SYNC_START` on *D* and on each source, then `SYNC_END` (`crates/composition-drm/src/blend.rs:494`, `:511`, `:526`, `:532`) | `NONBLOCK \| PAGE_FLIP_EVENT` atomic commit (`crates/composition-drm/src/lib.rs:1421`, `:1423`); latch = the page-flip event (latch-path §3) | read from source |
 | Linux, `DrmBlender` over dumb buffers (what the harness's `--precompose` binds, `tools/drm-harness/src/precompose.rs:288`) | no sync ioctl; the buffer is **mapped again for every blend** and unmapped after (`blend.rs:144`) | as above | read from source |
-| RT1170, eLCDIF (Zephyr default), no engine backend exists | clean of the written rows after the blend; the bench times it as `blend+sync` (`tests/board/rt1170_blend_bench/src/main.c:291`, `:310`) | Zephyr `display_write` queues the next buffer address and waits for frame done ([`rt1170-rk055-frame-period-source.md`](rt1170-rk055-frame-period-source.md) §8) | read from source; a backend that does this is inferred |
+| RT1170, eLCDIF (Zephyr default), no engine backend exists | clean of the written rows after the blend; the bench times it as `blend+sync` (`tests/board/rt1170_blend_bench/src/main.c:360`, `:379`) | Zephyr `display_write` queues the next buffer address and waits for frame done ([`rt1170-rk055-frame-period-source.md`](rt1170-rk055-frame-period-source.md) §8) | read from source; a backend that does this is inferred |
 | RT1170, LCDIFv2 (if switched), no engine backend exists | as above | shadow load, taken at the next VSYNC ([`rt1170-lcdifv2-source.md`](rt1170-lcdifv2-source.md) §4) | read from source (that page) |
 | i.MX95 M7, DPU, no pre-composition backend | clean only, for a scanout-only CPU producer ([`imx95-m7-fb-cache.md`](imx95-m7-fb-cache.md)) | ExtDst0 shadow load; **where it falls in the frame is not established** ([`imx95-m7-latch-measure.md`](imx95-m7-latch-measure.md) §2) | read from source (those pages) |
 
@@ -246,8 +247,11 @@ The order is a judgement (inferred). Item 2 has been measured as a CPU timing
 
 1. **`t_blend` and the clean (`blend`, `blend+sync`) on the RT1170**, at the
    A1-A6 size for both outputs. No MCU blend figure exists, and this one says
-   whether the other terms matter there at all. It is the board run of plan #490;
-   the bench does not yet have the (w/2) x (h/2) case.
+   whether the other terms matter there at all. It is the board run of plan #490.
+   The bench has the (w/2) x (h/2) case for both outputs, 960x540 and 360x640,
+   in SDRAM, `opaque`, `premul100` and `premul25`, on both paths (read from
+   source, `tests/board/rt1170_blend_bench/src/main.c:158`, and its `README.md`,
+   "What is timed"); its timing is **not measured**.
 2. **A one-frame pipeline on a Linux board: shadow refresh, blend into the
    shadow with a cacheable overlay, copy**, timed together. Done on seven boards
    (observed 2026-12-30, §4): the blend alone fits on five of nine cores, with

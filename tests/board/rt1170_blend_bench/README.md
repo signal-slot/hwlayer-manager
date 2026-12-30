@@ -47,8 +47,11 @@ repository root:
 ```sh
 west build -p always -b mimxrt1170_evk@B/mimxrt1176/cm7 -d <build>/rt1170_blend_bench <repo>/tests/board/rt1170_blend_bench
 west build -p always -b mimxrt1170_evk@A/mimxrt1176/cm7 -d <build>/rt1170_blend_bench_A <repo>/tests/board/rt1170_blend_bench
-west build -p always -b mimxrt1170_evk@B/mimxrt1176/cm7 -d <build>/rt1170_blend_bench_720 <repo>/tests/board/rt1170_blend_bench -- -DCONFIG_BLEND_BENCH_OUTPUT_720X1280=y
+west build -p always -b mimxrt1170_evk@B/mimxrt1176/cm7 -d <build>/rt1170_blend_bench_720x1280 <repo>/tests/board/rt1170_blend_bench -- -DCONFIG_BLEND_BENCH_OUTPUT_720X1280=y
 ```
+
+`scripts/build-rt1170-apps.sh` builds both output sizes for both board
+revisions ([its README](../../../scripts/build-rt1170-apps-README.md)).
 
 The build runs cargo itself, from the repository root with
 `CARGO_TARGET_DIR` inside the build directory, exactly as
