@@ -1,0 +1,32 @@
+#!/bin/sh
+# drive.sh: interleave back-to-back (gap 0) and paced (gap 16667 us) runs of the
+# one-frame paths, one precompose-bench-board-run.sh call per run.
+cd "$(dirname "$0")" || exit 2
+pol=/sys/devices/system/cpu/cpufreq/policy0
+clients='weston|labwc|wayfire|Xorg|Xwayland|sway|cage|kwin_wayland|gnome-shell|lightdm|drm-harness'
+state() {
+    echo "[$1 $(date -u +%Y-%m-%dT%H:%M:%SZ)]"
+    echo "governor=$(cat $pol/scaling_governor)"
+    echo "throttled=$(vcgencmd get_throttled)"
+    echo "loadavg=$(cat /proc/loadavg)"
+    echo "display_clients=$(pgrep -x "$clients" | wc -l)"
+    echo "time_in_state=$(tr ' \n' ':,' <$pol/stats/time_in_state)"
+}
+for round in 1 2 3 4 5; do
+    case $round in 1 | 3 | 5) order="0 16667" ;; *) order="16667 0" ;; esac
+    for gap in $order; do
+        label=g$gap-r$round
+        if [ "$gap" = 0 ]; then set --; else set -- --gap-us "$gap"; fi
+        state before >"$label-state.txt"
+        taskset -c 0 sh ./precompose-bench-board-run.sh --harness ./drm-harness --out out \
+            --label "$label" --runs 1 --cpu 2 --interval 0.2 -- \
+            --device /dev/dri/card1 --soc raspberrypi,4-model-b --output 1920x1080 \
+            --sizes 64x64,256x256,1920x120,960x540,1920x1080 \
+            --paths shadow-frame,shadow-frame-heapsrc "$@"
+        rc=$?
+        state after >>"$label-state.txt"
+        echo "$label exit=$rc $(date -u +%H:%M:%SZ)" >>progress.txt
+        [ "$rc" -eq 0 ] || { echo "stopped at $label" >>progress.txt; echo 1 >END; exit 1; }
+    done
+done
+echo 0 >END
