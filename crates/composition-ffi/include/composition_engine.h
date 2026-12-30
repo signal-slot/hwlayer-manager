@@ -1119,6 +1119,66 @@ size_t ce_blend_map_words(uint32_t width, uint32_t height);
 int64_t ce_blend(const ce_blend_surface *dst, const ce_blend_surface *src,
 		 const ce_blend_params *params, uint32_t *map_words, size_t map_word_count);
 
+/*
+ * A byte range of a destination surface: length bytes from byte offset,
+ * counted from the start of the surface (dst->pixels).
+ */
+typedef struct ce_blend_range {
+	size_t offset;
+	size_t length;
+} ce_blend_range;
+
+/*
+ * Returns true if this header and the library agree on the size of
+ * ce_blend_range. Call it once at start-up with CE_ABI_CHECK_BLEND_RANGE(),
+ * next to CE_ABI_CHECK_BLEND().
+ */
+bool ce_abi_check_blend_range(size_t range);
+#define CE_ABI_CHECK_BLEND_RANGE() ce_abi_check_blend_range(sizeof(ce_blend_range))
+
+/*
+ * Reports which bytes of the destination ce_blend with the same dst, src,
+ * params and map writes, so that a platform whose display master is not
+ * coherent with the CPU cache cleans only those (docs/precomposition-design.md
+ * §6.2). Returns the number of entries of ranges used (0 if everything is
+ * clipped away or nothing is covered) or a negative ce_status. Pixel memory
+ * is neither read nor written.
+ *
+ * The ranges are byte offsets from the start of the destination surface, in
+ * ascending order: one per written span of a row, adjacent ones merged. If
+ * range_capacity is too small, the last entry is widened to cover all that
+ * remains, so the ranges always cover every written byte but may then cover
+ * others too. The caller rounds them to cache lines (offset down, end up).
+ * Entries beyond the returned number are left as they were.
+ *
+ * To use a map, call this after ce_blend: map_words is the map which a
+ * ce_blend of the same source, not CE_BLEND_OPAQUE, left there when it
+ * returned 0 or more. For this use its content after such a call is
+ * specified, as long as neither the words nor the source change. It is only
+ * read here, and not at all for CE_BLEND_OPAQUE. map_words NULL with
+ * map_word_count 0 gives the ranges of a blend without a map: they also
+ * cover a blend with one, and can be asked for before it.
+ *
+ * Refused calls write nothing. What ce_blend refuses is refused with the
+ * same code, and besides:
+ *   CE_ERR_INVALID_ARGUMENT    ranges is NULL with a non-zero capacity, not
+ *                              aligned for ce_blend_range, longer than
+ *                              PTRDIFF_MAX bytes or past the end of the
+ *                              address space; its memory overlaps that of
+ *                              dst, src or the map (when it is used);
+ *                              range_capacity is 0 and the clipped
+ *                              rectangle is not empty.
+ *
+ * The caller guarantees that map_words is valid for reads of map_word_count
+ * words and ranges for writes of range_capacity entries, and that no other
+ * thread writes the map or accesses ranges during the call. No allocation;
+ * it does not block.
+ */
+int64_t ce_blend_touched_ranges(const ce_blend_surface *dst, const ce_blend_surface *src,
+				const ce_blend_params *params, const uint32_t *map_words,
+				size_t map_word_count, ce_blend_range *ranges,
+				size_t range_capacity);
+
 #ifdef __cplusplus
 }
 #endif
