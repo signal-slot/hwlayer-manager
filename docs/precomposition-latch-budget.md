@@ -103,7 +103,7 @@ screen (inferred; the drop and timeout events are in
 | `p` | none: no page times a producer redrawing a full frame into *D*. The bench holds its buffers fixed | **not measured** |
 | `e` | `validate` call, median: OK3572-C 93.7 to 95.8 µs, STM32MP257F-DK 97.8 to 99.9 µs, NanoPC-T6 90.4 µs, AM62P 141.5 µs. Two-plane `m2scene` scene, no composition | observed: [OK3572 2026-12-14](observed/rk3572-ok3572-c-metrics-2026-12-14.md) and [2026-12-29](observed/rk3572-ok3572-c-metrics-2026-12-29.md), [STM32 2026-12-14](observed/stm32mp257-metrics-2026-12-14.md) and [2026-12-29](observed/stm32mp257-stm32mp257f-dk-metrics-2026-12-29.md), [T6 2026-12-29](observed/rk3588-nanopc-t6-metrics-2026-12-29.md), [AM62P 2026-12-14](observed/am62p-tidss-metrics-2026-12-14.md). A one-plane composed frame: not measured. MCU: not measured |
 | `m_pre + m_post`, Linux DMA-BUF sync | inside the `blend+sync` figures; at most 0.5 % of the large blends (design §9.3) | observed (dates in §9.3); the cacheable-mapping case is not measured |
-| `m` (mapping), Linux dumb buffers | the per-blend map and unmap of the harness path is not separated. X2 rows measured 123.7 to 124.3 ms through it against 122.9 ms scaled from the bench | observed 2026-12-24 (design §9.4); the difference as mapping cost is inferred and not separated |
+| `m` (mapping), Linux dumb buffers | the bench's `map-unmap` line, nine cores of seven boards: 0.095 to 2.47 ms with a 960x540 overlay (0.6 to 14.8 % of 16.667 ms), 0.127 to 3.93 ms with a 1920x1080 overlay (0.8 to 23.5 %); limits in §6 item 7. X2 rows measured 123.7 to 124.3 ms through the harness path against 122.9 ms scaled from the bench; the X2 `map-unmap` at 960x540, 0.20 ms, is too small to explain that difference | `map-unmap`: observed 2026-12-30 ([Pi 5](observed/precompose-bench-map-direct-rpi5-2026-12-30.md), [OK3572-C](observed/precompose-bench-map-direct-ok3572-c-2026-12-30.md), [Pi 4](observed/precompose-bench-map-direct-rpi4-2026-12-30.md), [AM62P](observed/precompose-bench-map-direct-verdin-am62p-2026-12-30.md), [X2](observed/precompose-bench-map-direct-armadillo-x2-2026-12-30.md), [T6](observed/precompose-bench-map-direct-nanopc-t6-2026-12-30.md), [SL1680](observed/precompose-bench-map-direct-sl1680-2026-12-30.md)), in the bench and **not in a presented frame**; X2 rows: observed 2026-12-24 (design §9.4); shares and the X2 comparison inferred. Inside a composed frame: **not measured** |
 | `m`, MCU clean and invalidate | the bench times the clean as `blend+sync`; no board run | **not measured** |
 | `c` | `commit` call, median: OK3572-C 107.3 to 110.7 µs, STM32MP257F-DK 123.7 to 126.8 µs, NanoPC-T6 113.2 µs, AM62P 167.1 µs (same scene and pages as `e`). This is the call of `Engine::commit` in a scene without a blend | observed (dates as for `e`); the kernel's work after a nonblocking commit returns, and a composed frame: not measured |
 
@@ -270,8 +270,51 @@ The order is a judgement (inferred). Item 2 has been measured as a CPU timing
 6. **`d`**: from the flip time (`tev`) to the client's `commit` call for the
    next frame, from the existing trace fields on a paced scene.
 7. **`e` and the mapping part of `m`**, on the composed path (map and unmap per
-   blend against a mapping held open). Small against a 16.7 ms window on the
-   figures in §3 (inferred).
+   blend against a mapping held open). On the live path, `e` for a composed frame
+   and the mapping cost inside a composed frame are **not measured**. `e` is small
+   against a 16.7 ms window on the figures in §3 (inferred); the mapping cost is
+   not small on every core.
+
+   The bench does time the mapping, as the `map-unmap` line of
+   `drm-harness precompose-bench` (observed 2026-12-30:
+   [Pi 5](observed/precompose-bench-map-direct-rpi5-2026-12-30.md),
+   [OK3572-C](observed/precompose-bench-map-direct-ok3572-c-2026-12-30.md),
+   [Pi 4](observed/precompose-bench-map-direct-rpi4-2026-12-30.md),
+   [AM62P](observed/precompose-bench-map-direct-verdin-am62p-2026-12-30.md),
+   [X2](observed/precompose-bench-map-direct-armadillo-x2-2026-12-30.md),
+   [T6](observed/precompose-bench-map-direct-nanopc-t6-2026-12-30.md),
+   [SL1680](observed/precompose-bench-map-direct-sl1680-2026-12-30.md)). Over the
+   nine cores and three overlay kinds (ranges and shares of a 16.667 ms period
+   inferred from the pages' medians):
+
+   | overlay | `map-unmap` | of the period | smallest | largest | next largest |
+   |---|---|---|---|---|---|
+   | 960x540 | 0.095 to 2.47 ms | 0.6 to 14.8 % | SL1680, A73 | T6, A55 | 1.06 ms (OK3572-C, A53) |
+   | 1920x1080 | 0.127 to 3.93 ms | 0.8 to 23.5 % | SL1680, A73 | T6, A55 | 1.79 ms (OK3572-C, A53) |
+
+   The governor was `performance`, except on the Pi 4 (`ondemand`) and the
+   SL1680 (`schedutil`); the X2 runs were not pinned to a core. Limits of these
+   figures:
+
+   - They come from the bench, **not from inside a presented composed frame**,
+     with one destination of 1920x1080 and one overlay. The size in the table is
+     the overlay's.
+   - `map-unmap` includes tearing down the pages that the bench touched between
+     the map and the unmap. It does not time the touch itself.
+   - `map-touch`, the touch, is **only an upper bound** on the page-fault cost,
+     because it includes the accesses.
+   - The cost applies to dumb-buffer bindings, which are mapped for each blend
+     (§1.1), and not to DMA-BUFs, which are mapped once. The `blend+sync` figures
+     and the totals of §4 do not contain it.
+
+   **The X2 difference** (§3): 123.7 to 124.3 ms through the harness path against
+   122.9 ms scaled from the bench (observed 2026-12-24, design §9.4) is 0.8 to
+   1.4 ms. The X2 `map-unmap` at 960x540, 0.20 ms (observed 2026-12-30), is not
+   large enough to explain it. The whole `map` line, with the touch, is 1.29 ms,
+   within that range, so mapping with its page faults is not ruled out. It is not
+   established either: the sessions differ, and against the 122.012 ms timed
+   directly at 960x540 on 2026-12-30 (§4) the difference is 1.7 to 2.3 ms, more
+   than the `map` line. (All inferred.)
 
 Where the mapped or shadow remainder is already negative, items 3 to 7 do not
 change the verdict for one refresh; they matter for heap-like or cacheable
