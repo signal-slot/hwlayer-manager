@@ -10,9 +10,9 @@ Raspberry Pi 5, OK3572-C (A53 and A73), Raspberry Pi 4, Verdin AM62P, Luna
 SL1680, Armadillo-X2 and NanoPC-T6 (A76 and A55) (§11), with a reading of every
 rule (§12). The readings are evidence for the owner, not a decision.
 
-**Open:** the fit-bounds pages of the Raspberry Pi 4, Verdin AM62P and SL1680
-are not entered in the table under 11.2. Every timing used here ran iterations
-back to back; the pages with an idle gap between frames are not read here. A
+**Open:** every timing used here ran iterations back to back; the pages with an
+idle gap between frames are not read here. The sizes of the fit-bounds pages
+(table under 11.2) are read for rules 4, 5, 9, 10 and 13 only. A
 direct path in `composition-blend` (§8, option C) is not implemented; `K` is
 timed by a loop in the bench.
 
@@ -504,7 +504,11 @@ One-frame total, mapped overlay / heap overlay, observed 2026-12-30.
 
 The fit-bounds pages add 16:9 sizes between these. Largest tested size whose
 median total fits 16.667 ms / smallest that does not, with the medians in ms
-(design §9.4; observed 2026-12-30, fits inferred):
+(design §9.4; observed 2026-12-30, fits inferred). The governor was
+`performance` except where a row names another. The Pi 4 and AM62P rows time
+1920x1080 buffers that are not displayed (the AM62P with a display demo
+running); their fits are the same against the periods of the modes they show,
+16.648 and 16.994 ms (inferred):
 
 | board / core | kind | mapped overlay: fits / does not | heap overlay: fits / does not | page |
 | --- | --- | --- | --- | --- |
@@ -517,9 +521,15 @@ median total fits 16.667 ms / smallest that does not, with the medians in ms
 | OK3572-C, A73 | opaque | 384x216 (12.285) / 512x288 (22.025) | 960x540 (15.553) / 1280x720 (27.599) | [2026-12-30](observed/precompose-bench-fit-bounds-ok3572-c-2026-12-30.md) |
 | OK3572-C, A73 | premul100 | 384x216 (13.400) / 512x288 (24.043) | 960x540 (16.220) / 1280x720 (28.999) | [2026-12-30](observed/precompose-bench-fit-bounds-ok3572-c-2026-12-30.md) |
 | OK3572-C, A73 | premul25 | 384x216 (11.604) / 512x288 (20.691) | 1280x720 (14.992) / none tested | [2026-12-30](observed/precompose-bench-fit-bounds-ok3572-c-2026-12-30.md) |
-| Raspberry Pi 4, A72 | all | no fit-bounds page: **not measured** | **not measured** | none |
-| Verdin AM62P, A53 | all | no fit-bounds page: **not measured** | **not measured** | none |
-| Luna SL1680, A73 | all | no fit-bounds page: **not measured** | **not measured** | none |
+| Raspberry Pi 4, A72 (`ondemand`) | opaque | 384x216 (12.993) / 512x288 (23.324) | 960x540 (14.478) / 1280x720 (25.564) | [2026-12-30](observed/precompose-bench-fit-bounds-rpi4-2026-12-30.md) |
+| Raspberry Pi 4, A72 (`ondemand`) | premul100 | 384x216 (13.838) / 512x288 (24.722) | 960x540 (16.177) / 1280x720 (28.085) | [2026-12-30](observed/precompose-bench-fit-bounds-rpi4-2026-12-30.md) |
+| Raspberry Pi 4, A72 (`ondemand`) | premul25 | 640x360 (15.777) / 800x450 (24.731) | 1280x720 (15.358) / none tested | [2026-12-30](observed/precompose-bench-fit-bounds-rpi4-2026-12-30.md) |
+| Verdin AM62P, A53 (`performance`) | opaque | 320x180 (14.484) / 352x198 (17.384) | 576x324 (15.223) / 640x360 (18.752) | [2026-12-30](observed/precompose-bench-fit-bounds-verdin-am62p-2026-12-30.md) |
+| Verdin AM62P, A53 (`performance`) | premul100 | 320x180 (15.211) / 352x198 (18.286) | 576x324 (16.168) / 640x360 (19.819) | [2026-12-30](observed/precompose-bench-fit-bounds-verdin-am62p-2026-12-30.md) |
+| Verdin AM62P, A53 (`performance`) | premul25 | 352x198 (15.841) / 384x216 (18.802) | 640x360 (13.852) / 720x405 (17.611) | [2026-12-30](observed/precompose-bench-fit-bounds-verdin-am62p-2026-12-30.md) |
+| Luna SL1680, A73 (`schedutil`) | opaque | 384x216 (11.915) / 512x288 (21.474) | 960x540 (15.873) / 1280x720 (27.725) | [2026-12-30](observed/precompose-bench-fit-bounds-sl1680-2026-12-30.md) |
+| Luna SL1680, A73 (`schedutil`) | premul100 | 384x216 (13.014) / 512x288 (23.367) | 800x450 (11.929) / 960x540 (16.764) | [2026-12-30](observed/precompose-bench-fit-bounds-sl1680-2026-12-30.md) |
+| Luna SL1680, A73 (`schedutil`) | premul25 | 384x216 (11.345) / 512x288 (20.372) | 1280x720 (14.913) / none tested | [2026-12-30](observed/precompose-bench-fit-bounds-sl1680-2026-12-30.md) |
 | Armadillo-X2, A53 (unpinned) | opaque | 384x216 (13.196) / 512x288 (24.006) | 640x360 (13.716) / 800x450 (21.282) | [2026-12-30](observed/precompose-bench-fit-bounds-armadillo-x2-2026-12-30.md) |
 | Armadillo-X2, A53 (unpinned) | premul100 | 384x216 (13.994) / 512x288 (25.325) | 640x360 (14.647) / 800x450 (22.581) | [2026-12-30](observed/precompose-bench-fit-bounds-armadillo-x2-2026-12-30.md) |
 | Armadillo-X2, A53 (unpinned) | premul25 | 384x216 (11.887) / 512x288 (21.420) | 800x450 (15.135) / 960x540 (21.828) | [2026-12-30](observed/precompose-bench-fit-bounds-armadillo-x2-2026-12-30.md) |
@@ -533,6 +543,31 @@ median total fits 16.667 ms / smallest that does not, with the medians in ms
 On the NanoPC-T6 A76 the mapped 640x360 `opaque` and `premul100` misses are
 smaller than the run-to-run range, so the page counts them as deciding nothing
 (inferred).
+
+On the Pi 4, AM62P and SL1680 (observed 2026-12-30, fits inferred):
+
+- **Only the sizes of each page were run:** 384x216 to 1280x720 on the
+  [Pi 4](observed/precompose-bench-fit-bounds-rpi4-2026-12-30.md) and
+  [SL1680](observed/precompose-bench-fit-bounds-sl1680-2026-12-30.md), 288x162
+  to 720x405 on the
+  [AM62P](observed/precompose-bench-fit-bounds-verdin-am62p-2026-12-30.md). The
+  limit between two tested sizes is **not measured**.
+- **No upper bound** for `premul25` with a heap overlay on the Pi 4 and SL1680:
+  the largest size tested, 1280x720, still fits.
+- **By median but not by largest iteration:** `opaque` heap on the SL1680 fits
+  at 960x540 by median (15.873 ms) but its largest iteration is 17.234 ms; by
+  largest iteration it fits up to 800x450.
+- **The other cells that fall by largest iteration.** Pi 4: mapped `opaque` to
+  none tested and `premul25` to 512x288; heap `premul100` to 640x360 and
+  `premul25` to 960x540. AM62P: mapped `opaque` and `premul100` to 288x162 and
+  `premul25` to 320x180; heap `opaque` and `premul100` to 512x288. These are the
+  largest of 500 iterations, not a worst-case bound.
+- **`premul100` heap at 960x540** fits on the Pi 4 by 0.490 ms and misses on the
+  SL1680 by 0.097 ms, both at the median.
+- The `opaque` cells are totals with the refresh. By `b + c` (§4.1) `opaque`
+  also fits at 352x198 mapped (14.406 ms) and at 640x360 and 720x405 heap (8.957
+  and 11.317 ms) on the AM62P; on the Pi 4 and SL1680 no further tested size
+  fits.
 
 ### 11.3 `F_max`
 
@@ -978,9 +1013,33 @@ exceeds `T` and `F_map` does not.
 
 `F_map` beats `I` at every size and kind not named above.
 
-So the mapped shadow (S1) brings a size within `T` on the Pi 5, both OK3572-C
-cores, the AM62P and the NanoPC-T6 A76, and on those cores at no more than one
-size of a kind. On the Pi 4, SL1680, Armadillo-X2 and NanoPC-T6 A55 it brings none.
+So, **of the five sizes**, the mapped shadow (S1) brings one within `T` on the
+Pi 5, both OK3572-C cores, the AM62P and the NanoPC-T6 A76, and on those cores at
+no more than one size of a kind. On the Pi 4, SL1680, Armadillo-X2 and NanoPC-T6
+A55 it brings none of the five.
+
+**At the fit-bounds sizes** it does bring some (inferred from the logs of the
+pages in the table under 11.2, observed 2026-12-30; `performance` sets where the
+page has one, `ondemand` on the Pi 4, `schedutil` on the SL1680). `I` there is
+the `blend+sync` of the same runs.
+
+| board / core | sizes brought within `T` by mapped S1 |
+| --- | --- |
+| Raspberry Pi 5, A76 | 640x360 `opaque`, `premul100`; 800x450 and 960x540 `premul25` |
+| OK3572-C, A53 and A73 | 384x216 `opaque`, `premul100` |
+| Raspberry Pi 4, A72 | 384x216 `opaque` (`b + c` 12.408, `I` 17.160), `premul100` (13.838, 17.895) |
+| Luna SL1680, A73 | 384x216 `opaque` (11.348, 18.553), `premul100` (13.014, 19.599) |
+| Armadillo-X2, A53 | 384x216 `opaque`, `premul100` |
+| NanoPC-T6, A76 | 640x360 and 800x450 `premul25` |
+| NanoPC-T6, A55 | 384x216 `opaque`, `premul100`; 512x288 `opaque` |
+
+The AM62P's fit-bounds runs did not time `blend+sync`. In the map-direct session
+in place already exceeds `T` at 256x256 for `opaque` and `premul100` (11.7), so
+their mapped fits at 320x180 are very likely brought within `T` too (inferred
+across sessions, not timed). With these sizes, "so for all kinds" above no
+longer holds as a statement about the board: on the Pi 4, SL1680,
+Armadillo-X2 and NanoPC-T6 A55 the rule's condition is not met for `opaque` and
+`premul100`, and no `premul25` size was found that S1 brings within `T`.
 
 **Rule 5** (is `F_heap` at most `T` at a size where `I` is not?). Sizes where it
 is, subject to rule 10.
@@ -996,6 +1055,9 @@ is, subject to rule 10.
 | Armadillo-X2, A53 | Yes. `opaque`: 1920x120, 960x540. `premul100`, `premul25`: 1920x120. |
 | NanoPC-T6, A76 | Yes. All three kinds: 1920x120, 960x540. |
 | NanoPC-T6, A55 | Yes. `opaque`: 1920x120, 960x540. `premul100`, `premul25`: 1920x120. |
+
+The fit-bounds sizes are not listed here. They cannot change whether rule 5
+holds on a board, since it holds on every core at the five sizes (inferred).
 
 **Rule 8** (does `F_heap` fit where `F_map` does not?). The rule's next step, S3
 timed in one frame, has no bench path: **not measured** on any board, so S3 or S2
@@ -1036,6 +1098,13 @@ a shadow for opaque overlays. C itself is not implemented or timed.
 
 `K` with a heap source is at most `T` at all five sizes on all nine cores.
 
+The fit-bounds sizes add two where only `opaque` fits (by `b + c`; inferred,
+observed 2026-12-30): 512x288 with a mapped source on the NanoPC-T6 A55, and
+720x405 with a heap source on the
+[AM62P](observed/precompose-bench-fit-bounds-verdin-am62p-2026-12-30.md) (`b + c`
+11.317 ms, `premul100` 25.068, `premul25` 17.611). The fit-bounds runs did not
+time `K`, so it is not compared there.
+
 **Rule 10** (does `F_max + M` leave room for the known part of `O`?). Applied to
 the cases whose median fits. The known part of `O` is `e + c` of the latch budget
 §3, about 0.21 ms on the OK3572-C and 0.31 ms on the AM62P, from a two-plane
@@ -1057,6 +1126,17 @@ the most is "the blend alone fits". For `opaque`, `F_max` is taken as the blend
 | Armadillo-X2, A53 | Heap 960x540 `opaque` fails. | over by 0.36 ms |
 | NanoPC-T6, A76 | None of the fitting cases fails. | 4.77 ms (mapped 1920x120 `premul25`) |
 | NanoPC-T6, A55 | Heap 960x540 `opaque` fails. | over by 5.41 ms |
+
+At the fit-bounds sizes of the three boards added under 11.2, these median fits
+have `F_max` over `T` even before `M` (inferred from observed values of
+2026-12-30; `M` is **not measured** at most of those sizes):
+
+- Raspberry Pi 4: mapped 384x216 `opaque` and 640x360 `premul25`; heap 800x450
+  and 960x540 `premul100` and 1280x720 `premul25`.
+- Verdin AM62P: mapped 320x180 `premul100`, 352x198 `opaque` and `premul25`;
+  heap 576x324 `premul100` and 720x405 `opaque`.
+- Luna SL1680: none. Heap 960x540 `opaque` has a largest total of 17.234 ms,
+  refresh included, but `F_max` as defined here (blend plus copy) is 12.577 ms.
 
 **Rule 11** (is `M` a large part of the 64x64 or 256x256 time?). `M` as a percent
 of the one-frame total, range over the kinds. The rule gives no threshold for
@@ -1139,7 +1219,13 @@ The map-direct logs give the same verdict on every core (11.9). `b + c` leaves
 out the refresh, which an opaque overlay does not need (§4.1). It is a sum, which
 rule 2 would set aside on eight cores. The directly timed totals, refresh
 included, also leave the condition unmet: they are within `T` on the Pi 5,
-OK3572-C A73, Pi 4, SL1680 and NanoPC-T6 A76 (11.2).
+OK3572-C A73, Pi 4, SL1680 and NanoPC-T6 A76 (11.2). The fit-bounds pages agree
+(observed 2026-12-30): the `opaque` heap total at 960x540 is 14.478 ms on the
+[Pi 4](observed/precompose-bench-fit-bounds-rpi4-2026-12-30.md) and 15.873 ms on
+the [SL1680](observed/precompose-bench-fit-bounds-sl1680-2026-12-30.md), the
+latter not by largest iteration (17.234 ms). The
+[AM62P](observed/precompose-bench-fit-bounds-verdin-am62p-2026-12-30.md) did not
+run 960x540; its total already misses at 640x360 (18.752 ms).
 
 ## 13. Open questions
 
