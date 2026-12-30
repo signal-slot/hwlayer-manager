@@ -4,8 +4,9 @@ Fails when a branch adds board addresses, host names, serial or UART paths,
 MAC addresses or credentials to a file or a commit message. It enforces the
 project rule in `CONTRIBUTING.md` ("Board access and secrets"): such values
 come from the environment at run time and stay out of the repository.
-POSIX `sh`; needs only `git`, `grep`, `sed` and `mktemp`. It reads the
-repository and changes nothing.
+POSIX `sh`; needs `git`, `grep`, `sed`, `mktemp` and the usual POSIX tools,
+plus `gzip` when there is a compressed file to scan. It reads the repository
+and changes nothing.
 
 ## Usage
 
@@ -32,6 +33,39 @@ current directory).
   messages of `git log BASE_REF..HEAD`. Existing content is not scanned.
 - `--c7` mode: the added lines of `git diff BASE_REF -- PATH...` only (no
   commit messages).
+
+## Compressed and binary files
+
+- **`.gz` and `.tgz`**: decompressed with `gzip` and scanned with the same
+  patterns, allowlist and exclusions. A hit prints as
+  `kind: file.gz:line: text`, the line being that of the decompressed content;
+  exclusions and FIXTURES match the path of the compressed file.
+  - Path form: every such file named or found under a directory.
+  - Diff form: every one added or modified between the base and `HEAD`, read
+    with `git show HEAD:path`. A modified file is scanned **in full**, so an
+    old line in it is reported too. The full-scan fallback reads every tracked
+    one.
+  - Limits: only the `HEAD` version is read, not one that a later commit of the
+    branch replaced or removed. One level is decompressed (a `.tar` inside is
+    scanned as bytes, member names and text included; other archive formats
+    such as `.zip` or `.xz` are listed as not scanned).
+- **A `.gz` that cannot be scanned** (corrupt, empty, trailing garbage, no
+  `gzip` program, or, in the diff form, a name that git quotes) prints
+  `check-no-board-secrets: cannot scan <path>: <reason>` on stderr and exits
+  **3**, even if there are also hits (those are still printed).
+- **Other binary files** (pictures such as `.jpg` and `.png`, also inside a
+  `.gz`): one `not scanned (binary): <path>` line each on stderr. The exit code
+  does not change, and there is no text recognition: look at pictures yourself.
+  In the diff form only added or modified files are listed.
+- **What counts as binary**: the file has a NUL byte and either has a known
+  binary extension, or has an extension that is neither known binary nor known
+  text and more than one tenth of its non-NUL bytes are control bytes. Known
+  text files (`.txt`, `.log`, `.md`, `.json`, `.sh`, `.rs`, ...; the list is in
+  `is_binary`) are always scanned.
+- **NUL bytes** in scanned text: it is read twice, with the NULs deleted (finds
+  a value split by NULs, so UTF-16 text too) and with each NUL read as a space
+  (keeps the word boundary of a value that follows one). A line can therefore
+  be reported twice, with the same file and line number.
 
 ## What it matches
 
@@ -150,6 +184,7 @@ flagged.
 | 0 | clean (`clean (<range>)` on stdout, or `ok` in `--c7` mode) |
 | 1 | at least one hit; hits are printed to stderr (stdout in `--c7` mode) |
 | 2 | usage error, unknown base ref, or scratch file could not be created |
+| 3 | incomplete scan: a `.gz` could not be decompressed, `gzip` is missing, or a changed file could not be read from git |
 
 ## Host test
 
@@ -167,7 +202,8 @@ repository. The fake secrets are assembled from pieces so the test file stays
 clean. It covers every kind above, each allowed shape and its nearest flagged
 lookalike, commit-message scanning, `file:line` reporting, unknown base ref,
 the no-argument base choice, full scan, the `--c7` mode (hits, usage errors,
-path limit), and `scripts/check-no-farm-ids.sh`. It prints `ok` or `FAIL`
+path limit), compressed, binary and NUL-bearing files in both forms (the
+`.gz` files are made at test time), and `scripts/check-no-farm-ids.sh`. It prints `ok` or `FAIL`
 per case and exits non-zero if any case failed.
 
 ## Relation to the rules
