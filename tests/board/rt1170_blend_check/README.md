@@ -32,10 +32,13 @@ The build runs `cargo build` of `composition-ffi-staticlib` for
 
 Both commands exited 0 in the task image on 2026-12-30 (Zephyr v4.5.0).
 
-`prj.conf` sets `CONFIG_BOOT_DELAY=45000`: the image busy-waits 45 s before
-`main` (`lib/os/boot_banner.c` of Zephyr v4.5.0, run at the `APPLICATION` init
-level), so that the console can be attached again after a power cycle. The RAM
-image below keeps the delay.
+`prj.conf` sets `CONFIG_BOOT_DELAY=45000`, so that the console can be attached
+again after a power cycle. Zephyr's own wait for that option
+(`lib/os/boot_banner.c` of Zephyr v4.5.0, before `main`) is one `k_busy_wait`
+counted in 32-bit cycles, which wraps at 996 MHz and lasts only about 1.9 s
+(inferred from source, not measured). So `main` first calls `wait_boot_delay()`,
+which busy-waits until **45 s of uptime**. The RAM
+image below keeps the delay: it waits until 45 s of uptime after `go`.
 
 The console is the board's `zephyr,console`; capture it from reset to the
 `CHECK-DONE` line.
