@@ -298,7 +298,9 @@ if [ "$lint" -eq 1 ]; then
         am62p-r5f-readiness-session-dryrun: am62p-r5f-readiness-summary:python3 \
         check-am62p-r5f-readiness-report: check-am62p-r5f-exit-paths-report: \
         check-am62p-r5f-linkprobe-repeat-report: check-torizon-final: \
-        check-x10-am62p-citations:; do
+        check-x10-am62p-citations: compose-latch-metrics:python3 \
+        precompose-bench-board-run:python3 precompose-bench-runs:python3 \
+        precompose-frame-fit:python3 check-precompose-page:; do
         t=${tt%%:*}
         tools=${tt#*:}
         f=scripts/$t.test.sh
