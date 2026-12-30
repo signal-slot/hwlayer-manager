@@ -62,9 +62,26 @@ for row in "map-unmap 0.041 0.040-0.042 0.02" "map-touch 0.061 0.060-0.062 0.03"
 done
 grep -q '^Verdict: OK, 2 runs, 1 cases$' "$root/out" && ok "map and direct verdict" || bad "map and direct verdict"
 
+# Paced logs (--gap-us): the caption names the gap, the rows are those without it.
+py "$tool" "$fx/good-gap-1.log" "$fx/good-gap-2.log" > "$root/out" 2> "$root/err"; rc=$?
+[ $rc -eq 0 ] && ok "paced set exits 0" || bad "paced set rc $rc"
+head -n 1 "$root/out" | grep -q '^Table: .* over 2 runs, observed .*Z, paced: gap_us=2000 (idle sleep before each iteration)$' \
+    && ok "paced caption" || bad "paced caption"
+py "$tool" "$fx/good-frame-1.log" "$fx/good-frame-2.log" > "$root/plain"
+grep -q 'gap_us' "$root/plain" && bad "back-to-back output names a gap" || ok "back-to-back output names no gap"
+sed 1d "$root/plain" > "$root/plain-rows"; sed 1d "$root/out" > "$root/paced-rows"
+cmp -s "$root/plain-rows" "$root/paced-rows" && ok "paced rows unchanged" || bad "paced rows"
+# A paced and a back-to-back log are not one set, in either order.
+py "$tool" "$fx/good-gap-1.log" "$fx/good-frame-2.log" > "$root/out" 2> "$root/err"; rc=$?
+[ $rc -eq 1 ] && [ ! -s "$root/out" ] && grep -q 'has no gap_us (back to back) but .* has gap_us=2000' "$root/err" \
+    && ok "paced then back-to-back refused" || bad "paced then back-to-back (rc $rc)"
+py "$tool" "$fx/good-frame-1.log" "$fx/good-gap-2.log" > "$root/out" 2> "$root/err"; rc=$?
+[ $rc -eq 1 ] && [ ! -s "$root/out" ] && grep -q 'has gap_us=2000 but .* has no gap_us' "$root/err" \
+    && ok "back-to-back then paced refused" || bad "back-to-back then paced (rc $rc)"
+
 for pair in mismatch:"differs from" missing:"appears in only one" path:"unknown path" malformed:"malformed BENCH line" \
     opt-in-path:"unknown path shadow-refresh-read" frame-path:"unknown path shadow-frame-heap" \
-    map-path:"unknown path direct-heap"; do
+    map-path:"unknown path direct-heap" gap:"has gap_us=5000 but .* has gap_us=2000"; do
     n=${pair%%:*}; why=${pair#*:}
     py "$tool" "$fx/bad-$n-a.log" "$fx/bad-$n-b.log" > "$root/out" 2> "$root/err"; rc=$?
     if [ $rc -eq 1 ] && grep -q "$why" "$root/err" && [ ! -s "$root/out" ]; then

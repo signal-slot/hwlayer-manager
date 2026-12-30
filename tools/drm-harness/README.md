@@ -466,6 +466,41 @@ computed apart in heap memory, or the run fails. With the default sizes the
 command above prints 44 `BENCH` lines (between the header and `BENCH-END`): 5
 per opaque case, 3 per premultiplied one.
 
+## precompose-bench: an idle gap before each iteration
+
+By default the timed iterations of a case run back to back, so the core stays
+busy. A compositor blends once per frame and its core may have been idle before.
+`--gap-us N` sleeps N microseconds before every timed iteration of every
+selected path, the first one included:
+
+```
+drm-harness precompose-bench --gap-us 16667 --paths shadow-frame,shadow-frame-heapsrc
+```
+
+- N is a whole number from 0 to 1000000 (one second); anything else is a usage
+  error (exit 2). 0 is the same as leaving the option out.
+- What a path times does not change. The sleep is outside the timed interval and
+  ends right before the iteration's first clock read: the bench does no work
+  between the two that could warm the caches or the core.
+- Untimed work before the first sleep of a case: allocating, filling and mapping
+  the buffers, the unblended base of the one-frame paths included. Between two
+  iterations, before the next sleep: storing the samples. After the last
+  iteration: the pixel check. The refresh from the unblended base in the
+  one-frame paths is not untimed work: it is the first timed part (the
+  `-refresh` line), so it is what runs first after the sleep.
+- The sleep is `std::thread::sleep`, so N is the least gap; the kernel's timer
+  slack and wake-up add to it. The bench only sleeps: whether the core really
+  goes idle, or lowers its clock, depends on the rest of the system, the
+  governor and N. The bench sets none of them and does not record them.
+- A run takes N times the iterations longer per measurement: at 16667 us and 100
+  iterations about 1.7 s for each group of lines that come from the same
+  iterations.
+
+The header of such a log ends with ` gap_us=N`. A log without that field is a
+back-to-back run; its header and lines are the same as before the option existed.
+The scripts name the gap in their table captions and refuse to combine logs with
+different gaps (`scripts/precompose-bench-summary-README.md`).
+
 ## On vkms
 
 `scripts/vkms-harness-test.sh` builds the harness statically for

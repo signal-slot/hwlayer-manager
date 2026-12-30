@@ -14,7 +14,8 @@ import sys
 DIM = r"[1-9][0-9]*x[1-9][0-9]*"
 HEADER = re.compile(
     r"PRECOMPOSE-BENCH v1 date=(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?Z) "
-    r"soc=(\S+) output=(" + DIM + r") format=(\S+) iterations=(\d+)$")
+    r"soc=(\S+) output=(" + DIM + r") format=(\S+) iterations=(\d+)"
+    r"(?: gap_us=([1-9][0-9]*))?$")
 CASE = re.compile(
     r"BENCH case=([A-Za-z0-9_.+-]+) dst=(" + DIM + r") src=(" + DIM + r") "
     r"covered=(\d+) path=(\S+) "
@@ -30,6 +31,18 @@ PATHS = ("blend", "blend+sync", "heap", "shadow-blend", "shadow-copy", "shadow",
 
 class Bad(Exception):
     pass
+
+
+def gap_text(head):
+    """The header's pacing, as named in messages."""
+    return "no gap_us (back to back)" if head[5] is None else "gap_us=%s" % head[5]
+
+
+def same_gap(name, head, first_name, first_head):
+    """Refuse to mix paced and back-to-back logs, or two different gaps."""
+    if head[5] != first_head[5]:
+        raise Bad("%s: header has %s but %s has %s"
+                  % (name, gap_text(head), first_name, gap_text(first_head)))
 
 
 def parse(lines):
@@ -112,6 +125,7 @@ def summarise(logs):
             if head[idx] != first_head[idx]:
                 raise Bad("%s: header %s=%s differs from %s=%s in %s"
                           % (name, label, head[idx], label, first_head[idx], first_name))
+        same_gap(name, head, first_name, first_head)
         mine = {(r[0], r[1]): r[2] for r in rows}
         if set(mine) != set(keys):
             diff = sorted(set(mine) ^ set(keys))[0]
@@ -129,7 +143,9 @@ def summarise(logs):
     dates = sorted(h[0] for _, h, _ in logs)
     span = dates[0] if dates[0] == dates[-1] else "%s to %s" % (dates[0], dates[-1])
     n = len(logs)
-    out = ["Table: precompose-bench over %d runs, observed %s" % (n, span), "",
+    paced = ("" if first_head[5] is None else
+             ", paced: gap_us=%s (idle sleep before each iteration)" % first_head[5])
+    out = ["Table: precompose-bench over %d runs, observed %s%s" % (n, span, paced), "",
            "| case | path | covered px | runs | median ms | min-max ms | spread % "
            "| ns/covered px | shadow : blend+sync | heap : blend+sync |",
            "|---|---|---|---|---|---|---|---|---|---|"]

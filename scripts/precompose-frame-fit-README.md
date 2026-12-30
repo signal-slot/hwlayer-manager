@@ -31,7 +31,8 @@ alone, without the mapping cost.
 Refused as by `precompose-bench-runs.py`: a malformed log (missing header or
 `BENCH-END`, bad line, unknown path, duplicate (case, path),
 `ns_min <= ns_median <= ns_max` violated, `cases=` mismatch); headers that
-disagree on `soc`, `output`, `format` or `iterations`; a (case, path) present in
+disagree on `soc`, `output`, `format`, `iterations` or `gap_us` (so a paced log,
+`--gap-us`, is not combined with a back-to-back one or another gap); a (case, path) present in
 some logs but not others; different `covered`. Also refused: different `dst` or
 `src` between runs, different `dst` among the four lines of a case.
 
@@ -49,6 +50,10 @@ A `Table:` caption with the header dates, then one row per size, kind and source
 | median fits, max fits | `yes` if the median total, or that largest `ns_max`, is at most the period |
 | separate sum ms | `shadow-refresh` + `shadow-blend` + `shadow-copy` medians (heap: the `shadow-heapsrc-` blend and copy) from the same logs; `n/a` unless all three are there |
 | total vs sum % | `(total - sum) / sum` |
+
+For paced logs the caption ends with `, paced: gap_us=<n> (idle sleep before each
+iteration)` and the fit line says `by size asked for, gap_us=<n>:`; without them
+the runs were back to back. The gap is not part of any time in the table.
 
 The parts are medians of their own, so they need not add up to the total.
 Then a line naming, per kind and source, the sizes (as asked for) whose median

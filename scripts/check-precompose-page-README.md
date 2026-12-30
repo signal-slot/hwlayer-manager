@@ -66,6 +66,12 @@ Each is looked for on one line. The fit line of `precompose-frame-fit.py`
 satisfies the last two. Pages that do not name `shadow-frame` are judged without
 these three checks.
 
+A page that has `gap_us=<n>` anywhere (the header field of a log made with
+`--gap-us`) must have, for each such value, a line starting with `Table` that
+carries the same `gap_us=<n>`, as the captions of the bench scripts do, so that
+paced figures are not read as back-to-back ones. The option's name alone
+(`--gap-us`) asks for nothing. The check cannot tell which rows are paced.
+
 The opt-in paths `map` (`map-unmap`, `map-touch`, `map`), `direct` and
 `direct-heapsrc` add no check: a page may name them in its tables, and a page
 that has them is judged like any other page of this shape. A page with only
