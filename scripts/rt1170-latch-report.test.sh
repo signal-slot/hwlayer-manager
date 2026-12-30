@@ -1,0 +1,218 @@
+#!/bin/sh
+# Self-test of rt1170-latch-report.py with generated logs. No board figure here.
+set -u
+
+here=$(cd "$(dirname "$0")" && pwd)
+report=$here/rt1170-latch-report.py
+dir=$(mktemp -d) || exit 1
+trap 'rm -rf "$dir"' EXIT
+
+fails=0
+fail() {
+    echo "FAIL: $*" >&2
+    fails=$((fails + 1))
+}
+
+# The generator writes the logs in the app's line formats, with counts and
+# result lines that agree with the trials.
+cat >"$dir/gen.py" <<'EOF'
+import sys
+
+d = sys.argv[1]
+CRC = {"next": "ABB", "later": "AAB"}
+
+
+def line_o(o):
+    return "%.3f" % o
+
+
+def one_pass(p, spec, reps, trials):
+    """spec: (offset, number of trials that are next); the rest are later."""
+    out, rows = [], []
+    for o, nxt in spec:
+        ws = []
+        for rep in range(reps):
+            cls = "next" if rep < nxt else "later"
+            w = int(o * 1000) + rep
+            ws.append(w)
+            if trials:
+                out.append("LATCH-TRIAL pass=%d o_lines=%s rep=%d w_ns=%d cur_lo_ns=%d "
+                           "cur_hi_ns=%s cur=BBB crc=%s class=%s" %
+                           (p, line_o(o), rep, w, w, "none" if rep else 900, CRC[cls], cls))
+        rows.append((o, nxt, min(ws), max(ws)))
+    for o, nxt, lo, hi in rows:
+        out.append("LATCH-OFFSET pass=%d o_lines=%s n=%d next=%d later=%d never=0 mixed=0 "
+                   "bad=0 disagree=%d cur_f1_b=%d w_ns_min=%d w_ns_max=%d" %
+                   (p, line_o(o), reps, nxt, reps - nxt, reps, reps, lo, hi))
+    return out
+
+
+def run(latency="1500", trials=True, last=-4, none=False):
+    out = [
+        "LATCH-BOOT app=rt1170_latch_probe starting display drivers",
+        "LATCH-PROBE v1 board=mimxrt1170_evk@B/mimxrt1176/cm7 panel=himax,hx8394 "
+        "output=720x1280 vtotal=1312 coarse=3x4 fine=3x2",
+        "LATCH-INFO core_hz=996000000 sys_clock_hw_cycles_per_sec=996000000 "
+        "lcdif_root_hz=62000000",
+        "LATCH-CAL frames=600 t_ns_min=16600000 t_ns_median=16666000 t_ns_max=16700000 "
+        "off_by_a_line=0 line_ns=12703",
+        "LATCH-CAL crc_a=0x1 crc_b=0x2 crc_stable=1 readback_ok=1",
+    ]
+    if latency is None:
+        out.append("LATCH-CAL irq_latency_ns=unavailable (the flag did not set with the "
+                   "interrupt disabled; times are relative to the callback)")
+    else:
+        out.append("LATCH-CAL irq_latency_ns=" + latency)
+    if none:
+        out += one_pass(1, [(-16, 4), (-4, 4), (0, 4)], 4, trials)
+        out += ["LATCH-RESULT pass=1 none reason=no_offset_without_next monotonic=1",
+                "LATCH-INFO pass=2 skipped: pass 1 gave no pair of offsets"]
+    else:
+        out += one_pass(1, [(-16, 4), (last, 4), (0, 0)], 4, trials)
+        # w_ns of a trial is 1000 * offset + rep.
+        out.append("LATCH-RESULT pass=1 last_all_next_w_ns=%d first_no_next_w_ns=0 "
+                   "monotonic=1" % (last * 1000 + 3))
+        mid = last / 2
+        out += one_pass(2, [(last, 2), (mid, 1), (0, 0)], 2, trials)
+        out.append("LATCH-RESULT pass=2 last_all_next_w_ns=%d first_no_next_w_ns=0 "
+                   "monotonic=1" % (last * 1000 + 1))
+    out += ["LATCH-INFO underflow_events=0 store_ns_max=40",
+            "LATCH-DONE status=ok"]
+    return out
+
+
+def write(name, lines, end="\r\n"):
+    with open("%s/%s" % (d, name), "wb") as f:
+        f.write((end.join(lines) + end).encode("latin-1"))
+
+
+write("found.log", run())
+write("second.log", run(last=-8))
+write("nolat.log", run(latency=None))
+write("none.log", run(none=True))
+write("notrials.log", run(trials=False))
+write("lf.log", run(), "\n")
+noisy = []
+for i, line in enumerate(run()):
+    noisy.append("\x00\xff\xfe[00:00:45.%03d] <inf> x: \x1b[0m%s\x00\x80\x1b[0m" % (i % 1000, line))
+    noisy.append("\x00\xc3\x28 garbage \xff")
+write("noise.log", noisy)
+
+good = run()
+
+
+def edit(name, prefix, old, new):
+    i = next(i for i, s in enumerate(good) if s.startswith(prefix))
+    assert old in good[i], (name, good[i])
+    write(name, good[:i] + [good[i].replace(old, new, 1)] + good[i + 1:])
+
+
+def drop(name, prefix):
+    i = next(i for i, s in enumerate(good) if s.startswith(prefix))
+    write(name, good[:i] + good[i + 1:])
+
+
+write("cut.log", good[:-1])
+write("cutmid.log", good[:20])
+edit("fail.log", "LATCH-DONE", "ok", "fail")
+# Counts that differ from the trials: one trial changes class.
+edit("counts.log", "LATCH-TRIAL pass=2", "class=next", "class=later")
+edit("disagree.log", "LATCH-OFFSET pass=1", "disagree=4", "disagree=3")
+drop("losttrial.log", "LATCH-TRIAL pass=1")
+drop("lostoffset.log", "LATCH-OFFSET pass=2")
+drop("lostpass2.log", "LATCH-RESULT pass=2")
+drop("lostlatency.log", "LATCH-CAL irq_latency_ns")
+edit("result.log", "LATCH-RESULT pass=2", "w_ns=-3999", "w_ns=-399")
+edit("malformed.log", "LATCH-CAL frames", "t_ns_median=1", "t_ns_median=x")
+write("two.log", good + good)
+EOF
+python3 -I "$dir/gen.py" "$dir" || exit 1
+
+# ok NAME LOG...: exit 0, output in $dir/out.
+ok() {
+    name=$1
+    shift
+    (cd "$dir" && python3 -I "$report" --date 2026-12-30 "$@" >out 2>err)
+    rc=$?
+    [ "$rc" -eq 0 ] || fail "$name: exit $rc: $(cat "$dir/err")"
+}
+has() {
+    grep -qF -- "$1" "$dir/out" || fail "output lacks: $1"
+}
+lacks() {
+    ! grep -qF -- "$1" "$dir/out" || fail "output has: $1"
+}
+# refused NAME REASON ARGS...: exit 1, the reason on stderr, nothing on stdout.
+refused() {
+    name=$1 reason=$2
+    shift 2
+    (cd "$dir" && python3 -I "$report" --date 2026-12-30 "$@" >out 2>err)
+    rc=$?
+    [ "$rc" -eq 1 ] || fail "$name: exit $rc, not 1"
+    [ ! -s "$dir/out" ] || fail "$name: output on stdout"
+    grep -qF -- "$reason" "$dir/err" || fail "$name: stderr: $(cat "$dir/err")"
+}
+
+# A latch point: last all-next write of pass 2 is -3999 ns, latency 1500 ns.
+ok found found.log
+has '# RT1170 eLCDIF latch probe, 2026-12-30'
+has '| found.log | 600 | 16666000 | 16600000 | 16700000 | 0 | 12703 |'
+has '| 2 | -2.000 | -2000 | -1999 | 2 | 1 | 1 | 0 | 0 | 2 |'
+has '| found.log | 2 | 2499 | 1500 | the frame-done event |'
+has 'checked against the trials'
+lacks 'Spread of g'
+cp "$dir/out" "$dir/found.out"
+
+ok 'no latency' nolat.log
+has '| nolat.log | 2 | 3999 | unavailable | relative to the callback (latency not subtracted) |'
+
+ok 'none' none.log
+has '| none.log | 1 | - | - | none: no_offset_without_next |'
+has '| none.log | 1 | - | - | no figure: no_offset_without_next |'
+
+ok 'no trials' notrials.log
+has 'not checked (no trial lines)'
+has 'Counts not checked'
+has '| notrials.log | 2 | 2499 | 1500 | the frame-done event |'
+
+ok 'several logs' found.log second.log nolat.log none.log
+has '| second.log | 2 | 6499 | 1500 | the frame-done event |'
+has '| the frame-done event | 2 of 4 | 2499 | 6499 | 4000 |'
+has '| the callback | 1 of 4 | 3999 | 3999 | 0 |'
+
+ok 'several without a figure' none.log none.log
+has 'No log gives a figure.'
+
+ok 'LF ends' lf.log
+sed 's/lf\.log/found.log/' "$dir/out" | cmp -s - "$dir/found.out" || fail 'LF ends change the report'
+ok 'noise' noise.log
+sed 's/noise\.log/found.log/' "$dir/out" | cmp -s - "$dir/found.out" || fail 'noise changes the report'
+
+refused 'cut log' 'no LATCH-DONE' cut.log
+refused 'cut early' 'no LATCH-DONE' cutmid.log
+refused 'status=fail' 'status=fail' fail.log
+refused 'counts differ' 'the trials give next=1' counts.log
+refused 'disagree differs' 'the trials give disagree=4' disagree.log
+refused 'lost trial' 'trial lines' losttrial.log
+refused 'lost offset' 'the header says' lostoffset.log
+refused 'lost pass 2' 'pass=2 is missing' lostpass2.log
+refused 'lost latency' 'irq_latency_ns' lostlatency.log
+refused 'result differs' 'does not follow' result.log
+refused 'malformed' 'malformed line' malformed.log
+refused 'two runs' 'second' two.log
+refused 'one bad log of two' 'no LATCH-DONE' found.log cut.log
+
+# Usage and read errors: exit 2.
+for args in "found.log" "--date 2026-13-01 found.log" "--date 2026-12-30" \
+    "--date 2026-12-30 missing.log"; do
+    # shellcheck disable=SC2086
+    (cd "$dir" && python3 -I "$report" $args >out 2>err)
+    rc=$?
+    [ "$rc" -eq 2 ] || fail "usage '$args': exit $rc, not 2"
+done
+
+if [ "$fails" -ne 0 ]; then
+    echo "rt1170-latch-report.test: $fails failures" >&2
+    exit 1
+fi
+echo "rt1170-latch-report.test: all tests passed"
