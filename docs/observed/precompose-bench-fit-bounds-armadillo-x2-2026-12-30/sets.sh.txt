@@ -1,0 +1,18 @@
+#!/bin/sh
+# wrapper: set A (pinned), then set B (as found), with a DRM client scan around each
+cd "$(dirname "$0")" || exit 2
+scan() {
+    for p in /proc/[0-9]*; do
+        ls -l $p/fd 2>/dev/null | grep -q '/dev/dri/' && cat $p/comm
+    done >"$1"
+}
+args="--device /dev/dri/card1 --soc fsl,imx8mp --sizes 384x216,512x288,640x360,800x450,960x540"
+scan out/a-clients-before.txt
+sh ./precompose-bench-board-run.sh --harness ./drm-harness --out out --label a --cpu 0 --pin-governor -- $args --paths blend+sync,shadow-frame,shadow-frame-heapsrc
+echo "a exit=$?"
+scan out/a-clients-after.txt
+scan out/b-clients-before.txt
+sh ./precompose-bench-board-run.sh --harness ./drm-harness --out out --label b --cpu 0 -- $args --paths shadow-frame,shadow-frame-heapsrc
+echo "b exit=$?"
+scan out/b-clients-after.txt
+: >out/ALL.DONE
