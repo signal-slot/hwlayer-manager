@@ -1,0 +1,26 @@
+# Options of the RT1170 latch probe (tests/board/rt1170_latch_probe).
+
+mainmenu "RT1170 eLCDIF latch probe"
+
+config LATCH_PROBE_COARSE_REPEATS
+	int "Trials per write offset in pass 1"
+	default 50
+	range 1 200
+	help
+	  Repeats of each of the 26 coarse offsets. A trial takes about 6 frames.
+
+config LATCH_PROBE_FINE_REPEATS
+	int "Trials per write offset in pass 2"
+	default 100
+	range 1 400
+	help
+	  Repeats of each of the 9 fine offsets.
+
+config LATCH_PROBE_PRINT_TRIALS
+	bool "Print one LATCH-TRIAL line per trial"
+	default y
+	help
+	  Printed after each pass, never during one. The LATCH-OFFSET lines hold
+	  the counts with or without it.
+
+source "Kconfig.zephyr"
