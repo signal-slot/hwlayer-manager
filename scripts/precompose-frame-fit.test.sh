@@ -50,6 +50,28 @@ run --refresh-hz 60 "$root/extra-1" "$root/extra-2"
 sed 's/path=direct /path=direct-copy /' "$root/extra-1" >"$root/near"
 run --refresh-hz 60 "$root/near" "$root/near"; refused "unknown direct path" 1 'unknown path direct-copy'
 
+# shadow-frame-copysrc: five lines, one more column, its total and fit beside the other two.
+c1=$fx/good-copysrc-1.log; c2=$fx/good-copysrc-2.log
+run --refresh-hz 250 "$c1" "$c2"
+[ $rc -eq 0 ] && ok "copysrc set exits 0" || bad "copysrc set rc $rc: $(cat "$root/err")"
+has "copysrc caption" "Table: precompose-bench one-frame path (refresh, source, blend, copy) over 2 runs, observed 2026-12-30T11:00:00Z to 2026-12-30T11:01:00Z"
+has "copysrc header" "| size asked | dst | kind | source | shadow-frame refresh ms | shadow-frame source ms | shadow-frame blend ms | shadow-frame copy ms | shadow-frame total ms | total spread % | total ns_max ms | frame period ms | median fits | max fits | separate sum ms | total vs sum % |"
+has "copysrc row" "| 256x256 | 256x256 | opaque | copysrc | 1.020 | 0.816 | 1.530 | 0.510 | 3.978 | 3.92 | 4.867 | 4.000 | yes | no | n/a | n/a |"
+has "mapped row beside copysrc" "| 256x256 | 256x256 | opaque | mapped | 1.020 | n/a | 3.162 | 0.510 | 4.692 | 3.92 | 5.741 | 4.000 | no | no | n/a | n/a |"
+has "copysrc fit line" "Sizes whose median total fits the frame period 4.000 ms (250 Hz), by size asked for: opaque mapped: none; opaque heap: 256x256; opaque copysrc: 256x256."
+awk '/^\|/ { if (n && NF != n) exit 1; n = NF }' FS='|' "$root/out" && ok "copysrc table is even" || bad "copysrc table is even"
+# Without its lines the same logs give the table without the column.
+for i in 1 2; do sed '/copysrc/d;s/cases=13/cases=8/' "$fx/good-copysrc-$i.log" >"$root/without-$i"; done
+run --refresh-hz 250 "$root/without-1" "$root/without-2"
+[ $rc -eq 0 ] && ! grep -q 'copysrc\|shadow-frame source' "$root/out" && ok "no copysrc lines, no column" || bad "no copysrc lines, no column"
+# The path alone, and a case without its overlay copy.
+for i in 1 2; do sed '/^BENCH case/{/copysrc/!d;};s/cases=13/cases=5/' "$fx/good-copysrc-$i.log" >"$root/only-$i"; done
+run --refresh-hz 250 "$root/only-1" "$root/only-2"
+[ $rc -eq 0 ] && grep -q 'asked for: opaque copysrc: 256x256\.$' "$root/out" && ok "copysrc alone" || bad "copysrc alone (rc $rc)"
+sed '/path=shadow-frame-copysrc-source /d;s/cases=13/cases=12/' "$c1" >"$root/nosource"
+run --refresh-hz 60 "$root/nosource" "$root/nosource"
+refused "copysrc without the overlay copy" 1 'copysrc-source is missing: .* as refresh, source, blend, copy and total'
+
 # Paced logs (--gap-us): the caption and the fit line name the gap, nothing else changes.
 for i in 1 2; do sed '1s/$/ gap_us=2000/' "$fx/good-$i.log" >"$root/gap-$i"; done
 run --refresh-hz 60 "$root/gap-1" "$root/gap-2"
@@ -59,16 +81,18 @@ grep -q '^Sizes whose median total fits .* by size asked for, gap_us=2000: ' "$r
 sed 's/, paced: gap_us=2000 (idle sleep before each iteration)$//; s/, gap_us=2000: /: /' "$root/out" >"$root/unlabelled"
 cmp -s "$root/plain" "$root/unlabelled" && ok "paced rows unchanged" || bad "paced rows"
 
-# The output satisfies the bench page checker's shadow-frame rule.
+# The output satisfies the bench page checker's shadow-frame rule, with and without shadow-frame-copysrc.
 page=$root/precompose-bench-synthetic-2026-12-30.md
-run --refresh-hz 60 "$fx/good-1.log" "$fx/good-2.log"
+for set in good good-copysrc; do
+run --refresh-hz 60 "$fx/$set-1.log" "$fx/$set-2.log"
 {
     printf '# Synthetic bench, 2026-12-30\n\n'
     printf 'observed 2026-12-30, inferred, not measured. Never counts toward M1, M2 or M3: never counts toward M1, M2 or M3.\n'
     printf 'governor not measured\ntemperature not measured\nmapping attribute not measured\n\n'
-    sed 's/^Table: precompose-bench one-frame path (refresh, blend, copy)/Table 1: one-frame blend/; s/over 2 runs, observed .*/over 2 runs, observed 2026-12-30./' "$root/out"
+    sed 's/^Table: precompose-bench one-frame path ([a-z, ]*)/Table 1: one-frame blend/; s/over 2 runs, observed .*/over 2 runs, observed 2026-12-30./' "$root/out"
 } >"$page"
-out=$(sh "$here/check-precompose-page.sh" "$page") && ok "output passes check-precompose-page.sh" || bad "page check: $out"
+out=$(sh "$here/check-precompose-page.sh" "$page") && ok "$set output passes check-precompose-page.sh" || bad "page check of $set: $out"
+done
 
 # Refused logs: exit 1, a reason, nothing on stdout.
 g=$fx/good-frame-only-1.log

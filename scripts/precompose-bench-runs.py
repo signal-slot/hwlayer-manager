@@ -26,6 +26,8 @@ PATHS = ("blend", "blend+sync", "heap", "shadow-blend", "shadow-copy", "shadow",
          "shadow-frame-refresh", "shadow-frame-blend", "shadow-frame-copy", "shadow-frame",
          "shadow-frame-heapsrc-refresh", "shadow-frame-heapsrc-blend",
          "shadow-frame-heapsrc-copy", "shadow-frame-heapsrc",
+         "shadow-frame-copysrc-refresh", "shadow-frame-copysrc-source",
+         "shadow-frame-copysrc-blend", "shadow-frame-copysrc-copy", "shadow-frame-copysrc",
          "map-unmap", "map-touch", "map", "direct", "direct-heapsrc")
 
 

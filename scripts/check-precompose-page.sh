@@ -99,7 +99,8 @@ if [ "$shape" = bench ]; then
     grep -Ei 'mapping attribute' "$f" |
         grep -Eiq 'not measured|write-combin|uncached|non-cacheable|cacheable|cached|`[^`]+`' ||
         fail 1 "no line recording the dumb-buffer mapping attribute (a value or 'not measured')"
-    # (5b) only for a page that names the one-frame path
+    # (5b) only for a page that names a one-frame path; shadow-frame is also the
+    # start of shadow-frame-heapsrc and shadow-frame-copysrc
     if grep -Fq 'shadow-frame' "$f"; then
         { grep -E '^[[:space:]]*\|' "$f" | grep -Fq 'shadow-frame'; } ||
             fail 1 "page names shadow-frame but no table line names it"

@@ -105,6 +105,22 @@ EOP
 } >"$d/m/$bname"
 run benchframepaths 0 "CHECK bench-rows ok" "$d/m/$bname"
 
+# The same with only the lines of shadow-frame-copysrc, and without its blend line.
+mkdir "$d/n" "$d/o"; { bench | grep -v '^|'
+cat <<'EOP'
+| size | path | median ms |
+|---|---|---|
+| 256x256 | shadow-frame-copysrc-refresh | 1.0 |
+| 256x256 | shadow-frame-copysrc-source | 0.8 |
+| 256x256 | shadow-frame-copysrc-blend | 1.5 |
+| 256x256 | shadow-frame-copysrc-copy | 0.5 |
+| 256x256 | shadow-frame-copysrc | 3.9 |
+EOP
+} >"$d/n/$bname"
+run benchcopysrc 0 "CHECK bench-rows ok" "$d/n/$bname"
+grep -v 'copysrc-blend' "$d/n/$bname" >"$d/o/$bname"
+run benchcopysrcnoblend 1 "CHECK bench-rows FAIL" "$d/o/$bname"
+
 sh "$chk" >/dev/null 2>&1; [ $? -eq 2 ] && echo "pass usage" || { echo "FAIL usage"; fails=$((fails + 1)); }
 
 [ "$fails" -eq 0 ] && echo "all passed" || { echo "$fails failed"; exit 1; }

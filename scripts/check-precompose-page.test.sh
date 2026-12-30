@@ -101,6 +101,18 @@ fgen ffit2 's/fits the frame period for .*/is compared with the frame period of 
 fgen fnone 's/fits the frame period for .*/fits no overlay size in a frame period of 16.667 ms./'; run "$page"; check "frame: no size fits ok" 0 '^ok$'
 fgen fnm 's/^The median total fits .*/The frame period is 16.667 ms; which sizes fit is not measured./'; run "$page"; check "frame: fit not measured ok" 0 '^ok$'
 fgen ftab '/^|.*shadow-frame/d'; run "$page"; check "frame: table lines removed" 1 'no table line names it'
+# shadow-frame-copysrc is a one-frame path: a page that names only it is judged the same.
+cgen() { fgen "$1" "s/shadow-frame/shadow-frame-copysrc/g;$2"; }
+cgen fcopy ''; run "$page"; check "frame: copysrc page ok" 0 '^ok$'
+cgen fcopyrows '$a\
+\
+| line | median ms |\
+| --- | --- |\
+| 256x256 opaque shadow-frame-copysrc-source | 0.8 |\
+| 256x256 opaque shadow-frame-copysrc-blend | 1.5 |'; run "$page"; check "frame: copysrc part rows ok" 0 '^ok$'
+cgen fcopytab '/^|.*shadow-frame/d'; run "$page"; check "frame: copysrc in no table" 1 'no table line names it'
+cgen fcopyper 's/frame period is 16.667 ms/frame period is short/'; run "$page"; check "frame: copysrc without period" 1 "no 'frame period' line"
+cgen fcopyfit '/fits the frame period for/d'; run "$page"; check "frame: copysrc without fit statement" 1 'which overlay sizes fit'
 # A page with figures of a paced log (gap_us=<n>) names that gap in a table caption.
 paced='$a\
 \

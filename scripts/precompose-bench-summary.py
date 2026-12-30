@@ -22,6 +22,8 @@ CASE = re.compile(
     r"shadow-frame-refresh|shadow-frame-blend|shadow-frame-copy|shadow-frame|"
     r"shadow-frame-heapsrc-refresh|shadow-frame-heapsrc-blend|"
     r"shadow-frame-heapsrc-copy|shadow-frame-heapsrc|"
+    r"shadow-frame-copysrc-refresh|shadow-frame-copysrc-source|"
+    r"shadow-frame-copysrc-blend|shadow-frame-copysrc-copy|shadow-frame-copysrc|"
     r"map-unmap|map-touch|map|direct|direct-heapsrc) "
     r"ns_min=(\d+) ns_median=(\d+) ns_max=(\d+)$")
 END = re.compile(r"BENCH-END cases=(\d+)$")

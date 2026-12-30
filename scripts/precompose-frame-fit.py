@@ -26,17 +26,29 @@ END = re.compile(r"BENCH-END cases=(\d+)$")
 
 KINDS = ("opaque", "premul100", "premul25")
 PARTS = ("refresh", "blend", "copy")
-# source name -> (one-frame total path, separate blend path, separate copy path)
+# with the copy of the mapped overlay to heap memory as a part of the frame
+COPYSRC_PARTS = ("refresh", "source", "blend", "copy")
+# (source name, one-frame total path, its parts, the separately timed paths of
+# those parts or None where a part has no path of its own)
 SOURCES = (
-    ("mapped", "shadow-frame", "shadow-blend", "shadow-copy"),
-    ("heap", "shadow-frame-heapsrc", "shadow-heapsrc-blend", "shadow-heapsrc-copy"),
+    ("mapped", "shadow-frame", PARTS, ("shadow-refresh", "shadow-blend", "shadow-copy")),
+    ("heap", "shadow-frame-heapsrc", PARTS,
+     ("shadow-refresh", "shadow-heapsrc-blend", "shadow-heapsrc-copy")),
+    ("copysrc", "shadow-frame-copysrc", COPYSRC_PARTS, None),
 )
-FRAME_PATHS = tuple(p for s in SOURCES
-                    for p in [s[1] + "-" + part for part in PARTS] + [s[1]])
+
+
+def frame_lines(source):
+    """The paths of a source's one-frame lines, the total last."""
+    return [source[1] + "-" + part for part in source[2]] + [source[1]]
+
+
+# one-frame path -> its source entry
+FRAME_PATHS = {path: source for source in SOURCES for path in frame_lines(source)}
 PATHS = ("blend", "blend+sync", "heap", "shadow-blend", "shadow-copy", "shadow",
          "shadow-heapsrc-blend", "shadow-heapsrc-copy", "shadow-heapsrc",
          "shadow-refresh", "map-unmap", "map-touch", "map", "direct",
-         "direct-heapsrc") + FRAME_PATHS
+         "direct-heapsrc") + tuple(FRAME_PATHS)
 NAME = re.compile(r"(" + DIM + r")-(" + "|".join(KINDS) + r")-(.+)$")
 
 
@@ -149,21 +161,20 @@ def frame_groups(rows):
         if path not in FRAME_PATHS:
             continue
         size, kind, _ = NAME.match(name).groups()
-        total = path[:-len(path.rsplit("-", 1)[1]) - 1] if path.rsplit("-", 1)[1] in PARTS else path
-        source = next(s for s in SOURCES if s[1] == total)
+        source = FRAME_PATHS[path]
         if (size, kind, source) not in groups:
             groups.append((size, kind, source))
     for size, kind, source in groups:
         dsts = set()
-        for path in [source[1] + "-" + p for p in PARTS] + [source[1]]:
+        for path in frame_lines(source):
             key = ("%s-%s-%s" % (size, kind, path), path)
             if key not in rows:
                 raise Bad("case %s path %s is missing: the one-frame lines of a case come "
-                          "as refresh, blend, copy and total" % key)
+                          "as %s and total" % (key + (", ".join(source[2]),)))
             dsts.add(rows[key][0])
         if len(dsts) != 1:
             raise Bad("case %s-%s: the lines of path %s disagree on dst" % (size, kind, source[1]))
-    # mapped before heap for each size and kind, in order of first appearance
+    # in the order of SOURCES for each size and kind, in order of first appearance
     cases = []
     for size, kind, _ in groups:
         if (size, kind) not in cases:
@@ -193,17 +204,21 @@ def summarise(logs, hz):
     gap = logs[0][1][5]
     paced = ("" if gap is None else
              ", paced: gap_us=%s (idle sleep before each iteration)" % gap)
-    out = ["Table: precompose-bench one-frame path (refresh, blend, copy) over %d runs, "
-           "observed %s%s" % (len(logs), span, paced), "",
-           "| size asked | dst | kind | source | shadow-frame refresh ms "
-           "| shadow-frame blend ms | shadow-frame copy ms | shadow-frame total ms "
+    # The column of the overlay copy is there only if a log set has that part.
+    shown = COPYSRC_PARTS if any(s[2] == COPYSRC_PARTS for _, _, s in groups) else PARTS
+    out = ["Table: precompose-bench one-frame path (%s) over %d runs, "
+           "observed %s%s" % (", ".join(shown), len(logs), span, paced), "",
+           "| size asked | dst | kind | source "
+           + "".join("| shadow-frame %s ms " % p for p in shown)
+           + "| shadow-frame total ms "
            "| total spread % | total ns_max ms | frame period ms | median fits | max fits "
            "| separate sum ms | total vs sum % |",
-           "|" + "---|" * 15]
+           "|" + "---|" * (12 + len(shown))]
     fits = {}
     for size, kind, source in groups:
-        src_name, total_path, blend_path, copy_path = source
-        parts = [median(size, kind, total_path + "-" + p) for p in PARTS]
+        src_name, total_path, own_parts, separate_paths = source
+        parts = ["%.3f" % (median(size, kind, total_path + "-" + p) / 1e6)
+                 if p in own_parts else "n/a" for p in shown]
         total = median(size, kind, total_path)
         key = ("%s-%s-%s" % (size, kind, total_path), total_path)
         medians = [rows[key][3] for _, _, rows in logs]
@@ -213,16 +228,16 @@ def summarise(logs, hz):
         sizes = fits.setdefault((kind, src_name), [])
         if med_fits:
             sizes.append(size)
-        separate = [median(size, kind, p) for p in ("shadow-refresh", blend_path, copy_path)]
+        separate = [median(size, kind, p) for p in separate_paths or ()] or [None]
         if None in separate:
             total_sum, diff = "n/a", "n/a"
         else:
             total_sum = "%.3f" % (sum(separate) / 1e6)
             diff = "%+.2f" % ((total - sum(separate)) / sum(separate) * 100)
-        out.append("| %s | %s | %s | %s | %.3f | %.3f | %.3f | %.3f | %.2f | %.3f | %.3f "
+        out.append("| %s | %s | %s | %s | %s | %.3f | %.2f | %.3f | %.3f "
                    "| %s | %s | %s | %s |"
                    % (size, first[key][0], kind, src_name,
-                      parts[0] / 1e6, parts[1] / 1e6, parts[2] / 1e6, total / 1e6,
+                      " | ".join(parts), total / 1e6,
                       spread, worst, period, "yes" if med_fits else "no",
                       "yes" if worst <= period else "no", total_sum, diff))
     named = "; ".join("%s %s: %s" % (kind, src, ", ".join(sizes) or "none")

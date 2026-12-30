@@ -49,7 +49,8 @@ else
     res observed-tag FAIL "no 'observed YYYY-MM-DD' tag"
 fi
 
-# 4b. bench shape: shadow table with blend+sync, or bench not measured
+# 4b. bench shape: shadow table with blend+sync, or bench not measured (the blend
+# line of every shadow path, shadow-frame-copysrc-blend included, names both)
 if [ "$shape" = bench ]; then
     if awk '{ l = tolower($0)
         if (l ~ /^[ \t]*\|/ && l ~ /shadow/ && (l ~ /blend\+sync/ || l ~ /blend/)) ok = 1
