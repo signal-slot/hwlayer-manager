@@ -67,18 +67,43 @@ sh "$REPO/scripts/build-rt1170-apps.sh" --out "$BUILD/apps"    # every app, revi
 the `rk055hdmipi4m` shield or the RAM image; those are built as in steps 7
 and 4.
 
-**Boot delay.** Each app is to wait 45 s after power-on
-(`CONFIG_BOOT_DELAY=45000`) before it prints, so that the console can be
-attached first (`lib/os/boot_banner.c` of Zephyr v4.5.0 busy-waits that long
-before the banner and `main`, read from source). The setting is being added to
-the apps by changes made beside this page. Check before building:
+**Boot delay.** All five apps set `CONFIG_BOOT_DELAY=45000` in `prj.conf`, but
+**only the blend bench waits 45 s**. The others have no effective delay.
+
+| App | How it waits | Before its own first line in `main` |
+|---|---|---|
+| blend-bench | `CONFIG_BOOT_DELAY`, then `wait_boot_delay()`, called first in `main()`, busy-waits until 45000 ms of uptime | 45 s of uptime |
+| blend-check (flash and RAM builds) | `CONFIG_BOOT_DELAY` only | about 1.88 s of waiting (inferred) |
+| mem-bench | `CONFIG_BOOT_DELAY` only | about 1.88 s of waiting (inferred) |
+| sync-bench | `CONFIG_BOOT_DELAY` only | about 1.88 s of waiting (inferred) |
+| vsync-probe | `CONFIG_BOOT_DELAY` only | about 1.88 s of waiting (inferred); `VSYNC-BOOT` comes before it |
+
+- `CONFIG_BOOT_DELAY` is one `k_busy_wait` before `main`
+  (`lib/os/boot_banner.c` of Zephyr v4.5.0, read from source). In these cm7
+  builds it multiplies 45000000 us by 996 cycles/us in 32 bits, which wraps to
+  about 1.88 s at 996 MHz (inferred from the source and the built images; not
+  measured on the board). A larger `CONFIG_BOOT_DELAY` does not give 45 s: no
+  value gives more than about 4.3 s on this clock (inferred).
+- Where an app's README says that it busy-waits 45 s before `main`, that does
+  not hold for the four apps without `wait_boot_delay()` (inferred).
+
+On the console, with each line's text from the source (**not seen on a board**):
+
+1. `VSYNC-BOOT ...` (vsync-probe only), and any errors its display drivers
+   print while they start.
+2. `***** delaying boot 45000ms (per build configuration) *****`
+3. About 1.9 s of silence (inferred).
+4. `*** Booting Zephyr OS build v4.5.0 (delayed boot 45000ms) ***`. Both lines
+   say 45000ms whatever the wait really is.
+5. blend-bench: silence until 45 s of uptime, then `BENCH-INFO`. The other
+   apps: their output at once.
+
+After a power cycle the console probably attaches too late for lines 1 to 4
+(inferred). To see which apps have the wait in `main` (**host only**):
 
 ```sh
-grep -H CONFIG_BOOT_DELAY "$REPO"/tests/board/rt1170_*/prj.conf
+grep -l wait_boot_delay "$REPO"/tests/board/rt1170_*/src/main.c
 ```
-
-For an app that is not listed, or not at 45000, build it by hand (step 7) with
-`-- -DCONFIG_BOOT_DELAY=45000`, and note the value with the results.
 
 ## 2. Attach the probe
 
@@ -198,7 +223,12 @@ from another shell (**not run on a board**):
   -c 'wreg sp <SP>' -c 'wreg pc <PC>' -c 'go'
 ```
 
-- With the boot delay, expect nothing for 45 s after `go`.
+- **The RAM build does not wait 45 s after `go`.** It has no
+  `wait_boot_delay()`, and its built image has the same wrapping wait: about
+  1.88 s (inferred; not measured). Expect the delay line, about 1.9 s of
+  silence, the banner, then `BLEND-CHECK v1`. The capture is already running
+  and there is no power cycle, so the short wait should lose nothing
+  (inferred).
 - There is no SDRAM in this image: cases without a suffix run in OCRAM. Say so
   wherever this log is used.
 
@@ -238,10 +268,15 @@ sudo usbip attach -r <usbip-host> -b <busid>
 
 ## 6. Capture
 
-The image starts by itself at power-on and each app prints its run once. **The
-capture must be running within 45 s of power-on**, the boot delay of step 1.
-The time to attach is not measured. The power cycle was the reset, so **do
-nothing at `ready`**.
+The image starts by itself at power-on and each app prints its run once. The
+time to attach is not measured. The power cycle was the reset, so **do nothing
+at `ready`**.
+
+- **blend-bench:** the capture must be running within 45 s of power-on.
+- **blend-check, mem-bench, sync-bench, vsync-probe:** they start to print after
+  about 1.88 s of waiting (inferred, step 1). Expect to lose the header, and
+  possibly the whole output with its done line, which ends the capture as a
+  timeout (inferred). Do not read that silence as a hang.
 
 The capture, on the board's console (**not run on a board**):
 
@@ -255,7 +290,9 @@ date -u +%Y-%m-%dT%H:%M:%SZ    # right after it exits: the done line's time
 blend bench, not a measured time.
 
 **If the header line is missing, power-cycle and try again**: attach, and
-capture into a new file. The same way gives a repeat.
+capture into a new file. The same way gives a repeat. For the four apps without
+an effective delay, another try is not expected to help unless the attach takes
+less than the wait (inferred): record the loss and report it.
 
 **Clock check.** Note the host time of the header line and of the done line.
 For the header line, run this in a second shell, started just before the
@@ -306,7 +343,7 @@ Run the host commands from `$REPO`. `DATE` is the `date -u` value of step 6.
 | [rt1170_sync_bench](../tests/board/rt1170_sync_bench/README.md) (sync) | `@<rev>` | `SYNC-DONE status=ok cases=8 errors=0` | 8 | `python3 -I tests/board/rt1170_sync_bench/host/summary.py "$OUT/sync-bench.log"` | `sync-bench.log` |
 
 The `--done` prefix is the first word of the done line. The hello app should
-have the same 45 s delay as the others and end with a done line such as
+wait 45 s as the blend bench does and end with a done line such as
 `HELLO-DONE status=ok`; if it does not, say so in the session's page. Each
 flashed app goes through steps 5 and 6. Do not connect a debugger before the
 done line (step 5); a pyOCD connect also writes into OCRAM1, which the apps
@@ -325,7 +362,7 @@ From the [flash path page](rt1170-flash-path.md):
 | `west flash -r probe-rs`: runner not supported | there is no west form; call probe-rs directly |
 | `required program LinkServer not found` | LinkServer needs an NXP login; use pyOCD |
 | App does not start after `pyocd flash` or `pyocd reset` | power-cycle |
-| Header line missing | power-cycle, attach, capture again (step 6) |
+| Header line missing | power-cycle, attach, capture again (step 6); for an app without an effective delay (step 1), report it |
 | A debugger connected before the done line | discard the run; power-cycle and capture again |
 | The flash step fails | note SW1's position and the silicon revision, then try probe-rs (`download --verify`, same algorithm, so it may fail the same way), then power-cycle as in step 5 |
 | SW1 is not where flashing needs it | it cannot be moved remotely; record it and report |
