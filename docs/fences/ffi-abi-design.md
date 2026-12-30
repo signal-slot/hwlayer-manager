@@ -34,8 +34,8 @@ All **read from source (this repository)**.
 ## 2. C forms (as in the header)
 
 All **read from source (this repository)**:
-`crates/composition-ffi/include/composition_engine.h:347-457` and
-`crates/composition-ffi/src/lib.rs:1093-1229`.
+`crates/composition-ffi/include/composition_engine.h:399-509` and
+`crates/composition-ffi/src/lib.rs:1544-1680`.
 
 ```c
 ce_status ce_finish_write_ready(ce_engine *engine, uint32_t buffer, uint64_t token);
@@ -65,7 +65,7 @@ ce_status ce_set_readiness_ops(ce_engine *engine, const ce_readiness_ops *ops, s
   `ce_set_readiness_ops` takes a copy; NULL removes it; a wrong `ops_size` or
   a NULL `set_readiness` gives `CE_ERR_INVALID_ARGUMENT` and changes nothing.
   Registering the ops is what makes `waits_for_readiness()` true
-  (`lib.rs:647`).
+  (`lib.rs:1047`).
 - A failed or timed-out token refuses the buffer with
   `CE_ERR_BUFFER_NOT_READY` until it is written again. A submission a waiting
   backend holds is reported as `CE_EVENT_DROPPED`, its buffers as

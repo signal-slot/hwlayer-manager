@@ -50,11 +50,11 @@ background. Should the engine offer that fill?
   `:433`: the "no blend needed" predicate) *(inferred: I read the doc and the
   predicate, not a pixel test of an Opaque copy over an ARGB destination)*.
 - C side: `ce_blender` is `{ user, blend }`
-  (`crates/composition-ffi/src/lib.rs:~607-612`), `CBlender::blend`
+  (`crates/composition-ffi/src/lib.rs:~620-625`), `CBlender::blend`
   marshals at most `MAX_BLEND_SOURCES` ops on the stack
-  (`lib.rs:~642-668`, `MaybeUninit` array), `ce_set_blender` checks the
-  size (`lib.rs:2210-2222`), and `ce_abi_check_precompose` compares
-  `size_of::<ce_blender>()` (`lib.rs:1224-1234`).
+  (`lib.rs:~655-681`, `MaybeUninit` array), `ce_set_blender` checks the
+  size (`lib.rs:2240-2252`), and `ce_abi_check_precompose` compares
+  `size_of::<ce_blender>()` (`lib.rs:1226-1236`).
 - `DrmBlender` implements `Blender::blend` only
   (`crates/composition-drm/src/blend.rs:539`); reference only here.
 - `Frame` is `{ output, layers }` (`crates/composition-core/src/types.rs:253`)
@@ -122,7 +122,7 @@ Two ways to express the fill:
   - C ABI: `ce_blender` would need a second function pointer. That changes
     `size_of::<ce_blender>()`, so `ce_abi_check_precompose` and the header
     change, and an old caller built with the old header is refused by
-    `ce_set_blender` (size check, `lib.rs:2220`) *(inferred)*. A way
+    `ce_set_blender` (size check, `lib.rs:2250`) *(inferred)*. A way
     around it is a second table `ce_filler` and `ce_set_filler`, leaving
     `ce_blender` as it is.
   - no_std: a defaulted method has no cost; the C side adds one more
@@ -247,7 +247,7 @@ In `crates/composition-core`:
   `include/composition_engine.h`, using the blender registered by
   `ce_set_blender`. Scalars only: no `ce_abi_check*` change; if a struct
   is added after all, `ce_abi_check_precompose` is extended in the same
-  commit. The `CBlender` path is reused (`lib.rs:~642`).
+  commit. The `CBlender` path is reused (`lib.rs:~655`).
 - Out of scope for that item: `composition-blend`, `composition-drm`,
   `docs/precomposition-design.md`.
 
