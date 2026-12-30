@@ -53,6 +53,19 @@ For a file named `precompose-bench-<board>-<YYYY-MM-DD>.md` the checks are:
 - A line naming the dumb-buffer `mapping attribute` with a value (`write-combine`,
   `uncached`, `cached`, `cacheable`, or a `` `quoted` `` value) or `not measured`.
 
+A page that names `shadow-frame` anywhere (the one-frame paths `shadow-frame`
+and `shadow-frame-heapsrc`) must also have:
+
+- a table line (starting `|`) naming `shadow-frame`;
+- a line with the words `frame period` and a number in `ms`;
+- a line with `fit` or `fits` that names a size (`<W>x<H>`) or says none, all
+  sizes, every size or no size; or a line that says `not measured` and names
+  `shadow-frame`, `frame period` or `fit`.
+
+Each is looked for on one line. The fit line of `precompose-frame-fit.py`
+satisfies the last two. Pages that do not name `shadow-frame` are judged without
+these three checks.
+
 Not checked for this shape: the ROW A1-A6 lines of item 2, the composed-frame
 statement of item 3 and the table row of item 4. A board without a DRM output has
 no results table, only `not measured`. The pages under `docs/observed/` dated

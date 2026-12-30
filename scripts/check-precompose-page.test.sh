@@ -74,6 +74,20 @@ bgen bip "s/^SYNTHETIC/Board at $ip. SYNTHETIC/"; run "$page"; check "bench: IPv
 bgen bloc "s/^SYNTHETIC/Host b$(printf '.%s' local) up. SYNTHETIC/"; run "$page"; check "bench: mDNS host name" 1 'host name .* found'
 bgen bupper 's/x/x/'; mv "$page" "$work/bupper/precompose-bench-Board-2026-12-30.md"
 run "$work/bupper/precompose-bench-Board-2026-12-30.md"; check "bench: upper-case board name" 1 'file name does not match'
+# A page that names shadow-frame: the fixture is the good bench page plus a one-frame section.
+fgood=$fx/good-bench-frame/$bname
+fgen() { mkdir -p "$work/$1"; sed "$2" "$fgood" >"$work/$1/$bname"; page=$work/$1/$bname; }
+run "$fgood"; check "frame: good page" 0 '^ok$'
+run "$fx/bad-bench-frame/$bname"; check "frame: no table line" 1 'no table line names it'
+run "$fx/bad-bench-frame/$bname"; check "frame: no frame period" 1 "no 'frame period' line"
+run "$fx/bad-bench-frame/$bname"; check "frame: no fit statement" 1 'which overlay sizes fit'
+fgen fper 's/frame period is 16.667 ms/frame period is short/'; run "$page"; check "frame: period without number" 1 "no 'frame period' line"
+fgen ffit '/fits the frame period for/d'; run "$page"; check "frame: fit statement removed" 1 'which overlay sizes fit'
+fgen ffit2 's/fits the frame period for .*/is compared with the frame period of 16.667 ms./'; run "$page"; check "frame: no size said to fit" 1 'which overlay sizes fit'
+fgen fnone 's/fits the frame period for .*/fits no overlay size in a frame period of 16.667 ms./'; run "$page"; check "frame: no size fits ok" 0 '^ok$'
+fgen fnm 's/^The median total fits .*/The frame period is 16.667 ms; which sizes fit is not measured./'; run "$page"; check "frame: fit not measured ok" 0 '^ok$'
+fgen ftab '/^|.*shadow-frame/d'; run "$page"; check "frame: table lines removed" 1 'no table line names it'
+
 run; check "no argument" 2 'usage'
 run "$work/none.md"; check "unreadable" 2 'cannot read'
 

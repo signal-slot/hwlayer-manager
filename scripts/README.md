@@ -160,6 +160,7 @@ Data that tests read is under [`testdata/`](testdata/).
 ## i.MX8M Plus and Armadillo-X2
 
 - [`precompose-bench-summary`](precompose-bench-summary-README.md)
+- [`precompose-frame-fit`](precompose-frame-fit-README.md)
 - [`x2-board-cleanup`](x2-board-cleanup-README.md)
 - [`x2-console-filter`](x2-console-filter-README.md)
 - [`x2-display-state`](x2-display-state-README.md)
