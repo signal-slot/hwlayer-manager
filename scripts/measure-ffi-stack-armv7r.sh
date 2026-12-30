@@ -7,8 +7,9 @@
 # Builds composition-ffi-staticlib for armv7r-none-eabihf, release,
 # --no-default-features --features panic-handler, with rustc's
 # `-Z emit-stack-sizes` (nightly), reads the per-function frame sizes with
-# `llvm-readobj --stack-sizes` and the call edges from the relocations of
-# `llvm-objdump -dr`. It prints one line per exported ce_* function:
+# `llvm-readobj --stack-sizes` and the call edges from `llvm-objdump -dr`:
+# the relocations, and the direct bl/blx that have none (the assembler has
+# resolved them, as in a Thumb self-call). It prints one line per exported ce_* function:
 #
 #   STACK ce_present frame=<bytes> depth=<bytes>|not-bounded (<reason>)
 #
@@ -17,6 +18,8 @@
 # function is a direct call to a function with a known frame and the graph
 # has no cycle. Anything else (indirect call, callee without a frame figure
 # such as compiler-builtins, recursion) prints "not bounded", never a guess.
+# A function that reaches a cycle gives recursion as the reason, even if it
+# has other unknowns below it.
 # Frames are as the compiler reports them: a frame does not include the
 # 4/8 bytes of pushed return state beyond what the prologue accounts for, and
 # interrupt use is not counted. These are HOST BUILD figures, not a board
@@ -46,6 +49,21 @@ report() {
 		return v
 	}
 	function strip(s) { sub(/^\.text\./, "", s); sub(/^\.text\.unlikely\./, "", s); return s }
+	# a bl/blx line is held until the next line shows whether it has a relocation
+	function direct() { if (target != "") edge[caller] = edge[caller] " " target; target = "" }
+	# a function on a cycle that f reaches, or ""
+	function cycle(f,    k, m, e, r) {
+		if (seen[f] == 2) return ""
+		if (seen[f] == 1) return f
+		seen[f] = 1
+		m = split(edge[f], e, " ")
+		for (k = 1; k <= m; k++) {
+			r = cycle(e[k])
+			if (r != "") return r
+		}
+		seen[f] = 2
+		return ""
+	}
 	FNR == 1 { file++ }
 	file == 1 {
 		if ($1 == "Functions:") {
@@ -62,6 +80,8 @@ report() {
 		next
 	}
 	file == 2 {
+		if ($0 ~ /R_ARM_/) target = ""
+		else direct()
 		if (match($0, /^[0-9a-f]+ <[^>]+>:/)) {
 			cur = $2; gsub(/[<>:]/, "", cur)
 			known[cur] = 1
@@ -71,6 +91,15 @@ report() {
 		if ($0 ~ /R_ARM_(CALL|JUMP24|THM_CALL|THM_JUMP24|THM_JUMP19|THM_JUMP11|THM_JUMP8|JUMP19|PC24)[ \t]/) {
 			t = strip($NF)
 			edge[cur] = edge[cur] " " t
+			next
+		}
+		# bl/blx to an address, "<name>" or "<name+0xoff>". The conditions are
+		# spelled out so that the branches bls, blo, blt and ble do not match.
+		if (match($0, /[ \t]blx?(eq|ne|cs|hs|cc|lo|mi|pl|vs|vc|hi|ls|ge|lt|gt|le|al)?(\.[nw])?[ \t]+0x[0-9a-f]+[ \t]+<[^>]+>/)) {
+			target = substr($0, RSTART, RLENGTH)
+			sub(/^[^<]*</, "", target); sub(/>$/, "", target); sub(/\+0x[0-9a-f]+$/, "", target)
+			target = strip(target)
+			caller = cur
 			next
 		}
 		# indirect call or jump through a register
@@ -84,23 +113,20 @@ report() {
 	}
 	function depth(f,    k, m, e, d, best, r) {
 		if (f in memo) return memo[f]
-		if (state[f] == 1) { why[f] = "recursion through " f; return -1 }
 		if (!(f in size)) { why[root] = "no frame figure for " f; return -1 }
 		if (indirect[f]) { why[root] = "indirect call in " f; return -1 }
-		state[f] = 1
 		best = 0
 		m = split(edge[f], e, " ")
 		for (k = 1; k <= m; k++) {
-			if (e[k] == f) { why[root] = "recursion in " f; state[f] = 0; return -1 }
 			d = depth(e[k])
-			if (d < 0) { state[f] = 0; return -1 }
+			if (d < 0) return -1
 			if (d > best) best = d
 		}
-		state[f] = 0
 		memo[f] = size[f] + best
 		return memo[f]
 	}
 	END {
+		direct()
 		nout = 0
 		for (f in size) if (f ~ /^ce_/) names[++nout] = f
 		# sort names
@@ -111,8 +137,13 @@ report() {
 		}
 		for (i = 1; i <= nout; i++) {
 			f = names[i]; root = f
-			delete state; delete why
-			d = depth(f)
+			delete seen; delete why
+			c = cycle(f)
+			if (c != "") {
+				self = index(edge[c] " ", " " c " ") ? "in" : "through"
+				why[f] = "recursion " self " " c
+				d = -1
+			} else d = depth(f)
 			if (d >= 0) printf "STACK %s frame=%d depth=%d\n", f, size[f], d
 			else {
 				r = why[f]; if (r == "") r = "call graph not resolvable"

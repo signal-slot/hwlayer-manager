@@ -14,7 +14,8 @@ They say nothing about the R5F thread's real stack use.
 `RUSTFLAGS="-Z emit-stack-sizes -C codegen-units=1"` in a build directory
 under `$TMPDIR` (or `<workspace>/target`, never `/tmp`). It reads
 `.stack_sizes` with `llvm-readobj --stack-sizes` and the direct call edges
-from the relocations of `llvm-objdump -dr`. Output, one line per `ce_*`:
+from `llvm-objdump -dr`: the relocations, and the `bl`/`blx` that have none
+(resolved by the assembler, as in a Thumb self-call). Output, one line per `ce_*`:
 
     STACK <name> frame=<bytes> depth=<bytes>|not-bounded (<reason>)
 
@@ -22,7 +23,9 @@ from the relocations of `llvm-objdump -dr`. Output, one line per `ce_*`:
 only if every callee is a direct call to a function with a frame figure and
 there is no cycle. An indirect call, a callee without a figure (for example
 a `compiler_builtins` routine such as `__aeabi_memcpy`) or recursion prints
-`not-bounded`, never an estimate. Return-address and register-save words
+`not-bounded`, never an estimate. A function that reaches a cycle gives
+recursion as the reason, even if it has other unknowns below it.
+Return-address and register-save words
 beyond what the compiler counts in the frame are not added.
 
 Needs a nightly toolchain with the `armv7r-none-eabihf` target
