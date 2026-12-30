@@ -199,6 +199,7 @@ Data that tests read is under [`testdata/`](testdata/).
 - [`afbc-modifier-pick`](afbc-modifier-pick-README.md)
 - [`alpha-mode-expect`](alpha-mode-expect-README.md)
 - [`board-compare-table`](board-compare-table-README.md)
+- [`board-console-capture`](board-console-capture-README.md)
 - [`board-hook-marker`](board-hook-marker-README.md)
 - [`board-metrics-run`](board-metrics-run-README.md)
 - [`board-regression`](board-regression-README.md)
