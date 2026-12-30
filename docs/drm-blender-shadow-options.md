@@ -2,14 +2,16 @@
 
 **Status, 2026-12-30: nothing is decided, and nothing is implemented.** This
 note lists the options and the rules so that a decision can follow quickly once
-the figures exist. **Pending figures:**
+the figures exist.
 
-- the one-frame totals and their parts (`shadow-frame`, `shadow-frame-heapsrc`)
-  on the Raspberry Pi 5, OK3572-C, Raspberry Pi 4, Verdin AM62P, Armadillo-X2,
-  NanoPC-T6 and Luna SL1680: bench runs ordered, no page merged yet;
-- the cost of mapping a dumb buffer for each blend: no bench path measures it;
-- a direct copy path for opaque overlays (§8, option C): not implemented, so
-  not measured.
+**Figures filled in (observed 2026-12-30):** the one-frame totals and parts, the
+mapping cost `M` and the direct opaque copy `K` of five boards (six cores):
+Raspberry Pi 5, OK3572-C (A53 and A73), Raspberry Pi 4, Verdin AM62P and Luna
+SL1680 (§11), with what each says about the per-board rules (§12).
+
+**Open:** the rows of the Armadillo-X2 and the NanoPC-T6 (A76 and A55), and the
+rules that count boards or name those two. A direct path in `composition-blend`
+(§8, option C) is not implemented; `K` is timed by a loop in the bench.
 
 A CPU blend is not hardware composition and never counts toward M1, M2 or M3.
 This note does not choose the M3-06 third target; that is the owner's decision.
@@ -117,8 +119,9 @@ Two rules follow (inferred):
 The blender should allocate when the shadow is switched on or a buffer is bound,
 never inside `blend` (§2.2). Allocation failure should be an `io::Error` from
 that call. The memory should also be written once there, so that first-touch page
-faults do not fall in the first frame (inferred; the fault cost is not measured,
-and the bench touches its shadow before timing, `precompose.rs:1302`).
+faults do not fall in the first frame (inferred; the fault cost of heap memory is
+not measured, and the bench touches its shadow before timing,
+`precompose.rs:1302`).
 
 The blender does not know which buffers are destinations: `bind_dumb` takes no
 flag (`blend.rs:355`), and the harness binds overlays and destinations alike
@@ -145,7 +148,7 @@ At 4 bytes per pixel with no row padding (arithmetic, inferred):
 | One overlay of (w/2) x (h/2) | 2073600 B | 1166400 B | 614400 B |
 | A band of 16 full rows | 122880 B | 69120 B | 65536 B |
 
-- **Whole output** is what the bench does, so the pending figures describe it.
+- **Whole output** is what the bench does, so the figures of §11 describe it.
 - **The rectangles' bounding box** needs less, but its size depends on the
   frame. It can grow, so either the capacity is fixed and a larger frame falls
   back to the in-place path, or it allocates once more.
@@ -264,7 +267,9 @@ from the refresh to the copy (inferred).
 maps its buffers once, outside the timing, and uses no brackets
 (`precompose.rs:92`-`:97`, `:1489`-`:1500`). The harness's `compose` record times
 the whole `blend` call, mappings included (`precompose.rs:277`-`:287`). The
-mapping cost is **not measured** separately.
+mapping cost alone is timed by the bench's `map` paths: it is `M` in §11
+(observed 2026-12-30), for one destination and one overlay. With more than one
+overlay it is **not measured**.
 
 Keeping a dumb mapping open between blends is a separate change that would help
 the in-place path as well. It should not be hidden inside this one.
@@ -338,7 +343,7 @@ would show an old overlay, which is a serious fault for a safety indicator.
 | --- | --- | --- | --- |
 | **A** | **Stay in place** (today) | No memory, no new rule; smallest code | Reads and writes the mapping pixel by pixel; does not fit 60 Hz for the A1-A6 overlay on any board measured (design §9.4) |
 | **B** | **Shadow** (this note), with source S1, S2 or S3 | Same contract, same buffers | Memory, the refresh, more ways to be wrong |
-| **C** | **Direct path for opaque overlays**: write `source \| 0xFF000000`, never load the destination | No shadow and no refresh; found bit-exact in the [loop study](composition-blend-loop-study.md); covers every A1-A6 row | A change to `composition-blend`; opaque only. Still reads a mapped overlay. **Not measured** |
+| **C** | **Direct path for opaque overlays**: write `source \| 0xFF000000`, never load the destination | No shadow and no refresh; found bit-exact in the [loop study](composition-blend-loop-study.md); covers every A1-A6 row | A change to `composition-blend`; opaque only. Still reads a mapped overlay unless the source is in heap. A bench loop of this kind is timed (`K`, §11, observed 2026-12-30); the path in `composition-blend` is not implemented |
 | **D** | **Separate output buffer** (design §2) | The producer's buffer stays unblended, so an overlay can change while the producer has stopped | The whole output is read and written every frame; the engine must own scanout buffers. A different contract, not a blender option |
 | **E** | **Cacheable mapping of *D*** | In-place blend at close to heap speed (inferred) | Needs a driver or allocator that gives one, and cache cleaning before scanout. No board here is known to have one (design §9.3). **Not measured** |
 | **F** | **Producer draws *D* in heap; the blender blends there and copies out** | No refresh | The whole frame is copied out each time, and the producer has to change |
@@ -398,41 +403,384 @@ same session.
 
 ## 11. The figures that decide
 
-Per board and core, for each size (64x64, 256x256, 1920x120, 1920x1080) and kind
-(`opaque`, `premul100`, `premul25`):
+Per board and core, for each size (64x64, 256x256, 1920x120, 960x540,
+1920x1080) and kind (`opaque`, `premul100`, `premul25`):
 
-| Name | Figure | Where from | State |
+| Name | Figure | Where from | Table |
 | --- | --- | --- | --- |
-| `T` | Frame period of the board's mode | [latch budget](precomposition-latch-budget.md) §3 | Partly observed, see there |
-| `F_map`, `F_heap` | Median one-frame total, mapped and heap overlay | `shadow-frame`, `shadow-frame-heapsrc` | **Pending** |
-| `F_max` | Largest `ns_max` of that total over all runs | Same logs | **Pending** |
-| `r`, `b`, `c` | Refresh, blend and copy medians from the same iterations | The `-refresh`, `-blend`, `-copy` lines | **Pending** |
-| `spread` | (max - min) / median of the per-run medians | [`precompose-frame-fit.py`](../scripts/precompose-frame-fit-README.md) | **Pending** |
-| `sum` | Separately timed `shadow-refresh` + blend + copy, and the total's difference from it | Same script | **Pending** |
-| `I` | In-place `blend+sync` | Design Table 9.1a and the pages it links | Observed, dates there |
-| `M` | Map and unmap of all buffers of one blend | No bench path | **Not measured, no run planned** |
-| `K` | Direct opaque copy (option C) | No bench path | **Not measured, not implemented** |
+| `T` | Frame period of the board's mode | [latch budget](precomposition-latch-budget.md) §3 and the pages of 11.1 | 11.1 |
+| `F_map`, `F_heap` | Median one-frame total, mapped and heap overlay | `shadow-frame`, `shadow-frame-heapsrc` | 11.2 |
+| `F_max` | Largest `ns_max` of that total over all runs | Same logs | 11.3 |
+| `spread` | (max - min) / median of the per-run medians | Same logs, as [`precompose-frame-fit.py`](../scripts/precompose-frame-fit-README.md) computes it | 11.4 |
+| `r`, `b`, `c` | Refresh, blend and copy medians from the same iterations | The `-refresh`, `-blend`, `-copy` lines | 11.5 |
+| `sum` | Separately timed `shadow-refresh` + blend + copy, and the total's difference from it | Same logs | 11.6 |
+| `I` | In-place `blend+sync` | The map-direct pages of 11.1 | 11.7 |
+| `M` | Map and unmap of one destination and one overlay | `map-unmap`, map-direct pages | 11.8 |
+| `K` | Direct opaque copy (option C) | `direct`, `direct-heapsrc`, map-direct pages | 11.9 |
 | `O` | Everything else in the frame: latch window, latch-to-client delay, producer, engine work, commit | [Latch budget](precomposition-latch-budget.md) §2 and §3 | Mostly **not measured** |
 
-Three points on reading them:
+Reading rules:
 
 - **For opaque overlays use `b + c`**, not the total (§4.1). It is a sum of
-  medians from the same iterations, so inferred.
-- **The bench has no 960x540 case by default**, though that is what A1-A6 blend.
-  `--sizes` accepts it (`precompose.rs:650`-`:655`). Otherwise the value is
-  scaled by pixel count and is inferred.
+  medians from the same iterations, so inferred. The totals in 11.2 to 11.4 and
+  11.6 include the refresh for `opaque` too.
 - **"Fits" from the script means the total alone is at most `T`.** That is
   necessary, not sufficient: `M` and `O` still have to fit.
+- **`I` reads the mapped overlay.** Compare it like for like only with
+  `shadow-frame` (`F_map`). `blend+sync` maps its DMA-BUFs once, so it does not
+  include `M`.
+- **`M` is the `map-unmap` line.** `map-touch` on the same pages is page faults
+  plus the accesses, so only an upper bound on the fault cost.
+- The bench's base buffer is always 1920x1080, whatever the overlay size. How
+  `M` splits between the two buffers was **not measured**.
+- **`K` is opaque only** and contains neither mapping cost nor sync brackets.
+  `K + M` is therefore an inferred sum, not a measured time.
+- All values are CPU times. Nothing was displayed, and commit and latch are not
+  included.
 
-On the Pi 4 and the AM62P a run with `--output 1920x1080` gives a full-size blend
-timing, not a displayed frame. Compare its total with the period of the mode the
-board really shows only as a what-if, and say so.
+Every table below has one set of rows per board and core. Rows marked **open**
+wait for the Armadillo-X2 and NanoPC-T6 (A76 and A55) mapping pages; a later
+item fills them in. Times are ms. A figure is the median over 5 runs of the
+per-run medians unless the table says otherwise.
+
+### 11.1 Sessions, `T` and pages
+
+All sessions observed 2026-12-30.
+
+| board / core | `T` | governor | conditions | one-frame page (`F`, `r`, `b`, `c`, `sum`) | map-direct page (`I`, `M`, `K`) |
+| --- | --- | --- | --- | --- | --- |
+| Raspberry Pi 5, A76 | 16.667 | `performance` | 1920x1080 output | [2026-12-30](observed/precompose-bench-rpi5-2026-12-30.md) | [2026-12-30](observed/precompose-bench-map-direct-rpi5-2026-12-30.md) |
+| OK3572-C, A53 | 16.667 | `performance` | 1920x1080; Weston running | [2026-12-30](observed/precompose-bench-ok3572-c-2026-12-30.md) | [2026-12-30](observed/precompose-bench-map-direct-ok3572-c-2026-12-30.md) |
+| OK3572-C, A73 | 16.667 | `performance` | 1920x1080; Weston running | [2026-12-30](observed/precompose-bench-ok3572-c-2026-12-30.md) | [2026-12-30](observed/precompose-bench-map-direct-ok3572-c-2026-12-30.md) |
+| Raspberry Pi 4, A72 | 16.667 (what-if; the sink's mode is 16.647) | `ondemand`, clock at maximum | 1920x1080 buffers, **blend timing, not a displayed frame** | [2026-12-30](observed/precompose-bench-rpi4-2026-12-30.md) | [2026-12-30](observed/precompose-bench-map-direct-rpi4-2026-12-30.md) |
+| Verdin AM62P, A53 | 16.667 (what-if; the panel's is 16.994) | `performance` | 1920x1080 buffers, **blend timing, not a displayed frame**; display demo running | [2026-12-30](observed/precompose-bench-verdin-am62p-2026-12-30.md) | [2026-12-30](observed/precompose-bench-map-direct-verdin-am62p-2026-12-30.md) |
+| Luna SL1680, A73 | 16.667 | `schedutil`, clock at maximum in all but a few samples | 1920x1080 output | [2026-12-30](observed/precompose-bench-sl1680-2026-12-30.md) | [2026-12-30](observed/precompose-bench-map-direct-sl1680-2026-12-30.md) |
+| Armadillo-X2, A53 | **open** | **open** | **open** | **open** | **open** |
+| NanoPC-T6, A76 | **open** | **open** | **open** | **open** | **open** |
+| NanoPC-T6, A55 | **open** | **open** | **open** | **open** | **open** |
+
+The map-direct sessions ran `shadow-frame` and `shadow-frame-heapsrc` again. Their
+medians differ from those of the one-frame pages by -3.3 to +7.0 % over the six
+cores, and by -1.5 to +2.3 % if the OK3572-C A73 is left out (inferred). Tables
+11.2 to 11.6 use the one-frame pages; 11.7 to 11.9 use the map-direct pages.
+
+### 11.2 `F_map` / `F_heap`
+
+One-frame total, mapped overlay / heap overlay, observed 2026-12-30.
+
+| board / core | kind | 64x64 | 256x256 | 1920x120 | 960x540 | 1920x1080 |
+| --- | --- | --- | --- | --- | --- | --- |
+| Raspberry Pi 5, A76 | opaque | 0.277 / 0.054 | 4.315 / 0.752 | 15.064 / 2.547 | 34.374 / 6.031 | 137.731 / 23.754 |
+| Raspberry Pi 5, A76 | premul100 | 0.291 / 0.057 | 4.548 / 0.790 | 15.901 / 2.684 | 36.242 / 6.426 | 145.446 / 25.286 |
+| Raspberry Pi 5, A76 | premul25 | 0.117 / 0.032 | 1.769 / 0.407 | 6.116 / 1.344 | 14.009 / 3.307 | 55.884 / 12.930 |
+| OK3572-C, A53 | opaque | 0.708 / 0.223 | 11.291 / 3.602 | 39.937 / 12.702 | 90.773 / 29.393 | 360.468 / 113.573 |
+| OK3572-C, A53 | premul100 | 0.749 / 0.233 | 11.941 / 3.818 | 42.094 / 13.375 | 95.516 / 30.974 | 379.689 / 119.875 |
+| OK3572-C, A53 | premul25 | 0.666 / 0.173 | 10.604 / 2.760 | 37.315 / 9.613 | 84.621 / 22.458 | 337.006 / 88.418 |
+| OK3572-C, A73 | opaque | 0.609 / 0.122 | 9.691 / 1.907 | 34.182 / 6.459 | 77.488 / 14.946 | 308.407 / 57.797 |
+| OK3572-C, A73 | premul100 | 0.660 / 0.130 | 10.504 / 2.089 | 37.152 / 7.025 | 83.555 / 15.976 | 334.157 / 62.139 |
+| OK3572-C, A73 | premul25 | 0.576 / 0.071 | 9.146 / 1.101 | 32.213 / 3.662 | 72.640 / 8.630 | 290.082 / 32.232 |
+| Raspberry Pi 4, A72 | opaque | 0.647 / 0.114 | 10.302 / 1.771 | 36.409 / 6.266 | 82.506 / 14.390 | 328.377 / 56.407 |
+| Raspberry Pi 4, A72 | premul100 | 0.687 / 0.122 | 10.945 / 1.916 | 38.718 / 7.132 | 87.676 / 16.206 | 348.716 / 61.880 |
+| Raspberry Pi 4, A72 | premul25 | 0.272 / 0.067 | 4.378 / 1.015 | 15.460 / 3.767 | 35.383 / 8.774 | 139.872 / 33.340 |
+| Verdin AM62P, A53 | opaque | 0.977 / 0.311 | 16.409 / 5.470 | 55.855 / 18.047 | 127.214 / 41.963 | 505.556 / 163.070 |
+| Verdin AM62P, A53 | premul100 | 1.019 / 0.325 | 17.263 / 5.804 | 59.018 / 19.074 | 133.970 / 44.329 | 533.106 / 172.086 |
+| Verdin AM62P, A53 | premul25 | 0.897 / 0.232 | 14.962 / 4.001 | 51.173 / 13.437 | 116.213 / 31.087 | 461.767 / 121.363 |
+| Luna SL1680, A73 | opaque | 0.594 / 0.126 | 9.424 / 1.897 | 33.371 / 6.750 | 75.581 / 15.713 | 302.654 / 63.149 |
+| Luna SL1680, A73 | premul100 | 0.647 / 0.135 | 10.276 / 2.035 | 36.195 / 7.276 | 82.158 / 16.923 | 328.438 / 66.383 |
+| Luna SL1680, A73 | premul25 | 0.565 / 0.068 | 8.961 / 0.986 | 31.600 / 3.576 | 71.640 / 8.628 | 286.585 / 34.148 |
+| Armadillo-X2, A53 | **open** | **open** | **open** | **open** | **open** | **open** |
+| NanoPC-T6, A76 | **open** | **open** | **open** | **open** | **open** | **open** |
+| NanoPC-T6, A55 | **open** | **open** | **open** | **open** | **open** | **open** |
+
+The OK3572-C and Pi 5 fit-bounds pages add 16:9 sizes between these. Largest
+tested size whose median total fits 16.667 ms / smallest that does not, with the
+medians in ms (design §9.4; observed 2026-12-30, fits inferred):
+
+| board / core | kind | mapped overlay: fits / does not | heap overlay: fits / does not | page |
+| --- | --- | --- | --- | --- |
+| Raspberry Pi 5, A76 | opaque | 640x360 (15.117) / 800x450 (23.715) | 1280x720 (10.780) / 1600x900 (16.911) | [2026-12-30](observed/precompose-bench-fit-bounds-rpi5-2026-12-30.md) |
+| Raspberry Pi 5, A76 | premul100 | 640x360 (15.923) / 800x450 (24.947) | 1280x720 (11.578) / 1600x900 (17.940) | [2026-12-30](observed/precompose-bench-fit-bounds-rpi5-2026-12-30.md) |
+| Raspberry Pi 5, A76 | premul25 | 960x540 (13.999) / 1280x720 (25.070) | 1600x900 (9.283) / none tested | [2026-12-30](observed/precompose-bench-fit-bounds-rpi5-2026-12-30.md) |
+| OK3572-C, A53 | opaque | 384x216 (14.321) / 512x288 (25.823) | 640x360 (13.184) / 800x450 (20.474) | [2026-12-30](observed/precompose-bench-fit-bounds-ok3572-c-2026-12-30.md) |
+| OK3572-C, A53 | premul100 | 384x216 (15.090) / 512x288 (27.233) | 640x360 (13.841) / 800x450 (21.537) | [2026-12-30](observed/precompose-bench-fit-bounds-ok3572-c-2026-12-30.md) |
+| OK3572-C, A53 | premul25 | 384x216 (13.401) / 512x288 (24.016) | 800x450 (15.566) / 960x540 (22.311) | [2026-12-30](observed/precompose-bench-fit-bounds-ok3572-c-2026-12-30.md) |
+| OK3572-C, A73 | opaque | 384x216 (12.285) / 512x288 (22.025) | 960x540 (15.553) / 1280x720 (27.599) | [2026-12-30](observed/precompose-bench-fit-bounds-ok3572-c-2026-12-30.md) |
+| OK3572-C, A73 | premul100 | 384x216 (13.400) / 512x288 (24.043) | 960x540 (16.220) / 1280x720 (28.999) | [2026-12-30](observed/precompose-bench-fit-bounds-ok3572-c-2026-12-30.md) |
+| OK3572-C, A73 | premul25 | 384x216 (11.604) / 512x288 (20.691) | 1280x720 (14.992) / none tested | [2026-12-30](observed/precompose-bench-fit-bounds-ok3572-c-2026-12-30.md) |
+| Raspberry Pi 4, A72 | all | no fit-bounds page: **not measured** | **not measured** | none |
+| Verdin AM62P, A53 | all | no fit-bounds page: **not measured** | **not measured** | none |
+| Luna SL1680, A73 | all | no fit-bounds page: **not measured** | **not measured** | none |
+| Armadillo-X2, A53 | all | **open** | **open** | **open** |
+| NanoPC-T6, A76 | all | **open** | **open** | **open** |
+| NanoPC-T6, A55 | all | **open** | **open** | **open** |
+
+### 11.3 `F_max`
+
+Largest `ns_max` of the total over all runs, mapped / heap, observed 2026-12-30.
+
+| board / core | kind | 64x64 | 256x256 | 1920x120 | 960x540 | 1920x1080 |
+| --- | --- | --- | --- | --- | --- | --- |
+| Raspberry Pi 5, A76 | opaque | 0.325 / 0.067 | 4.834 / 0.919 | 15.613 / 2.772 | 39.012 / 6.616 | 140.477 / 24.646 |
+| Raspberry Pi 5, A76 | premul100 | 0.319 / 0.072 | 4.975 / 0.864 | 16.422 / 2.973 | 37.069 / 7.000 | 149.976 / 26.546 |
+| Raspberry Pi 5, A76 | premul25 | 0.212 / 0.041 | 2.258 / 0.456 | 6.651 / 1.506 | 15.159 / 4.008 | 58.556 / 13.764 |
+| OK3572-C, A53 | opaque | 0.776 / 0.297 | 11.954 / 4.164 | 41.607 / 13.092 | 91.470 / 29.940 | 361.883 / 116.525 |
+| OK3572-C, A53 | premul100 | 0.821 / 0.330 | 12.706 / 4.354 | 44.513 / 14.358 | 96.413 / 31.545 | 380.848 / 123.621 |
+| OK3572-C, A53 | premul25 | 0.748 / 0.273 | 11.400 / 3.162 | 37.935 / 10.143 | 85.248 / 22.949 | 338.697 / 91.845 |
+| OK3572-C, A73 | opaque | 0.706 / 0.177 | 9.987 / 2.036 | 34.990 / 6.748 | 78.206 / 15.302 | 309.998 / 61.534 |
+| OK3572-C, A73 | premul100 | 0.722 / 0.200 | 10.825 / 2.198 | 37.671 / 7.276 | 84.141 / 16.418 | 337.034 / 66.607 |
+| OK3572-C, A73 | premul25 | 0.646 / 0.094 | 9.654 / 1.196 | 32.779 / 3.829 | 73.446 / 9.029 | 292.227 / 36.325 |
+| Raspberry Pi 4, A72 | opaque | 0.753 / 0.153 | 11.576 / 2.185 | 41.388 / 8.604 | 89.366 / 17.057 | 337.437 / 61.299 |
+| Raspberry Pi 4, A72 | premul100 | 1.154 / 0.190 | 11.600 / 2.426 | 42.994 / 8.056 | 90.155 / 19.195 | 357.442 / 64.520 |
+| Raspberry Pi 4, A72 | premul25 | 0.344 / 0.093 | 4.945 / 1.170 | 17.253 / 4.509 | 39.859 / 11.804 | 156.930 / 37.663 |
+| Verdin AM62P, A53 | opaque | 1.655 / 0.802 | 18.278 / 6.924 | 60.503 / 20.892 | 154.413 / 45.166 | 535.383 / 167.889 |
+| Verdin AM62P, A53 | premul100 | 1.787 / 0.814 | 19.244 / 7.602 | 64.803 / 22.178 | 145.721 / 48.606 | 565.453 / 180.571 |
+| Verdin AM62P, A53 | premul25 | 1.592 / 0.713 | 18.111 / 4.904 | 55.583 / 15.427 | 120.241 / 33.691 | 490.275 / 138.615 |
+| Luna SL1680, A73 | opaque | 1.101 / 0.161 | 10.363 / 2.204 | 36.088 / 7.445 | 76.754 / 16.631 | 307.235 / 64.688 |
+| Luna SL1680, A73 | premul100 | 0.771 / 0.179 | 11.219 / 2.421 | 37.419 / 7.795 | 85.389 / 17.738 | 331.190 / 67.777 |
+| Luna SL1680, A73 | premul25 | 0.753 / 0.125 | 9.876 / 1.302 | 32.663 / 4.017 | 73.135 / 9.453 | 288.392 / 35.510 |
+| Armadillo-X2, A53 | **open** | **open** | **open** | **open** | **open** | **open** |
+| NanoPC-T6, A76 | **open** | **open** | **open** | **open** | **open** | **open** |
+| NanoPC-T6, A55 | **open** | **open** | **open** | **open** | **open** | **open** |
+
+### 11.4 `spread`
+
+Spread of the total over runs, percent, mapped / heap (inferred from observed
+medians of 2026-12-30).
+
+| board / core | kind | 64x64 | 256x256 | 1920x120 | 960x540 | 1920x1080 |
+| --- | --- | --- | --- | --- | --- | --- |
+| Raspberry Pi 5, A76 | opaque | 0.04 / 0.24 | 0.06 / 0.17 | 0.03 / 0.48 | 0.13 / 0.26 | 0.04 / 0.20 |
+| Raspberry Pi 5, A76 | premul100 | 0.05 / 0.23 | 0.05 / 0.21 | 0.04 / 1.07 | 0.07 / 0.20 | 0.02 / 0.14 |
+| Raspberry Pi 5, A76 | premul25 | 0.09 / 0.22 | 0.08 / 0.22 | 0.10 / 0.35 | 0.23 / 0.39 | 0.06 / 0.16 |
+| OK3572-C, A53 | opaque | 0.09 / 0.58 | 0.78 / 0.96 | 0.09 / 0.44 | 0.32 / 0.72 | 0.20 / 2.39 |
+| OK3572-C, A53 | premul100 | 0.53 / 0.05 | 0.57 / 0.46 | 0.10 / 1.71 | 0.14 / 0.35 | 0.13 / 2.42 |
+| OK3572-C, A53 | premul25 | 0.15 / 0.29 | 0.26 / 1.25 | 0.06 / 1.80 | 0.17 / 1.00 | 0.45 / 5.32 |
+| OK3572-C, A73 | opaque | 0.26 / 0.27 | 0.11 / 0.38 | 0.43 / 2.36 | 0.21 / 0.80 | 0.22 / 5.65 |
+| OK3572-C, A73 | premul100 | 0.19 / 0.29 | 0.15 / 0.31 | 0.46 / 1.78 | 0.08 / 0.92 | 0.18 / 5.49 |
+| OK3572-C, A73 | premul25 | 0.37 / 0.41 | 0.11 / 0.87 | 0.26 / 6.87 | 0.13 / 1.88 | 0.09 / 12.44 |
+| Raspberry Pi 4, A72 | opaque | 3.90 / 5.69 | 3.19 / 1.68 | 3.62 / 1.81 | 0.14 / 0.25 | 0.09 / 0.48 |
+| Raspberry Pi 4, A72 | premul100 | 3.91 / 4.66 | 3.26 / 2.74 | 0.27 / 0.55 | 0.06 / 0.33 | 0.04 / 0.36 |
+| Raspberry Pi 4, A72 | premul25 | 3.39 / 9.57 | 3.20 / 2.77 | 0.67 / 0.75 | 0.10 / 0.51 | 0.21 / 0.18 |
+| Verdin AM62P, A53 | opaque | 2.21 / 1.26 | 0.80 / 0.89 | 0.80 / 1.07 | 0.65 / 1.40 | 0.28 / 0.81 |
+| Verdin AM62P, A53 | premul100 | 2.22 / 1.35 | 0.60 / 2.62 | 0.73 / 0.85 | 0.46 / 0.82 | 0.26 / 0.82 |
+| Verdin AM62P, A53 | premul25 | 2.58 / 0.82 | 0.61 / 1.60 | 0.39 / 1.40 | 0.52 / 2.30 | 0.31 / 1.47 |
+| Luna SL1680, A73 | opaque | 0.08 / 0.09 | 0.15 / 0.24 | 0.10 / 0.69 | 0.08 / 0.85 | 0.09 / 1.56 |
+| Luna SL1680, A73 | premul100 | 0.08 / 0.18 | 0.09 / 0.58 | 0.06 / 1.19 | 0.21 / 0.80 | 0.06 / 1.47 |
+| Luna SL1680, A73 | premul25 | 0.11 / 0.18 | 0.15 / 0.88 | 0.23 / 1.06 | 0.10 / 0.82 | 0.05 / 1.41 |
+| Armadillo-X2, A53 | **open** | **open** | **open** | **open** | **open** | **open** |
+| NanoPC-T6, A76 | **open** | **open** | **open** | **open** | **open** | **open** |
+| NanoPC-T6, A55 | **open** | **open** | **open** | **open** | **open** | **open** |
+
+### 11.5 `r`, `b`, `c`
+
+Refresh / blend / copy medians of the one-frame path, observed 2026-12-30. For
+`opaque`, `b + c` is in 11.9 from the map-direct session; from this session, add
+the last two values here (inferred).
+
+| board / core | kind | source | 64x64 | 256x256 | 1920x120 | 960x540 | 1920x1080 |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Raspberry Pi 5, A76 | opaque | mapped | 0.016 / 0.258 / 0.003 | 0.167 / 4.113 / 0.034 | 0.553 / 14.436 / 0.075 | 1.263 / 32.681 / 0.433 | 5.118 / 131.233 / 1.378 |
+| Raspberry Pi 5, A76 | opaque | heap | 0.016 / 0.035 / 0.004 | 0.168 / 0.551 / 0.034 | 0.553 / 1.922 / 0.073 | 1.275 / 4.361 / 0.393 | 5.119 / 17.309 / 1.330 |
+| Raspberry Pi 5, A76 | premul100 | mapped | 0.016 / 0.272 / 0.003 | 0.167 / 4.346 / 0.034 | 0.553 / 15.273 / 0.074 | 1.271 / 34.537 / 0.433 | 5.104 / 138.941 / 1.391 |
+| Raspberry Pi 5, A76 | premul100 | heap | 0.016 / 0.038 / 0.003 | 0.168 / 0.589 / 0.034 | 0.554 / 2.056 / 0.072 | 1.277 / 4.703 / 0.443 | 5.118 / 18.820 / 1.344 |
+| Raspberry Pi 5, A76 | premul25 | mapped | 0.016 / 0.098 / 0.004 | 0.167 / 1.566 / 0.036 | 0.557 / 5.478 / 0.081 | 1.261 / 12.353 / 0.383 | 5.105 / 49.470 / 1.310 |
+| Raspberry Pi 5, A76 | premul25 | heap | 0.016 / 0.013 / 0.004 | 0.168 / 0.205 / 0.035 | 0.556 / 0.708 / 0.080 | 1.276 / 1.636 / 0.397 | 5.100 / 6.519 / 1.311 |
+| OK3572-C, A53 | opaque | mapped | 0.132 / 0.572 / 0.004 | 2.019 / 9.176 / 0.094 | 7.177 / 32.363 / 0.406 | 16.256 / 73.223 / 1.254 | 65.458 / 291.232 / 3.726 |
+| OK3572-C, A53 | opaque | heap | 0.132 / 0.086 / 0.004 | 2.034 / 1.459 / 0.109 | 7.221 / 5.077 / 0.406 | 16.323 / 11.823 / 1.224 | 63.684 / 45.904 / 3.567 |
+| OK3572-C, A53 | premul100 | mapped | 0.132 / 0.613 / 0.004 | 2.024 / 9.795 / 0.111 | 7.151 / 34.513 / 0.424 | 16.252 / 78.004 / 1.244 | 65.084 / 310.574 / 3.870 |
+| OK3572-C, A53 | premul100 | heap | 0.132 / 0.095 / 0.005 | 2.040 / 1.633 / 0.150 | 7.152 / 5.789 / 0.414 | 16.301 / 13.424 / 1.200 | 63.673 / 52.110 / 4.285 |
+| OK3572-C, A53 | premul25 | mapped | 0.132 / 0.530 / 0.004 | 2.025 / 8.467 / 0.107 | 7.146 / 29.781 / 0.379 | 16.279 / 67.130 / 1.201 | 64.902 / 268.170 / 3.788 |
+| OK3572-C, A53 | premul25 | heap | 0.132 / 0.036 / 0.004 | 2.043 / 0.569 / 0.142 | 7.122 / 2.097 / 0.361 | 16.420 / 4.816 / 1.184 | 66.244 / 18.797 / 3.412 |
+| OK3572-C, A73 | opaque | mapped | 0.037 / 0.568 / 0.004 | 0.523 / 9.088 / 0.077 | 1.861 / 32.051 / 0.246 | 4.361 / 72.468 / 0.707 | 18.036 / 288.692 / 1.706 |
+| OK3572-C, A73 | opaque | heap | 0.037 / 0.079 / 0.005 | 0.528 / 1.260 / 0.114 | 1.872 / 4.372 / 0.210 | 4.296 / 9.938 / 0.700 | 16.683 / 39.339 / 1.717 |
+| OK3572-C, A73 | premul100 | mapped | 0.037 / 0.619 / 0.004 | 0.524 / 9.890 / 0.088 | 1.926 / 34.954 / 0.247 | 4.332 / 78.522 / 0.717 | 18.104 / 314.276 / 1.725 |
+| OK3572-C, A73 | premul100 | heap | 0.037 / 0.088 / 0.004 | 0.528 / 1.431 / 0.122 | 1.896 / 4.905 / 0.210 | 4.156 / 11.112 / 0.680 | 16.886 / 43.728 / 1.654 |
+| OK3572-C, A73 | premul25 | mapped | 0.037 / 0.535 / 0.004 | 0.523 / 8.534 / 0.088 | 1.924 / 30.049 / 0.221 | 4.376 / 67.549 / 0.697 | 17.994 / 270.335 / 1.750 |
+| OK3572-C, A73 | premul25 | heap | 0.037 / 0.029 / 0.005 | 0.525 / 0.439 / 0.136 | 1.909 / 1.537 / 0.192 | 4.425 / 3.520 / 0.686 | 16.787 / 13.711 / 1.677 |
+| Raspberry Pi 4, A72 | opaque | mapped | 0.034 / 0.607 / 0.005 | 0.498 / 9.713 / 0.089 | 1.632 / 34.234 / 0.519 | 3.929 / 77.249 / 1.319 | 16.127 / 308.560 / 3.634 |
+| Raspberry Pi 4, A72 | opaque | heap | 0.035 / 0.074 / 0.005 | 0.499 / 1.179 / 0.090 | 1.629 / 4.092 / 0.530 | 3.939 / 9.264 / 1.177 | 16.123 / 36.829 / 3.451 |
+| Raspberry Pi 4, A72 | premul100 | mapped | 0.035 / 0.647 / 0.005 | 0.506 / 10.347 / 0.089 | 1.630 / 36.529 / 0.525 | 4.021 / 82.331 / 1.316 | 15.995 / 328.961 / 3.643 |
+| Raspberry Pi 4, A72 | premul100 | heap | 0.034 / 0.083 / 0.005 | 0.498 / 1.322 / 0.092 | 1.632 / 4.943 / 0.532 | 4.029 / 10.986 / 1.188 | 16.012 / 42.386 / 3.455 |
+| Raspberry Pi 4, A72 | premul25 | mapped | 0.030 / 0.237 / 0.005 | 0.506 / 3.782 / 0.089 | 1.632 / 13.335 / 0.465 | 4.033 / 30.077 / 1.262 | 16.122 / 120.102 / 3.649 |
+| Raspberry Pi 4, A72 | premul25 | heap | 0.034 / 0.027 / 0.005 | 0.498 / 0.423 / 0.095 | 1.640 / 1.702 / 0.401 | 4.014 / 3.614 / 1.136 | 16.146 / 13.737 / 3.443 |
+| Verdin AM62P, A53 | opaque | mapped | 0.173 / 0.787 / 0.007 | 2.798 / 13.233 / 0.329 | 9.554 / 45.716 / 0.587 | 22.078 / 103.142 / 1.869 | 87.308 / 412.434 / 5.297 |
+| Verdin AM62P, A53 | opaque | heap | 0.172 / 0.132 / 0.006 | 2.773 / 2.384 / 0.310 | 9.493 / 7.823 / 0.598 | 22.060 / 18.024 / 1.826 | 86.788 / 70.694 / 5.323 |
+| Verdin AM62P, A53 | premul100 | mapped | 0.173 / 0.836 / 0.008 | 2.771 / 14.143 / 0.316 | 9.596 / 48.618 / 0.583 | 22.047 / 109.920 / 1.736 | 87.261 / 439.461 / 5.724 |
+| Verdin AM62P, A53 | premul100 | heap | 0.173 / 0.146 / 0.006 | 2.787 / 2.644 / 0.318 | 9.519 / 8.863 / 0.597 | 22.096 / 20.427 / 1.707 | 86.923 / 79.813 / 5.351 |
+| Verdin AM62P, A53 | premul25 | mapped | 0.173 / 0.705 / 0.008 | 2.757 / 11.732 / 0.306 | 9.563 / 40.962 / 0.580 | 22.010 / 92.168 / 1.707 | 87.228 / 368.716 / 5.302 |
+| Verdin AM62P, A53 | premul25 | heap | 0.172 / 0.055 / 0.006 | 2.745 / 0.949 / 0.283 | 9.550 / 3.235 / 0.583 | 21.976 / 7.364 / 1.696 | 86.914 / 28.970 / 5.237 |
+| Luna SL1680, A73 | opaque | mapped | 0.032 / 0.558 / 0.004 | 0.453 / 8.914 / 0.057 | 1.638 / 31.478 / 0.232 | 3.716 / 70.916 / 0.938 | 17.440 / 283.562 / 1.787 |
+| Luna SL1680, A73 | opaque | heap | 0.032 / 0.089 / 0.005 | 0.453 / 1.389 / 0.054 | 1.639 / 4.891 / 0.210 | 3.713 / 11.075 / 0.916 | 17.436 / 43.933 / 1.699 |
+| Luna SL1680, A73 | premul100 | mapped | 0.032 / 0.611 / 0.004 | 0.453 / 9.765 / 0.058 | 1.631 / 34.319 / 0.228 | 3.841 / 77.347 / 0.972 | 17.526 / 309.192 / 1.780 |
+| Luna SL1680, A73 | premul100 | heap | 0.032 / 0.098 / 0.005 | 0.452 / 1.525 / 0.055 | 1.648 / 5.406 / 0.209 | 3.842 / 12.142 / 0.935 | 17.894 / 46.751 / 1.721 |
+| Luna SL1680, A73 | premul25 | mapped | 0.032 / 0.529 / 0.004 | 0.453 / 8.443 / 0.065 | 1.634 / 29.743 / 0.222 | 3.834 / 66.877 / 0.899 | 17.352 / 267.577 / 1.774 |
+| Luna SL1680, A73 | premul25 | heap | 0.032 / 0.032 / 0.004 | 0.454 / 0.474 / 0.058 | 1.629 / 1.756 / 0.183 | 3.826 / 3.942 / 0.856 | 17.411 / 14.916 / 1.710 |
+| Armadillo-X2, A53 | **open** | **open** | **open** | **open** | **open** | **open** | **open** |
+| NanoPC-T6, A76 | **open** | **open** | **open** | **open** | **open** | **open** | **open** |
+| NanoPC-T6, A55 | **open** | **open** | **open** | **open** | **open** | **open** | **open** |
+
+### 11.6 `sum`, and the total's difference from it
+
+`sum` in ms, then (total - sum) / sum in percent, mapped / heap. All inferred
+from observed medians of 2026-12-30.
+
+| board / core | kind | 64x64 | 256x256 | 1920x120 | 960x540 | 1920x1080 |
+| --- | --- | --- | --- | --- | --- | --- |
+| Raspberry Pi 5, A76 | opaque | 0.276 (+0.13) / 0.053 (+2.47) | 4.314 (+0.01) / 0.751 (+0.10) | 15.071 (-0.05) / 2.553 (-0.23) | 34.365 (+0.03) / 6.055 (-0.38) | 137.648 (+0.06) / 23.771 (-0.07) |
+| Raspberry Pi 5, A76 | premul100 | 0.291 (+0.06) / 0.056 (+2.30) | 4.549 (-0.03) / 0.789 (+0.19) | 15.910 (-0.06) / 2.693 (-0.31) | 36.229 (+0.04) / 6.395 (+0.49) | 145.357 (+0.06) / 25.160 (+0.50) |
+| Raspberry Pi 5, A76 | premul25 | 0.117 (+0.16) / 0.031 (+3.85) | 1.775 (-0.33) / 0.415 (-1.95) | 6.150 (-0.55) / 1.383 (-2.83) | 13.987 (+0.16) / 3.293 (+0.43) | 55.809 (+0.14) / 12.862 (+0.53) |
+| OK3572-C, A53 | opaque | 0.707 (+0.18) / 0.223 (+0.26) | 11.278 (+0.12) / 3.557 (+1.27) | 40.064 (-0.32) / 12.768 (-0.51) | 90.803 (-0.03) / 29.312 (+0.28) | 360.878 (-0.11) / 114.660 (-0.95) |
+| OK3572-C, A53 | premul100 | 0.749 (+0.09) / 0.231 (+0.52) | 11.928 (+0.11) / 3.796 (+0.57) | 42.034 (+0.14) / 13.357 (+0.13) | 95.426 (+0.10) / 30.932 (+0.14) | 379.291 (+0.11) / 121.088 (-1.00) |
+| OK3572-C, A53 | premul25 | 0.665 (+0.19) / 0.172 (+0.58) | 10.597 (+0.07) / 2.729 (+1.14) | 37.279 (+0.10) / 9.594 (+0.20) | 84.675 (-0.06) / 22.323 (+0.60) | 337.601 (-0.18) / 88.939 (-0.59) |
+| OK3572-C, A73 | opaque | 0.607 (+0.30) / 0.120 (+1.74) | 9.659 (+0.33) / 1.888 (+0.98) | 34.239 (-0.17) / 6.541 (-1.26) | 77.348 (+0.18) / 15.064 (-0.79) | 308.411 (-0.00) / 59.102 (-2.21) |
+| OK3572-C, A73 | premul100 | 0.658 (+0.23) / 0.129 (+0.58) | 10.493 (+0.10) / 2.071 (+0.87) | 37.167 (-0.04) / 7.100 (-1.05) | 83.586 (-0.04) / 16.188 (-1.31) | 334.221 (-0.02) / 63.601 (-2.30) |
+| OK3572-C, A73 | premul25 | 0.574 (+0.27) / 0.070 (+2.09) | 9.143 (+0.03) / 1.087 (+1.29) | 32.201 (+0.04) / 3.717 (-1.49) | 72.647 (-0.01) / 8.611 (+0.21) | 289.705 (+0.13) / 33.080 (-2.56) |
+| Raspberry Pi 4, A72 | opaque | 0.647 (-0.04) / 0.114 (+0.24) | 10.305 (-0.04) / 1.779 (-0.48) | 36.496 (-0.24) / 6.342 (-1.20) | 82.605 (-0.12) / 14.564 (-1.19) | 328.064 (+0.10) / 56.385 (+0.04) |
+| Raspberry Pi 4, A72 | premul100 | 0.683 (+0.67) / 0.118 (+3.80) | 10.906 (+0.36) / 1.922 (-0.30) | 38.757 (-0.10) / 7.002 (+1.86) | 87.587 (+0.10) / 15.802 (+2.55) | 348.823 (-0.03) / 61.996 (-0.19) |
+| Raspberry Pi 4, A72 | premul25 | 0.277 (-1.64) / 0.066 (+0.98) | 4.341 (+0.85) / 0.979 (+3.69) | 15.406 (+0.35) / 3.629 (+3.78) | 35.183 (+0.57) / 8.525 (+2.92) | 139.753 (+0.08) / 33.064 (+0.84) |
+| Verdin AM62P, A53 | opaque | 0.968 (+0.89) / 0.310 (+0.43) | 16.322 (+0.53) / 5.459 (+0.20) | 55.900 (-0.08) / 18.023 (+0.13) | 126.731 (+0.38) / 41.648 (+0.76) | 504.967 (+0.12) / 163.664 (-0.36) |
+| Verdin AM62P, A53 | premul100 | 1.021 (-0.26) / 0.324 (+0.33) | 17.197 (+0.38) / 5.699 (+1.85) | 58.823 (+0.33) / 19.017 (+0.30) | 133.412 (+0.42) / 43.913 (+0.95) | 531.527 (+0.30) / 172.136 (-0.03) |
+| Verdin AM62P, A53 | premul25 | 0.884 (+1.50) / 0.232 (+0.38) | 14.774 (+1.27) / 3.942 (+1.51) | 51.070 (+0.20) / 13.386 (+0.38) | 115.740 (+0.41) / 30.947 (+0.45) | 460.610 (+0.25) / 121.340 (+0.02) |
+| Luna SL1680, A73 | opaque | 0.591 (+0.46) / 0.123 (+2.44) | 9.418 (+0.06) / 1.889 (+0.44) | 33.367 (+0.01) / 6.834 (-1.23) | 75.816 (-0.31) / 16.144 (-2.67) | 303.476 (-0.27) / 63.965 (-1.28) |
+| Luna SL1680, A73 | premul100 | 0.644 (+0.47) / 0.132 (+2.09) | 10.251 (+0.24) / 2.018 (+0.86) | 36.224 (-0.08) / 7.207 (+0.95) | 82.026 (+0.16) / 16.549 (+2.26) | 329.253 (-0.25) / 66.440 (-0.09) |
+| Luna SL1680, A73 | premul25 | 0.563 (+0.43) / 0.066 (+3.83) | 8.962 (-0.00) / 0.982 (+0.40) | 31.579 (+0.07) / 3.558 (+0.51) | 71.445 (+0.27) / 8.445 (+2.17) | 287.216 (-0.22) / 34.447 (-0.87) |
+| Armadillo-X2, A53 | **open** | **open** | **open** | **open** | **open** | **open** |
+| NanoPC-T6, A76 | **open** | **open** | **open** | **open** | **open** | **open** |
+| NanoPC-T6, A55 | **open** | **open** | **open** | **open** | **open** | **open** |
+
+### 11.7 `I`
+
+In-place `blend+sync`, mapped overlay, observed 2026-12-30. It does not include
+`M`. On the OK3572-C some of these medians vary widely from run to run (up
+to about 40 % of the median at 1920x1080), which limits what "beats" can show
+there (inferred).
+
+| board / core | kind | 64x64 | 256x256 | 1920x120 | 960x540 | 1920x1080 |
+| --- | --- | --- | --- | --- | --- | --- |
+| Raspberry Pi 5, A76 | opaque | 0.788 | 12.438 | 48.937 | 98.119 | 440.717 |
+| Raspberry Pi 5, A76 | premul100 | 0.797 | 12.570 | 49.407 | 99.167 | 444.960 |
+| Raspberry Pi 5, A76 | premul25 | 0.230 | 3.623 | 14.011 | 28.522 | 126.114 |
+| OK3572-C, A53 | opaque | 1.710 | 18.928 | 61.223 | 146.451 | 565.062 |
+| OK3572-C, A53 | premul100 | 2.276 | 20.124 | 75.956 | 152.062 | 668.263 |
+| OK3572-C, A53 | premul25 | 1.759 | 11.912 | 37.944 | 86.577 | 363.657 |
+| OK3572-C, A73 | opaque | 2.277 | 22.187 | 53.491 | 141.272 | 578.821 |
+| OK3572-C, A73 | premul100 | 3.452 | 24.100 | 61.637 | 149.208 | 528.431 |
+| OK3572-C, A73 | premul25 | 2.936 | 13.881 | 36.330 | 87.348 | 346.152 |
+| Raspberry Pi 4, A72 | opaque | 0.851 | 13.565 | 46.482 | 107.272 | 504.247 |
+| Raspberry Pi 4, A72 | premul100 | 0.887 | 14.149 | 48.564 | 111.963 | 522.579 |
+| Raspberry Pi 4, A72 | premul25 | 0.299 | 4.733 | 16.342 | 37.446 | 168.367 |
+| Verdin AM62P, A53 | opaque | 1.522 | 24.830 | 85.454 | 196.226 | 900.097 |
+| Verdin AM62P, A53 | premul100 | 1.581 | 25.721 | 88.585 | 203.002 | 927.544 |
+| Verdin AM62P, A53 | premul25 | 0.893 | 14.760 | 50.827 | 115.674 | 490.545 |
+| Luna SL1680, A73 | opaque | 0.925 | 14.674 | 50.115 | 116.032 | 563.578 |
+| Luna SL1680, A73 | premul100 | 0.976 | 15.502 | 52.583 | 121.962 | 591.884 |
+| Luna SL1680, A73 | premul25 | 0.622 | 9.873 | 34.215 | 77.906 | 337.809 |
+| Armadillo-X2, A53 | **open** | **open** | **open** | **open** | **open** | **open** |
+| NanoPC-T6, A76 | **open** | **open** | **open** | **open** | **open** | **open** |
+| NanoPC-T6, A55 | **open** | **open** | **open** | **open** | **open** | **open** |
+
+### 11.8 `M`
+
+`map-unmap`, one destination (1920x1080) and one overlay, observed 2026-12-30.
+The kind has no material effect, as the path blends nothing (inferred).
+
+| board / core | kind | 64x64 | 256x256 | 1920x120 | 960x540 | 1920x1080 |
+| --- | --- | --- | --- | --- | --- | --- |
+| Raspberry Pi 5, A76 | opaque | 0.075 | 0.079 | 0.084 | 0.096 | 0.149 |
+| Raspberry Pi 5, A76 | premul100 | 0.075 | 0.079 | 0.084 | 0.096 | 0.149 |
+| Raspberry Pi 5, A76 | premul25 | 0.075 | 0.079 | 0.085 | 0.096 | 0.150 |
+| OK3572-C, A53 | opaque | 0.826 | 0.864 | 0.909 | 1.055 | 1.776 |
+| OK3572-C, A53 | premul100 | 0.837 | 0.866 | 0.909 | 1.054 | 1.783 |
+| OK3572-C, A53 | premul25 | 0.823 | 0.852 | 0.912 | 1.051 | 1.791 |
+| OK3572-C, A73 | opaque | 0.493 | 0.518 | 0.548 | 0.637 | 1.031 |
+| OK3572-C, A73 | premul100 | 0.494 | 0.513 | 0.551 | 0.643 | 1.042 |
+| OK3572-C, A73 | premul25 | 0.492 | 0.513 | 0.551 | 0.639 | 1.046 |
+| Raspberry Pi 4, A72 | opaque | 0.090 | 0.097 | 0.105 | 0.123 | 0.167 |
+| Raspberry Pi 4, A72 | premul100 | 0.093 | 0.096 | 0.104 | 0.123 | 0.167 |
+| Raspberry Pi 4, A72 | premul25 | 0.091 | 0.097 | 0.104 | 0.123 | 0.166 |
+| Verdin AM62P, A53 | opaque | 0.174 | 0.219 | 0.225 | 0.306 | 0.402 |
+| Verdin AM62P, A53 | premul100 | 0.169 | 0.223 | 0.230 | 0.311 | 0.404 |
+| Verdin AM62P, A53 | premul25 | 0.175 | 0.216 | 0.223 | 0.307 | 0.403 |
+| Luna SL1680, A73 | opaque | 0.076 | 0.079 | 0.086 | 0.095 | 0.127 |
+| Luna SL1680, A73 | premul100 | 0.077 | 0.079 | 0.086 | 0.095 | 0.127 |
+| Luna SL1680, A73 | premul25 | 0.077 | 0.079 | 0.086 | 0.095 | 0.127 |
+| Armadillo-X2, A53 | **open** | **open** | **open** | **open** | **open** | **open** |
+| NanoPC-T6, A76 | **open** | **open** | **open** | **open** | **open** | **open** |
+| NanoPC-T6, A55 | **open** | **open** | **open** | **open** | **open** | **open** |
+
+### 11.9 `K`, and what it is set against
+
+`K`: `direct` (mapped overlay) and `direct-heapsrc` (heap overlay), `opaque`,
+median with the spread over runs in percent in brackets (observed 2026-12-30,
+spreads inferred). The large spreads on the Pi 4 (64x64 heap, 256x256 mapped) come
+from one run of five (page of 11.1).
+
+| board / core | source | 64x64 | 256x256 | 1920x120 | 960x540 | 1920x1080 |
+| --- | --- | --- | --- | --- | --- | --- |
+| Raspberry Pi 5, A76 | mapped | 0.013 (1.0) | 0.191 (0.1) | 0.732 (0.0) | 1.476 (0.1) | 6.591 (0.0) |
+| Raspberry Pi 5, A76 | heap | 0.004 (4.2) | 0.035 (0.6) | 0.093 (24.7) | 0.303 (1.2) | 1.287 (1.1) |
+| OK3572-C, A53 | mapped | 0.068 (2.3) | 1.061 (0.5) | 3.547 (20.6) | 8.367 (1.1) | 32.618 (23.6) |
+| OK3572-C, A53 | heap | 0.004 (0.0) | 0.049 (0.3) | 0.353 (12.5) | 0.958 (4.0) | 3.856 (2.1) |
+| OK3572-C, A73 | mapped | 0.080 (1.7) | 1.274 (0.8) | 4.498 (6.2) | 10.066 (0.8) | 44.186 (16.4) |
+| OK3572-C, A73 | heap | 0.003 (2.7) | 0.045 (1.0) | 0.185 (5.3) | 0.403 (1.5) | 1.614 (4.2) |
+| Raspberry Pi 4, A72 | mapped | 0.023 (5.0) | 0.342 (57.4) | 1.186 (0.8) | 2.693 (0.3) | 11.061 (0.1) |
+| Raspberry Pi 4, A72 | heap | 0.005 (308.3) | 0.089 (2.5) | 0.325 (4.5) | 0.782 (1.6) | 3.209 (0.8) |
+| Verdin AM62P, A53 | mapped | 0.090 (6.4) | 1.425 (0.9) | 4.952 (1.0) | 11.530 (0.7) | 50.524 (0.4) |
+| Verdin AM62P, A53 | heap | 0.005 (2.4) | 0.086 (14.9) | 0.588 (9.3) | 1.349 (6.9) | 5.266 (2.6) |
+| Luna SL1680, A73 | mapped | 0.078 (0.2) | 1.249 (0.0) | 4.330 (0.0) | 9.893 (0.0) | 43.723 (0.0) |
+| Luna SL1680, A73 | heap | 0.003 (0.0) | 0.046 (0.5) | 0.138 (6.2) | 0.410 (0.6) | 1.622 (2.0) |
+| Armadillo-X2, A53 | **open** | **open** | **open** | **open** | **open** | **open** |
+| NanoPC-T6, A76 | **open** | **open** | **open** | **open** | **open** | **open** |
+| NanoPC-T6, A55 | **open** | **open** | **open** | **open** | **open** | **open** |
+
+`b + c` of the one-frame path **in the same logs** as `K`, `opaque` (inferred):
+
+| board / core | source | 64x64 | 256x256 | 1920x120 | 960x540 | 1920x1080 |
+| --- | --- | --- | --- | --- | --- | --- |
+| Raspberry Pi 5, A76 | mapped | 0.261 | 4.149 | 14.513 | 33.094 | 132.701 |
+| Raspberry Pi 5, A76 | heap | 0.038 | 0.584 | 1.991 | 4.749 | 18.603 |
+| OK3572-C, A53 | mapped | 0.575 | 9.278 | 32.780 | 74.440 | 295.636 |
+| OK3572-C, A53 | heap | 0.091 | 1.581 | 5.529 | 12.969 | 50.300 |
+| OK3572-C, A73 | mapped | 0.572 | 9.172 | 32.340 | 72.826 | 289.900 |
+| OK3572-C, A73 | heap | 0.088 | 1.448 | 4.787 | 11.151 | 42.984 |
+| Raspberry Pi 4, A72 | mapped | 0.612 | 9.795 | 34.768 | 78.605 | 312.314 |
+| Raspberry Pi 4, A72 | heap | 0.080 | 1.269 | 4.613 | 10.454 | 40.265 |
+| Verdin AM62P, A53 | mapped | 0.799 | 13.615 | 46.424 | 105.011 | 417.412 |
+| Verdin AM62P, A53 | heap | 0.138 | 2.706 | 8.480 | 19.680 | 76.070 |
+| Luna SL1680, A73 | mapped | 0.562 | 8.975 | 31.704 | 71.930 | 285.326 |
+| Luna SL1680, A73 | heap | 0.093 | 1.439 | 5.160 | 12.118 | 45.707 |
+| Armadillo-X2, A53 | **open** | **open** | **open** | **open** | **open** | **open** |
+| NanoPC-T6, A76 | **open** | **open** | **open** | **open** | **open** | **open** |
+| NanoPC-T6, A55 | **open** | **open** | **open** | **open** | **open** | **open** |
+
+`K + M`, `opaque` (**inferred sum**; no path times the two together). `M` was
+taken with a mapped overlay, so for the heap source it includes a map that a heap
+overlay would not need.
+
+| board / core | source | 64x64 | 256x256 | 1920x120 | 960x540 | 1920x1080 |
+| --- | --- | --- | --- | --- | --- | --- |
+| Raspberry Pi 5, A76 | mapped | 0.088 | 0.270 | 0.816 | 1.572 | 6.741 |
+| Raspberry Pi 5, A76 | heap | 0.080 | 0.114 | 0.177 | 0.400 | 1.437 |
+| OK3572-C, A53 | mapped | 0.893 | 1.925 | 4.456 | 9.421 | 34.393 |
+| OK3572-C, A53 | heap | 0.830 | 0.913 | 1.262 | 2.013 | 5.632 |
+| OK3572-C, A73 | mapped | 0.573 | 1.792 | 5.046 | 10.702 | 45.217 |
+| OK3572-C, A73 | heap | 0.496 | 0.563 | 0.733 | 1.040 | 2.645 |
+| Raspberry Pi 4, A72 | mapped | 0.113 | 0.439 | 1.291 | 2.816 | 11.227 |
+| Raspberry Pi 4, A72 | heap | 0.095 | 0.186 | 0.430 | 0.904 | 3.376 |
+| Verdin AM62P, A53 | mapped | 0.264 | 1.645 | 5.177 | 11.836 | 50.926 |
+| Verdin AM62P, A53 | heap | 0.179 | 0.306 | 0.813 | 1.655 | 5.668 |
+| Luna SL1680, A73 | mapped | 0.154 | 1.328 | 4.416 | 9.987 | 43.851 |
+| Luna SL1680, A73 | heap | 0.079 | 0.125 | 0.225 | 0.505 | 1.750 |
+| Armadillo-X2, A53 | **open** | **open** | **open** | **open** | **open** | **open** |
+| NanoPC-T6, A76 | **open** | **open** | **open** | **open** | **open** | **open** |
+| NanoPC-T6, A55 | **open** | **open** | **open** | **open** | **open** | **open** |
 
 ## 12. Decision rules
 
 "Beats" means that the difference is larger than both run-to-run spreads. `F` is
-`F_map` or `F_heap`; for opaque overlays read `b + c` for it. **No result is
-filled in.**
+`F_map` or `F_heap`; for opaque overlays read `b + c` for it. What the figures
+of five boards show is in §12.1; the rules themselves are as they were before the
+figures.
 
 **Is the measurement usable?**
 
@@ -491,6 +839,182 @@ filled in.**
 
 The thresholds in rules 6 and 7 (how many boards justify the code) are a
 proposal, not a finding. The owner or the planner may set others.
+
+### 12.1 Readings of the per-board rules
+
+Five boards, six cores, from the figures of §11 (observed 2026-12-30). Every
+reading is **inferred**. Conventions used here, where a rule does not fix one:
+`F` for `opaque` is `b + c`; a spread is the range (max - min) of the per-run
+values, so "larger than the spreads" means larger than both ranges; `T` is
+16.667 ms, including the what-if for the Pi 4 and the AM62P. With their real
+periods (16.647 and 16.994 ms) none of their median fits changes.
+
+**Rule 1** (is a size undecided because `F`'s spread exceeds its distance from
+`T` or from `I`?). All five sizes, three kinds, both sources.
+
+| board / core | reading |
+| --- | --- |
+| Raspberry Pi 5, A76 | No case. |
+| OK3572-C, A53 | No case. |
+| OK3572-C, A73 | No case. |
+| Raspberry Pi 4, A72 | No case. |
+| Verdin AM62P, A53 | Two cases, both `premul25`, mapped source: 64x64 (`F` 0.897, `I` 0.893) and 960x540 (116.213, 115.674). Those sizes decide nothing for that source and kind, and need a new run. |
+| Luna SL1680, A73 | No case. |
+| Armadillo-X2, A53 | **open** |
+| NanoPC-T6, A76 | **open** |
+| NanoPC-T6, A55 | **open** |
+
+**Rule 2** (does the total differ from `sum` by more than the spreads?). Count of
+the 30 cases where it does, and the largest such differences. The rule sets no
+smallest size for a difference, so by its wording it is met on all six cores,
+though no difference at 960x540 or 1920x1080 exceeds 3 %. Read that way, `sum`
+and scaled values are not to be used for these boards; the figures of §11.2 are
+all directly timed.
+
+| board / core | cases of 30 | largest, in percent | largest at 960x540 or 1920x1080 |
+| --- | --- | --- | --- |
+| Raspberry Pi 5, A76 | 14 | -2.83 % (0.04 ms), 1920x120 `premul25` heap | 0.53 % |
+| OK3572-C, A53 | 5 | +1.27 % (0.05 ms), 256x256 `opaque` heap | none |
+| OK3572-C, A73 | 10 | +2.09 % (0.001 ms), 64x64 `premul25` heap | 1.31 % |
+| Raspberry Pi 4, A72 | 9 | +3.78 % (0.14 ms), 1920x120 `premul25` heap | 2.92 % |
+| Verdin AM62P, A53 | 1 | +0.95 % (0.42 ms), 960x540 `premul100` heap | 0.95 % |
+| Luna SL1680, A73 | 16 | +3.83 % (0.003 ms), 64x64 `premul25` heap | 2.67 % |
+| Armadillo-X2, A53 | **open** | **open** | **open** |
+| NanoPC-T6, A76 | **open** | **open** | **open** |
+| NanoPC-T6, A55 | **open** | **open** | **open** |
+
+**Rule 4** (does `F_map` beat `I` and still exceed `T` everywhere `I` does, so
+that S1 only shortens a late frame?). "Brought within `T`" lists sizes where `I`
+exceeds `T` and `F_map` does not.
+
+| board / core | reading |
+| --- | --- |
+| Raspberry Pi 5, A76 | Not so for any kind: brought within `T` at 1920x120 (`opaque`, `premul100`) and 960x540 (`premul25`). |
+| OK3572-C, A53 | Not so for `opaque` and `premul100` (256x256). So for `premul25`: none; `F_map` beats `I` at three of the five sizes. |
+| OK3572-C, A73 | Not so for `opaque` and `premul100` (256x256). So for `premul25`: none; `F_map` beats `I` at four of the five. Also `premul100` at 1920x1080 does not beat `I` by more than the spread of `I`. |
+| Raspberry Pi 4, A72 | So for all three kinds: none brought within `T`. |
+| Verdin AM62P, A53 | Not so for `opaque` (256x256). So for `premul100` and `premul25`: none; `F_map` beats `I` for `premul25` at 1920x1080 only. |
+| Luna SL1680, A73 | So for all three kinds: none brought within `T`. |
+| Armadillo-X2, A53 | **open** |
+| NanoPC-T6, A76 | **open** |
+| NanoPC-T6, A55 | **open** |
+
+`F_map` beats `I` at every size and kind not named above.
+
+**Rule 5** (is `F_heap` at most `T` at a size where `I` is not?). Sizes where it
+is, subject to rule 10.
+
+| board / core | reading |
+| --- | --- |
+| Raspberry Pi 5, A76 | Yes. `opaque`, `premul100`: 1920x120, 960x540. `premul25`: 960x540, 1920x1080. |
+| OK3572-C, A53 | Yes. `opaque`: 256x256, 1920x120, 960x540. `premul100`: 256x256, 1920x120. `premul25`: 1920x120. |
+| OK3572-C, A73 | Yes. `opaque`, `premul100`: 256x256, 1920x120, 960x540. `premul25`: 1920x120, 960x540. |
+| Raspberry Pi 4, A72 | Yes. `opaque`, `premul100`: 1920x120, 960x540. `premul25`: 960x540. |
+| Verdin AM62P, A53 | Yes. `opaque`: 256x256, 1920x120. `premul100`: 256x256. `premul25`: 1920x120. |
+| Luna SL1680, A73 | Yes. `opaque`, `premul25`: 1920x120, 960x540. `premul100`: 1920x120. |
+| Armadillo-X2, A53 | **open** |
+| NanoPC-T6, A76 | **open** |
+| NanoPC-T6, A55 | **open** |
+
+**Rule 8** (does `F_heap` fit where `F_map` does not?). The rule's next step, S3
+timed in one frame, has no bench path: **not measured** on any board, so S3 or S2
+is not settled.
+
+| board / core | reading |
+| --- | --- |
+| Raspberry Pi 5, A76 | 960x540 (`opaque`, `premul100`), 1920x1080 (`premul25`). |
+| OK3572-C, A53 | 1920x120 (all kinds), 960x540 (`opaque`). |
+| OK3572-C, A73 | 1920x120 and 960x540 (all kinds). |
+| Raspberry Pi 4, A72 | 1920x120 (`opaque`, `premul100`), 960x540 (all kinds). |
+| Verdin AM62P, A53 | 1920x120 (`opaque`, `premul25`), 256x256 (`premul100`). |
+| Luna SL1680, A73 | 1920x120 (all kinds), 960x540 (`opaque`, `premul25`). |
+| Armadillo-X2, A53 | **open** |
+| NanoPC-T6, A76 | **open** |
+| NanoPC-T6, A55 | **open** |
+
+**Rule 9** (do only opaque overlays fit, and does `K` beat `b + c`?). "Only
+opaque" is not defined per board or per size. Every board has translucent sizes
+that fit, so read per board the condition is met on none; read per size it is met
+in one case. `K` beats `b + c` (same logs) by more than both spreads at every
+size, with both sources, on all six cores.
+
+| board / core | size where only `opaque` fits | `K / (b + c)`, mapped / heap | sizes where mapped `K` is at most `T` |
+| --- | --- | --- | --- |
+| Raspberry Pi 5, A76 | No size. | 0.045-0.050 / 0.047-0.115 | all five |
+| OK3572-C, A53 | 960x540, heap source only. | 0.108-0.118 / 0.031-0.077 | up to 960x540 |
+| OK3572-C, A73 | No size. | 0.138-0.152 / 0.031-0.039 | up to 960x540 |
+| Raspberry Pi 4, A72 | No size. | 0.034-0.038 / 0.067-0.080 | all five |
+| Verdin AM62P, A53 | No size (at 1920x120 heap and 256x256 mapped, `premul25` fits too). | 0.105-0.121 / 0.032-0.069 | up to 960x540 |
+| Luna SL1680, A73 | No size. | 0.137-0.153 / 0.027-0.036 | up to 960x540 |
+| Armadillo-X2, A53 | **open** | **open** | **open** |
+| NanoPC-T6, A76 | **open** | **open** | **open** |
+| NanoPC-T6, A55 | **open** | **open** | **open** |
+
+`K` with a heap source is at most `T` at all five sizes on all six cores.
+
+**Rule 10** (does `F_max + M` leave room for the known part of `O`?). Applied to
+the cases whose median fits. The known part of `O` is `e + c` of the latch budget
+§3, about 0.21 ms on the OK3572-C and 0.31 ms on the AM62P, from a two-plane
+scene without composition; none is known for the other three boards. `g`, `d` and
+`p` are unknown everywhere, so **no case here can be called "the frame fits"**:
+the most is "the blend alone fits". For `opaque`, `F_max` is taken as the blend
+`ns_max` plus the copy `ns_max`, an upper bound.
+
+| board / core | does a median fit fail? | smallest margin, or largest excess |
+| --- | --- | --- |
+| Raspberry Pi 5, A76 | None of the fitting cases fails. | 0.16 ms (mapped 1920x120 `premul100`) |
+| OK3572-C, A53 | None fails. | 1.19 ms (heap 1920x120 `premul100`) |
+| OK3572-C, A73 | Heap 960x540 `premul100` fails. | over by 0.60 ms |
+| Raspberry Pi 4, A72 | Mapped 1920x120 `premul25` and heap 960x540 `premul100` fail. | over by 2.65 ms |
+| Verdin AM62P, A53 | Mapped 256x256 `premul25` fails. | over by 1.97 ms |
+| Luna SL1680, A73 | None fails. | 4.21 ms (heap 960x540 `opaque`) |
+| Armadillo-X2, A53 | **open** | **open** |
+| NanoPC-T6, A76 | **open** | **open** |
+| NanoPC-T6, A55 | **open** | **open** |
+
+**Rule 11** (is `M` a large part of the 64x64 or 256x256 time?). `M` as a percent
+of the one-frame total, range over the kinds. The rule gives no threshold for
+"large". At 64x64 with the heap source `M` is at least half the total on every
+core, and often more than the total.
+
+| board / core | 64x64 mapped | 64x64 heap | 256x256 mapped | 256x256 heap |
+| --- | --- | --- | --- | --- |
+| Raspberry Pi 5, A76 | 26-64 | 132-230 | 1.7-4.5 | 10-20 |
+| OK3572-C, A53 | 112-124 | 360-477 | 7.2-8.0 | 23-31 |
+| OK3572-C, A73 | 75-85 | 381-691 | 4.9-5.6 | 25-47 |
+| Raspberry Pi 4, A72 | 14-34 | 76-136 | 0.9-2.2 | 5.0-9.5 |
+| Verdin AM62P, A53 | 17-20 | 52-75 | 1.3-1.4 | 3.8-5.4 |
+| Luna SL1680, A73 | 12-14 | 57-112 | 0.8-0.9 | 3.9-8.0 |
+| Armadillo-X2, A53 | **open** | **open** | **open** | **open** |
+| NanoPC-T6, A76 | **open** | **open** | **open** | **open** |
+| NanoPC-T6, A55 | **open** | **open** | **open** | **open** |
+
+**Rule 12** (is `F` per pixel clearly worse at 1920x1080 than at 256x256?).
+Change in ns per pixel. Some small increases exceed the very small spreads; the
+rule does not say how much "clearly" is.
+
+| board / core | reading |
+| --- | --- |
+| Raspberry Pi 5, A76 | At most +1.1 %. Beyond the spreads in five of six kind and source cases. |
+| OK3572-C, A53 | -0.8 to +1.3 %, none beyond the spreads. |
+| OK3572-C, A73 | -7.5 to +0.5 %. Beyond the spreads for mapped `premul100` (+0.5 %) and `premul25` (+0.2 %). |
+| Raspberry Pi 4, A72 | +0.3 to +3.8 %. Beyond the spreads for heap `premul25` (+3.8 %) only. |
+| Verdin AM62P, A53 | Lower at 1920x1080 in every case (-10.8 to -2.4 %). |
+| Luna SL1680, A73 | -0.1 to +9.5 %. Beyond the spreads except heap `opaque`; the largest is heap `premul25`. |
+| Armadillo-X2, A53 | **open** |
+| NanoPC-T6, A76 | **open** |
+| NanoPC-T6, A55 | **open** |
+
+### 12.2 Rules waiting for the Armadillo-X2 and NanoPC-T6 pages
+
+These count boards or name those two, so they are **not read here**.
+
+| Rule | State | What the five boards contribute |
+| --- | --- | --- |
+| 3 | **waiting** | `F_map` beats `I` for translucent overlays at one size or more on each of the five (rule 4) |
+| 6 | **waiting** | Names the NanoPC-T6 A76. Rule 5 results of the five boards are in §12.1 |
+| 7 | **waiting** | Rule 5 results in §12.1; the A53 boards among the five are the OK3572-C and the Verdin AM62P |
+| 13 | **waiting** | A1-A6 is `opaque`, so `F_heap` here is `b + c` at 960x540, heap (map-direct logs): Pi 5 4.749, OK3572-C A53 12.969 and A73 11.151, Pi 4 10.454, AM62P 19.680, SL1680 12.118 ms (inferred) |
 
 ## 13. Open questions
 
