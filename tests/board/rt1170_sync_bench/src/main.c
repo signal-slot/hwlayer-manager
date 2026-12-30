@@ -359,6 +359,31 @@ static bool time_way(const struct job *j, enum op op)
 	return true;
 }
 
+/*
+ * A debugger that disconnects during a run clears DEMCR, CYCCNT stops and a
+ * sample can be 0. Called after the timing of a case, before its time lines.
+ */
+static bool counter_ok(const struct job *j)
+{
+#if defined(DCB)
+	bool trace = (DCB->DEMCR & DCB_DEMCR_TRCENA_Msk) != 0;
+#else
+	bool trace = (CoreDebug->DEMCR & CoreDebug_DEMCR_TRCENA_Msk) != 0;
+#endif
+
+	if (!trace || (DWT->CTRL & DWT_CTRL_CYCCNTENA_Msk) == 0) {
+		return fail(j, "the cycle counter was disabled", 0);
+	}
+	for (int op = 0; op < OP_COUNT; op++) {
+		for (int i = 0; i < ITERATIONS; i++) {
+			if (samples[op][i] == 0) {
+				return fail(j, "a sample is 0 cycles, op", op);
+			}
+		}
+	}
+	return true;
+}
+
 static void sort_u32(uint32_t *v, size_t n)
 {
 	for (size_t i = 1; i < n; i++) {
@@ -536,6 +561,9 @@ static void run_case(const struct placement *pl, enum overlay o)
 
 	if (!time_way(&j, OP_BLEND) || !time_way(&j, OP_RECT) || !time_way(&j, OP_LIST) ||
 	    !time_way(&j, OP_ALL)) {
+		return;
+	}
+	if (!counter_ok(&j)) {
 		return;
 	}
 	for (int op = 0; op < OP_COUNT; op++) {

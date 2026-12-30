@@ -82,6 +82,9 @@ cat "$work/good.txt" "$work/good.txt" > "$work/tworuns.txt"
 refused tworuns 'more than one SYNC-BENCH v1'
 sed 's/cycles_median=8000000/cycles_median=1/' "$work/good.txt" > "$work/order.txt"
 refused order 'impossible'
+# A stopped cycle counter: only the smallest sample of an op is 0.
+sed 's/cycles_min=7000 /cycles_min=0 /' "$work/good.txt" > "$work/zeromin.txt"
+refused zeromin 'impossible figures: .*cycles_min=0 '
 
 python3 -I "$summary" "$work/missing.txt" > /dev/null 2>&1; [ $? -eq 2 ] && ok "missing log exits 2" || bad "missing log"
 python3 -I "$summary" > /dev/null 2>&1; [ $? -eq 2 ] && ok "usage exits 2" || bad "usage"

@@ -32,6 +32,11 @@ The build runs `cargo build` of `composition-ffi-staticlib` for
 
 Both commands exited 0 in the task image on 2026-12-30 (Zephyr v4.5.0).
 
+`prj.conf` sets `CONFIG_BOOT_DELAY=45000`: the image busy-waits 45 s before
+`main` (`lib/os/boot_banner.c` of Zephyr v4.5.0, run at the `APPLICATION` init
+level), so that the console can be attached again after a power cycle. The RAM
+image below keeps the delay.
+
 The console is the board's `zephyr,console`; capture it from reset to the
 `CHECK-DONE` line.
 
@@ -126,7 +131,7 @@ with those of your own build; they can change with every build.
 "$PYOCD" commander -W -t mimxrt1170_cm7 \
   -c 'reset halt' \
   -c "load <build>/rt1170_blend_check_ram/zephyr/zephyr.elf" \
-  -c 'wreg sp 0x20202f00' -c 'wreg pc 0x00000e21' -c 'go'
+  -c 'wreg sp 0x20202f00' -c 'wreg pc 0x00000e35' -c 'go'
 ```
 
 Do not reset after the load, because that leaves the image.
