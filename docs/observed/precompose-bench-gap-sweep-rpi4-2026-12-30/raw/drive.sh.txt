@@ -1,0 +1,40 @@
+#!/bin/sh
+# drive.sh: gap sweep of the one-frame paths, one precompose-bench-board-run.sh
+# call per run, the gaps interleaved by round in an order that changes per round.
+cd "$(dirname "$0")" || exit 2
+pol=/sys/devices/system/cpu/cpufreq/policy0
+clients='weston|labwc|wayfire|Xorg|Xwayland|sway|cage|kwin_wayland|gnome-shell|lightdm|drm-harness'
+state() {
+    echo "[$1 $(date -u +%Y-%m-%dT%H:%M:%SZ)]"
+    echo "governor=$(cat $pol/scaling_governor)"
+    echo "cur_freq=$(cat $pol/scaling_cur_freq)"
+    echo "temp=$(cat /sys/class/thermal/thermal_zone0/temp)"
+    echo "throttled=$(vcgencmd get_throttled)"
+    echo "loadavg=$(cat /proc/loadavg)"
+    echo "display_clients=$(pgrep -x "$clients" | wc -l)"
+    echo "time_in_state=$(tr ' \n' ':,' <$pol/stats/time_in_state)"
+}
+for round in 1 2 3 4 5; do
+    case $round in
+        1) order="0 1000 4000 8000 12000 16667" ;;
+        2) order="16667 12000 8000 4000 1000 0" ;;
+        3) order="4000 8000 12000 16667 0 1000" ;;
+        4) order="1000 0 16667 12000 8000 4000" ;;
+        5) order="12000 16667 0 1000 4000 8000" ;;
+    esac
+    for gap in $order; do
+        label=g$gap-r$round
+        if [ "$gap" = 0 ]; then set --; else set -- --gap-us "$gap"; fi
+        state before >"$label-state.txt"
+        taskset -c 0 sh ./precompose-bench-board-run.sh --harness ./drm-harness --out out \
+            --label "$label" --runs 1 --cpu 2 --interval 0.2 -- \
+            --device /dev/dri/card1 --soc raspberrypi,4-model-b --output 1920x1080 \
+            --sizes 64x64,256x256,1920x120,960x540 \
+            --paths shadow-frame,shadow-frame-heapsrc "$@"
+        rc=$?
+        state after >>"$label-state.txt"
+        echo "$label exit=$rc $(date -u +%H:%M:%SZ)" >>progress.txt
+        [ "$rc" -eq 0 ] || { echo "stopped at $label" >>progress.txt; echo 1 >END; exit 1; }
+    done
+done
+echo 0 >END
