@@ -212,6 +212,55 @@ for keep in CMakeLists.txt prj.conf src; do
     expect "keeps-$keep" 1 "fail .*/x: missing" "$d"
 done
 
+# Shared source: an app without src/ may name a sibling's src/ under
+# tests/board.
+mkshared() { # root cmake-line
+    mkapp "$1/tests/board/base"
+    mkapp "$1/tests/board/x"
+    rm -r "$1/tests/board/x/src"
+    printf '%s\n' "$2" > "$1/tests/board/x/CMakeLists.txt"
+}
+# shellcheck disable=SC2016 # CMake variables, not shell ones
+{
+    d=$tmp/shared
+    mkshared "$d" 'get_filename_component(S
+  ${CMAKE_CURRENT_SOURCE_DIR}/../base/src ABSOLUTE)'
+    expect shared-source 0 '^ok .*/x$' "$d"
+    d=$tmp/shared-file
+    mkshared "$d" 'set(S ../base/src)'
+    expect shared-source-dir 0 '^ok .*/x$' "$d"
+    rm "$d/tests/board/base/src/main.c"
+    expect shared-source-empty 1 'fail .*/x: missing src/ and \.\./base/src ' "$d"
+
+    d=$tmp/shared-gone
+    mkshared "$d" 'set(S ../gone/src)'
+    expect shared-source-missing-dir 1 'fail .*/x: missing src/ and \.\./gone/src is missing' "$d"
+    # one that exists does not excuse one that does not
+    echo 'set(S ../base/src ../gone/src)' \
+        > "$d/tests/board/x/CMakeLists.txt"
+    expect shared-source-one-missing 1 'fail .*/x: missing src/ and \.\./gone/src ' "$d"
+
+    # no src/ and nothing shared: empty, a comment, the app itself, a
+    # directory that is not a sibling's
+    d=$tmp/shared-none
+    mkshared "$d" ''
+    none='fail .*/x: missing src/ and CMakeLists.txt names no source file outside the app$'
+    expect shared-source-none 1 "$none" "$d"
+    for line in '# builds ../base/src/main.c' \
+        'target_sources(app PRIVATE ../x/src/main.c)' \
+        'target_sources(app PRIVATE ${OTHER}/../base/src/main.c)' \
+        'set(S ../base/other)'; do
+        echo "$line" > "$d/tests/board/x/CMakeLists.txt"
+        expect "shared-source-not: $line" 1 "$none" "$d"
+    done
+
+    # the directory case is for tests/board only
+    d=$tmp/shared-zephyr
+    mkshared "$d" 'set(S ../base/src)'
+    mv "$d/tests/board" "$d/tests/zephyr"
+    expect shared-source-zephyr 1 "$none" "$d"
+}
+
 if command -v shellcheck > /dev/null 2>&1; then
     shellcheck "$script" "$0" || fails=$((fails + 1))
 fi
