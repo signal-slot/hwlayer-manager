@@ -316,7 +316,8 @@ display result; none of it counts toward M1, M2 or M3.
 
 `drm-harness precompose-bench`, 1920x1080 opaque overlay (2073600 covered
 pixels). Paths: `blend+sync` is the in-place blend on the mapped dumb buffer
-with the `DMA_BUF_IOCTL_SYNC` brackets (`blend` without them agrees, see §9.3);
+with the `DMA_BUF_IOCTL_SYNC` brackets (`blend` without them agrees except on
+the OK3572-C, see §9.3);
 `heap` is the same blend in ordinary `Vec<u32>` memory; `shadow-blend` blends
 the overlay, read from its mapped buffer, into a cached heap shadow of the
 output; `shadow-copy` copies the covered rectangle from the shadow into the
@@ -586,40 +587,73 @@ is cheap.
 
 ### 9.3 Cache maintenance of the covered ranges against the blend
 
-On these boards the cost is not separable from the blend, because
-`blend+sync` minus `blend` is zero or noise:
+On the OK3572-C `blend+sync` costs measurably more than `blend`; on the other
+boards the difference is zero or noise, apart from small overlays noted below.
+The difference is the `blend+sync` median minus the `blend` median (medians
+observed on the dates given; differences and percentages inferred). The spread
+is the run-to-run spread of §9, the larger of the two paths' own.
 
 - X2: under 0.5 % in every case (observed 2026-12-25); the 2026-12-24 run
   equals it (observed 2026-12-24); on 2026-12-26 494.193 ms against 494.209 ms
-  at 1920x1080 opaque (observed 2026-12-26).
+  at 1920x1080 opaque (observed 2026-12-26), and at most 0.01 % on the three
+  1920x1080 kinds then and on 2026-12-30 (observed 2026-12-26 and 2026-12-30).
 - STM32MP257F-DK: under 0.6 % in every case, 0.6 ms of 743 ms for the full
   frame (observed 2026-12-24); under 0.1 % on 2026-12-26 (observed
   2026-12-26).
-- Raspberry Pi 4: within 0.1 % of `blend` in every case, 64x64 included, 0.002
-  ms (observed 2026-12-25).
+- Raspberry Pi 4: within 0.1 % of `blend` in every case above 64x64 and within
+  0.9 % at 64x64, where that is about 0.002 ms (observed 2026-12-25); within
+  0.01 % at 1920x1080 on full-size buffers (observed 2026-12-30).
 - Raspberry Pi 5: `blend` and `blend+sync` agree within 0.02 % at the large
-  sizes (440.771 and 440.715 ms; observed 2026-12-26).
-- NanoPC-T6: the A55 agrees to the 2 microseconds (observed 2026-12-25), and
-  on 2026-12-26 426.892 against 427.165 ms (0.06 %); the A76 differs by 1.4 ms
-  of 598 ms for the full frame, inside its own min-max spread of 396 to 675 ms
-  (observed 2026-12-25), and by 0.4 ms of 587 ms on 2026-12-26, inside its
-  0.70 % run-to-run spread, so it is noise, not a cost (observed 2026-12-26).
-- OK3572-C: about 0.3 % (A53, 1.7 ms of 592 ms) and 0.5 % (A73, 3.4 ms of 673
-  ms) for the full frame, but a fixed 0.5 to 2 ms for a 64x64 overlay (for
-  example 64x64 premul25: 0.67 ms against 1.72 ms on the A53 and 2.89 ms on
-  the A73). It is observed 2026-12-25; its cause is **not measured**, and the
-  vendor driver's sync path was not read.
+  sizes (440.771 and 440.715 ms; observed 2026-12-26), and within 0.01 % at
+  1920x1080 on every core run (observed 2026-12-26, 2026-12-28 and
+  2026-12-30).
+- SL1680: within 0.02 % at 1920x1080, under 0.2 ms (observed 2026-12-27 and
+  2026-12-30).
+- Verdin AM62P: within 0.1 % at 1920x1080, clipped to 1024x600 (observed
+  2026-12-27) and on full-size buffers (observed 2026-12-30), under 0.5 ms,
+  inside the spread.
+- NanoPC-T6, A55: within 0.01 % at 1920x1080 on 2026-12-25 (observed
+  2026-12-25), and on 2026-12-26 426.892 against 427.165 ms (0.06 %); at most
+  0.04 % on 2026-12-30 (observed 2026-12-30).
+- NanoPC-T6, A76: at 1920x1080 opaque the difference is 1.4 ms of 598 ms,
+  inside that run's min-max of 396 to 675 ms (observed 2026-12-25), and 0.4 ms
+  of 587 ms on 2026-12-26, inside the 0.70 % spread (observed 2026-12-26).
+  `premul25` at 1920x1080 reads +1.07 % (2026-12-26) and +1.20 % (2026-12-30),
+  inside spreads of 5.1 and 5.4 %, with per-run differences of both signs, and
+  -2.75 % in the one run of 2026-12-25 (observed on those dates): noise, not a
+  measured cost.
+- OK3572-C: the sync costs time. At 1920x1080, over the runs of 2026-12-25,
+  2026-12-27, 2026-12-28 and 2026-12-30 (observed on those dates; differences
+  inferred):
 
-The sync is small against the blend: at most 0.5 % on the large cases, and at
-most 2 ms where it is visible at all (a 64x64 overlay, on the RK3572 only).
-The `shadow` path has no sync bracket in the bench, so its cost is also **not
-measured**. The reason the sync is small is **inferred**: for the mainline
-drivers `DMA_BUF_IOCTL_SYNC` does no cache maintenance (a fence wait only,
-read from source), and the mapping is non-cacheable, so there is nothing to
-flush; the brackets cost only the ioctl. If a driver gave a cacheable mapping,
-this would change and the cost would then be **not measured**: no board here
-has one. The cost of an explicit flush of the covered ranges through a
-cacheable mapping is **not measured**.
+  | core | `opaque` | `premul100` | `premul25` |
+  | --- | --- | --- | --- |
+  | A53 | 0.29 to 0.31 % (1.7 to 1.8 ms) | 0.31 to 0.38 % (2.2 to 2.3 ms) | 0.62 to 0.65 % (2.2 to 2.3 ms) |
+  | A73 | 0.51 to 0.81 % (3.4 to 3.5 ms) | 0.91 to 0.96 % (4.7 to 5.7 ms) | 1.30 to 1.51 % (4.5 to 5.0 ms) |
+
+  Each of these is smaller than the run-to-run spread of its set of runs (1 to
+  41 %; the 2026-12-25 runs are single, with no spread), but the two paths move
+  together from run to run: within a run `blend+sync` is above `blend` in every
+  case of this table except one (A53 `opaque`, one run of 2026-12-28). At
+  1920x120 the difference is 1.1 to 3.3 % on the A53 (0.7 to 1.6 ms) and 2.0 to
+  7.8 % on the A73 (1.4 to 2.8 ms). A 64x64 overlay pays 0.5 to 1.1 ms on the
+  A53 and 1.1 to 2.3 ms on the A73 (for example 64x64 `premul25`: 0.67 ms
+  against 1.72 ms on the A53 and 2.89 ms on the A73, observed 2026-12-25). The
+  cause is **not measured**, and the vendor driver's sync path was not read.
+
+At 1920x1080 the sync is small against the blend: at most 1.51 % and at most
+5.7 ms, both on the OK3572-C A73; on the other boards it is not separable from
+noise at that size. As a share it is larger on small overlays on the OK3572-C.
+On the NanoPC-T6 A76, 256x256 `premul25` differs by 0.7 to 1.4 ms in the
+medians, which is not separated from noise. The `shadow` path has no sync
+bracket in the bench, so its cost is also **not measured**. The reason the
+sync is small on the other boards is **inferred**: for the mainline drivers
+`DMA_BUF_IOCTL_SYNC` does no cache maintenance (a fence wait only, read from
+source), and the mapping is non-cacheable, so there is nothing to flush; the
+brackets cost only the ioctl. This does not account for the OK3572-C figures.
+If a driver gave a cacheable mapping, this would change and the cost would
+then be **not measured**: no board here has one. The cost of an explicit flush
+of the covered ranges through a cacheable mapping is **not measured**.
 
 ### 9.4 Does the blend fit one frame at 60 Hz (16.7 ms)?
 
