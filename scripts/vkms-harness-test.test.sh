@@ -2,7 +2,8 @@
 # Host test for vkms-harness-test.sh with cargo, timeout and qemu-system-x86_64
 # mocked on PATH. A copy of the script runs in a scratch tree, so its target/
 # directory is the scratch one. The qemu mock unpacks the initramfs, keeps its
-# commands.list and prints a console ending in VM_TEST_RESULT=$MOCK_RESULT.
+# commands.list and prints a console ending in VM_TEST_RESULT=$MOCK_RESULT,
+# or without that line when MOCK_RESULT is empty.
 # No VM, no vkms, no root, no real build.
 #
 # The script has no per-scenario time limit, only VKMS_TIMEOUT for the whole
@@ -58,7 +59,7 @@ echo "boot noise"
 echo "--- command: mocked"
 [ -z "$MOCK_VERDICT" ] || echo "$MOCK_VERDICT"
 echo "--- exit ${MOCK_EXIT:-0}: mocked"
-echo "VM_TEST_RESULT=$MOCK_RESULT"
+[ -z "$MOCK_RESULT" ] || echo "VM_TEST_RESULT=$MOCK_RESULT"
 MOCK
 chmod +x "$T/bin/cargo" "$T/bin/timeout" "$T/bin/qemu-system-x86_64"
 
@@ -154,6 +155,20 @@ reset
 MOCK_RESULT=1
 export MOCK_RESULT
 check "--fences: no VERDICT line fails the run" status 1 sh "$S" --fences
+reset
+MOCK_RESULT=
+MOCK_VERDICT='VERDICT fence-hold PASS'
+export MOCK_RESULT MOCK_VERDICT
+check "--fences: verdicts without a result line fail the run" status 1 run --fences
+check "--fences: the message names the timeout" grep -q 'VKMS_TIMEOUT' "$T/stderr"
+check "--fences: the message names the console log" grep -q 'target/vkms-harness/console.log' "$T/stderr"
+for r in 0 1; do
+	reset
+	MOCK_RESULT=$r
+	MOCK_VERDICT='VERDICT fence-hold PASS'
+	export MOCK_RESULT MOCK_VERDICT
+	check "--fences: verdicts with VM_TEST_RESULT=$r are accepted" run --fences
+done
 reset
 printf '%s\n' '/bin/drm-harness fences' > "$T/cmds"
 MOCK_VERDICT='VERDICT fence-hold PASS'
