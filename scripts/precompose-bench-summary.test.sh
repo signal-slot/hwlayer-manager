@@ -93,10 +93,33 @@ for near in 's/path=shadow-frame /path=shadow-frames /' 's/path=shadow-frame-ref
     fi
 done
 
+# The opt-in mapping and direct paths: map's three lines, direct and direct-heapsrc (opaque only).
+py "$tool" "$fx/good-map-direct.log" > "$root/out" 2> "$root/err"; rc=$?
+[ $rc -eq 0 ] && ok "map and direct input exits 0" || bad "map and direct input rc $rc"
+for row in "opaque map-unmap 32768 30000-90000 0.50" "opaque map-touch 65536 60000-120000 1.00" \
+    "opaque map 98304 90000-200000 1.50" "opaque direct 1310720 1200000-1800000 20.00" \
+    "opaque direct-heapsrc 327680 300000-500000 5.00" "premul25 map 98304 90000-200000 1.50"; do
+    set -- $row
+    grep -qF "| 256x256-$1-$2 | 256x256 | 256x256 | 65536 | $2 | $3 | $4 | $5 |" "$root/out" \
+        && ok "$1 $2 row" || bad "$1 $2 row"
+done
+grep -q '^Verdict: OK, 8 cases' "$root/out" && ok "map and direct verdict line" || bad "map and direct verdict line"
+for near in 's/path=map /path=maps /' 's/path=map-unmap /path=unmap /' 's/path=map-touch /path=map-fault /' \
+    's/path=direct /path=direct-copy /' 's/path=direct-heapsrc /path=direct-heap /'; do
+    sed "$near" "$fx/good-map-direct.log" > "$root/near.log"
+    py "$tool" "$root/near.log" > "$root/out" 2> "$root/err"; rc=$?
+    if [ $rc -eq 1 ] && grep -q "malformed BENCH line" "$root/err" && [ ! -s "$root/out" ]; then
+        ok "near miss refused: $near"
+    else
+        bad "near miss $near (rc $rc)"
+    fi
+done
+
 for pair in no-header:"missing PRECOMPOSE-BENCH header" no-end:"missing BENCH-END" \
     duplicate:"duplicate case" zero-covered:"zero covered" non-numeric:"malformed BENCH line" \
     count:"BENCH-END cases=3" order:"ns_min <= ns_median" path:"malformed BENCH line" \
-    opt-in-path:"line 3: malformed BENCH line" frame-path:"line 3: malformed BENCH line"; do
+    opt-in-path:"line 3: malformed BENCH line" frame-path:"line 3: malformed BENCH line" \
+    map-path:"line 3: malformed BENCH line"; do
     n=${pair%%:*}; why=${pair#*:}
     py "$tool" "$fx/bad-$n.log" > "$root/out" 2> "$root/err"; rc=$?
     if [ $rc -eq 1 ] && grep -q "$why" "$root/err" && [ ! -s "$root/out" ]; then

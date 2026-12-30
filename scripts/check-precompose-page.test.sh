@@ -74,6 +74,20 @@ bgen bip "s/^SYNTHETIC/Board at $ip. SYNTHETIC/"; run "$page"; check "bench: IPv
 bgen bloc "s/^SYNTHETIC/Host b$(printf '.%s' local) up. SYNTHETIC/"; run "$page"; check "bench: mDNS host name" 1 'host name .* found'
 bgen bupper 's/x/x/'; mv "$page" "$work/bupper/precompose-bench-Board-2026-12-30.md"
 run "$work/bupper/precompose-bench-Board-2026-12-30.md"; check "bench: upper-case board name" 1 'file name does not match'
+# The map and direct paths add no check: rows naming them pass, alone only with shadow 'not measured'.
+rows='$a\
+\
+| line | median ms |\
+| --- | --- |\
+| 256x256 opaque map-unmap | 0.033 |\
+| 256x256 opaque map-touch | 0.066 |\
+| 256x256 opaque map | 0.098 |\
+| 256x256 opaque direct | 1.311 |\
+| 256x256 opaque direct-heapsrc | 0.328 |'
+bgen bdirect "$rows"; run "$page"; check "bench: map and direct rows ok" 0 '^ok$'
+bgen bdirectonly "/^|.*shadow/d;$rows"; run "$page"; check "bench: only map and direct rows" 1 'path=shadow'
+bgen bdirectnm "/^|.*shadow/d;s/^The shadow path beats.*/path=shadow is not measured./;$rows"
+run "$page"; check "bench: map and direct rows, shadow not measured ok" 0 '^ok$'
 # A page that names shadow-frame: the fixture is the good bench page plus a one-frame section.
 fgood=$fx/good-bench-frame/$bname
 fgen() { mkdir -p "$work/$1"; sed "$2" "$fgood" >"$work/$1/$bname"; page=$work/$1/$bname; }

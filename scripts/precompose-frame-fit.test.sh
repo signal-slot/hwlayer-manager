@@ -34,6 +34,22 @@ run --refresh-hz 250 "$fx/good-frame-only-1.log" "$fx/good-frame-only-2.log"
 has "no separate lines: n/a" "| 256x256 | 256x256 | opaque | mapped | 1.000 | 3.100 | 0.500 | 4.600 | 0.00 | 5.520 | 4.000 | no | no | n/a | n/a |"
 has "period follows H" "| 256x256 | 256x256 | opaque | heap | 1.000 | 1.500 | 0.500 | 3.000 | 0.00 | 3.600 | 4.000 | yes | yes | n/a | n/a |"
 
+# The mapping and direct lines are accepted and change nothing in the output.
+python3 -I "$tool" --refresh-hz 60 "$fx/good-1.log" "$fx/good-2.log" >"$root/plain"
+for i in 1 2; do
+    {
+        grep -v '^BENCH-END' "$fx/good-$i.log"
+        for p in map-unmap map-touch map direct direct-heapsrc; do
+            echo "BENCH case=256x256-opaque-$p dst=256x256 src=256x256 covered=65536 path=$p ns_min=1 ns_median=2 ns_max=3"
+        done
+        echo 'BENCH-END cases=31'
+    } >"$root/extra-$i"
+done
+run --refresh-hz 60 "$root/extra-1" "$root/extra-2"
+[ $rc -eq 0 ] && cmp -s "$root/plain" "$root/out" && ok "map and direct lines: same output" || bad "map and direct lines (rc $rc): $(cat "$root/err")"
+sed 's/path=direct /path=direct-copy /' "$root/extra-1" >"$root/near"
+run --refresh-hz 60 "$root/near" "$root/near"; refused "unknown direct path" 1 'unknown path direct-copy'
+
 # The output satisfies the bench page checker's shadow-frame rule.
 page=$root/precompose-bench-synthetic-2026-12-30.md
 run --refresh-hz 60 "$fx/good-1.log" "$fx/good-2.log"

@@ -20,7 +20,7 @@ is refused.
 
 ```
 PRECOMPOSE-BENCH v1 date=<UTC ISO> soc=<str> output=<WxH> format=<fourcc> iterations=<n>
-BENCH case=<name> dst=<WxH> src=<WxH> covered=<pixels> path=<blend|blend+sync|heap|shadow-blend|shadow-copy|shadow|shadow-heapsrc-blend|shadow-heapsrc-copy|shadow-heapsrc|shadow-refresh|shadow-frame-refresh|shadow-frame-blend|shadow-frame-copy|shadow-frame|shadow-frame-heapsrc-refresh|shadow-frame-heapsrc-blend|shadow-frame-heapsrc-copy|shadow-frame-heapsrc> ns_min=<n> ns_median=<n> ns_max=<n>
+BENCH case=<name> dst=<WxH> src=<WxH> covered=<pixels> path=<blend|blend+sync|heap|shadow-blend|shadow-copy|shadow|shadow-heapsrc-blend|shadow-heapsrc-copy|shadow-heapsrc|shadow-refresh|shadow-frame-refresh|shadow-frame-blend|shadow-frame-copy|shadow-frame|shadow-frame-heapsrc-refresh|shadow-frame-heapsrc-blend|shadow-frame-heapsrc-copy|shadow-frame-heapsrc|map-unmap|map-touch|map|direct|direct-heapsrc> ns_min=<n> ns_median=<n> ns_max=<n>
 BENCH-END cases=<n>
 ```
 
@@ -30,8 +30,10 @@ BENCH-END cases=<n>
 - `iterations`: timed iterations per case, at least 1.
 - `case`: `[A-Za-z0-9_.+-]+`, unique in the log.
 - `covered`: pixels the blend writes (for `path=shadow-refresh`, the pixels
-  copied), at least 1.
-- `path`: one of eighteen values, six of the default run and twelve opt-in ones.
+  copied; for the three `map` lines, the pixels of the `dst` rectangle), at
+  least 1.
+- `path`: one of twenty-three values, six of the default run and seventeen opt-in
+  ones.
   - `path=blend`: the blend alone, over the dumb-buffer mapping.
   - `path=blend+sync`: the same blend plus the cache maintenance / DMA-BUF
     sync around it.
@@ -88,6 +90,36 @@ BENCH-END cases=<n>
     the timing. Its parts are `path=shadow-frame-heapsrc-refresh`,
     `path=shadow-frame-heapsrc-blend` and `path=shadow-frame-heapsrc-copy`.
 
+  - `path=map` (opt-in, `--paths map`): what `DrmBlender` adds to every blend
+    of one operation by mapping its dumb buffers again; the other paths map
+    once, outside the timing. Each iteration maps the base, then the overlay
+    (one `MAP_DUMB` ioctl and one `mmap` each), touches both mappings, then
+    unmaps the overlay, then the base. Three lines from the same iterations
+    (four clock reads per iteration):
+    - `path=map-unmap`: the two maps plus the two unmaps, without the touch;
+    - `path=map-touch`: the touch alone, that is one word read in each page
+      the overlay's pixels lie on and one word written in each page its
+      rectangle in the base lies on: the page faults plus these accesses;
+    - `path=map`: all of it.
+
+    The unmap follows the touch, so it includes tearing down the touched
+    pages. Nothing is blended. `covered` is the pixels of the `dst` rectangle,
+    the same for every kind, so `ns/covered px` is only the time divided by
+    the overlay's size.
+  - `path=direct` (opt-in, `--paths direct`): a direct copy for opaque
+    overlays. Each iteration writes `source | 0xFF000000` row by row over the
+    `dst` rectangle of the base dumb buffer, from the mapped overlay, and
+    never loads the destination. Both buffers are mapped once, with no
+    DMA-BUF sync brackets. After the timing the case fails unless the
+    rectangle equals the normal opaque blend, computed apart in heap memory.
+  - `path=direct-heapsrc` (opt-in, `--paths direct-heapsrc`): the same with
+    the overlay read from a heap copy, filled outside the timing.
+
+  The two direct paths have lines for the `opaque` kind only; the premultiplied
+  kinds need the destination and print no line, so a log has fewer `direct`
+  lines than lines of another path. `BENCH-END cases` counts the lines printed.
+  The parts of `map` cannot be selected alone.
+
   The refresh of the one-frame paths never reads an earlier result. The base
   dumb buffer is written by the other paths of the same run, so a run that
   selects a one-frame path (and only such a run) allocates one more dumb
@@ -112,7 +144,9 @@ BENCH-END cases=<n>
   prints the six default lines and then `shadow-heapsrc-blend`,
   `shadow-heapsrc-copy`, `shadow-heapsrc`, `shadow-refresh`; with
   `,shadow-frame,shadow-frame-heapsrc` added, then the four lines of each:
-  refresh, blend, copy, total. The header stays
+  refresh, blend, copy, total; with `,map,direct,direct-heapsrc` added, then
+  `map-unmap`, `map-touch`, `map` and, for `opaque`, `direct` and
+  `direct-heapsrc`. The header stays
   `PRECOMPOSE-BENCH v1`: the opt-in paths only add `path=` values.
 - `ns_*`: whole nanoseconds per frame, `ns_min <= ns_median <= ns_max`,
   median at least 1.
@@ -165,6 +199,17 @@ BENCH case=256x256-premul25-shadow-frame-heapsrc-copy dst=256x256 src=256x256 co
 BENCH case=256x256-premul25-shadow-frame-heapsrc dst=256x256 src=256x256 covered=16384 path=shadow-frame-heapsrc ns_min=4600000 ns_median=4751360 ns_max=5700000
 ```
 
+With the opt-in mapping and direct paths (format of
+`precompose-bench-summary-fixtures/good-map-direct.log`, also illustrative):
+
+```
+BENCH case=256x256-opaque-map-unmap dst=256x256 src=256x256 covered=65536 path=map-unmap ns_min=30000 ns_median=32768 ns_max=90000
+BENCH case=256x256-opaque-map-touch dst=256x256 src=256x256 covered=65536 path=map-touch ns_min=60000 ns_median=65536 ns_max=120000
+BENCH case=256x256-opaque-map dst=256x256 src=256x256 covered=65536 path=map ns_min=90000 ns_median=98304 ns_max=200000
+BENCH case=256x256-opaque-direct dst=256x256 src=256x256 covered=65536 path=direct ns_min=1200000 ns_median=1310720 ns_max=1800000
+BENCH case=256x256-opaque-direct-heapsrc dst=256x256 src=256x256 covered=65536 path=direct-heapsrc ns_min=300000 ns_median=327680 ns_max=500000
+```
+
 ## Output
 
 Per case: ns per frame (median, and min-max) and ns per covered pixel
@@ -175,4 +220,4 @@ Per case: ns per frame (median, and min-max) and ns per covered pixel
 Missing header or `BENCH-END`; second header; `BENCH` before the header or
 after the end; duplicate case; zero covered; non-numeric or missing fields;
 `ns_min <= ns_median <= ns_max` violated; `cases=` not matching; no cases; a
-`path=` other than the eighteen above.
+`path=` other than the twenty-three above.

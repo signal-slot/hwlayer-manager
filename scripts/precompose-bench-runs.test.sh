@@ -51,8 +51,20 @@ for row in "refresh 3.060 3.000-3.120 1.48" "blend 2.040 2.000-2.080 0.98" "copy
 done
 grep -q '^Verdict: OK, 2 runs, 1 cases$' "$root/out" && ok "one-frame verdict" || bad "one-frame verdict"
 
+# The opt-in mapping and direct paths: map's three lines, direct and direct-heapsrc.
+py "$tool" "$fx/good-map-direct-1.log" "$fx/good-map-direct-2.log" > "$root/out" 2> "$root/err"; rc=$?
+[ $rc -eq 0 ] && ok "map and direct set exits 0" || bad "map and direct set rc $rc"
+for row in "map-unmap 0.041 0.040-0.042 0.02" "map-touch 0.061 0.060-0.062 0.03" "map 0.102 0.100-0.104 0.05" \
+    "direct 4.080 4.000-4.160 1.97" "direct-heapsrc 1.020 1.000-1.040 0.49"; do
+    set -- $row
+    grep -qF "| full | $1 | 2073600 | 2 | $2 | $3 | 3.92 | $4 | n/a | n/a |" "$root/out" \
+        && ok "$1 row" || bad "$1 row"
+done
+grep -q '^Verdict: OK, 2 runs, 1 cases$' "$root/out" && ok "map and direct verdict" || bad "map and direct verdict"
+
 for pair in mismatch:"differs from" missing:"appears in only one" path:"unknown path" malformed:"malformed BENCH line" \
-    opt-in-path:"unknown path shadow-refresh-read" frame-path:"unknown path shadow-frame-heap"; do
+    opt-in-path:"unknown path shadow-refresh-read" frame-path:"unknown path shadow-frame-heap" \
+    map-path:"unknown path direct-heap"; do
     n=${pair%%:*}; why=${pair#*:}
     py "$tool" "$fx/bad-$n-a.log" "$fx/bad-$n-b.log" > "$root/out" 2> "$root/err"; rc=$?
     if [ $rc -eq 1 ] && grep -q "$why" "$root/err" && [ ! -s "$root/out" ]; then

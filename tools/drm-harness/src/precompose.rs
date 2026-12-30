@@ -67,7 +67,7 @@
 //! `shadow-blend`, `shadow-copy`, `shadow`. The header and the line shape
 //! stay `PRECOMPOSE-BENCH v1`: the shadow paths only add `path=` values.
 //!
-//! Four more paths are opt-in: only `--paths` selects them, so the default
+//! Seven more paths are opt-in: only `--paths` selects them, so the default
 //! run's lines, their order and their count stay as above.
 //!
 //! - `--paths shadow-heapsrc`: `path=shadow` with the overlay source in
@@ -106,6 +106,33 @@
 //!   `shadow-heapsrc`). Lines `path=shadow-frame-heapsrc-refresh`,
 //!   `path=shadow-frame-heapsrc-blend`, `path=shadow-frame-heapsrc-copy`,
 //!   `path=shadow-frame-heapsrc`.
+//! - `--paths map`: what [`DrmBlender`] pays in every blend of one operation
+//!   to reach its dumb buffers, which the other paths leave out because they
+//!   map once outside the timing. Each iteration maps the base, then the
+//!   overlay (`map_dumb_buffer`: one `MAP_DUMB` ioctl and one `mmap` each),
+//!   touches both mappings, then unmaps the overlay, then the base (the order
+//!   of `DrmBlender`). The touch reads one word in every page that the
+//!   overlay's pixels lie on, and writes one word (the base colour) in every
+//!   page that the destination rectangle lies on, so that the page faults a
+//!   blend would take fall in it. Four clock reads: t0; both maps; t1; the
+//!   touch; t2; both unmaps; t3. Three lines from the same iterations, in
+//!   this order: `path=map-unmap` ((t1-t0)+(t3-t2), the bare maps and
+//!   unmaps), `path=map-touch` (t2-t1, the page faults plus the accesses
+//!   themselves) and `path=map` (t3-t0). The unmap follows the touch, so it
+//!   includes tearing down the touched pages. Nothing is blended: `covered`
+//!   is the pixels of the `dst` rectangle, for every kind.
+//! - `--paths direct`: a direct copy for opaque overlays. Each iteration
+//!   writes `source | 0xFF000000` row by row over the destination rectangle
+//!   into the base mapping, from the mapped overlay, both mapped once
+//!   outside the timing, without loading the destination and without
+//!   `DMA_BUF_IOCTL_SYNC` brackets. One line, `path=direct`, for the
+//!   `opaque` kind only: the two translucent kinds need the destination, so
+//!   they print no line. Before the timing the rectangle is filled with a
+//!   value no blend writes; after it the case fails unless the rectangle
+//!   equals the normal opaque blend, computed apart in heap memory.
+//! - `--paths direct-heapsrc`: the same with the overlay read from a heap
+//!   copy, filled the same way outside the timing. One line,
+//!   `path=direct-heapsrc`, for the `opaque` kind only.
 //!
 //! The one-frame paths must never refresh from an earlier result, and the
 //! base buffer is written by the blend and shadow paths of the same run. So a
@@ -125,9 +152,12 @@
 //! blend,blend+sync,heap,shadow,shadow-heapsrc,shadow-refresh,shadow-frame,shadow-frame-heapsrc`
 //! a case prints the six default lines and then `shadow-heapsrc-blend`,
 //! `shadow-heapsrc-copy`, `shadow-heapsrc`, `shadow-refresh`, the four
-//! `shadow-frame` lines and the four `shadow-frame-heapsrc` lines.
+//! `shadow-frame` lines and the four `shadow-frame-heapsrc` lines. With
+//! `,map,direct,direct-heapsrc` added, `map-unmap`, `map-touch` and `map`
+//! follow, and for `opaque` then `direct` and `direct-heapsrc`.
 
 use std::fs::OpenOptions;
+use std::hint::black_box;
 use std::os::fd::{AsFd, OwnedFd};
 use std::path::PathBuf;
 use std::process::ExitCode;
@@ -407,7 +437,8 @@ const OPAQUE: u32 = 0xFFFF_0000;
 /// The base's colour (blue).
 const BASE: u32 = 0xFF00_2080;
 /// What the one-frame paths fill the target rectangle and the shadow with
-/// before the timing: neither [`BASE`] nor a result of any [`Kind`]'s blend.
+/// before the timing, and the direct paths the target rectangle: neither
+/// [`BASE`] nor a result of any [`Kind`]'s blend.
 const UNWRITTEN: u32 = 0x5A5A_5A5A;
 
 /// What a case's overlay holds and how it is blended.
@@ -511,6 +542,18 @@ pub enum Path {
     ShadowFrameHeapsrcCopy,
     /// Opt-in: [`Path::ShadowFrame`] with the overlay source in a heap copy.
     ShadowFrameHeapsrc,
+    /// Opt-in: the maps and unmaps of [`Path::Map`], without the touch.
+    MapUnmap,
+    /// Opt-in: the touch part of [`Path::Map`], one word per page.
+    MapTouch,
+    /// Opt-in: the base and the overlay mapped, touched and unmapped in each
+    /// iteration, as [`DrmBlender`] maps the dumb buffers of one operation.
+    Map,
+    /// Opt-in, [`Kind::Opaque`] only: `source | 0xFF000000` written over the
+    /// rectangle of the mapped base, the destination never loaded.
+    Direct,
+    /// Opt-in: [`Path::Direct`] with the overlay source in a heap copy.
+    DirectHeapsrc,
 }
 
 impl Path {
@@ -546,6 +589,8 @@ impl Path {
         Path::ShadowFrameHeapsrcCopy,
         Path::ShadowFrameHeapsrc,
     ];
+    /// The three lines of one `map` measurement, in their order.
+    pub const MAP: [Path; 3] = [Path::MapUnmap, Path::MapTouch, Path::Map];
 
     fn name(self) -> &'static str {
         match self {
@@ -567,7 +612,18 @@ impl Path {
             Path::ShadowFrameHeapsrcBlend => "shadow-frame-heapsrc-blend",
             Path::ShadowFrameHeapsrcCopy => "shadow-frame-heapsrc-copy",
             Path::ShadowFrameHeapsrc => "shadow-frame-heapsrc",
+            Path::MapUnmap => "map-unmap",
+            Path::MapTouch => "map-touch",
+            Path::Map => "map",
+            Path::Direct => "direct",
+            Path::DirectHeapsrc => "direct-heapsrc",
         }
+    }
+
+    /// Whether the path has a line for `kind`: the direct copies are for the
+    /// opaque kind only, every other path runs all of them.
+    fn runs(self, kind: Kind) -> bool {
+        !matches!(self, Path::Direct | Path::DirectHeapsrc) || kind == Kind::Opaque
     }
 
     /// Whether the path refreshes from the unblended base, the extra buffer
@@ -578,9 +634,10 @@ impl Path {
 
     /// The paths a `--paths` item selects: `shadow` and `shadow-heapsrc`
     /// select their three lines, `shadow-frame` and `shadow-frame-heapsrc`
-    /// their four (they come from the same iterations); the parts
-    /// (`shadow-blend`, `shadow-copy`, `shadow-heapsrc-blend`,
-    /// `shadow-frame-refresh` and so on) are not selectable alone.
+    /// their four, `map` its three (they come from the same iterations); the
+    /// parts (`shadow-blend`, `shadow-copy`, `shadow-heapsrc-blend`,
+    /// `shadow-frame-refresh`, `map-touch` and so on) are not selectable
+    /// alone.
     fn parse_selection(text: &str) -> Option<&'static [Path]> {
         match text {
             "blend" => Some(&[Path::Blend]),
@@ -591,6 +648,9 @@ impl Path {
             "shadow-refresh" => Some(&[Path::ShadowRefresh]),
             "shadow-frame" => Some(&Path::SHADOW_FRAME),
             "shadow-frame-heapsrc" => Some(&Path::SHADOW_FRAME_HEAPSRC),
+            "map" => Some(&Path::MAP),
+            "direct" => Some(&[Path::Direct]),
+            "direct-heapsrc" => Some(&[Path::DirectHeapsrc]),
             _ => None,
         }
     }
@@ -652,7 +712,7 @@ pub fn bench_usage() -> String {
         "Usage: drm-harness precompose-bench [--device <PATH>] [--connector <NAME>]\n\
          \x20      [--output <WxH>] [--iterations <N>] [--soc <NAME>] [--sizes <WxH,...>]\n\
          \x20      [--paths <blend,blend+sync,heap,shadow,shadow-heapsrc,shadow-refresh,\n\
-         \x20               shadow-frame,shadow-frame-heapsrc>]\n\
+         \x20               shadow-frame,shadow-frame-heapsrc,map,direct,direct-heapsrc>]\n\
          \n\
          Times the CPU pre-composition blend (docs/precomposition-design.md section 9):\n\
          overlays of each size (clipped to the output, centred), as opaque XRGB8888, as\n\
@@ -684,6 +744,20 @@ pub fn bench_usage() -> String {
          the whole rectangle. The unblended base is one more dumb buffer at the output size,\n\
          allocated only for these two paths, filled once and then only read, so no iteration\n\
          blends over an earlier result; the pixels are checked after the timing.\n\
+         map times what DrmBlender adds to every blend by mapping its dumb buffers again:\n\
+         per iteration it maps the base, then the overlay, touches both, then unmaps the\n\
+         overlay, then the base. It prints three lines from the same iterations:\n\
+         path=map-unmap is the two maps plus the two unmaps, without the touch;\n\
+         path=map-touch is the touch alone: one word read in each page of the overlay's\n\
+         pixels and one word written in each page of its rectangle in the base, that is the\n\
+         page faults plus these accesses; path=map is all of it. Nothing is blended;\n\
+         covered= is the pixels of the rectangle.\n\
+         direct copies an opaque overlay straight into the base: source | 0xFF000000 written\n\
+         row by row over the rectangle, the destination never loaded, both buffers mapped\n\
+         once, no sync brackets. direct-heapsrc is the same with the overlay in a heap copy.\n\
+         One line each, path=direct and path=direct-heapsrc, for the opaque overlays only;\n\
+         the premultiplied ones print no line. After the timing the pixels are checked\n\
+         against the normal opaque blend.\n\
          Lines come in the order of --paths.\n\
          Prints only the PRECOMPOSE-BENCH v1 lines (scripts/precompose-bench-summary-README.md);\n\
          commits nothing, needs no DRM master. Timings only, never a display result.\n\
@@ -698,7 +772,8 @@ pub fn bench_usage() -> String {
          \x20 --sizes <WxH,...>    overlay sizes [default: 64x64,256x256,1920x120,1920x1080]\n\
          \x20 --paths <LIST>       blend, blend+sync, heap, shadow (its three lines),\n\
          \x20                      shadow-heapsrc (its three lines), shadow-refresh, shadow-frame\n\
-         \x20                      (its four lines), shadow-frame-heapsrc (its four lines), or\n\
+         \x20                      (its four lines), shadow-frame-heapsrc (its four lines), map\n\
+         \x20                      (its three lines), direct, direct-heapsrc, or\n\
          \x20                      a comma list [default: blend,blend+sync,heap,shadow]\n\
          Exit 0 if every case ran, 1 if the device failed, 2 on a usage error.\n"
     )
@@ -1243,10 +1318,27 @@ fn check_frame(
 ) -> Result<(), String> {
     let (clipped, pos) = placement(size, output);
     let width = output.0 as usize;
-    let mut expected = vec![BASE; width * output.1 as usize];
-    if !rect_matches(&expected, width, source, source_pitch, pos, clipped) {
+    let base = vec![BASE; width * output.1 as usize];
+    if !rect_matches(&base, width, source, source_pitch, pos, clipped) {
         return Err("the refresh source no longer holds the base colour".into());
     }
+    check_one_blend(output, size, kind, src, target, target_pitch)
+}
+
+/// Checks that `target` (rows `pitch` bytes apart) holds, over the overlay's
+/// rectangle, exactly one blend of `src` over [`BASE`], computed here in heap
+/// memory.
+fn check_one_blend(
+    output: (u32, u32),
+    size: (u32, u32),
+    kind: Kind,
+    src: &Surface,
+    target: &[u8],
+    pitch: usize,
+) -> Result<(), String> {
+    let (clipped, pos) = placement(size, output);
+    let width = output.0 as usize;
+    let mut expected = vec![BASE; width * output.1 as usize];
     let mut dst = SurfaceMut {
         pixels: &mut expected,
         width: output.0,
@@ -1255,7 +1347,7 @@ fn check_frame(
     };
     blend_once(&mut dst, pos, src, &bench_params(kind), &mut Vec::new())
         .map_err(|e| format!("blend: {e:?}"))?;
-    if !rect_matches(&expected, width, target, target_pitch, pos, clipped) {
+    if !rect_matches(&expected, width, target, pitch, pos, clipped) {
         return Err("the target differs from one blend over the base colour".into());
     }
     Ok(())
@@ -1362,6 +1454,164 @@ pub fn frame_case(
         .map_err(|_| "four one-frame results".to_string())
 }
 
+/// Writes `src | 0xFF000000` over the rectangle of `src`'s size at `pos` in
+/// `dst` (rows of `stride` words), row by row: an opaque XRGB8888 overlay
+/// copied without loading the destination. The caller guarantees the
+/// rectangle lies inside `dst`.
+pub fn direct_copy(src: &Surface, dst: &mut [u32], stride: usize, pos: (u32, u32)) {
+    let (x, w) = (pos.0 as usize, src.width as usize);
+    for y in 0..src.height as usize {
+        let from = y * src.stride as usize;
+        let to = (pos.1 as usize + y) * stride + x;
+        for (d, s) in dst[to..to + w].iter_mut().zip(&src.pixels[from..from + w]) {
+            *d = s | 0xFF00_0000;
+        }
+    }
+}
+
+/// `path=direct` (or `path=direct-heapsrc`) of one opaque case: `src` (the
+/// mapped overlay, or its heap copy) written with [`direct_copy`] into
+/// `base`, the words of the base's mapping (rows of `stride` words). The
+/// rectangle holds [`UNWRITTEN`] before the timing; afterwards it must equal
+/// the normal opaque blend ([`check_one_blend`]). `covered` is the whole
+/// rectangle.
+pub fn direct_case(
+    output: (u32, u32),
+    size: (u32, u32),
+    iterations: u32,
+    src: &Surface,
+    base: &mut [u32],
+    stride: usize,
+    path: Path,
+) -> Result<CaseResult, String> {
+    let ((w, h), pos) = placement(size, output);
+    let width = output.0 as usize;
+    if stride < width || base.len() < stride * (output.1 as usize).saturating_sub(1) + width {
+        return Err("the base mapping is smaller than the output".into());
+    }
+    for y in pos.1 as usize..(pos.1 + h) as usize {
+        let at = y * stride + pos.0 as usize;
+        base[at..at + w as usize].fill(UNWRITTEN);
+    }
+    let (covered, mut samples) = time_blends(iterations, || {
+        direct_copy(src, base, stride, pos);
+        // Keeps the stores of every iteration, not only of the last one.
+        black_box(&mut *base);
+        Ok::<u32, String>(w * h)
+    })?;
+    let name = case_name(size, Kind::Opaque, path);
+    check_one_blend(
+        output,
+        size,
+        Kind::Opaque,
+        src,
+        bytemuck::cast_slice(base),
+        stride * 4,
+    )
+    .map_err(|e| format!("{name}: {e}"))?;
+    Ok(CaseResult {
+        name,
+        dst: (w, h),
+        src: (w, h),
+        covered,
+        path,
+        ns: summary(&mut samples).ok_or("no samples")?,
+    })
+}
+
+/// The word index, in a page-aligned mapping with rows `pitch` bytes apart,
+/// of the first word of the `size` rectangle at `pos` in every page of
+/// `page` bytes that the rectangle lies on, each page once, in order.
+pub fn page_words(pitch: usize, pos: (u32, u32), size: (u32, u32), page: usize) -> Vec<usize> {
+    let mut words = Vec::new();
+    let mut next = 0;
+    for y in pos.1 as usize..(pos.1 + size.1) as usize {
+        let start = y * pitch + pos.0 as usize * 4;
+        let end = start + size.0 as usize * 4;
+        for p in (start / page).max(next)..end.div_ceil(page) {
+            words.push(start.max(p * page) / 4);
+            next = p + 1;
+        }
+    }
+    words
+}
+
+/// Reads the words `src_at` of `src` and writes [`BASE`] into the words
+/// `dst_at` of `dst`.
+fn touch(dst: &mut [u32], dst_at: &[usize], src: &[u32], src_at: &[usize]) {
+    black_box(src_at.iter().fold(0, |all, &at| all ^ src[at]));
+    for &at in dst_at {
+        dst[at] = BASE;
+    }
+    black_box(dst);
+}
+
+/// A buffer that [`map_case`] maps; dropping the mapping unmaps it.
+trait Mappable {
+    fn map(&mut self) -> Result<impl AsMut<[u8]>, String>;
+}
+
+/// `path=map` of one case: what `DrmBlender` does in a blend of one
+/// operation to reach its dumb buffers. Each iteration maps `base`, then
+/// `overlay`, touches one word per page of `page` bytes ([`touch`]: the
+/// overlay's pixels read, its rectangle in the base written), and unmaps the
+/// overlay, then the base. `pitches` are the bytes between the rows of the
+/// base and of the overlay.
+///
+/// Returns the results of [`Path::MAP`], in that order, all from the same
+/// iterations: the maps and unmaps without the touch, the touch, and all of
+/// it. `covered` is the pixels of the rectangle, whatever `kind`.
+#[allow(clippy::too_many_arguments)]
+fn map_case(
+    output: (u32, u32),
+    size: (u32, u32),
+    kind: Kind,
+    iterations: u32,
+    base: &mut impl Mappable,
+    overlay: &mut impl Mappable,
+    pitches: (usize, usize),
+    page: usize,
+) -> Result<[CaseResult; 3], String> {
+    let ((w, h), pos) = placement(size, output);
+    let dst_at = page_words(pitches.0, pos, (w, h), page);
+    let src_at = page_words(pitches.1, (0, 0), (w, h), page);
+    let mut samples: [Vec<u64>; 3] =
+        std::array::from_fn(|_| Vec::with_capacity(iterations as usize));
+    for _ in 0..iterations {
+        let t0 = now_ns();
+        let mut dmap = base.map()?;
+        let mut smap = overlay.map()?;
+        let t1 = now_ns();
+        touch(
+            mapped_words(dmap.as_mut())?,
+            &dst_at,
+            mapped_words(smap.as_mut())?,
+            &src_at,
+        );
+        let t2 = now_ns();
+        drop(smap);
+        drop(dmap);
+        let t3 = now_ns();
+        samples[0].push(t1.saturating_sub(t0) + t3.saturating_sub(t2));
+        samples[1].push(t2.saturating_sub(t1));
+        samples[2].push(t3.saturating_sub(t0));
+    }
+    let mut results = Vec::with_capacity(3);
+    for (path, samples) in Path::MAP.into_iter().zip(samples.iter_mut()) {
+        results.push(CaseResult {
+            name: case_name(size, kind, path),
+            dst: (w, h),
+            src: (w, h),
+            covered: u64::from(w) * u64::from(h),
+            path,
+            ns: summary(samples).ok_or("no samples")?,
+        });
+    }
+    results
+        .try_into()
+        .map_err(|_| "three map results".to_string())
+}
+
 /// The output size of the bench on `card`: `--output`, else the mode of
 /// the connector asked for (or of the first connected one).
 fn output_size(card: &Card, o: &BenchOptions) -> Result<(u32, u32), String> {
@@ -1429,6 +1679,16 @@ impl<'a> Dumb<'a> {
         self.card
             .buffer_to_prime_fd(handle, FLAGS)
             .map_err(|e| os("export dumb buffer", e))
+    }
+}
+
+impl Mappable for Dumb<'_> {
+    /// The same `drm` crate call as `DrmBlender`'s: a `MAP_DUMB` ioctl and an
+    /// `mmap`, undone by a `munmap` when the mapping is dropped.
+    fn map(&mut self) -> Result<impl AsMut<[u8]>, String> {
+        let card = self.card;
+        card.map_dumb_buffer(self.get())
+            .map_err(|e| os("map a dumb buffer", e))
     }
 }
 
@@ -1528,7 +1788,7 @@ fn bench_device(o: &BenchOptions) -> Result<Vec<String>, String> {
                 fill_overlay(mapped_words(map.as_mut())?, pitch as usize / 4, w, h, kind);
             }
             let params = bench_params(kind);
-            for &path in &o.paths {
+            for &path in o.paths.iter().filter(|p| p.runs(kind)) {
                 let (covered, mut samples) = match path {
                     Path::Heap => {
                         let result = host_case(output, size, kind, o.iterations)
@@ -1668,6 +1928,64 @@ fn bench_device(o: &BenchOptions) -> Result<Vec<String>, String> {
                             lines.push(case_line(result));
                             cases += 1;
                         }
+                        continue;
+                    }
+                    // Printed with path=map-unmap: one measurement.
+                    Path::MapTouch | Path::Map => continue,
+                    Path::MapUnmap => {
+                        let results = map_case(
+                            output,
+                            size,
+                            kind,
+                            o.iterations,
+                            &mut base,
+                            &mut overlay,
+                            (base_pitch as usize, pitch as usize),
+                            rustix::param::page_size(),
+                        )?;
+                        for result in &results {
+                            lines.push(case_line(result));
+                            cases += 1;
+                        }
+                        continue;
+                    }
+                    Path::Direct | Path::DirectHeapsrc => {
+                        let mut dmap = card
+                            .map_dumb_buffer(base.get())
+                            .map_err(|e| os("map the base", e))?;
+                        let mut smap;
+                        let mut heap_overlay;
+                        let src = if path == Path::Direct {
+                            smap = card
+                                .map_dumb_buffer(overlay.get())
+                                .map_err(|e| os("map an overlay", e))?;
+                            Surface {
+                                pixels: mapped_words(smap.as_mut())?,
+                                width: w,
+                                height: h,
+                                stride: pitch / 4,
+                            }
+                        } else {
+                            heap_overlay = vec![0u32; w as usize * h as usize];
+                            fill_overlay(&mut heap_overlay, w as usize, w, h, kind);
+                            Surface {
+                                pixels: &heap_overlay,
+                                width: w,
+                                height: h,
+                                stride: w,
+                            }
+                        };
+                        let result = direct_case(
+                            output,
+                            size,
+                            o.iterations,
+                            &src,
+                            mapped_words(dmap.as_mut())?,
+                            base_pitch as usize / 4,
+                            path,
+                        )?;
+                        lines.push(case_line(&result));
+                        cases += 1;
                         continue;
                     }
                     Path::Blend => {
@@ -2447,6 +2765,8 @@ mod tests {
         .into_iter()
         .chain(Path::SHADOW_FRAME)
         .chain(Path::SHADOW_FRAME_HEAPSRC)
+        .chain(Path::MAP)
+        .chain([Path::Direct, Path::DirectHeapsrc])
         {
             assert!(!BenchOptions::default().paths.contains(&opt_in));
         }
@@ -2728,6 +3048,17 @@ mod tests {
         assert!(opt_in.contains("shadow-frame-heapsrc is the same"));
         // Before the opt-in text only the option's list names them.
         assert_eq!(before.matches("shadow-frame").count(), 2);
+        // So do the map and direct paths, with what each line contains.
+        for text in [
+            "path=map-unmap is the two maps plus the two unmaps",
+            "path=map-touch is the touch alone",
+            "path=map is all of it",
+            "path=direct and path=direct-heapsrc, for the opaque overlays only",
+        ] {
+            assert!(opt_in.contains(text), "{text}");
+        }
+        assert_eq!(before.matches("map,direct,direct-heapsrc").count(), 1);
+        assert_eq!(before.matches("direct").count(), 2);
         assert!(usage.contains("[default: blend,blend+sync,heap,shadow]"));
     }
 
@@ -2894,5 +3225,304 @@ mod tests {
                 "{stdout}"
             );
         }
+    }
+
+    #[test]
+    fn the_map_and_direct_selections_parse_and_the_map_parts_do_not() {
+        let args = |t: &str| t.split_whitespace().map(String::from).collect::<Vec<_>>();
+        let names = |t: &str| {
+            let paths = parse_bench(&args(t)).unwrap().unwrap().paths;
+            paths.into_iter().map(Path::name).collect::<Vec<_>>()
+        };
+        assert_eq!(names("--paths map"), ["map-unmap", "map-touch", "map"]);
+        assert_eq!(names("--paths direct"), ["direct"]);
+        assert_eq!(names("--paths direct-heapsrc"), ["direct-heapsrc"]);
+        // In the order of --paths, each once.
+        assert_eq!(
+            names("--paths direct-heapsrc,map,heap,direct,map"),
+            [
+                "direct-heapsrc",
+                "map-unmap",
+                "map-touch",
+                "map",
+                "heap",
+                "direct"
+            ]
+        );
+        for bad in [
+            "map-unmap",
+            "map-touch",
+            "unmap",
+            "direct-map",
+            "direct+sync",
+        ] {
+            assert!(
+                parse_bench(&args(&format!("--paths {bad}"))).is_err(),
+                "{bad}"
+            );
+        }
+        for kind in Kind::ALL {
+            for path in [Path::Direct, Path::DirectHeapsrc] {
+                assert_eq!(path.runs(kind), kind == Kind::Opaque);
+            }
+            assert!(Path::ALL.iter().chain(&Path::MAP).all(|p| p.runs(kind)));
+            assert!(!Path::MAP.iter().any(|p| p.needs_unblended_base()));
+        }
+    }
+
+    #[test]
+    fn every_page_of_the_rectangle_is_touched_once() {
+        let page = 4096;
+        for (pitch, pos, size) in [
+            // 1920x1080 output: a page holds parts of one or two rows.
+            (7680, (928, 508), (64, 64)),
+            (7680, (0, 0), (1920, 1080)),
+            (7680, (0, 480), (1920, 120)),
+            // Several rows per page, and a pitch that is no divisor of it.
+            (256, (0, 0), (64, 64)),
+            (400, (7, 3), (50, 90)),
+            // A row over many pages, starting inside one.
+            (40_000, (1000, 1), (9000, 2)),
+        ] {
+            let mut pages = std::collections::BTreeMap::new();
+            for y in pos.1 as usize..(pos.1 + size.1) as usize {
+                for x in pos.0 as usize..(pos.0 + size.0) as usize {
+                    let word = y * pitch / 4 + x;
+                    pages.entry(word * 4 / page).or_insert(word);
+                }
+            }
+            let want: Vec<usize> = pages.into_values().collect();
+            assert_eq!(
+                page_words(pitch, pos, size, page),
+                want,
+                "{pitch} {pos:?} {size:?}"
+            );
+        }
+    }
+
+    /// A stand-in dumb buffer: its bytes, and a log of its maps and unmaps.
+    struct FakeBuffer<'a> {
+        name: &'static str,
+        words: Vec<u32>,
+        log: &'a std::cell::RefCell<Vec<String>>,
+    }
+
+    struct FakeMapping<'b> {
+        name: &'static str,
+        words: &'b mut [u32],
+        log: &'b std::cell::RefCell<Vec<String>>,
+    }
+
+    impl AsMut<[u8]> for FakeMapping<'_> {
+        fn as_mut(&mut self) -> &mut [u8] {
+            bytemuck::cast_slice_mut(self.words)
+        }
+    }
+
+    impl Drop for FakeMapping<'_> {
+        fn drop(&mut self) {
+            self.log.borrow_mut().push(format!("unmap {}", self.name));
+        }
+    }
+
+    impl Mappable for FakeBuffer<'_> {
+        fn map(&mut self) -> Result<impl AsMut<[u8]>, String> {
+            self.log.borrow_mut().push(format!("map {}", self.name));
+            Ok(FakeMapping {
+                name: self.name,
+                words: &mut self.words,
+                log: self.log,
+            })
+        }
+    }
+
+    /// [`map_case`] on stand-ins with 64-byte pages. Returns the results, the
+    /// base (filled with [`OUTSIDE`] before) and the log.
+    fn host_map_case(
+        output: (u32, u32),
+        size: (u32, u32),
+        kind: Kind,
+        iterations: u32,
+    ) -> ([CaseResult; 3], Vec<u32>, Vec<String>) {
+        let log = std::cell::RefCell::new(Vec::new());
+        let ((w, _), _) = placement(size, output);
+        let mut base = FakeBuffer {
+            name: "base",
+            words: vec![OUTSIDE; output.0 as usize * output.1 as usize],
+            log: &log,
+        };
+        let mut overlay = FakeBuffer {
+            name: "overlay",
+            words: overlay_words(output, size, kind),
+            log: &log,
+        };
+        let results = map_case(
+            output,
+            size,
+            kind,
+            iterations,
+            &mut base,
+            &mut overlay,
+            (output.0 as usize * 4, w as usize * 4),
+            64,
+        )
+        .unwrap();
+        let words = base.words;
+        (results, words, log.into_inner())
+    }
+
+    #[test]
+    fn the_map_path_maps_touches_and_unmaps_in_the_order_of_the_blender() {
+        // 32x8 output: two 64-byte pages per row. The 8x4 overlay at (12, 2)
+        // lies on both pages of its rows, from word 12 and from word 16.
+        for kind in Kind::ALL {
+            let (results, base, log) = host_map_case((32, 8), (8, 4), kind, 2);
+            let once = ["map base", "map overlay", "unmap overlay", "unmap base"];
+            assert_eq!(log, [once, once].concat());
+            assert_eq!(results.each_ref().map(|r| r.path), Path::MAP);
+            for r in &results {
+                assert_eq!(r.name, format!("8x4-{}-{}", kind.name(), r.path.name()));
+                assert_eq!((r.dst, r.src, r.covered), ((8, 4), (8, 4), 32));
+                assert!(r.ns.0 <= r.ns.1 && r.ns.1 <= r.ns.2 && r.ns.1 >= 1);
+            }
+            let mut want = vec![OUTSIDE; 32 * 8];
+            for y in 2..6 {
+                want[y * 32 + 12] = BASE;
+                want[y * 32 + 16] = BASE;
+            }
+            assert_eq!(base, want);
+        }
+    }
+
+    /// [`direct_case`] of `pixels` into a stand-in base of `stride` words per
+    /// row filled with [`OUTSIDE`]. Returns the result and the base.
+    fn host_direct_case(
+        output: (u32, u32),
+        size: (u32, u32),
+        pixels: &[u32],
+        stride: usize,
+        path: Path,
+    ) -> Result<(CaseResult, Vec<u32>), String> {
+        let mut base = vec![OUTSIDE; stride * output.1 as usize];
+        let src = overlay_surface(output, size, pixels);
+        let result = direct_case(output, size, 3, &src, &mut base, stride, path)?;
+        Ok((result, base))
+    }
+
+    #[test]
+    fn the_direct_path_writes_what_the_opaque_blend_writes() {
+        // 16x8 output, 4 words of padding per row, an 8x4 overlay at (4, 2).
+        // Every pixel its own value, with every kind of unused top byte.
+        let (output, size, stride) = ((16, 8), (8, 4), 16 + 4);
+        let pixels: Vec<u32> = (0..32u32).map(|i| (i * 0x0811_1111) ^ 0x1234).collect();
+        assert!(pixels.iter().any(|p| p >> 24 != 0xFF));
+        let mut want = vec![OUTSIDE; stride * 8];
+        let mut dst = SurfaceMut {
+            pixels: &mut want,
+            width: 16,
+            height: 8,
+            stride: stride as u32,
+        };
+        blend_once(
+            &mut dst,
+            (4, 2),
+            &overlay_surface(output, size, &pixels),
+            &bench_params(Kind::Opaque),
+            &mut Vec::new(),
+        )
+        .unwrap();
+        for path in [Path::Direct, Path::DirectHeapsrc] {
+            let (r, base) = host_direct_case(output, size, &pixels, stride, path).unwrap();
+            // The rectangle, the pixels around it and the padding.
+            assert_eq!(base, want);
+            assert_eq!(base[2 * stride + 4], pixels[0] | 0xFF00_0000);
+            assert_eq!(r.name, format!("8x4-opaque-{}", path.name()));
+            assert_eq!((r.path, r.dst, r.src, r.covered), (path, size, size, 32));
+            assert!(r.ns.0 <= r.ns.1 && r.ns.1 <= r.ns.2 && r.ns.1 >= 1);
+        }
+        // Clipped to the output; a base smaller than the output is refused.
+        let row = overlay_words(output, (40, 2), Kind::Opaque);
+        let (r, _) = host_direct_case(output, (40, 2), &row, stride, Path::Direct).unwrap();
+        assert_eq!((r.dst, r.covered), ((16, 2), 32));
+        let refused = host_direct_case(output, size, &pixels, 15, Path::Direct).unwrap_err();
+        assert!(refused.contains("smaller than the output"), "{refused}");
+    }
+
+    #[test]
+    fn the_direct_check_refuses_other_pixels_than_the_opaque_blend() {
+        let (output, size) = ((16, 8), (8, 4));
+        // An overlay whose unused byte is 0: the blend sets it to 0xFF.
+        let pixels = vec![OPAQUE & 0x00FF_FFFF; 32];
+        let src = overlay_surface(output, size, &pixels);
+        let check = |target: &[u32]| {
+            let bytes = bytemuck::cast_slice(target);
+            check_one_blend(output, size, Kind::Opaque, &src, bytes, 64)
+        };
+        let filled = |value: u32| vec![value; 16 * 8];
+        assert_eq!(check(&filled(OPAQUE)), Ok(()));
+        // Copied without the 0xFF byte, never written, one pixel missed.
+        let mut missed = filled(OPAQUE);
+        missed[5 * 16 + 11] = UNWRITTEN;
+        for wrong in [filled(OPAQUE & 0x00FF_FFFF), filled(UNWRITTEN), missed] {
+            let refused = check(&wrong).unwrap_err();
+            assert!(refused.contains("differs from one blend"), "{refused}");
+        }
+    }
+
+    #[test]
+    fn a_log_with_the_map_and_direct_paths_is_accepted_by_the_summary_script() {
+        let output = (640, 360);
+        let args = ["--paths".to_string(), "map,direct,direct-heapsrc".into()];
+        let paths = parse_bench(&args).unwrap().unwrap().paths;
+        let mut lines = vec![header_line(
+            &utc_iso(1_798_106_400),
+            "host-test",
+            output,
+            PixelFormat::XRGB8888,
+            3,
+        )];
+        for size in BENCH_SIZES {
+            for kind in Kind::ALL {
+                let mut map = host_map_case(output, size, kind, 3).0.into_iter();
+                let pixels = overlay_words(output, size, kind);
+                for &path in paths.iter().filter(|p| p.runs(kind)) {
+                    let result = if Path::MAP.contains(&path) {
+                        map.next().unwrap()
+                    } else {
+                        host_direct_case(output, size, &pixels, 640, path)
+                            .unwrap()
+                            .0
+                    };
+                    assert_eq!(result.path, path);
+                    lines.push(case_line(&result));
+                }
+            }
+        }
+        let names = |kind: &str| -> Vec<&str> {
+            let start = format!("BENCH case=64x64-{kind}-");
+            lines
+                .iter()
+                .filter_map(|l| l.strip_prefix(&start)?.split(' ').next())
+                .collect()
+        };
+        assert_eq!(
+            names("opaque"),
+            ["map-unmap", "map-touch", "map", "direct", "direct-heapsrc"]
+        );
+        for kind in ["premul100", "premul25"] {
+            assert_eq!(names(kind), ["map-unmap", "map-touch", "map"]);
+        }
+        lines.push(end_line(lines.len() - 1));
+        let log = lines.join("\n") + "\n";
+        let Some(stdout) = summarise_with_script(&log, "map-direct") else {
+            return;
+        };
+        // 4 sizes x (5 opaque + 3 + 3 lines).
+        assert!(stdout.contains("Verdict: OK, 44 cases"), "{stdout}");
+        // covered is the whole rectangle, whatever the kind.
+        assert!(
+            stdout.contains("| 64x64-premul25-map-touch | 64x64 | 64x64 | 4096 | map-touch |"),
+            "{stdout}"
+        );
     }
 }

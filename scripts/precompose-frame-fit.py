@@ -34,7 +34,8 @@ FRAME_PATHS = tuple(p for s in SOURCES
                     for p in [s[1] + "-" + part for part in PARTS] + [s[1]])
 PATHS = ("blend", "blend+sync", "heap", "shadow-blend", "shadow-copy", "shadow",
          "shadow-heapsrc-blend", "shadow-heapsrc-copy", "shadow-heapsrc",
-         "shadow-refresh") + FRAME_PATHS
+         "shadow-refresh", "map-unmap", "map-touch", "map", "direct",
+         "direct-heapsrc") + FRAME_PATHS
 NAME = re.compile(r"(" + DIM + r")-(" + "|".join(KINDS) + r")-(.+)$")
 
 

@@ -24,7 +24,8 @@ PATHS = ("blend", "blend+sync", "heap", "shadow-blend", "shadow-copy", "shadow",
          "shadow-heapsrc-blend", "shadow-heapsrc-copy", "shadow-heapsrc", "shadow-refresh",
          "shadow-frame-refresh", "shadow-frame-blend", "shadow-frame-copy", "shadow-frame",
          "shadow-frame-heapsrc-refresh", "shadow-frame-heapsrc-blend",
-         "shadow-frame-heapsrc-copy", "shadow-frame-heapsrc")
+         "shadow-frame-heapsrc-copy", "shadow-frame-heapsrc",
+         "map-unmap", "map-touch", "map", "direct", "direct-heapsrc")
 
 
 class Bad(Exception):
