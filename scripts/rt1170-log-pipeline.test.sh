@@ -8,9 +8,11 @@
 # measurement, and no log is kept. A pseudo-terminal stands in for the board.
 #
 # The line formats are read at run time from the printk calls of the apps'
-# src/main.c, the boot delay from its prj.conf, and the blend bench's cases from
-# its cases[] table. Each app also gets a run whose cycle counter stops partway,
-# as its guard prints it, which the tools must refuse.
+# src/main.c, the boot delay from its prj.conf, the blend bench's cases from its
+# cases[] table, the engine bench's warm and cold cases from its scenes[] table
+# and has_case(), and the producer bench's cases from its targets[] table. Each
+# app also gets a run whose cycle counter stops partway, as its guard prints it,
+# which the tools must refuse.
 #
 # Pairs checked:
 #   capture -> extract.sh -> precompose-bench-summary.py
@@ -19,6 +21,7 @@
 #   capture (blend) + capture (mem) -> rt1170-blend-vs-memory.py
 #   capture -> rt1170_mem_bench/host/summary.py
 #   capture -> rt1170_sync_bench/host/summary.py
+#   capture (engine, producer) -> rt1170-engine-producer-report.py
 here=$(cd "$(dirname "$0")" && pwd)
 repo=$(cd "$here/.." && pwd)
 command -v python3 >/dev/null 2>&1 || { echo "skip: python3 missing"; exit 0; }
@@ -70,12 +73,33 @@ class App:
                 "*** Booting Zephyr OS build v4.5.0 (delayed boot %dms) ***"
                 % self.delay]
 
-    def line(self, prefix, *args):
-        """The one printk format starting with prefix, filled in."""
+    def format(self, prefix):
+        """The one printk format starting with prefix."""
         found = [f for f in self.formats if f.startswith(prefix)]
-        if len(found) != 1 or not found[0].endswith("\n"):
+        if len(found) != 1:
             sys.exit("FAIL: %d printk formats start with %r" % (len(found), prefix))
-        return found[0][:-1] % args
+        return found[0]
+
+    def line(self, prefix, *args):
+        """A format that ends a line, filled in, without the line end."""
+        f = self.format(prefix)
+        if not f.endswith("\n"):
+            sys.exit("FAIL: no line end in the printk format %r" % f)
+        return f[:-1] % args
+
+    def start(self, prefix, *args):
+        """A format that another printk continues on the same line."""
+        f = self.format(prefix)
+        if f.endswith("\n"):
+            sys.exit("FAIL: line end in the printk format %r" % f)
+        return f % args
+
+    def table(self, pattern, what):
+        """The first group of pattern in the source."""
+        found = re.search(pattern, self.src, re.S)
+        if not found:
+            sys.exit("FAIL: no %s in the source" % what)
+        return found.group(1)
 
     def name_format(self):
         return c_string(re.search(r"snprintk\([^;\"]*" + STRINGS, self.src).group(1))
@@ -273,6 +297,152 @@ def sync_log(stop=None):
     return console(lines, noisy=("SYNC-BENCH v1",)), count
 
 
+def stats(cmed):
+    """The line end print_stats() and PRODUCER-RESULT share: cycles, then ns."""
+    cyc = (cmed - STEP // 2, cmed, cmed + STEP)
+    return cyc + tuple((c * 10**9 + HZ // 2) // HZ for c in cyc)
+
+
+def names(app, table):
+    """The strings of a `const char *const table[...] = {...}`."""
+    return re.findall(r'"([^"]*)"', app.table(
+        r"\b%s\[[^\]]*\] = \{(.*?)\};" % table, table + "[]"))
+
+
+def engine_cases(app):
+    """(scene, warm and cold case names) from scenes[], call_name[] and
+    has_case(); a case is (name, has spans)."""
+    scenes = re.findall(
+        r'\{"([^"]+)", (\d+), (\d+), (0|BIT\(\d+\)), (\d+)\}',
+        app.table(r"\bscenes\[\] = \{(.*?)\n\};", "scenes[]"))
+    calls = names(app, "call_name")
+    rule = ("return !cold || c == CALL_VALIDATE || "
+            "(c == CALL_PRESENT && sc->blended != 0);")
+    if (calls != ["validate", "present", "poll"] or rule not in app.src
+            or len(scenes) != app.table(
+                r"\bscenes\[\] = \{(.*?)\n\};", "scenes[]").count('{"')):
+        sys.exit("FAIL: the engine bench's scenes, calls or has_case() changed")
+    suffix = app.table(r'cold \? "([^"]*)" : ""', "cold suffix")
+    out = []
+    for name, planes, layers, mask, blended in scenes:
+        mask = 0 if mask == "0" else 1 << int(mask[4:-1])
+        cases = []
+        for cold in (False, True):
+            for call in calls:
+                if cold and not (call == "validate"
+                                 or call == "present" and int(blended)):
+                    continue
+                cases.append((app.name_format() % (name, call,
+                                                   suffix if cold else ""),
+                              call == "present" and int(blended) != 0))
+        out.append(((name, int(planes), int(layers), mask, int(blended)), cases))
+    return out
+
+
+def engine_log(noisy=(), stop=None):
+    """One run. The k-th case's median is 10 k steps (10 k us), its spans 4, 1,
+    3 and 2 k steps. stop: the cycle counter stops after that many cases."""
+    app = App("rt1170_engine_bench")
+    scenes = engine_cases(app)
+    spans = names(app, "span_name")
+    lines = app.boot() + [
+        app.line("ENGINE-INFO app=", BOARD, ITER, 2),
+        app.line("ENGINE-INFO placement", "0x30002000", "0x20000000",
+                 "0x20008000"),
+        app.line("ENGINE-INFO abi_check=", 1),
+        app.line("CLOCK m7_root_hz=", HZ, HZ, 528000000),
+        app.line("CLOCK ns_from=m7_root", HZ),
+        app.line("CACHE ", "on", "on", 0x70200),
+        app.line("DWT lsr=", 0, 0, 0x40000001, 4012, 1),
+        app.line("ENGINE-INFO at=header", 45012),
+        app.line("ENGINE-BENCH v1", 720, 1280, 360, 640, ITER)]
+    k = count = errors = 0
+    for scene, cases in scenes:
+        lines.append(app.line("ENGINE-SCENE ", *scene))
+        for name, composed in cases:
+            k += 1
+            if stop is not None and count >= stop:
+                lines.append(app.line(
+                    "ENGINE-ERROR case=%s cycle counter stopped", name, 0,
+                    0x40000000, 0))
+                errors += 1
+                continue
+            lines.append(app.start("ENGINE-CASE ", name)
+                         + app.line(" cycles_min=", *stats(10 * k * STEP)))
+            count += 1
+            for span, part in zip(spans, (4, 1, 3, 2) if composed else ()):
+                lines.append(app.start("ENGINE-SPAN ", name, span)
+                             + app.line(" cycles_min=",
+                                        *stats(part * k * STEP)))
+    lines.append(app.line("ENGINE-INFO at=end", 46012, 24576, 20000))
+    lines.append(app.line("ENGINE-DONE status=%s",
+                          "fail" if errors else "ok", count, errors))
+    return console(lines, noisy), count
+
+
+def producer_cases(app):
+    """(name, op, path, w, h, memory) from targets[] and op_name[], in the
+    order of main()."""
+    body = app.table(r"\btargets\[\] = \{(.*?)\n\};", "targets[]")
+    sizes = {n: int(v) for n, v in
+             re.findall(r"^#define (\w+_[WH]) (\d+)u$", app.src, re.M)}
+    targets = [(sizes[w] if w in sizes else int(w),
+                sizes[h] if h in sizes else int(h), mem)
+               for w, h, mem in
+               re.findall(r'\{(\w+), (\w+), "(\w+)", \w+\}', body)]
+    if len(targets) != body.count("{"):
+        sys.exit("FAIL: a row of targets[] was not read")
+    return [(app.name_format() % (op, w, h, mem.lower(), path), op, path, w, h,
+             mem)
+            for w, h, mem in targets for op in names(app, "op_name")
+            for path in ("draw", "draw+clean")]
+
+
+def producer_log(noisy=(), stop=None):
+    """One run. Median cycles: 4 per pixel, 1 more with the clean. stop: the
+    cycle counter stops after that many cases."""
+    app = App("rt1170_producer_bench")
+    lines = app.boot() + [
+        app.line("PRODUCER-BENCH v1", BOARD, ITER),
+        app.line("PRODUCER-INFO buffers", "0x80000000", "0x807e9000",
+                 "0x20240000"),
+        app.line("CLOCK m7_root_hz=", HZ, HZ, 528000000),
+        app.line("CLOCK ns_from=m7_root", HZ),
+        app.line("CACHE ", "on", "on", 0x70200),
+        app.line("DWT lsr=", 0, 0, 0x40000001, 4012, 1),
+        app.line("PRODUCER-INFO at=header", 45012)]
+    count = errors = 0
+    for name, op, path, w, h, mem in producer_cases(app):
+        px = w * h
+        med = px * (5 if path == "draw+clean" else 4)
+        lines.append(app.line("PRODUCER-CASE ", name, op, path, w, h, px * 4,
+                              mem, "SDRAM" if op == "memcpy" else "none"))
+        if stop is not None and count >= stop:
+            # As in blend_log(): sample_ok() over 3 ms, else counter_ok().
+            ms = med * 1000 // HZ
+            if ms > 3:
+                lines.append(app.line(
+                    "PRODUCER-ERROR case=%s iteration %d counted", name, 0, 0,
+                    ms))
+            else:
+                lines.append(app.line(
+                    "PRODUCER-ERROR case=%s cycle counter stopped", name, 0,
+                    0x40000000, 0))
+            errors += 1
+            continue
+        lines.append(app.line("PRODUCER-CHECK ", name, "ok", 0x1234abcd,
+                              0x1234abcd))
+        four = stats(med)
+        ps = (four[4] * 1000 + px // 2) // px
+        lines.append(app.line("PRODUCER-RESULT ", name, *four,
+                              ps // 1000, ps % 1000))
+        count += 1
+    lines.append(app.line("PRODUCER-INFO at=end", 55012))
+    lines.append(app.line("PRODUCER-DONE status=%s",
+                          "fail" if errors else "ok", count, errors))
+    return console(lines, noisy), count
+
+
 # --- the tools ---------------------------------------------------------------
 
 def capture(name, data, done, timeout="30"):
@@ -343,6 +513,8 @@ REPORT = "scripts/rt1170-blend-bench-report.py"
 VS_MEM = "scripts/rt1170-blend-vs-memory.py"
 MEM = "tests/board/rt1170_mem_bench/host/summary.py"
 SYNC = "tests/board/rt1170_sync_bench/host/summary.py"
+EP = "scripts/rt1170-engine-producer-report.py"
+DATED = ("--date", "2026-12-30")
 CASE = r"\| (64x64|256x256|1920x120|1920x1080|960x540)-"
 
 
@@ -451,22 +623,63 @@ check("| 256x256-full.ocram | rect | 98600 | 99600 | 100600 | 100.0 | 10.0 |"
       "of 256x256 | 65536 | 100.0 | 65536 | 8192 | 256 | 8192 | ok |" in text,
       "sync summary: rect 100.0 us, 10.0 % of blend")
 
+data, count = engine_log(noisy=("ENGINE-BENCH",
+                               "ENGINE-CASE case=one-plane-validate "))
+rc, engine_path, got = capture("engine", data, "ENGINE-DONE")
+# 3 scenes x 3 warm calls, 3 cold validates, 1 cold composed present.
+check(rc == 0 and got == data and count == 13,
+      "engine bench: capture exit 0, 9 warm and 4 cold cases")
+check_boot("engine bench", got)
+rc, text = tool(EP, *DATED, engine_path)
+# 13 cases, and 4 spans of each of the warm and cold composed present.
+check(rc == 0 and len(re.findall(r"^\| (?:one-plane|two-planes|composed)-", text,
+                                 re.M)) == 21
+      and len(re.findall(r"^\| [a-z-]+-cold \|", text, re.M)) == 8,
+      "capture -> engine report: exit 0, 21 rows, 4 cold cases")
+check("| engine.log | %s | 20 | 996000000 Hz, from m7_root | 13 |" % BOARD in text
+      and "| engine.log | 24576 | 20000 |" in text,
+      "engine report: run facts and main stack")
+# The first case: 10 steps of 1000 ns, half a step less and one more.
+check("| one-plane-validate | - | 9500 | 10000 | 11000 | 9462 | 9960 | 10956 |"
+      in text, "engine report: case row")
+# The composed present is the 10th case (100 us), its cold one the 13th.
+check("| composed-present | - | 99500 | 100000 |" in text
+      and "| composed-present | before_blend | 39500 | 40000 |" in text
+      and "| composed-present-cold | - | 129500 | 130000 |" in text
+      and "| composed-present-cold | rest | 25500 | 26000 |" in text,
+      "engine report: warm and cold composed present with spans")
+
+data, count = producer_log(noisy=("PRODUCER-BENCH",))
+rc, producer_path, got = capture("producer", data, "PRODUCER-DONE")
+check(rc == 0 and got == data and count == 18,
+      "producer bench: capture exit 0, 18 cases")
+check_boot("producer bench", got)
+rc, text = tool(EP, *DATED, producer_path)
+check(rc == 0 and len(re.findall(r"^\| (?:fill|gradient|memcpy)-", text,
+                                 re.M)) == 18
+      and "| producer.log | %s | 20 | 996000000 Hz, from m7_root | 18 |" % BOARD
+      in text, "capture -> producer report: exit 0, 18 rows, run facts")
+# 65536 px x 5 = 327680 cycles = 328996 ns, 5.020 ns/px.
+check("| memcpy-256x256-ocram-draw+clean | memcpy | draw+clean | 256x256 | OCRAM "
+      "| SDRAM | 328496 | 328996 | 329996 | 5.020 |" in text,
+      "producer report: case row")
+
 # --- stopped cycle counter: the apps' guards ---------------------------------
 
 stopped = {}
 for name, (data, count), done, want in (
         ("blend", blend_log(stop=5), "BENCH-DONE", {"blend": 5, "blend+sync": 0}),
         ("mem", mem_log(stop=5), "MEM-DONE", 5),
-        ("sync", sync_log(stop=2), "SYNC-DONE", 2)):
+        ("sync", sync_log(stop=2), "SYNC-DONE", 2),
+        ("engine", engine_log(stop=5), "ENGINE-DONE", 5),
+        ("producer", producer_log(stop=4), "PRODUCER-DONE", 4)):
     rc, stopped[name], got = capture("stopped-" + name, data, done)
     check(rc == 1 and got == data and count == want
           and (done + " status=fail").encode() in got,
           "stopped counter, %s: capture exit 1 on status=fail" % name)
 
 for label, why, args in (
-        # Not the error lines: its grep says only "binary file matches" for a
-        # log with the NUL byte of the boot noise.
-        ("extract.sh", "the app reported a failure",
+        ("extract.sh", "cycle counter stopped",
          (EXTRACT, stopped["blend"], "2026-12-30T10:00:00Z")),
         ("blend report", "cycle counter stopped", (REPORT, stopped["blend"])),
         ("blend vs memory, stopped blend log", "cycle counter stopped",
@@ -475,7 +688,11 @@ for label, why, args in (
          (VS_MEM, blend_path, stopped["mem"])),
         ("mem summary", "cycle counter stopped", (MEM, stopped["mem"])),
         ("sync summary", "cycle counter was disabled",
-         (SYNC, stopped["sync"]))):
+         (SYNC, stopped["sync"])),
+        ("engine report", "cycle counter stopped",
+         (EP,) + DATED + (stopped["engine"],)),
+        ("producer report", "cycle counter stopped",
+         (EP,) + DATED + (stopped["producer"],))):
     rc, text = tool(*args)
     check(rc == 1 and text == "" and why in tool.err,
           "stopped-counter log refused: " + label)
@@ -485,7 +702,9 @@ for label, why, args in (
 cuts = {}
 for name, data, done in (("blend", blend_log()[0], b"BENCH-DONE"),
                          ("mem", mem_log()[0], b"MEM-DONE"),
-                         ("sync", sync_log()[0], b"SYNC-DONE")):
+                         ("sync", sync_log()[0], b"SYNC-DONE"),
+                         ("engine", engine_log()[0], b"ENGINE-DONE"),
+                         ("producer", producer_log()[0], b"PRODUCER-DONE")):
     data = data[:data.index(done)]
     rc, cuts[name], got = capture("cut-" + name, data, done.decode(), "2")
     check(rc == 2 and got == data,
@@ -497,7 +716,9 @@ for label, args in (
         ("blend vs memory, cut blend log", (VS_MEM, cuts["blend"], mem_path)),
         ("blend vs memory, cut mem log", (VS_MEM, blend_path, cuts["mem"])),
         ("mem summary", (MEM, cuts["mem"])),
-        ("sync summary", (SYNC, cuts["sync"]))):
+        ("sync summary", (SYNC, cuts["sync"])),
+        ("engine report", (EP,) + DATED + (cuts["engine"],)),
+        ("producer report", (EP,) + DATED + (cuts["producer"],))):
     rc, text = tool(*args)
     check(rc == 1 and text == "", "truncated log refused: " + label)
 
