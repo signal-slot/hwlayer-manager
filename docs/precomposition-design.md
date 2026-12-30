@@ -198,12 +198,17 @@ was blended for.
 | Latch, release | As today. *D*'s buffer is released when a later latch replaces it. |
 | *U1 … Un* | Read by the blender, never by the display. With a synchronous blender they are free when the blend returns, and are released then, not at a latch. |
 
-The order inside `Engine::commit` becomes: check the bookkeeping
-(`check_submit`, which now includes the *blended* rule), blend, record
-*blended*, call the backend, record the submission. A failed check writes
-nothing. A failed blend leaves the buffer as the blender left it and marks it
-*blended* anyway, because its pixels can no longer be trusted as the
-producer's.
+The order inside `Engine::commit` becomes: check the bookkeeping, blend,
+record *blended*, call the backend, record the submission. The check is in two
+parts (`presentation.rs` and `engine.rs`, read from source):
+`check_submit_with` for the buffers the frame shows (ready, then the output
+not busy), then `check_compose` for each composition, which holds the
+*blended* rule and requires the destination and every blended layer's buffer
+to be ready. So on a busy output a shown buffer that is being drawn gives
+`BufferNotReady`, while a buffer that is only a blended layer and is being
+drawn gives `Busy` first. A failed check writes nothing. A failed blend leaves the buffer as the blender
+left it and marks it *blended* anyway, because its pixels can no longer be
+trusted as the producer's.
 
 Readiness tokens (`readiness.rs`) apply before the blend: the blend waits for
 *D* and every *Ui* to be ready. With a backend that waits for readiness
