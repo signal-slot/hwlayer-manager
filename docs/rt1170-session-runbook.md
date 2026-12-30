@@ -49,13 +49,36 @@ python3 -m venv "$CONNECTED_DEPS_DIR/pyocd/venv"
 "$CONNECTED_DEPS_DIR/pyocd/venv/bin/pip" install pyocd==0.47.0
 ```
 
-Install probe-rs 0.32.0 too (step 6 uses its reset), with the commands and
+Install probe-rs 0.32.0 too (the fallback of step 8), with the commands and
 SHA-256 check of
 [flash path, section 3](rt1170-flash-path.md#install-commands-that-were-run-observed-2026-12-30).
 
-Build the images before attaching, from `$ZEPHYR_WORKSPACE`. Targets and
-options are in step 7; the RAM image of step 4 needs the two extra files of
-[flash path, section 5](rt1170-flash-path.md#5-fallback-that-writes-no-flash).
+### Prepare on the host, before the board is touched
+
+**Host only.** Run both and go on only if both exit 0:
+
+```sh
+sh "$REPO/scripts/rt1170-log-pipeline.test.sh"    # synthetic logs through every log tool
+sh "$REPO/scripts/build-rt1170-apps.sh" --out "$BUILD/apps"    # every app, revisions A and B
+```
+
+[The build script](../scripts/build-rt1170-apps-README.md) leaves
+`$BUILD/apps/<app>_<rev>` for each app. It does not build the 720x1280 bench,
+the `rk055hdmipi4m` shield or the RAM image; those are built as in steps 7
+and 4.
+
+**Boot delay.** Each app is to wait 45 s after power-on
+(`CONFIG_BOOT_DELAY=45000`) before it prints, so that the console can be
+attached first (`lib/os/boot_banner.c` of Zephyr v4.5.0 busy-waits that long
+before the banner and `main`, read from source). The setting is being added to
+the apps by changes made beside this page. Check before building:
+
+```sh
+grep -H CONFIG_BOOT_DELAY "$REPO"/tests/board/rt1170_*/prj.conf
+```
+
+For an app that is not listed, or not at 45000, build it by hand (step 7) with
+`-- -DCONFIG_BOOT_DELAY=45000`, and note the value with the results.
 
 ## 2. Attach the probe
 
@@ -94,14 +117,69 @@ flash, but every pyOCD connect writes a few words of RAM
 ([flash path, section 4](rt1170-flash-path.md#pyocd-all-not-run-on-a-board)).
 The flash image that is on the board now will be lost at the first flash.
 
-## 4. RAM-only blend-check first (writes no flash)
+## 3a. Save the flash content before the first flash
 
-Build as in
-[flash path, section 5](rt1170-flash-path.md#5-fallback-that-writes-no-flash)
-into `$BUILD/ram`. Take SP and PC from this build:
+**Not run on a board.** Do this once, after step 3 and before anything is
+flashed. It saves the 16 MiB at `0x30000000` that pyOCD's memory map declares
+for this target (`flexspi`, `length=0x1000000`,
+[`target_MIMXRT1176xxxxx.py`](https://github.com/pyocd/pyOCD/blob/v0.47.0/pyocd/target/builtin/target_MIMXRT1176xxxxx.py),
+read from source). The command is commander's `savemem ADDR LEN FILENAME`
+([`commands.py`](https://github.com/pyocd/pyOCD/blob/v0.47.0/pyocd/commands/commands.py),
+`SavememCommand`, pyOCD 0.47.0, read from source):
 
 ```sh
-xxd -e -l 8 "$BUILD/ram/zephyr/zephyr.bin"    # first word SP, second PC
+"$PYOCD" commander -W -t mimxrt1170_cm7 -M attach \
+  -c "savemem 0x30000000 0x1000000 $OUT/flash-before.bin"
+"$PYOCD" commander -W -t mimxrt1170_cm7 -M attach \
+  -c "compare 0x30000000 $OUT/flash-before.bin"    # must print no "Mismatched byte" line
+wc -c < "$OUT/flash-before.bin"                    # 16777216
+sha256sum < "$OUT/flash-before.bin"
+```
+
+- `savemem` reads the memory-mapped flash over the debug port and runs no flash
+  algorithm (same source). It relies on the boot ROM having set up FlexSPI at
+  power-on (inferred).
+- **If the read fails, the size differs or a byte mismatches, do not flash.**
+  Report it.
+- The file stays in `$OUT`, outside the repository. It is the board's content:
+  do not commit, attach or paste it. **Record only its size and SHA-256.**
+  `$OUT` must outlast the task, or there is nothing to write back later.
+- **Revision B (64 MiB):** `0x31000000` to `0x33FFFFFF`, 48 MiB, is **not
+  saved**: pyOCD's memory map does not declare it, so there is no flash region
+  or algorithm there to write it back with. The apps do not reach it (they stay
+  below 16 MiB), so flashing them by sector leaves it alone (inferred). A chip
+  erase would destroy it: never run one.
+
+**Writing it back**, when the board's owner wants the earlier content
+(**not run on a board**):
+
+```sh
+"$PYOCD" flash -W -t mimxrt1170_cm7 -e sector -a 0x30000000 "$OUT/flash-before.bin"
+```
+
+Then power-cycle, attach again (step 5) and repeat the `compare` command above.
+
+## 4. RAM-only blend-check first (writes no flash)
+
+Build with the committed files `ram.overlay` and `ram.conf`, from
+`$ZEPHYR_WORKSPACE`, as in
+[the app's README](../tests/board/rt1170_blend_check/README.md#ram-image-writes-no-flash)
+(**host only**). The build directory's name ends in `_ram`:
+
+```sh
+APP="$REPO/tests/board/rt1170_blend_check"
+RAM="$BUILD/rt1170_blend_check_ram"
+west build -p always -b mimxrt1170_evk@<rev>/mimxrt1176/cm7 -d "$RAM" "$APP" -- \
+  -DEXTRA_DTC_OVERLAY_FILE="$APP/ram.overlay" -DEXTRA_CONF_FILE="$APP/ram.conf"
+```
+
+**Never run `west flash` on a `_ram` build directory.** It would write the image
+to the boot flash at `0x30000000` and overwrite what is there.
+
+Take SP and PC from this build:
+
+```sh
+xxd -e -l 8 "$RAM/zephyr/zephyr.bin"    # first word SP, second PC
 ```
 
 Start the capture in one shell (**not run on a board**):
@@ -116,27 +194,41 @@ from another shell (**not run on a board**):
 
 ```sh
 "$PYOCD" commander -W -t mimxrt1170_cm7 -c 'reset halt' \
-  -c "load $BUILD/ram/zephyr/zephyr.elf" \
+  -c "load $RAM/zephyr/zephyr.elf" \
   -c 'wreg sp <SP>' -c 'wreg pc <PC>' -c 'go'
 ```
 
-- **Never `west flash` this build.** It would overwrite the boot flash.
+- With the boot delay, expect nothing for 45 s after `go`.
 - There is no SDRAM in this image: cases without a suffix run in OCRAM. Say so
   wherever this log is used.
 
-## 5. Flash, power-cycle, attach again
+## 5. Flash, power-cycle, attach, capture
 
-All **not run on a board**. `<build>` is a flash build of step 7, never
-`$BUILD/ram`.
+All **not run on a board**. Do step 3a first. `<build>` is a flash build,
+`$BUILD/apps/<app>_<rev>` or one of step 7, never a `_ram` directory.
+
+**The order for a flashed app is fixed:**
+
+1. Flash (from `$ZEPHYR_WORKSPACE`).
+2. Disconnect pyOCD: the command ends by itself. Check that no `pyocd` or
+   `probe-rs` process is left (`pgrep -af 'pyocd|probe-rs'`).
+3. Power-cycle the board with the farm's power control (pyOCD's own reset is
+   expected to leave the core in the boot ROM, inferred).
+4. Attach the USB device again.
+5. Start the capture (step 6).
+
+**No debugger connects again until the app's done line**: no pyOCD command and
+no probe-rs command, a read included. A pyOCD disconnect writes 0 to `DEMCR`
+when it resumes the core
+([`cortex_m.py`](https://github.com/pyocd/pyOCD/blob/v0.47.0/pyocd/coresight/cortex_m.py),
+`CortexM.disconnect`, read from source). That clears `TRCENA`, which stops the
+DWT cycle counter the apps time with (inferred from
+[the DWT page](cortex-m7-dwt-timing-source.md)).
 
 ```sh
 west flash -d <build> --no-rebuild -r pyocd --pyocd "$PYOCD" --tool-opt=-W
-```
-
-Then power-cycle the board with the farm's power control (pyOCD's own reset is
-expected to leave the core in the boot ROM, inferred). Then:
-
-```sh
+pgrep -af 'pyocd|probe-rs'           # nothing
+# power-cycle now, with the farm's power control
 sudo usbip port                      # an old entry may remain
 sudo usbip detach -p <vhci-port>     # if it does
 sudo usbip attach -r <usbip-host> -b <busid>
@@ -146,52 +238,45 @@ sudo usbip attach -r <usbip-host> -b <busid>
 
 ## 6. Capture
 
-The image starts by itself at power-on. The power cycle is expected to drop the
-console with the probe (inferred), and each app prints its run once, so the
-first output is likely to be gone before the console is back. Ways out:
-
-**A. Reset again with probe-rs (default; inferred).** It asks for a system
-reset and starts the image from flash, with USB left attached. After step 5,
-wait until the console has been quiet, so that the run started by the power
-cycle is over and its lines cannot land in the new log. Then start the capture,
-wait for `ready: reset the board now`, and run (**not run on a board**):
-
-```sh
-"$PROBERS" reset --non-interactive --chip MIMXRT1170
-```
+The image starts by itself at power-on and each app prints its run once. **The
+capture must be running within 45 s of power-on**, the boot delay of step 1.
+The time to attach is not measured. The power cycle was the reset, so **do
+nothing at `ready`**.
 
 The capture, on the board's console (**not run on a board**):
 
 ```sh
 python3 -I "$REPO/scripts/board-console-capture.py" --device SERIAL_DEVICE \
   --out "$OUT/<file>.log" --done <PREFIX> --timeout 600
-date -u +%Y-%m-%dT%H:%M:%SZ    # note it at capture time
+date -u +%Y-%m-%dT%H:%M:%SZ    # right after it exits: the done line's time
 ```
 
 `<file>` and `<PREFIX>` are in step 7. 600 s is an upper bound chosen for the
-blend bench, not a measured time. For a repeat, reset again into a new file.
+blend bench, not a measured time.
 
-**B. Delay the app's start (inferred on a board).** Add
-`-- -DCONFIG_BOOT_DELAY=30000` to the `west build` command; no app changes.
-(`lib/os/boot_banner.c` of Zephyr v4.5.0 busy-waits that long before the banner
-and `main`, read from source.) Flash, power-cycle, attach, and start the
-capture within the 30 s. The power cycle was the reset, so do nothing at
-`ready`. The 30 s is a chosen value; the time to attach is not measured. Note
-the option with the results.
+**If the header line is missing, power-cycle and try again**: attach, and
+capture into a new file. The same way gives a repeat.
 
-**C.** If the console does not drop after all, start the capture before the
-power cycle and power-cycle at `ready`.
+**Clock check.** Note the host time of the header line and of the done line.
+For the header line, run this in a second shell, started just before the
+capture (stop it with Ctrl-C):
 
-A log that misses its first lines:
+```sh
+tail -F "$OUT/<file>.log" 2>/dev/null |
+  while IFS= read -r line; do printf '%s %s\n' "$(date -u +%H:%M:%S.%3N)" "$line"; done
+```
 
-| App | Meaning |
-|---|---|
-| hello | not known here; see its README |
-| blend-check | the last line still gives the app's own verdict, but the header and some `CHECK` lines are missing: rerun |
-| blend-bench | without `PRECOMPOSE-BENCH`, `extract.sh` refuses; without the earlier `BENCH-INFO`, `CLOCK`, `CACHE` or `DWT` lines, the report script refuses; missing `BENCH` lines fail the summary's count: rerun |
-| mem-bench | the first line is the header; `summary.py` refuses: rerun |
-| sync-bench | the same: rerun |
-| vsync-probe | `VSYNC-BOOT` alone may be lost. Without `VSYNC-PROBE` or the `VSYNC-INFO` lines the run's facts are missing: rerun |
+Record both times with the results. Their difference is the run's length by the
+host's clock, to set against the times the app reports.
+
+| App | Header line starts with | A log that misses its first lines |
+|---|---|---|
+| hello | see its README | see its README |
+| blend-check | `BLEND-CHECK v1` | the last line still gives the app's own verdict, but the header and some `CHECK` lines are missing: rerun |
+| blend-bench | `BENCH-INFO app=` | without `PRECOMPOSE-BENCH`, `extract.sh` refuses; without the earlier `BENCH-INFO`, `CLOCK`, `CACHE` or `DWT` lines, the report script refuses; missing `BENCH` lines fail the summary's count: rerun |
+| mem-bench | `MEM-BENCH v1` | `summary.py` refuses: rerun |
+| sync-bench | `SYNC-BENCH v1` | the same: rerun |
+| vsync-probe | `VSYNC-BOOT` | `VSYNC-BOOT` alone may be lost. Without `VSYNC-PROBE` or the `VSYNC-INFO` lines the run's facts are missing: rerun |
 
 Capture exit codes: 0 `status=ok`; 1 another status; 2 timeout, lost port or
 setup error. An existing `--out` file is refused; keep failed logs and use a new
@@ -199,18 +284,19 @@ name.
 
 ## 7. Apps
 
-Build from `$ZEPHYR_WORKSPACE` (**host only**):
+Step 1's build script has built most targets. To build one by hand, from
+`$ZEPHYR_WORKSPACE` (**host only**):
 
 ```sh
-west build -p always -b mimxrt1170_evk@<rev>/mimxrt1176/cm7 -d "$BUILD/<app>" "$REPO/tests/board/<app>"
+west build -p always -b mimxrt1170_evk@<rev>/mimxrt1176/cm7 -d "$BUILD/apps/<app>_<rev>" "$REPO/tests/board/<app>"
 ```
 
 Run the host commands from `$REPO`. `DATE` is the `date -u` value of step 6.
 
 | App (session) | Build target and options | Done line | Expected | Host command for the result | Output files in `$OUT` |
 |---|---|---|---|---|---|
-| hello | not in this tree yet: `tests/board/rt1170_hello` is being written | see its README | see its README | see its README | see its README |
-| [rt1170_blend_check](../tests/board/rt1170_blend_check/README.md), RAM (first) | `@<rev>`, plus step 4's extras | `CHECK-DONE status=ok cases=58 failed=0` | 58 | `grep -c 'CHECK case=' "$OUT/blend-check-ram.log"` | `blend-check-ram.log` |
+| hello | not in this tree yet: `tests/board/rt1170_hello` is being written | expected `HELLO-DONE status=ok`; see its README | see its README | see its README | see its README |
+| [rt1170_blend_check](../tests/board/rt1170_blend_check/README.md), RAM (first) | `@<rev>`, plus step 4's extras, `_ram` directory | `CHECK-DONE status=ok cases=58 failed=0` | 58 | `grep -c 'CHECK case=' "$OUT/blend-check-ram.log"` | `blend-check-ram.log` |
 | [rt1170_blend_check](../tests/board/rt1170_blend_check/README.md), flash (probes) | `@<rev>` | `CHECK-DONE status=ok cases=58 failed=0` | 58 | `grep -c 'CHECK case=' "$OUT/blend-check.log"` | `blend-check.log` |
 | [rt1170_blend_bench](../tests/board/rt1170_blend_bench/README.md) (bench) | `@<rev>` (1920x1080) | `BENCH-DONE status=ok errors=0`, after `BENCH-END cases=45` | 45 | `sh tests/board/rt1170_blend_bench/host/extract.sh "$OUT/blend-bench.log" DATE > "$OUT/blend-bench.v1.log"`, then `python3 -I scripts/precompose-bench-summary.py "$OUT/blend-bench.v1.log"` and [`python3 -I scripts/rt1170-blend-bench-report.py "$OUT/blend-bench.log"`](../scripts/rt1170-blend-bench-report-README.md) | `blend-bench.log`, `blend-bench.v1.log` |
 | the same, five repeats | the same image | the same, each run | 45 each | `extract.sh` per run, then [`python3 -I scripts/precompose-bench-runs.py`](../scripts/precompose-bench-runs-README.md) `"$OUT"/blend-bench-run?.v1.log` | `blend-bench-run1..5.log`, `.v1.log` |
@@ -219,9 +305,12 @@ Run the host commands from `$REPO`. `DATE` is the `date -u` value of step 6.
 | [rt1170_vsync_probe](../tests/board/rt1170_vsync_probe/README.md) (probes) | `@<rev>`, `--shield rk055hdmipi4ma0` or `rk055hdmipi4m` by the panel's label | `VSYNC-DONE status=ok` | no case count; `VSYNC intervals=600` | read the `VSYNC` and `VSYNC-NEAREST` lines; check the pattern on the camera | `vsync.log` |
 | [rt1170_sync_bench](../tests/board/rt1170_sync_bench/README.md) (sync) | `@<rev>` | `SYNC-DONE status=ok cases=8 errors=0` | 8 | `python3 -I tests/board/rt1170_sync_bench/host/summary.py "$OUT/sync-bench.log"` | `sync-bench.log` |
 
-The `--done` prefix is the first word of the done line. Each app goes through
-steps 5 and 6. Do not connect pyOCD while a check or bench runs: its connect
-writes into OCRAM1, which the apps use.
+The `--done` prefix is the first word of the done line. The hello app should
+have the same 45 s delay as the others and end with a done line such as
+`HELLO-DONE status=ok`; if it does not, say so in the session's page. Each
+flashed app goes through steps 5 and 6. Do not connect a debugger before the
+done line (step 5); a pyOCD connect also writes into OCRAM1, which the apps
+use.
 
 ## 8. Failures
 
@@ -236,12 +325,13 @@ From the [flash path page](rt1170-flash-path.md):
 | `west flash -r probe-rs`: runner not supported | there is no west form; call probe-rs directly |
 | `required program LinkServer not found` | LinkServer needs an NXP login; use pyOCD |
 | App does not start after `pyocd flash` or `pyocd reset` | power-cycle |
-| App stops early after `probe-rs reset` (SDRAM may not be set up) | power-cycle, then way B |
-| The flash step fails | note SW1's position and the silicon revision, then try probe-rs (`download --verify`, same algorithm, so it may fail the same way) |
+| Header line missing | power-cycle, attach, capture again (step 6) |
+| A debugger connected before the done line | discard the run; power-cycle and capture again |
+| The flash step fails | note SW1's position and the silicon revision, then try probe-rs (`download --verify`, same algorithm, so it may fail the same way), then power-cycle as in step 5 |
 | SW1 is not where flashing needs it | it cannot be moved remotely; record it and report |
 | Image above 16 MiB | the tools cover only the first 16 MiB; do not flash it |
 | Tempted to chip-erase | do not, on revision B above all: it is expected to erase the whole part |
-| About to `west flash` the RAM build | do not; load it as in step 4 |
+| About to `west flash` a `_ram` build | do not; load it as in step 4 |
 
 ## 9. Leaving the board
 
@@ -254,5 +344,5 @@ All **not run on a board**.
 
 State left (inferred): the board is powered, and its flash holds the last image
 flashed, which starts at every power-on. The earlier flash content is not
-restored. A RAM image is gone after the power cycle. Record in the session's
-page which image is in flash.
+restored unless it is written back (step 3a). A RAM image is gone after the
+power cycle. Record in the session's page which image is in flash.
