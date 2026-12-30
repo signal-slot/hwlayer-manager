@@ -112,7 +112,62 @@ $out
 --- want
 $want"
 
-# 4. no ce_* function: exit non-zero
+# 4. calls without a relocation (llvm-objdump -dr of Thumb code): the
+# assembler has resolved the bl, so only the instruction shows the edge.
+: >"$work/sizes2.txt"
+for f in ce_self:8 self_rec:16 ce_cond:8 ce_near:8 near:32 ce_ping:8 pong:8 ce_mixed:8 unrel:8; do
+	printf 'Entry {\n  Functions: [%s]\n  Size: %s\n}\n' "${f%:*}" "${f#*:}" >>"$work/sizes2.txt"
+done
+cat >"$work/calls2.txt" <<'EOF'
+00000000 <ce_self>:
+       4: f7ff fffe    	bl	0x4 <ce_self+0x4>       @ imm = #-0x4
+			00000004:  R_ARM_THM_CALL	self_rec
+
+00000000 <self_rec>:
+       a: db06         	blt	0x1a <self_rec+0x1a>    @ imm = #0xc
+       e: f7ff fff7    	bl	0x0 <self_rec>          @ imm = #-0x12
+
+00000000 <ce_cond>:
+       2: d9fd         	bls	0x0 <ce_cond>           @ imm = #-0x6
+       4: d3fc         	blo	0x0 <ce_cond>           @ imm = #-0x8
+       6: dbfb         	blt	0x0 <ce_cond>           @ imm = #-0xa
+       8: ddfa         	ble	0x0 <ce_cond>           @ imm = #-0xc
+       a: f7ff bff9    	b.w	0x0 <ce_cond>           @ imm = #-0xe
+
+00000000 <ce_near>:
+       0: f000 f80e    	bl	0x22 <near+0x2>         @ imm = #0x1c
+
+00000020 <near>:
+      20: 4770         	bx	lr
+
+00000000 <ce_ping>:
+       0: 9b00000e     	blls	0x40 <pong>             @ imm = #0x38
+
+00000040 <pong>:
+      40: ebffffee     	bl	0x0 <ce_ping>           @ imm = #-0x48
+
+00000000 <ce_mixed>:
+       0: 4798         	blx	r3
+       2: f7ff fffe    	bl	0x2 <ce_mixed+0x2>      @ imm = #-0x4
+			00000002:  R_ARM_THM_CALL	__aeabi_memcpy
+       6: f7ff fffe    	bl	0x6 <ce_mixed+0x6>      @ imm = #-0x4
+			00000006:  R_ARM_THM_CALL	unrel
+
+00000000 <unrel>:
+       0: f7ff fffe    	bl	0x0 <unrel>             @ imm = #-0x4
+EOF
+out=$(sh "$script" --report "$work/sizes2.txt" "$work/calls2.txt") || fail "report 2 exited non-zero"
+want="STACK ce_cond frame=8 depth=8
+STACK ce_mixed frame=8 depth=not-bounded (recursion in unrel)
+STACK ce_near frame=8 depth=40
+STACK ce_ping frame=8 depth=not-bounded (recursion through ce_ping)
+STACK ce_self frame=8 depth=not-bounded (recursion in self_rec)"
+[ "$out" = "$want" ] || fail "relocation-free calls:
+$out
+--- want
+$want"
+
+# 5. no ce_* function: exit non-zero
 printf 'StackSizes [\n  Entry {\n    Functions: [other]\n    Size: 0x8\n  }\n]\n' >"$work/none.txt"
 if sh "$script" --report "$work/none.txt" "$work/calls.txt" >/dev/null 2>&1; then
 	fail "report without ce_* exited 0"
