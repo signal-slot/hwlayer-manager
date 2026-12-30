@@ -20,16 +20,21 @@ NOTE = ("NOTE CPU blend, not hardware composition; never counts toward M1, M2 "
 EVENTS = ("hdr", "check", "validate", "commit", "compose", "fill", "latched",
           "released", "dropped", "latch_timeout", "device_lost", "caps_changed")
 METRICS = ("blend_us", "commit_us", "commit_minus_blend_us", "latched_us",
-           "periods")
+           "periods", "commit_to_flip_us", "flip_seq_diff")
 
 TOKEN = r'[a-z][a-z0-9_]*=(?:"(?:\\.|[^"\\])*"|[^\s"]+)'
-RECORD = re.compile(r"(compose|commit)((?: %s)+)$" % TOKEN)
+RECORD = re.compile(r"(compose|commit|frame_times)((?: %s)+)$" % TOKEN)
 TRACE = re.compile(r'CETRACE((?: [a-z][a-z0-9_]*=(?:"[^"]*"|[^\s"]+))+)$')
 NUMBER = re.compile(r"(?:0|[1-9][0-9]{0,19})$")
 
 NO_COMMIT = ("no `commit` record with %s for this submission (the harness "
-             "prints one only after a frame's latch, and `rotate` and `revoke` "
-             "print none)")
+             "prints one only after a frame's latch, `rotate` prints "
+             "`frame_times` instead and only with --frame-records, and `revoke` "
+             "prints none)")
+NO_TIMES = ("no `frame_times` record for this submission (only `rotate "
+            "--frame-records` prints them)")
+FLIP_CLOCKS = ("monotonic", "other", "unknown")
+SEQ_WRAP = 1 << 32  # the kernel's page-flip event has a 32-bit counter
 
 
 class Bad(Exception):
@@ -110,6 +115,29 @@ class Log:
             frame["pixels_record"] = pixels
             frame["blend_us"] = blend
             frame["blend_dash"] = f.get("blend_us") == "-"
+        elif kind == "frame_times":
+            # `rotate --frame-records`: this submission's commit record, with
+            # absolute times. `-`: the harness had no such value.
+            for key in ("commit_us", "flip_ns", "flip_sequence", "latency_us"):
+                if key not in f:
+                    raise Bad("line %d: no %s=" % (n, key))
+            if f.get("flip_clock") not in FLIP_CLOCKS:
+                raise Bad("line %d: flip_clock= is not one of %s"
+                          % (n, ", ".join(FLIP_CLOCKS)))
+            sub = number(f, "submission", n)
+            frame = self.frame(self.records.introduce("commit", sub))
+            frame["commit_record"] = True
+            frame["times_record"] = True
+            frame["flip_clock"] = f["flip_clock"]
+            frame["commit_start_ns"] = number(f, "commit_start_ns", n)
+            frame["commit_us"] = number(f, "commit_us", n)
+            for key in ("flip_ns", "flip_sequence", "latency_us"):
+                frame[key] = number(f, key, n, required=False)
+            if frame["flip_ns"] is not None and f["flip_clock"] != "monotonic":
+                raise Bad("line %d: flip_ns= with flip_clock=%s: not on the "
+                          "clock of commit_start_ns" % (n, f["flip_clock"]))
+            if (frame["flip_sequence"] or 0) >= SEQ_WRAP:
+                raise Bad("line %d: flip_sequence= does not fit 32 bits" % n)
         else:
             sub = number(f, "submission", n)
             frame = self.frame(self.records.introduce("commit", sub))
@@ -162,7 +190,7 @@ class Log:
             if not m:
                 raise Bad("line %d: malformed CETRACE line" % n)
             self.trace_line(fields(m.group(1), n), n)
-        elif text.startswith(("compose ", "commit ")):
+        elif text.startswith(("compose ", "commit ", "frame_times ")):
             m = RECORD.match(text)
             if not m:
                 raise Bad("line %d: malformed %s record"
@@ -179,9 +207,45 @@ def read(path):
             text = text[:-1] if text.endswith("\r") else text
             log.line(text, n)
     if not log.frames and not log.compose_failed:
-        raise Bad("no frame in the log (no compose or commit record, no commit "
-                  "trace line)")
+        raise Bad("no frame in the log (no compose, commit or frame_times "
+                  "record, no commit trace line)")
     return log
+
+
+def commit_to_flip(frame):
+    """(us, reason): from the start of the commit call to the kernel's flip
+    timestamp, both CLOCK_MONOTONIC."""
+    if not frame.get("times_record"):
+        return None, NO_TIMES
+    flip = frame["flip_ns"]
+    if flip is None:
+        if frame["flip_clock"] != "monotonic":
+            return None, ("flip_ns=-, flip_clock=%s: the flip timestamp is not "
+                          "known to be on the clock of commit_start_ns"
+                          % frame["flip_clock"])
+        return None, "flip_ns=-: no page-flip event of this submission"
+    if flip < frame["commit_start_ns"]:
+        return None, ("the flip timestamp is before the start of the commit "
+                      "call")
+    return (flip - frame["commit_start_ns"]) // 1000, ""
+
+
+def flip_seq_diff(frame, previous):
+    """(count, reason): vertical blanks from the previous submission's flip to
+    this one's."""
+    if not frame.get("times_record"):
+        return None, NO_TIMES
+    if frame["flip_sequence"] is None:
+        return None, "flip_sequence=-: no page-flip event of this submission"
+    if previous is None or previous.get("flip_sequence") is None:
+        return None, "no flip_sequence of the previous submission in this run"
+    diff = (frame["flip_sequence"] - previous["flip_sequence"]) % SEQ_WRAP
+    if diff == 0:
+        return None, ("the sequence number did not change between two flips: "
+                      "the driver counts no vertical blanks")
+    if diff >= SEQ_WRAP // 2:
+        return None, "the sequence number went backwards"
+    return diff, ""
 
 
 def measure(key, frame, log, refresh_us):
@@ -224,8 +288,10 @@ def measure(key, frame, log, refresh_us):
         put("commit_minus_blend_us", None, "needs both blend_us and commit_us")
 
     latency = frame.get("latency_us")
-    put("latched_us", latency, NO_COMMIT % "latency_us" +
-        "; trace lines carry no commit start")
+    put("latched_us", latency,
+        "latency_us=-: the harness saw no latch of this submission"
+        if frame.get("times_record") else
+        NO_COMMIT % "latency_us" + "; trace lines carry no commit start")
     if latency is None:
         put("periods", None, "needs latched_us")
     elif refresh_us is None:
@@ -233,6 +299,8 @@ def measure(key, frame, log, refresh_us):
     else:
         # Whole periods that cover the interval, at least one.
         put("periods", max(1, -(-latency // refresh_us)), "")
+    put("commit_to_flip_us", *commit_to_flip(frame))
+    put("flip_seq_diff", *flip_seq_diff(frame, log.frames.get((run, sub - 1))))
     return values, reasons
 
 

@@ -8,8 +8,10 @@ use composition_core::limits::MAX_LAYERS;
 use composition_core::planner;
 use composition_core::{
     BackendError, BlendMode, BufferId, BufferInfo, BufferState, DisplayEvent, Error, Layer,
-    Modifier, PixelFormat, PlanError, Rect, Size, Transform,
+    Modifier, PixelFormat, PlanError, Rect, Size, SubmissionId, Transform,
 };
+use composition_drm::LatchInfo;
+use drm::{Device as _, DriverCapability};
 
 use crate::draw::{colour, Op, Palette};
 use crate::provoke::Provoke;
@@ -17,6 +19,7 @@ use crate::record::{list, Record};
 use crate::revoke_drain::{drain_then_revoke, hold_committing, releases};
 use crate::session::{describe, planes_of, rect, Options, Session, Shown, LATCH_TIMEOUT};
 use crate::stats::{micros, missed_vblanks, period_us, summary_fields, Usage};
+use crate::trace::now_ns;
 
 /// The result of a scenario.
 pub struct Outcome {
@@ -1117,6 +1120,73 @@ impl RotateState {
     }
 }
 
+/// The clock of the timestamps in the device's page-flip events.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum FlipClock {
+    /// `CLOCK_MONOTONIC`: `DRM_CAP_TIMESTAMP_MONOTONIC` is not 0.
+    Monotonic,
+    /// The capability is 0: an older kernel with `drm.timestamp_monotonic=0`
+    /// stamps the events with the wall clock.
+    Other,
+    /// The capability could not be read.
+    Unknown,
+}
+
+impl FlipClock {
+    fn from_capability(value: Option<u64>) -> Self {
+        match value {
+            Some(0) => FlipClock::Other,
+            Some(_) => FlipClock::Monotonic,
+            None => FlipClock::Unknown,
+        }
+    }
+
+    fn name(self) -> &'static str {
+        match self {
+            FlipClock::Monotonic => "monotonic",
+            FlipClock::Other => "other",
+            FlipClock::Unknown => "unknown",
+        }
+    }
+}
+
+/// `--frame-records`: the times of one committed frame of `rotate`.
+struct FrameTimes {
+    submission: SubmissionId,
+    /// `CLOCK_MONOTONIC` just before the commit call, where `commit_us` and
+    /// `latency_us` start too.
+    commit_start_ns: u64,
+    commit_us: u64,
+    flip_clock: FlipClock,
+    /// The output's last latch. `DrmBackend::last_latch` keeps it apart from
+    /// the log `take_latches` drains, so reading it takes nothing away.
+    latch: Option<LatchInfo>,
+    /// From the start of the commit call to the harness seeing the latch, as
+    /// in `commit` records ([`Shown::latency_us`]); `None` if not latched.
+    latency_us: Option<u64>,
+}
+
+impl FrameTimes {
+    fn record(&self) -> Record {
+        let dash = |v: Option<u64>| v.map_or("-".to_string(), |v| v.to_string());
+        // Only this frame's own latch; and a timestamp of another clock must
+        // not be compared with `commit_start_ns`, so it is not printed.
+        let latch = self.latch.filter(|l| l.submission == self.submission);
+        let flip_ns = latch
+            .filter(|_| self.flip_clock == FlipClock::Monotonic)
+            .and_then(|l| u64::try_from(l.timestamp.as_nanos()).ok());
+        Record::new("frame_times")
+            .field("step", "rotate")
+            .field("submission", self.submission.0)
+            .field("commit_start_ns", self.commit_start_ns)
+            .field("commit_us", self.commit_us)
+            .field("flip_clock", self.flip_clock.name())
+            .field("flip_ns", dash(flip_ns))
+            .field("flip_sequence", dash(latch.map(|l| u64::from(l.sequence))))
+            .field("latency_us", dash(self.latency_us))
+    }
+}
+
 /// `rotate`: K buffers per plane, redrawn only after their release.
 pub fn rotate(o: &Options) -> Result<Outcome, String> {
     let mut s = Session::open(o, "rotate")?;
@@ -1168,6 +1238,16 @@ pub fn rotate(o: &Options) -> Result<Outcome, String> {
     // checks of the first one.
     let mut composed = 0u32;
     let mut composition_failures: Vec<String> = Vec::new();
+    // `--frame-records`: the clock of the flip times; `None` without it.
+    let frame_records = o.frame_records.then(|| {
+        FlipClock::from_capability(
+            s.engine
+                .backend()
+                .card()
+                .get_driver_capability(DriverCapability::MonotonicTimestamp)
+                .ok(),
+        )
+    });
 
     'frames: for n in 0..frames as usize {
         let mut current = [BufferId(0); 2];
@@ -1240,6 +1320,7 @@ pub fn rotate(o: &Options) -> Result<Outcome, String> {
             Some(first) if *first != planes => assignment_changes += 1,
             _ => {}
         }
+        let commit_start_ns = frame_records.map(|_| now_ns());
         let submitted = Instant::now();
         let submission = match s.commit_frame(&frame, &plan) {
             Ok(id) => id,
@@ -1248,7 +1329,8 @@ pub fn rotate(o: &Options) -> Result<Outcome, String> {
                 break;
             }
         };
-        commit_us.push(micros(submitted.elapsed()));
+        let frame_commit_us = micros(submitted.elapsed());
+        commit_us.push(frame_commit_us);
         // `--early-release`: pass the replaced buffers back now, before the
         // latch, with their still-pending release fences.
         if let Err(e) = s.release_early(&layers) {
@@ -1280,7 +1362,9 @@ pub fn rotate(o: &Options) -> Result<Outcome, String> {
             }
             debug_assert_eq!(chains[c][n % k].id, *id);
         }
-        // Wait for this frame's latch before preparing the next one.
+        // Wait for this frame's latch before preparing the next one. A frame
+        // that ends the run here still gets its record, after the wait.
+        let mut ended = false;
         let deadline = Instant::now() + LATCH_TIMEOUT;
         while state.latest_presented < submission.0 {
             for event in s.drain()? {
@@ -1288,7 +1372,8 @@ pub fn rotate(o: &Options) -> Result<Outcome, String> {
             }
             if state.lost {
                 error = Some("device lost".into());
-                break 'frames;
+                ended = true;
+                break;
             }
             if state.latest_presented >= submission.0 {
                 break;
@@ -1300,9 +1385,28 @@ pub fn rotate(o: &Options) -> Result<Outcome, String> {
                     "frame {n}: submission {} not latched",
                     submission.0
                 ));
-                break 'frames;
+                ended = true;
+                break;
             }
             s.wait(deadline - now)?;
+        }
+        if let (Some(flip_clock), Some(commit_start_ns)) = (frame_records, commit_start_ns) {
+            FrameTimes {
+                submission,
+                commit_start_ns,
+                commit_us: frame_commit_us,
+                flip_clock,
+                latch: s.engine.backend().last_latch(s.output),
+                latency_us: state
+                    .last_latch
+                    .filter(|(_, frame)| *frame == n)
+                    .map(|(seen, _)| micros(seen - submitted)),
+            }
+            .record()
+            .emit();
+        }
+        if ended {
+            break;
         }
         if (n + 1) % 100 == 0 {
             Record::new("progress")
@@ -2504,6 +2608,85 @@ mod tests {
     }
 
     use super::*;
+
+    fn frame_times(flip_clock: FlipClock, latched: Option<u64>) -> String {
+        FrameTimes {
+            submission: SubmissionId(7),
+            commit_start_ns: 5_000_000_123,
+            commit_us: 12_400,
+            flip_clock,
+            latch: latched.map(|s| LatchInfo {
+                output: composition_core::OutputId(1),
+                submission: SubmissionId(s),
+                sequence: 4_000_000_000,
+                timestamp: Duration::new(5, 16_667_000),
+            }),
+            latency_us: latched.map(|_| 16_900),
+        }
+        .record()
+        .to_string()
+    }
+
+    #[test]
+    fn frame_times_record_has_every_field() {
+        assert_eq!(
+            frame_times(FlipClock::Monotonic, Some(7)),
+            "frame_times step=rotate submission=7 commit_start_ns=5000000123 commit_us=12400 \
+             flip_clock=monotonic flip_ns=5016667000 flip_sequence=4000000000 latency_us=16900"
+        );
+    }
+
+    #[test]
+    fn frame_times_record_without_a_usable_flip_time_has_dashes() {
+        // Another clock: no time, but the sequence number has no clock.
+        for (clock, name) in [(FlipClock::Other, "other"), (FlipClock::Unknown, "unknown")] {
+            let line = frame_times(clock, Some(7));
+            let want = format!(" flip_clock={name} flip_ns=- flip_sequence=4000000000 latency_us=");
+            assert!(line.contains(&want), "{line}");
+        }
+        // The last latch is an earlier frame's: not this frame's flip.
+        let line = frame_times(FlipClock::Monotonic, Some(6));
+        assert!(line.contains(" flip_ns=- flip_sequence=- "), "{line}");
+        // Never latched.
+        let line = frame_times(FlipClock::Monotonic, None);
+        assert!(
+            line.ends_with(" flip_ns=- flip_sequence=- latency_us=-"),
+            "{line}"
+        );
+    }
+
+    #[test]
+    fn flip_clock_follows_the_capability() {
+        assert_eq!(FlipClock::from_capability(Some(1)), FlipClock::Monotonic);
+        assert_eq!(FlipClock::from_capability(Some(0)), FlipClock::Other);
+        assert_eq!(FlipClock::from_capability(None), FlipClock::Unknown);
+    }
+
+    /// `rotate` needs a DRM device, so its source is checked: the record is
+    /// made in one place, only when `--frame-records` gave a clock.
+    #[test]
+    fn frame_times_is_printed_only_behind_the_flag() {
+        let source = include_str!("scenarios.rs");
+        let code = &source[..source.find("#[cfg(test)]\nmod tests").unwrap()];
+        assert_eq!(code.matches("\"frame_times\"").count(), 1);
+        assert_eq!(
+            code.matches("FrameTimes {\n                submission,")
+                .count(),
+            1
+        );
+        assert_eq!(
+            code.matches("let frame_records = o.frame_records.then(")
+                .count(),
+            1
+        );
+        let gate = code.find("(Some(flip_clock), Some(commit_start_ns)) = (frame_records,");
+        assert!(
+            gate.unwrap()
+                < code
+                    .find("FrameTimes {\n                submission,")
+                    .unwrap()
+        );
+    }
 
     /// Two chains of one buffer each: buffer 1 (layer 0), buffer 2
     /// (layer 1), as `rotate` builds them.

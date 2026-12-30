@@ -72,6 +72,9 @@ pub struct Options {
     /// compositions the engine may plan for one frame
     /// ([`Engine::set_max_compositions`]); 1 unless the option says 2.
     pub max_compositions: usize,
+    /// `--frame-records` (`rotate` only): one `frame_times` record per
+    /// committed frame (see `scenarios::FrameTimes`).
+    pub frame_records: bool,
 }
 
 /// Who allocates and draws the buffers.
