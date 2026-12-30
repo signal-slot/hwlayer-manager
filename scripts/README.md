@@ -2,7 +2,9 @@
 
 Host-side checks and tools. Each script with a README is listed below by
 subject; the README gives its usage, inputs and exit codes, and most scripts
-have a `.test.sh` beside them. `check-all.sh` runs the checks that CI runs. Scripts
+have a `.test.sh` beside them. `check-all.sh` runs the steps of the CI `checks`
+job locally (its aarch64 cross-builds only with `--cross`; not the `arm-backend`
+or `msrv` jobs), along with script self-tests and lints of its own. Scripts
 that talk to a board need access that this repository does not provide;
 board addresses and credentials never go into files here
 (`check-no-board-secrets.sh`, `check-no-farm-ids.sh`).

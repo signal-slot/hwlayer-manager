@@ -91,7 +91,7 @@ for a in "$@"; do
         --keep-going) keep_going=1 ;;
         --cross) cross=1 ;;
         --lint) lint=1 ;;
-        -h|--help) sed -n "2,35p" "$0"; exit 0 ;;
+        -h|--help) sed -n '2,${/^set -eu$/q;p;}' "$0"; exit 0 ;;
         *) echo "unknown argument: $a" >&2; exit 2 ;;
     esac
 done
