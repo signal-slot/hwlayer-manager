@@ -20,6 +20,9 @@ ROWS = [
 ]
 NOT_AVAILABLE = ("bandwidth", "power")
 DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+# top_format=F also inside a metrics-summary.py label (variant=top_format=F).
+VARIANT_RE = re.compile(
+    r"(^|\s)variant=(plane-alpha|yuv-top)(?=[\s,]|$)|(^|[\s,=])top_format=[^\s,]")
 
 
 def die(msg):
@@ -45,7 +48,7 @@ def parse(path):
                 die("%s:%d: two different '# %s:' lines" % (path, n, key))
             meta[key] = val
             continue
-        if re.search(r"(^|\s)variant=plane-alpha(\s|$)", s):
+        if VARIANT_RE.search(s):
             variant = True
         if s.startswith("METRIC "):
             try:

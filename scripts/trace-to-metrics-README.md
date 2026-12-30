@@ -23,13 +23,15 @@ an unreadable file. The `RUN side=` comes from `hdr src=`; `--stage` adds
 ## Variant runs
 
 `m2scene` adds `alpha=A` to its `RUN` line for runs with a non-scene plane
-alpha (`--plane-alpha`). Such a run is not the WP3 comparison scene. If the
-log has a `RUN` line with an `alpha=` field, the script writes nothing to
-stdout (so no variant metric can reach `m2-compare-report.py` as the scene),
-prints a note on stderr naming the alpha, and exits 0. The date and `hdr`
-checks above still apply first, so a malformed variant log is still exit 2.
-There is no option to include variant runs. Logs without a `RUN` line, or with
-a `RUN` line without `alpha=`, are converted as before.
+alpha (`--plane-alpha`), and `top_format=F` for runs with a YUV top layer
+(`--top-format NV12` or `YUYV`). Such a run is not the WP3 comparison scene. If
+the log has a `RUN` line with an `alpha=` or `top_format=` field, the script
+writes nothing to stdout (so no variant metric can reach
+`m2-compare-report.py` as the scene), prints a note on stderr naming the field
+and value (both when both are there), and exits 0. The date and `hdr` checks
+above still apply first, so a malformed variant log is still exit 2. There is
+no option to include variant runs. Logs without a `RUN` line, or with a `RUN`
+line without these fields, are converted as before.
 
 ## Time conversion
 
@@ -84,7 +86,7 @@ and `build="synthetic"`; `variant-*.log` cover variant runs), not board data, an
 
 A board log may mix harness lines (`harness`, `session`, `VERDICT ...`) with
 `CETRACE` lines. Those other lines are skipped. The script reads three kinds of
-line: `# date:` comments, `RUN` lines (only for `alpha=`) and lines starting
+line: `# date:` comments, `RUN` lines (only for `alpha=` and `top_format=`) and lines starting
 with `CETRACE`.
 
 It checks `ev=` only to count. The events `commit` (with `result=ok`),

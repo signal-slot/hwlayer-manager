@@ -7,7 +7,7 @@ lists bandwidth and power as `not available (no instrument on the farm)`.
 It claims no figure: unfilled fields are `TODO`.
 
     scripts/metrics-page-skeleton.sh --soc SLUG --date YYYY-MM-DD --board NAME
-        [--drm-info FILE] [--metrics FILE] [--variant plane-alpha] [--runs N] [--guarded]
+        [--drm-info FILE] [--metrics FILE] [--variant plane-alpha|yuv-top] [--runs N] [--guarded]
 
 | Option | Meaning |
 |---|---|
@@ -17,6 +17,7 @@ It claims no figure: unfilled fields are `TODO`.
 | `--drm-info FILE` | `key=value` lines: `kernel=`, `driver=`, `mode=`, `refresh_hz=`; other lines are ignored, missing keys stay `TODO` |
 | `--metrics FILE` | `METRIC` lines (with optional `RUN` lines, as `trace-to-metrics.py` prints) become table rows; the run number counts `RUN` lines |
 | `--variant plane-alpha` | Variant section gets a `VARIANT: plane-alpha` placeholder instead of `none` |
+| `--variant yuv-top` | Variant section gets a `VARIANT: yuv-top` placeholder (the `m2scene --top-format` runs: never mixed with scene figures, not like-for-like with RGB boards) |
 | `--runs N` | number of TODO rows when no `--metrics` (default 3) |
 | `--guarded` | opt-in, off by default: adds a `Display guard` section (see below) for sessions run under `display-guard.sh` |
 

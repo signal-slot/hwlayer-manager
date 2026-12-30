@@ -38,6 +38,10 @@ cmp -s "$t/out" "$t/ok.exp" || { echo "FAIL ok output"; diff "$t/ok.exp" "$t/out
 $py --refresh-hz 60 --late-factor 3 < "$t/ok.log" | grep -q 'FI-2.late.*value=0$' ||
     { echo "FAIL late-factor/stdin"; fail=1; }
 
+{ echo "RUN date=2026-01-02 side=linux top_format=YUYV"; cat "$t/ok.log"; } > "$t/yuv.log"
+sed '1s/$/ top_format=YUYV/' "$t/ok.exp" > "$t/yuv.exp"
+$py --refresh-hz 60 "$t/yuv.log" | cmp -s - "$t/yuv.exp" || { echo "FAIL top_format"; fail=1; }
+
 grep -v '^# date' "$t/ok.log" > "$t/nodate.log"
 $py --refresh-hz 60 "$t/nodate.log" > "$t/out" 2> "$t/err"
 rc=$?

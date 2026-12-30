@@ -10,6 +10,7 @@ Python 3, standard library only. No board, camera or picture is used.
 ```sh
 python3 scripts/m2scene-expect.py --width 1920 --height 1080 > expect.json
 python3 scripts/m2scene-expect.py --width 800 --height 480 --plane-alpha 0xffff > expect.json
+python3 scripts/m2scene-expect.py --width 1920 --height 1080 --top-format NV12 > expect.json
 python3 scripts/camera-check.py picture.png expect.json --panel full --rotation 0
 ```
 
@@ -17,6 +18,9 @@ python3 scripts/camera-check.py picture.png expect.json --panel full --rotation 
 - `--plane-alpha A`: the value given to `m2scene --plane-alpha` (decimal or
   0x-hex). Default `0x8000`, the scene's own. Any other value is the documented
   variant, not the scene; the expected top colour changes with it.
+- `--top-format AR24|NV12|YUYV`: the value given to `m2scene --top-format`.
+  Default `AR24`, the scene's own (no option there). `NV12` and `YUYV` are the
+  YUV-top variant; see below.
 
 The output is deterministic: `rotation 0`, `panel full`, tolerance 40
 (camera-check's default) and three regions.
@@ -26,6 +30,16 @@ The output is deterministic: `rotation 0`, `panel full`, tolerance 40
 | `base_tl` | top-left corner area, base only | 32,32,32 |
 | `base_br` | bottom-right corner area, base only | 32,32,32 |
 | `top_over_base` | middle half of the top rectangle | top blended over base at the plane alpha: 16,112,144 at 0x8000; 0,192,255 at 0xffff |
+
+## The YUV-top variant
+
+With `--top-format NV12` or `YUYV`, `m2scene` draws the same top colour
+(RGB 0,192,255) converted to limited-range BT.601, and rounds the top size down
+to even numbers (minimum 2). The script rounds the rectangle the same way. The
+expected colours stay the RGB ones. A panel path that decodes these values as
+BT.709 instead shifts the opaque colour by about 15 at most per channel (green
+192 to about 177; red and blue do not move; computed, not observed). That is
+inside the tolerance of 40.
 
 ## What it mirrors
 
@@ -62,5 +76,5 @@ pacing or the planes the driver used.
 ## Test
 
 `sh scripts/m2scene-expect.test.sh` checks exact output for 1920x1080,
-800x480 and the alpha variant, and runs the output through camera-check's own
+800x480, the alpha variant and the YUV-top rectangle, and runs the output through camera-check's own
 checker on a synthetic picture (pass with the top layer, fail without it).

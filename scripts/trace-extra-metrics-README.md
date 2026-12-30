@@ -11,7 +11,10 @@ commit-to-latched (`trace-to-metrics.py`), late frames
 `LOG` is a file, or stdin if omitted. The log needs a `# date: YYYY-MM-DD`
 line, as for `trace-to-metrics.py`. `--variant NAME` (for example
 `plane-alpha` for a `--plane-alpha` re-run) adds `variant=NAME` to the RUN
-line and every METRIC line; without it they say `variant=none`.
+line and every METRIC line; without it they say `variant=none`. A log whose
+`RUN` line has `top_format=F` (`m2scene --top-format`) is a variant run: without
+`--variant` the name is `yuv-top`, and the output `RUN` line also ends with
+` top_format=F`.
 
 ## Output
 
