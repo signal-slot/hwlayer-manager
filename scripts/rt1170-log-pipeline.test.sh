@@ -104,7 +104,10 @@ def blend_log(offset=0, noisy=()):
     """One run. Median cycles: 10 per covered pixel, 2 steps more with the
     D-cache clean, and offset steps for the run."""
     app = App("rt1170_blend_bench")
-    lines = [BANNER,
+    # The app sets CONFIG_BOOT_DELAY: Zephyr prints one more line and names the
+    # delay in the banner (lib/os/boot_banner.c).
+    lines = ["***** delaying boot 45000ms (per build configuration) *****",
+             BANNER.replace(" ***", " (delayed boot 45000ms) ***"),
              app.line("BENCH-INFO app=", BOARD, OUT_W, OUT_H, ITER),
              app.line("BENCH-INFO buffers sdram", "0x80000000", "0x807e9000",
                       "0x80fd2000"),
@@ -112,11 +115,13 @@ def blend_log(offset=0, noisy=()):
                       "0x20008000"),
              app.line("BENCH-INFO buffers ocram", "0x20240000", "0x202c0000",
                       "0x20300000"),
+             app.line("BENCH-INFO placement", "0x300084fe", "0x80002f60"),
              app.line("BENCH-INFO abi_check_blend=", 1),
              app.line("CLOCK m7_root_hz=", HZ, HZ, 528000000),
              app.line("CLOCK ns_from=m7_root", HZ),
              app.line("CACHE ", "on", "on", 0x70200),
              app.line("DWT lsr=", 0, 0, 0x40000001, 4012, 1),
+             app.line("BENCH-INFO at=header", 45012),
              app.line("PRECOMPOSE-BENCH", OUT_W, OUT_H, ITER)]
     cases = blend_cases(app)
     emitted = {"blend": 0, "blend+sync": 0}
@@ -150,6 +155,7 @@ def blend_log(offset=0, noisy=()):
                                       path, *ns))
                 emitted[path] += 1
     total = sum(emitted.values())
+    lines.append(app.line("BENCH-INFO at=end", 55012))
     lines.append(app.line("BENCH-END ", total))
     lines.append(app.line("BENCH-DONE status=%s", "ok", 0))
     return console(lines, noisy), emitted
@@ -306,8 +312,9 @@ for run, offset in enumerate((0, 1, -1, 2, -2)):
         blend_path = path
         check(emitted == {"blend": 24, "blend+sync": 21},
               "cases[] of the blend bench: 24 blend + 21 blend+sync")
-        # 2 noise/banner, 10 start-up, 24 x 4, 21 x 5, BENCH-END, BENCH-DONE.
-        check(got.count(b"\n") == 215, "capture: 215 console lines")
+        # 3 noise/banner, 12 start-up, 24 x 4, 21 x 5, uptime, BENCH-END,
+        # BENCH-DONE.
+        check(got.count(b"\n") == 219, "capture: 219 console lines")
     rc, text = tool(EXTRACT, path, "2026-12-30T10:0%d:00Z" % run)
     # Header, 45 BENCH lines, BENCH-END.
     check(rc == 0 and len(text.splitlines()) == 47

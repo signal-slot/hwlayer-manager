@@ -19,7 +19,8 @@
  * only: never part of M1 to M3, and not the M3-06 choice.
  *
  * Output (printk, console UART). Non-bench lines:
- *   BENCH-INFO ...       board, build and memory facts
+ *   BENCH-INFO ...       board, build and memory facts; at=header and at=end
+ *                        carry the uptime, to check the clock from the host
  *   CLOCK ...            core clock read at run time, and the build-time one
  *   CACHE ...            SCB->CCR D-cache and I-cache bits at run time
  *   DWT ...              cycle counter set-up and a check that it counts
@@ -166,15 +167,19 @@ static uint32_t core_hz;
 static unsigned int errors;
 static unsigned int bench_lines;
 
+#if defined(DCB)
+#define DEMCR_REG DCB->DEMCR
+#define DEMCR_TRCENA DCB_DEMCR_TRCENA_Msk
+#else
+#define DEMCR_REG CoreDebug->DEMCR
+#define DEMCR_TRCENA CoreDebug_DEMCR_TRCENA_Msk
+#endif
+
 /* Enables the DWT cycle counter (docs/cortex-m7-dwt-timing-source.md:
  * TRCENA, the M7 lock, CYCCNT = 0, CYCCNTENA) and checks that it counts. */
 static bool dwt_init(void)
 {
-#if defined(DCB)
-	DCB->DEMCR |= DCB_DEMCR_TRCENA_Msk;
-#else
-	CoreDebug->DEMCR |= CoreDebug_DEMCR_TRCENA_Msk;
-#endif
+	DEMCR_REG |= DEMCR_TRCENA;
 	uint32_t lsr = DWT->LSR;
 	bool unlocked = false;
 
@@ -206,6 +211,64 @@ static bool dwt_init(void)
 		return false;
 	}
 	return true;
+}
+
+/* Longest sample accepted: CYCCNT is 32 bits, about 4.3 s at 996 MHz. */
+#define SAMPLE_MAX_MS 4000u
+
+/* Allowed difference between CYCCNT and the uptime over one sample. Both
+ * uptime reads round down to a whole ms, so their difference is off by less
+ * than 1 ms either way. The other 1 ms is for the code between an uptime read
+ * and its CYCCNT read, a tick interrupt included. */
+#define UPTIME_SLACK_MS 2u
+BUILD_ASSERT(CONFIG_SYS_CLOCK_TICKS_PER_SEC >= 1000, "UPTIME_SLACK_MS assumes ticks of at most 1 ms");
+
+/* Checks one sample against the uptime around it: too long for CYCCNT, or a
+ * counter that stopped or was rewritten in mid-sample. The uptime comes from
+ * SysTick, which counts the same processor clock, so the build-time rate is
+ * the right one here whatever the real clock is. A sample of up to
+ * UPTIME_SLACK_MS has no lower bound: counter_ok covers those. */
+static bool sample_ok(const char *name, int i, uint32_t cycles, uint32_t ms)
+{
+	if (ms >= SAMPLE_MAX_MS) {
+		printk("BENCH-ERROR case=%s iteration %d took %u ms, CYCCNT may wrap\n", name, i,
+		       ms);
+		errors++;
+		return false;
+	}
+
+	uint64_t per_ms = sys_clock_hw_cycles_per_sec() / 1000u;
+	uint64_t least = ms > UPTIME_SLACK_MS ? (ms - UPTIME_SLACK_MS) * per_ms : 0u;
+	uint64_t most = (ms + UPTIME_SLACK_MS) * per_ms;
+
+	if (cycles < least || cycles > most) {
+		printk("BENCH-ERROR case=%s iteration %d counted %u cycles in %u ms of uptime, "
+		       "the cycle counter stopped or was changed\n",
+		       name, i, cycles, ms);
+		errors++;
+		return false;
+	}
+	return true;
+}
+
+/* After a case's loop: the counter is still enabled and no sample is 0. A
+ * debugger that disconnects can clear DEMCR.TRCENA at any time. */
+static bool counter_ok(const char *name)
+{
+	uint32_t demcr = DEMCR_REG;
+	uint32_t ctrl = DWT->CTRL;
+	uint32_t least = UINT32_MAX;
+
+	for (int i = 0; i < ITERATIONS; i++) {
+		least = MIN(least, samples[i]);
+	}
+	if ((demcr & DEMCR_TRCENA) && (ctrl & DWT_CTRL_CYCCNTENA_Msk) && least != 0) {
+		return true;
+	}
+	printk("BENCH-ERROR case=%s cycle counter stopped: DEMCR=0x%08x CTRL=0x%08x min=%u\n", name,
+	       demcr, ctrl, least);
+	errors++;
+	return false;
 }
 
 static void print_clock(void)
@@ -280,9 +343,7 @@ static void sort_u32(uint32_t *v, size_t n)
 
 static uint64_t cycles_to_ns(uint32_t cycles)
 {
-	uint64_t ns = ((uint64_t)cycles * 1000000000ull + core_hz / 2u) / core_hz;
-
-	return ns == 0 ? 1 : ns; /* the summary needs a median of at least 1 */
+	return ((uint64_t)cycles * 1000000000ull + core_hz / 2u) / core_hz;
 }
 
 /* The destination rows a blend wrote, as whole cache lines. */
@@ -353,13 +414,10 @@ static bool time_blend_sync(const char *name, const ce_blend_surface *dst,
 			errors++;
 			return false;
 		}
-		if (t1 - t0 >= 4000u) {
-			printk("BENCH-ERROR case=%s iteration %d took %u ms, CYCCNT may wrap\n",
-			       name, i, t1 - t0);
-			errors++;
+		samples[i] = c1 - c0;
+		if (!sample_ok(name, i, samples[i], t1 - t0)) {
 			return false;
 		}
-		samples[i] = c1 - c0;
 	}
 	return true;
 }
@@ -440,9 +498,17 @@ static void run_case(const struct bench_case *bc, enum kind k, bool sync)
 		return;
 	}
 
+	/* The rows with a non-zero alpha, which are the ones written. */
+	uint32_t rows = k == KIND_PREMUL25 ? DIV_ROUND_UP(h, 4u) : h;
+
+	if (covered != (int64_t)w * rows) {
+		printk("BENCH-ERROR case=%s covered=%" PRId64 ", expected %u rows of %u pixels\n",
+		       name, covered, rows, w);
+		errors++;
+		return;
+	}
+
 	if (sync) {
-		/* The rows with a non-zero alpha, which are the ones written. */
-		uint32_t rows = k == KIND_PREMUL25 ? DIV_ROUND_UP(h, 4u) : h;
 		bool contiguous = w == dst_w;
 		struct clean_range range = {
 			.first = pl->dst + (size_t)pos_y * dst_w + pos_x,
@@ -465,10 +531,8 @@ static void run_case(const struct bench_case *bc, enum kind k, bool sync)
 		bool whole_lines = ((uintptr_t)range.first | range.bytes |
 				    (dst_w * sizeof(uint32_t))) % DCACHE_LINE == 0;
 
-		if (covered != (int64_t)w * rows || (!whole_lines && !bc->part_lines)) {
-			printk("BENCH-ERROR case=%s clean range is not the written rows in whole "
-			       "cache lines (covered=%" PRId64 ")\n",
-			       name, covered);
+		if (!whole_lines && !bc->part_lines) {
+			printk("BENCH-ERROR case=%s clean range is not whole cache lines\n", name);
 			errors++;
 			return;
 		}
@@ -490,15 +554,14 @@ static void run_case(const struct bench_case *bc, enum kind k, bool sync)
 				errors++;
 				return;
 			}
-			/* CYCCNT is 32 bits: about 4.3 s at 996 MHz before it wraps. */
-			if (t1 - t0 >= 4000u) {
-				printk("BENCH-ERROR case=%s iteration %d took %u ms, CYCCNT may wrap\n",
-				       name, i, t1 - t0);
-				errors++;
+			samples[i] = c1 - c0;
+			if (!sample_ok(name, i, samples[i], t1 - t0)) {
 				return;
 			}
-			samples[i] = c1 - c0;
 		}
+	}
+	if (!counter_ok(name)) {
+		return;
 	}
 
 	/* Sanity of the result, outside the timing. */
@@ -540,8 +603,21 @@ static void run_case(const struct bench_case *bc, enum kind k, bool sync)
 	bench_lines++;
 }
 
+/* Waits until CONFIG_BOOT_DELAY ms after boot. Zephyr's own wait for that
+ * option (lib/os/boot_banner.c, before main) is one k_busy_wait, which counts
+ * in 32-bit cycles: at 996 MHz it wraps every 4.3 s, and 45000 ms lasts only
+ * about 1.9 s. The uptime is 64 bits. Busy, as Zephyr's: no WFI. */
+static void wait_boot_delay(void)
+{
+	while (k_uptime_get() < CONFIG_BOOT_DELAY) {
+		k_busy_wait(1000);
+	}
+}
+
 int main(void)
 {
+	wait_boot_delay();
+
 	printk("BENCH-INFO app=rt1170_blend_bench board=%s output=%ux%u iterations=%d\n",
 	       CONFIG_BOARD_TARGET, OUT_W, OUT_H, ITERATIONS);
 	printk("BENCH-INFO buffers sdram_dst=%p sdram_src=%p sdram_map=%p\n", sdram_dst,
@@ -550,6 +626,10 @@ int main(void)
 	       dtcm_map);
 	printk("BENCH-INFO buffers ocram_dst=%p ocram_src=%p ocram_map=%p\n", ocram_dst,
 	       ocram_src, ocram_map);
+	/* The same in every case, .dtcm ones included. Bit 0 of a function
+	 * pointer is the Thumb bit. */
+	printk("BENCH-INFO placement ce_blend=%p main_stack=%p\n",
+	       (void *)((uintptr_t)ce_blend & ~(uintptr_t)1), __builtin_frame_address(0));
 
 	bool abi = CE_ABI_CHECK_BLEND();
 
@@ -562,6 +642,9 @@ int main(void)
 		return 0;
 	}
 
+	/* This uptime and the one before BENCH-END let a host that timestamps the
+	 * lines check the clock (README, "Clock and cycles"). */
+	printk("BENCH-INFO at=header uptime_ms=%" PRId64 "\n", k_uptime_get());
 	/* Header: the format token as drm-harness prints it (XRGB8888 -> XR24). */
 	printk("PRECOMPOSE-BENCH v1 date=@DATE@ soc=nxp,mimxrt1176 output=%ux%u format=XR24 "
 	       "iterations=%d\n",
@@ -580,6 +663,7 @@ int main(void)
 			run_case(&cases[c], (enum kind)k, true);
 		}
 	}
+	printk("BENCH-INFO at=end uptime_ms=%" PRId64 "\n", k_uptime_get());
 	printk("BENCH-END cases=%u\n", bench_lines);
 	printk("BENCH-DONE status=%s errors=%u\n", errors == 0 ? "ok" : "fail", errors);
 	return 0;

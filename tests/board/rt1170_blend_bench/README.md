@@ -15,7 +15,7 @@ so that `scripts/precompose-bench-summary.py` turns a run into a table.
 and it does not choose the M3-06 third target (that stays the owner's
 decision). It does not touch the display: there is no LCDIFv2 code here.
 
-**Status: host build only, not run on a board** (2026-12-29). No figure in
+**Status: host build only, not run on a board** (2026-12-30). No figure in
 this directory is a measurement. The synthetic numbers of the host test are
 invented.
 
@@ -68,10 +68,12 @@ Options (`Kconfig`, pass as `-- -DCONFIG_...=...`):
 | `CONFIG_BLEND_BENCH_OUTPUT_1920X1080` / `CONFIG_BLEND_BENCH_OUTPUT_720X1280` | 1920x1080 | Output size, the full-screen D of rows A1-A6 (`docs/board-scenarios.md`, `two-planes`). 1920x1080 as the Armadillo-X2 run; 720x1280 is the EVK's RK055 panel (`docs/rt1170-rk055-frame-period-source.md`). |
 | `CONFIG_BLEND_BENCH_ITERATIONS` | 20 | Timed calls per case after one untimed warm-up; one value for every case, because the header carries one `iterations`. A `blend+sync` case makes a second, untimed `ce_blend` per iteration (see "The blend+sync cases"). Lower it if the full-frame SDRAM cases make the run too long. |
 
+`CONFIG_BOOT_DELAY` is 45000 ms in `prj.conf`; see "Boot delay" below.
+
 `CONFIG_FPU` and `CONFIG_FP_HARDABI` are set because the Rust target uses the
 hard-float calling convention (as in `imx95_m7_engine`).
 
-### Host build 2026-12-29 (task image)
+### Host build 2026-12-30 (task image)
 
 Zephyr v4.5.0, Zephyr SDK 1.0.1, `hal_nxp` of the v4.5.0 `west.yml`, Rust
 `thumbv7em-none-eabihf`. Each command exited 0. Sizes from the link's memory
@@ -79,9 +81,9 @@ report (`RAM` is the SDRAM, the board's `zephyr,sram`):
 
 | `-b` | Output | FLASH | RAM (SDRAM) | DTCM | OCRAM1 | OCRAM2 |
 |---|---|---|---|---|---|---|
-| `mimxrt1170_evk@B/mimxrt1176/cm7` | 1920x1080 | 61100 B of 64 MB | 16618368 B of 64 MB | 33024 B of 256 KB | 256 KB of 512 KB | 257 KB of 512 KB |
-| `mimxrt1170_evk@A/mimxrt1176/cm7` | 1920x1080 | 60912 B of 16 MB | 16618368 B of 64 MB | 33024 B of 256 KB | 256 KB of 512 KB | 257 KB of 512 KB |
-| `mimxrt1170_evk@B/mimxrt1176/cm7` with `-- -DCONFIG_BLEND_BENCH_OUTPUT_720X1280=y` | 720x1280 | 61100 B of 64 MB | 7222 KB of 64 MB | 33024 B of 256 KB | 256 KB of 512 KB | 257 KB of 512 KB |
+| `mimxrt1170_evk@B/mimxrt1176/cm7` | 1920x1080 | 61756 B of 64 MB | 16618368 B of 64 MB | 33024 B of 256 KB | 256 KB of 512 KB | 257 KB of 512 KB |
+| `mimxrt1170_evk@A/mimxrt1176/cm7` | 1920x1080 | 61564 B of 16 MB | 16618368 B of 64 MB | 33024 B of 256 KB | 256 KB of 512 KB | 257 KB of 512 KB |
+| `mimxrt1170_evk@B/mimxrt1176/cm7` with `-- -DCONFIG_BLEND_BENCH_OUTPUT_720X1280=y` | 720x1280 | 61756 B of 64 MB | 7222 KB of 64 MB | 33024 B of 256 KB | 256 KB of 512 KB | 257 KB of 512 KB |
 
 Commands (each with `-p always`, from `$ZEPHYR_WORKSPACE`, rustc/cargo 1.100.1):
 `west build -p always -b mimxrt1170_evk@B/mimxrt1176/cm7 -d <build>/evkB <repo>/tests/board/rt1170_blend_bench`,
@@ -90,7 +92,8 @@ the same with `@A`, and the first with `-- -DCONFIG_BLEND_BENCH_OUTPUT_720X1280=
 No compiler warning in the app. The symbol addresses (`nm zephyr.elf`)
 confirm the placement of the table below: `dtcm_*` at 0x2000xxxx,
 `ocram_dst` at 0x20240000 (OCRAM1), `ocram_src`/`ocram_map` at 0x202c0xxx
-(OCRAM2), `sdram_*` at 0x80xxxxxx.
+(OCRAM2), `sdram_*` at 0x80xxxxxx, `ce_blend` at 0x3000xxxx (flash) and the
+main stack (`z_main_stack`) at 0x8000xxxx (SDRAM).
 
 ## Flash and run
 
@@ -105,6 +108,33 @@ the `BENCH-DONE` line, and note the host time at capture:
 ```sh
 date -u +%Y-%m-%dT%H:%M:%SZ
 ```
+
+### Boot delay
+
+The console is on the debug probe's USB, which probably drops at a power
+cycle (inferred). The app prints its header only once, so it waits until
+**45 s of uptime** before its first line: attach the console and start the
+capture in that time. Count it in the capture's timeout. 45 s is a chosen
+value; the time to attach is not measured.
+
+Read from source (Zephyr v4.5.0):
+
+- `CONFIG_BOOT_DELAY` is a `k_busy_wait` in `boot_banner()`
+  (`lib/os/boot_banner.c`), a `SYS_INIT` at level `APPLICATION`, which
+  `kernel/init.c` runs before `main`.
+- **That wait alone is too short here.** `k_busy_wait` converts to 32-bit
+  cycles (`kernel/busy_wait.c`), and 45000 ms at 996 MHz is 4.48e10 cycles.
+  The product wraps, and Zephyr waits about 1.88 s (inferred from the source
+  and the 32-bit multiply in the built image). No `CONFIG_BOOT_DELAY` gives
+  more than about 4.3 s on this clock: 30000 gives about 4.13 s.
+- So `main` waits for the rest, until the 64-bit `k_uptime_get()` reaches
+  `CONFIG_BOOT_DELAY`. Expect Zephyr's `***** delaying boot 45000ms` line, its
+  banner about 2 s later, then silence until 45 s.
+
+The delay disturbs neither the cycle counter nor the uptime check: the counter
+is set to 0 and enabled after it, and the check uses uptime differences inside
+one sample. The uptime does include the delay. `-- -DCONFIG_BOOT_DELAY=0` turns
+it off.
 
 ## Extraction
 
@@ -131,8 +161,8 @@ sh tests/board/rt1170_blend_bench/host/extract-test.sh
 
 It feeds a made-up console log (CR LF, boot banner, a log prefix, noise)
 with lines of both paths through `extract.sh` and the summary script, and
-checks the refusals, a failed D-cache clean among them. Passed on 2026-12-29
-under `sh` and `dash`.
+checks the refusals, a failed D-cache clean and a stopped cycle counter among
+them. Passed on 2026-12-30 under `sh` and `dash`.
 
 ## What is timed
 
@@ -166,9 +196,14 @@ overlay of rows A1-A6, which that run did not have:
   overlay rectangle, as the harness prints it.
 - One untimed warm-up call, then `CONFIG_BLEND_BENCH_ITERATIONS` timed calls;
   min, median (the lower middle one, as the harness) and max. Interrupts stay
-  enabled (the SysTick tick may land in a sample; the median absorbs it).
+  enabled. In a short case a SysTick interrupt lands in few samples and the
+  median absorbs it. A long sample always contains some: the 24-bit SysTick
+  interrupts at least every 16.8 ms at 996 MHz. There the effect is in the
+  median too, but small (inferred).
 - A check after each case (`CASE-CHECK`): the opaque copy is exact, every row
-  of `premul100` changed, the last row of `premul25` did not.
+  of `premul100` changed, the last row of `premul25` did not. Before the
+  timing, both paths check that `covered` is the expected count: the overlay's
+  width times its rows, for `premul25` times the top quarter of them.
 - That is `path=blend`: `ce_blend` does no cache maintenance and none is timed
   there. The 24 `path=blend` cases run first, then the 21 `path=blend+sync`
   cases below.
@@ -182,6 +217,21 @@ overlay of rows A1-A6, which that run did not have:
 | **half size: the A1-A6 overlay** | SDRAM | `960x540-<kind>-blend` (`360x640-<kind>-blend` at 720x1280) |
 
 Every SDRAM and OCRAM name also has its `-blend+sync` form.
+
+### Quoting the figures
+
+- **Per covered pixel, quote `opaque` or `premul100`.** `premul25` covers a
+  quarter of the source, but each call scans all of it, so its ns per covered
+  pixel includes scanning three transparent source pixels per covered one.
+- **A `.dtcm` figure means: pixel buffers and map in DTCM, stack in cached
+  SDRAM, code in flash.** Only the buffers move between the cases. The main
+  stack is in SDRAM (write-back cacheable) and `ce_blend` runs from flash
+  through the I-cache in every case; the `BENCH-INFO placement` line prints
+  both addresses. The same holds for `.ocram`.
+- **SDRAM against OCRAM is not a pure memory comparison.** At 1920x1080 the
+  64x64 case has a destination row stride of 7680 bytes in SDRAM, but
+  contiguous 256-byte rows in OCRAM (and DTCM). The 256x256 pair differs in
+  the same way. The source rows are contiguous in all of them.
 
 ### The blend+sync cases
 
@@ -264,16 +314,52 @@ read at run time, `CLOCK_GetRootClockFreq(kCLOCK_Root_M7)` (fallback
 `CASE-CYCLES`. A call longer than 4 s (CYCCNT wraps after about 4.3 s at
 996 MHz) is reported as an error.
 
+**A counter that stops during the run** (for example because a debugger
+disconnects and clears `DEMCR`) is a `BENCH-ERROR` of the case: it gets no
+`BENCH` line and the run ends `status=fail`. Two checks, both outside the timed
+interval:
+
+- After each case's loop: `DEMCR.TRCENA` and `CTRL.CYCCNTENA` are still set and
+  the smallest sample is not 0.
+- For each sample: the cycles agree with the uptime around it within 2 ms.
+  Both uptime reads round down to a whole ms, which makes their difference
+  wrong by less than 1 ms; the other 1 ms is for the code and a possible
+  interrupt between an uptime read and its counter read. This finds a counter
+  that stopped and was started again, or was rewritten, in mid-sample. A sample
+  of 2 ms or less has no lower bound here, and a gap of up to about 3 ms in a
+  longer one can pass.
+
+**The clock is computed, not measured:** `m7_root_hz` comes from the PLL and
+divider registers. The uptime cannot check it on the board, because SysTick
+counts the same core clock and Zephyr converts with the build-time 996 MHz. A
+host can. The app prints its uptime just before the header
+(`BENCH-INFO at=header`) and just before `BENCH-END` (`BENCH-INFO at=end`). With
+the host's arrival times of these two lines:
+
+```
+real core clock = sys_clock_hw_cycles_per_sec * (uptime_end - uptime_header) / (host_end - host_header)
+```
+
+If that differs from the `hz=` of `CLOCK ns_from=`, every ns figure is off by
+that ratio; the cycle counts are not. The error is that of the host's
+timestamps (serial and USB delay) over the length of the run.
+`scripts/board-console-capture.py` stores the bytes without timestamps, so this
+needs a capture that adds them, kept apart from the log the tools read.
+
 ## Console output
 
 ```
+***** delaying boot 45000ms (per build configuration) *****
+*** Booting Zephyr OS build v4.5.0 (delayed boot 45000ms) ***
 BENCH-INFO app=rt1170_blend_bench board=<target> output=<WxH> iterations=<n>
 BENCH-INFO buffers ...                       addresses of the buffers
+BENCH-INFO placement ce_blend=<addr> main_stack=<addr>    code and stack, the same in every case
 BENCH-INFO abi_check_blend=<0|1>             CE_ABI_CHECK_BLEND()
 CLOCK m7_root_hz=<n> sys_clock_hw_cycles_per_sec=<n> SystemCoreClock=<n> (unused)
 CLOCK ns_from=<m7_root|sys_clock_hw_cycles_per_sec> hz=<n>
 CACHE dcache=<on|off> icache=<on|off> ccr=<hex> ...
 DWT lsr=<hex> unlocked=<0|1> ctrl=<hex> count_check_cycles=<n> read_overhead_cycles=<n>
+BENCH-INFO at=header uptime_ms=<n>
 PRECOMPOSE-BENCH v1 date=@DATE@ soc=nxp,mimxrt1176 output=<WxH> format=XR24 iterations=<n>
 CASE-MEM case=<name> dst=<SDRAM|OCRAM|DTCM> src=<...> map=<...|none> dst_surface=<WxH> at=<x>,<y>
 CASE-SYNC case=<name> clean=dst rows=<n> row_bytes=<n> calls=<n> start=after_untimed_ce_blend src_invalidate=none    (blend+sync cases only)
@@ -281,9 +367,11 @@ CASE-CHECK case=<name> <ok|fail> ...
 CASE-CYCLES case=<name> covered=<n> min=<c> median=<c> max=<c>
 BENCH case=<name> dst=<WxH> src=<WxH> covered=<n> path=<blend|blend+sync> ns_min=<n> ns_median=<n> ns_max=<n>
 ...                                         (24 blend cases, then 21 blend+sync cases)
+BENCH-INFO at=end uptime_ms=<n>
 BENCH-END cases=<n>
 BENCH-DONE status=<ok|fail> errors=<n>
 ```
 
 `BENCH-ERROR` lines say what failed (ABI check, DWT, a refused `ce_blend`,
-a failed D-cache clean, a check); the run then ends `BENCH-DONE status=fail`.
+an unexpected covered count, a stopped cycle counter, a failed D-cache clean, a
+check); the run then ends `BENCH-DONE status=fail`.
