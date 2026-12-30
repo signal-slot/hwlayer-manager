@@ -12,6 +12,14 @@
 # addresses. See scripts/check-board-apps-index.sh for the same rule. The
 # same holds for a SoC root (tests/board/soc: soc.yml under it, a
 # CMakeLists.txt, no prj.conf and no src/).
+# An app may have no src/ if it compiles a sibling's sources: its
+# CMakeLists.txt then names at least one source file (*.c, *.cpp, *.cc, *.S,
+# *.rs) by a relative path that leaves the app, and every such file exists.
+# Only the arguments of target_sources, zephyr_sources and
+# zephyr_library_sources (and their _ifdef forms) count. set() and
+# get_filename_component() variables, ${CMAKE_CURRENT_SOURCE_DIR} and
+# ${CMAKE_CURRENT_LIST_DIR} are followed; absolute paths and arguments with
+# any other variable are ignored. if() blocks are not evaluated.
 # Prints "ok <dir>" or "fail <dir>: <reason>" per directory; exits 1 on any
 # failure.
 set -u
@@ -29,6 +37,126 @@ is_app() {
     [ -f "$1/CMakeLists.txt" ] || [ -f "$1/prj.conf" ] || [ -d "$1/src" ]
 }
 
+# Print, one per line, the normalised form of every source file that
+# $1/CMakeLists.txt names by a relative path leading outside the app $1.
+outside_sources() {
+    APP_ABS=$(cd "$1" && pwd) awk '
+    # Collapse "." and ".." in an absolute path.
+    function norm(p,    n, i, k, part, out, r) {
+        n = split(p, part, "/")
+        k = 0
+        for (i = 1; i <= n; i++) {
+            if (part[i] == "" || part[i] == ".") continue
+            if (part[i] == "..") { if (k > 0) k--; continue }
+            out[++k] = part[i]
+        }
+        r = ""
+        for (i = 1; i <= k; i++) r = r "/" out[i]
+        return r
+    }
+    function expand(s,    name, head, tail) {
+        while (match(s, /[$][{][A-Za-z0-9_]+[}]/)) {
+            name = substr(s, RSTART + 2, RLENGTH - 3)
+            if (!(name in var)) break
+            head = substr(s, 1, RSTART - 1)
+            tail = substr(s, RSTART + RLENGTH)
+            s = head var[name] tail
+        }
+        return s
+    }
+    function command(    i, j, n, v, item, full) {
+        if (cmd == "set" && argc >= 2) {
+            v = ""
+            for (i = 2; i <= argc; i++) {
+                if (arg[i] == "CACHE") return
+                if (arg[i] == "PARENT_SCOPE") break
+                v = v (i > 2 ? ";" : "") expand(arg[i])
+            }
+            var[arg[1]] = v
+        } else if (cmd == "get_filename_component" && argc >= 3) {
+            if (arg[3] == "ABSOLUTE" || arg[3] == "REALPATH")
+                var[arg[1]] = expand(arg[2])
+            else
+                delete var[arg[1]]
+        } else if (cmd ~ /^(target_sources|zephyr_sources|zephyr_library_sources)(_ifdef)?$/) {
+            for (i = 1; i <= argc; i++) {
+                n = split(expand(arg[i]), item, ";")
+                for (j = 1; j <= n; j++) {
+                    if (item[j] !~ /[.](c|cpp|cc|S|rs)$/) continue
+                    if (item[j] ~ /^\// || index(item[j], "$")) continue
+                    full = norm(app "/" item[j])
+                    if (index(full, app "/") != 1) print full
+                }
+            }
+        }
+    }
+    # End of a word: a command name outside parentheses, else an argument.
+    function flush() {
+        if (word == "" && !quoted) return
+        if (depth == 0) cmd = tolower(word)
+        else arg[++argc] = word
+        word = ""
+        quoted = 0
+    }
+    BEGIN {
+        app = ENVIRON["APP_ABS"]
+        var["CMAKE_CURRENT_SOURCE_DIR"] = "."
+        var["CMAKE_CURRENT_LIST_DIR"] = "."
+    }
+    {
+        line = $0 "\n"
+        len = length(line)
+        for (pos = 1; pos <= len; pos++) {
+            c = substr(line, pos, 1)
+            if (instr) {
+                if (c == "\\") word = word substr(line, ++pos, 1)
+                else if (c == "\"") instr = 0
+                else word = word c
+            } else if (c == "\"") {
+                instr = 1
+                quoted = 1
+            } else if (c == "#") {
+                flush()
+                break
+            } else if (c == "(") {
+                flush()
+                if (depth++ == 0) argc = 0
+            } else if (c == ")") {
+                flush()
+                if (depth > 0 && --depth == 0) command()
+            } else if (c == " " || c == "\t" || c == "\r" || c == "\n") {
+                flush()
+            } else {
+                word = word c
+            }
+        }
+    }
+    ' "$1/CMakeLists.txt"
+}
+
+# Add to $reasons unless the app $1, which has no src/, compiles sources that
+# exist outside it.
+check_sibling_sources() {
+    found=""
+    missing=""
+    if [ -f "$1/CMakeLists.txt" ]; then
+        found=$(outside_sources "$1")
+    fi
+    if [ -z "$found" ]; then
+        reasons="$reasons missing src/ and CMakeLists.txt names no source file outside the app;"
+        return
+    fi
+    rootabs=$(cd "$root" && pwd)
+    while IFS= read -r src; do
+        [ -f "$src" ] || missing="$missing ${src#"$rootabs"/}"
+    done <<EOT
+$found
+EOT
+    if [ -n "$missing" ]; then
+        reasons="$reasons missing src/ and source file not found:$missing;"
+    fi
+}
+
 check_app() {
     app=$1
     reasons=""
@@ -37,7 +165,7 @@ check_app() {
             [ -f "$app/$f" ] || reasons="$reasons missing $f;"
         done
         if [ ! -d "$app/src" ]; then
-            reasons="$reasons missing src/;"
+            check_sibling_sources "$app"
         elif [ -z "$(find "$app/src" -type f \( -name '*.c' -o -name '*.cpp' -o -name '*.cc' -o -name '*.S' -o -name '*.rs' \) | head -n 1)" ]; then
             reasons="$reasons src/ has no source file;"
         fi
