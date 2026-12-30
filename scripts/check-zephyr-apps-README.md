@@ -16,7 +16,7 @@ parent directory is skipped.
 | check | failure text |
 |---|---|
 | `CMakeLists.txt`, `prj.conf` and `README.md` exist | `missing <file>` |
-| `src/` exists | `missing src/` |
+| `src/` exists, or the app compiles sources outside it (below) | `missing src/ and CMakeLists.txt names no source file outside the app`, or `missing src/ and source file not found: <path>...` |
 | `src/` holds at least one `*.c`, `*.cpp`, `*.cc`, `*.S` or `*.rs` file | `src/ has no source file` |
 | `README.md` contains the text `west build` | `README.md has no west build command` |
 | no IPv4 address anywhere in the app (version-like numbers such as `1.2.3` do not match) | `contains an IPv4 address` |
@@ -26,6 +26,26 @@ parent directory is skipped.
 The last three scan every text file under the app and keep board addresses,
 serial paths and credentials out of the repository (see
 [CONTRIBUTING.md](../CONTRIBUTING.md)).
+
+## Apps without `src/`
+
+An app may compile a sibling app's sources instead of holding a copy
+(`tests/board/mps2_an500_blend_check` builds
+`../rt1170_blend_check/src/main.c`). It passes the `src/` rule only if its
+`CMakeLists.txt` names at least one source file by a relative path that leaves
+the app, and every such file exists.
+
+The check reads the CMake text; it does not run CMake.
+
+- Only arguments of `target_sources`, `zephyr_sources` and
+  `zephyr_library_sources` (and their `_ifdef` forms) count, and only those
+  ending in `.c`, `.cpp`, `.cc`, `.S` or `.rs`.
+- Variables made by `set()` or `get_filename_component(... ABSOLUTE)`,
+  `${CMAKE_CURRENT_SOURCE_DIR}` and `${CMAKE_CURRENT_LIST_DIR}` are followed.
+  Nested references (`${A_${B}}`) are not.
+- Absolute paths and arguments with any other variable (for example a module
+  directory from the Zephyr workspace) are ignored.
+- `if()` blocks are not evaluated: a source in any branch counts and must exist.
 
 ## Output and exit codes
 
@@ -41,7 +61,9 @@ No apps at all prints nothing.
 ## Self-test
 
 `scripts/check-zephyr-apps.test.sh` builds fixture apps in a temporary
-directory and checks one case per rule above, plus empty trees, apps in both
+directory and checks one case per rule above (for an app without `src/`: a
+sibling source that exists, one that does not, none, and variables that refer
+to themselves), plus empty trees, apps in both
 parent directories, a mixed good/bad tree, the `/dev/ttyRPMSG` exception and
 the version-number case. It prints `pass <name>` or `FAIL <name>` and exits
 non-zero if any case fails. It runs on the host only.
