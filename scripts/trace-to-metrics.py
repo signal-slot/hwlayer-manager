@@ -4,8 +4,8 @@ METRIC lines read by m2-compare-report.py. Standard library only.
 
     python3 -I scripts/trace-to-metrics.py [--stage S] [--refresh-us N] LOG > run.txt
 
-A log whose RUN line has alpha= is a variant run: nothing on stdout, a note on
-stderr, exit 0. Exit 0 ok, 2 input error (unreadable file, no date comment, no hdr line,
+A log whose RUN line has alpha= or top_format= is a variant run: nothing on
+stdout, a note on stderr, exit 0. Exit 0 ok, 2 input error (unreadable file, no date comment, no hdr line,
 unknown version, malformed CETRACE line). See trace-to-metrics-README.md.
 """
 import re
@@ -51,7 +51,7 @@ def read(path):
     date = None
     hdr = None
     events = []
-    variant = None
+    variant = {}
     try:
         fh = open(path, encoding="utf-8", errors="replace")
     except OSError as e:
@@ -66,9 +66,10 @@ def read(path):
                 date = m.group(1)
                 continue
             if line.startswith("RUN "):
-                m = re.search(r"\salpha=(\S+)", line)
-                if m:
-                    variant = m.group(1)
+                for key in ("alpha", "top_format"):
+                    m = re.search(r"\s%s=(\S+)" % key, line)
+                    if m:
+                        variant[key] = m.group(1)
                 continue
             if not line.startswith("CETRACE"):
                 continue
@@ -253,9 +254,11 @@ def main(argv):
                          % (".py" if isinstance(e, UnknownEvent) else "", e))
         return 2
     if variant:
-        sys.stderr.write("trace-to-metrics: %s: variant run (RUN alpha=%s), "
+        named = " ".join("%s=%s" % (k, variant[k])
+                         for k in ("alpha", "top_format") if k in variant)
+        sys.stderr.write("trace-to-metrics: %s: variant run (RUN %s), "
                          "not the WP3 scene; no RUN/METRIC lines written\n"
-                         % (args[0], variant))
+                         % (args[0], named))
         return 0
     run = "RUN date=%s side=%s" % (date, hdr["src"])
     if stage:

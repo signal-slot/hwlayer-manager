@@ -291,5 +291,54 @@ rc=$?
 mk 2 20000 50000 16.75 6 7000
 expect_error "mixed scene and variant runs fail" 'not one set'
 
+# The YUV-top variant, alone and with a plane alpha, is named; so is a refused one.
+# yuv FIELDS NAME: three passing variant runs, checked against the marked pass.
+yuv() {
+    for k in 1 2 3; do
+        case $k in
+        1) mk 1 10000 30000 16.5 4 5000 ;;
+        2) mk 2 20000 50000 16.75 6 7000 ;;
+        3) mk 3 12000 40000 16.625 10 6000 ;;
+        esac
+        variant $k
+        sed -e "1s/ alpha=0xffff\$/ $1/" "$tmp/d/run-$k.log" >"$tmp/log" &&
+            cp "$tmp/log" "$tmp/d/run-$k.log"
+    done
+    sed -e "s/^\(run-.\) /\1 VARIANT ($2) /" \
+        -e '/^run-/!s/^  /  VARIANT /' \
+        -e 's/\(M-[^ =]*\)=[^ ]*/\1=None/g' \
+        -e "s/^\(  VARIANT M-.\{32\} \).*/\1$none_row/" \
+        -e "s/^summary over runs 1-3:/summary over runs 1-3 of the VARIANT ($2), not the fixed scene:/" \
+        "$tmp/pass" >"$tmp/want"
+    check_status "variant set: $2" 0
+}
+yuv 'top_format=YUYV' 'top format YUYV'
+yuv 'alpha=0xffff top_format=NV12' 'plane alpha 0xffff, top format NV12'
+yuv 'top_format=NV12' 'top format NV12'
+
+# Mixed sets: two top formats, a top format beside a plane alpha, or the scene.
+sed -e '1s/top_format=NV12$/top_format=YUYV/' "$tmp/d/run-2.log" >"$tmp/log" && cp "$tmp/log" "$tmp/d/run-2.log"
+expect_error "mixed top formats fail" 'not one set: top format NV12; top format YUYV; top format NV12'
+sed -e '1s/top_format=YUYV$/alpha=0xffff/' "$tmp/d/run-2.log" >"$tmp/log" && cp "$tmp/log" "$tmp/d/run-2.log"
+expect_error "mixed top format and plane alpha fail" 'not one set: top format NV12; plane alpha 0xffff'
+mk 2 20000 50000 16.75 6 7000
+expect_error "mixed scene and top format fail" 'not one set: top format NV12; the scene'
+
+for k in 1 2 3; do
+    mk $k 10000 30000 16.5 4 5000
+    {
+        echo 'RUN date=2000-01-01 side=linux top_format=NV12'
+        echo 'RESULT frames=300 committed=0 latched=0 dropped=0 timeouts=0'
+        echo 'VERDICT m2scene: FAIL frame 0: plan.no_plane layer=1 reasons=0x403'
+    } >"$tmp/d/run-$k.log"
+done
+{
+    for k in 1 2 3; do
+        echo "run-$k VARIANT (top format NV12) RESULT frames=300 committed=0 latched=0 dropped=0 timeouts=0 VERDICT m2scene: FAIL frame 0: plan.no_plane layer=1 reasons=0x403"
+    done
+    echo "no figures: the VARIANT was refused"
+} >"$tmp/want"
+check_status "refused top format set" 3
+
 [ "$fail" -eq 0 ] && echo "all passed"
 exit "$fail"

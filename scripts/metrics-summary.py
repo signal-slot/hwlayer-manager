@@ -47,6 +47,9 @@ def parse(name, text, runs):
                 raise Bad("%s: RUN line without date=YYYY-MM-DD: %s" % (where, s))
             variant = f.get("variant") or (
                 "alpha=" + f["alpha"] if "alpha" in f else "")
+            if "top_format" in f:
+                variant = ",".join(
+                    v for v in (variant, "top_format=" + f["top_format"]) if v)
             cur = {"date": f["date"], "variant": variant, "m": {}}
             runs.append(cur)
         elif kind == "METRIC":

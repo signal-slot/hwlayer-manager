@@ -29,6 +29,7 @@ def read(text):
     date = None
     freq = NS
     lat = {}
+    top_format = None
     for n, line in enumerate(text.splitlines(), 1):
         line = line.strip()
         m = re.match(r"#\s*date\s*[:=]\s*(\d{4}-\d{2}-\d{2})\s*$", line)
@@ -37,6 +38,10 @@ def read(text):
                 raise Bad("line %d: two different dates" % n)
             date = m.group(1)
             continue
+        if line.startswith("RUN "):
+            m = re.search(r"\stop_format=(\S+)", line)
+            if m:
+                top_format = m.group(1)
         if not line.startswith("CETRACE"):
             continue
         f = fields(line)
@@ -53,7 +58,7 @@ def read(text):
         lat.setdefault(f.get("out", "0"), []).append(int(v))
     if not date:
         raise Bad("no '# date: YYYY-MM-DD' comment line in the log")
-    return date, freq, lat
+    return date, freq, lat, top_format
 
 
 def main(argv):
@@ -83,7 +88,7 @@ def main(argv):
         return 2
     try:
         text = open(path).read() if path else sys.stdin.read()
-        date, freq, lat = read(text)
+        date, freq, lat, top_format = read(text)
         iv = []
         for ts in lat.values():
             for a, b in zip(ts, ts[1:]):
@@ -100,8 +105,10 @@ def main(argv):
     limit = factor * 1000.0 / hz
     p95 = iv[-(-95 * n // 100) - 1]
     med = iv[n // 2] if n % 2 else (iv[n // 2 - 1] + iv[n // 2]) / 2
-    print("RUN date=%s tool=frame-interval-metrics refresh_hz=%g late_factor=%g"
-          % (date, hz, factor))
+    # A top_format= log is a variant run; metrics-summary keeps it apart by this.
+    print("RUN date=%s tool=frame-interval-metrics refresh_hz=%g late_factor=%g%s"
+          % (date, hz, factor,
+             " top_format=" + top_format if top_format else ""))
     for id_, name, unit, val in (
         ("FI-1.median", "latched-to-latched interval median", "ms", "%.6f" % med),
         ("FI-1.p95", "latched-to-latched interval p95", "ms", "%.6f" % p95),

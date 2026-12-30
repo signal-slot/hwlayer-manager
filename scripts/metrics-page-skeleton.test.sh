@@ -41,6 +41,10 @@ ck "info filled" "grep -q 'Kernel: 0.0-synthetic \\[observed 2026-01-02\\]' $T/b
 ck "host dropped" "! grep -q 10.1 $T/b"
 ck "metric rows" "[ \$(grep -c '^| [12] | M-3.latched' $T/b) -eq 2 ] && grep -q '| 299 | frames |' $T/b"
 ck "variant mark" "grep -q 'VARIANT: plane-alpha' $T/b"
+sh "$S" --soc fake --date 2026-01-02 --board synth --variant yuv-top >"$T/y" 2>&1; ck "yuv exit0" '[ $? -eq 0 ]'
+ck "yuv mark" "grep -q 'VARIANT: yuv-top' $T/y && grep -q 'not like-for-like' $T/y && ! grep -q plane-alpha $T/y"
+if [ -f "$D/check-doc-tags.sh" ]; then ck "yuv doc tags" "sh $D/check-doc-tags.sh $T/y >/dev/null"; fi
+sh "$S" --soc fake --date 2026-01-02 --variant yuv >/dev/null 2>&1; ck "unknown variant" '[ $? -eq 2 ]'
 # --guarded: opt-in section; default output byte-identical to the pre-change form
 sh "$S" --soc fake --date 2026-01-02 --board synth --guarded >"$T/g" 2>&1; ck "guarded exit0" '[ $? -eq 0 ]'
 ck "guarded heading" "grep -q '^## Display guard' $T/g"
