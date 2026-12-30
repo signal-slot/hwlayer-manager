@@ -101,6 +101,19 @@ fgen ffit2 's/fits the frame period for .*/is compared with the frame period of 
 fgen fnone 's/fits the frame period for .*/fits no overlay size in a frame period of 16.667 ms./'; run "$page"; check "frame: no size fits ok" 0 '^ok$'
 fgen fnm 's/^The median total fits .*/The frame period is 16.667 ms; which sizes fit is not measured./'; run "$page"; check "frame: fit not measured ok" 0 '^ok$'
 fgen ftab '/^|.*shadow-frame/d'; run "$page"; check "frame: table lines removed" 1 'no table line names it'
+# A page with figures of a paced log (gap_us=<n>) names that gap in a table caption.
+paced='$a\
+\
+Table 9: one-frame blend, paced: gap_us=2000, observed 2026-12-30.'
+fgen fgap "$paced"; run "$page"; check "gap: caption names it" 0 '^ok$'
+fgen fgapraw '$a\
+\
+The raw logs have gap_us=2000 in the header.'; run "$page"; check "gap: no caption names it" 1 'names gap_us=2000 but no table caption'
+fgen fgap2 "$paced\\
+gap_us=20000 was run too."; run "$page"; check "gap: second gap without caption" 1 'names gap_us=20000 but no table caption'
+fgen fgapopt '$a\
+\
+A run with --gap-us is not measured.'; run "$page"; check "gap: only the option named ok" 0 '^ok$'
 
 run; check "no argument" 2 'usage'
 run "$work/none.md"; check "unreadable" 2 'cannot read'

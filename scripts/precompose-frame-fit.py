@@ -16,7 +16,8 @@ import sys
 DIM = r"[1-9][0-9]*x[1-9][0-9]*"
 HEADER = re.compile(
     r"PRECOMPOSE-BENCH v1 date=(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?Z) "
-    r"soc=(\S+) output=(" + DIM + r") format=(\S+) iterations=(\d+)$")
+    r"soc=(\S+) output=(" + DIM + r") format=(\S+) iterations=(\d+)"
+    r"(?: gap_us=([1-9][0-9]*))?$")
 CASE = re.compile(
     r"BENCH case=([A-Za-z0-9_.+-]+) dst=(" + DIM + r") src=(" + DIM + r") "
     r"covered=(\d+) path=(\S+) "
@@ -41,6 +42,18 @@ NAME = re.compile(r"(" + DIM + r")-(" + "|".join(KINDS) + r")-(.+)$")
 
 class Bad(Exception):
     pass
+
+
+def gap_text(head):
+    """The header's pacing, as named in messages."""
+    return "no gap_us (back to back)" if head[5] is None else "gap_us=%s" % head[5]
+
+
+def same_gap(name, head, first_name, first_head):
+    """Refuse to mix paced and back-to-back logs, or two different gaps."""
+    if head[5] != first_head[5]:
+        raise Bad("%s: header has %s but %s has %s"
+                  % (name, gap_text(head), first_name, gap_text(first_head)))
 
 
 def parse(lines):
@@ -117,6 +130,7 @@ def agree(logs):
             if head[idx] != first_head[idx]:
                 raise Bad("%s: header %s=%s differs from %s=%s in %s"
                           % (name, label, head[idx], label, first_head[idx], first_name))
+        same_gap(name, head, first_name, first_head)
         if set(rows) != set(first):
             diff = sorted(set(rows) ^ set(first))[0]
             raise Bad("%s: case %s path %s appears in only one of %s and %s"
@@ -176,8 +190,11 @@ def summarise(logs, hz):
 
     dates = sorted(h[0] for _, h, _ in logs)
     span = dates[0] if dates[0] == dates[-1] else "%s to %s" % (dates[0], dates[-1])
+    gap = logs[0][1][5]
+    paced = ("" if gap is None else
+             ", paced: gap_us=%s (idle sleep before each iteration)" % gap)
     out = ["Table: precompose-bench one-frame path (refresh, blend, copy) over %d runs, "
-           "observed %s" % (len(logs), span), "",
+           "observed %s%s" % (len(logs), span, paced), "",
            "| size asked | dst | kind | source | shadow-frame refresh ms "
            "| shadow-frame blend ms | shadow-frame copy ms | shadow-frame total ms "
            "| total spread % | total ns_max ms | frame period ms | median fits | max fits "
@@ -212,7 +229,7 @@ def summarise(logs, hz):
                       for (kind, src), sizes in fits.items())
     out.append("")
     out.append("Sizes whose median total fits the frame period %.3f ms (%g Hz), by size "
-               "asked for: %s." % (period, hz, named))
+               "asked for%s: %s." % (period, hz, "" if gap is None else ", gap_us=" + gap, named))
     out.append("")
     out.append("Sums, differences and fits are inferred (computed) from observed medians. A CPU "
                "blend timing is not a display result and never counts toward M1, M2 or M3.")

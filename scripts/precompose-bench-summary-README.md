@@ -19,7 +19,7 @@ single space, values contain no spaces. Blank lines are ignored; any other line
 is refused.
 
 ```
-PRECOMPOSE-BENCH v1 date=<UTC ISO> soc=<str> output=<WxH> format=<fourcc> iterations=<n>
+PRECOMPOSE-BENCH v1 date=<UTC ISO> soc=<str> output=<WxH> format=<fourcc> iterations=<n>[ gap_us=<n>]
 BENCH case=<name> dst=<WxH> src=<WxH> covered=<pixels> path=<blend|blend+sync|heap|shadow-blend|shadow-copy|shadow|shadow-heapsrc-blend|shadow-heapsrc-copy|shadow-heapsrc|shadow-refresh|shadow-frame-refresh|shadow-frame-blend|shadow-frame-copy|shadow-frame|shadow-frame-heapsrc-refresh|shadow-frame-heapsrc-blend|shadow-frame-heapsrc-copy|shadow-frame-heapsrc|map-unmap|map-touch|map|direct|direct-heapsrc> ns_min=<n> ns_median=<n> ns_max=<n>
 BENCH-END cases=<n>
 ```
@@ -28,6 +28,14 @@ BENCH-END cases=<n>
   `observed <date>` using exactly this value.
 - `WxH`: decimal width and height, both at least 1.
 - `iterations`: timed iterations per case, at least 1.
+- `gap_us` (optional, last): the log is a paced run (`--gap-us N`): the bench
+  slept that many microseconds, at least 1, before each timed iteration, outside
+  the timing. Without the field the iterations ran back to back; the bench never
+  prints `gap_us=0` and it is refused. The version stays v1: only a paced log has
+  the field, and a parser of the format without it refuses such a log instead of
+  taking it for a back-to-back run. The sleep ends right before the first clock
+  read of the iteration; `tools/drm-harness/README.md` says where the untimed
+  work is.
 - `case`: `[A-Za-z0-9_.+-]+`, unique in the log.
 - `covered`: pixels the blend writes (for `path=shadow-refresh`, the pixels
   copied; for the three `map` lines, the pixels of the `dst` rectangle), at
@@ -213,11 +221,13 @@ BENCH case=256x256-opaque-direct-heapsrc dst=256x256 src=256x256 covered=65536 p
 ## Output
 
 Per case: ns per frame (median, and min-max) and ns per covered pixel
-(`ns_median / covered`, two decimals). Last line: `Verdict: OK, <n> cases ...`.
+(`ns_median / covered`, two decimals). The caption of a paced log ends with
+`, paced: gap_us=<n> (idle sleep before each iteration).`; that of a
+back-to-back log names no gap. Last line: `Verdict: OK, <n> cases ...`.
 
 ## Refused (exit 1)
 
-Missing header or `BENCH-END`; second header; `BENCH` before the header or
+Missing header or `BENCH-END`; malformed header (`gap_us=0` included); second header; `BENCH` before the header or
 after the end; duplicate case; zero covered; non-numeric or missing fields;
 `ns_min <= ns_median <= ns_max` violated; `cases=` not matching; no cases; a
 `path=` other than the twenty-three above.

@@ -13,7 +13,8 @@ import sys
 DIM = r"[1-9][0-9]*x[1-9][0-9]*"
 HEADER = re.compile(
     r"PRECOMPOSE-BENCH v1 date=(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?Z) "
-    r"soc=(\S+) output=(" + DIM + r") format=(\S+) iterations=(\d+)$")
+    r"soc=(\S+) output=(" + DIM + r") format=(\S+) iterations=(\d+)"
+    r"(?: gap_us=([1-9][0-9]*))?$")
 CASE = re.compile(
     r"BENCH case=([A-Za-z0-9_.+-]+) dst=(" + DIM + r") src=(" + DIM + r") "
     r"covered=(\d+) path=(blend\+sync|blend|heap|shadow-blend|shadow-copy|shadow|"
@@ -102,13 +103,16 @@ def main(argv):
         return 2
     lines = [l.rstrip("\r").strip() for l in text.split("\n")]
     try:
-        (date, soc, output, fmt, iters), cases = parse(lines)
+        (date, soc, output, fmt, iters, gap), cases = parse(lines)
     except Bad as e:
         print("precompose-bench-summary: %s: %s" % (argv[0], e), file=sys.stderr)
         return 1
     out = []
     out.append("Table: precompose-bench v1, observed %s, soc %s, output %s, "
-               "format %s, %s iterations per case." % (date, soc, output, fmt, iters))
+               "format %s, %s iterations per case%s."
+               % (date, soc, output, fmt, iters,
+                  "" if gap is None else
+                  ", paced: gap_us=%s (idle sleep before each iteration)" % gap))
     out.append("")
     out.append("| case | dst | src | covered px | path | ns/frame median | "
                "ns/frame min-max | ns/covered px |")

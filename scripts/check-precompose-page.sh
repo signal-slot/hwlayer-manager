@@ -111,6 +111,11 @@ if [ "$shape" = bench ]; then
             { grep -Ei 'shadow-frame|frame period|(^|[^a-z])fits?([^a-z]|$)' "$f" | grep -Fq 'not measured'; } ||
             fail 1 "page names shadow-frame but does not say which overlay sizes fit (or 'not measured')"
     fi
+    # (5c) every gap named as gap_us=<n> (the header field of a paced log) labels a table
+    grep -Eo 'gap_us=[0-9]+' "$f" | sort -u | while IFS= read -r g; do
+        grep -Ei '^[[:space:]]*(\*\*|_|\*)?table' "$f" | grep -Eq "$g([^0-9]|\$)" ||
+            fail 1 "page names $g but no table caption (a line starting 'Table') carries it"
+    done
 fi
 
 # (6) privacy

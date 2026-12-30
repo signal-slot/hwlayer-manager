@@ -155,6 +155,17 @@
 //! `shadow-frame` lines and the four `shadow-frame-heapsrc` lines. With
 //! `,map,direct,direct-heapsrc` added, `map-unmap`, `map-touch` and `map`
 //! follow, and for `opaque` then `direct` and `direct-heapsrc`.
+//!
+//! `--gap-us N` (opt-in, at most one second) sleeps N microseconds before
+//! every timed iteration of every selected path ([`Rounds`]), as a compositor
+//! that blends once per frame leaves its core idle in between; what is timed
+//! stays the same. The sleep ends right before the iteration's first clock
+//! read, with no work of the bench in between: the untimed work of a case
+//! (allocating, filling and mapping the buffers) comes before the first
+//! sleep, storing the samples of an iteration before the next one, and the
+//! pixel check after the last iteration. The header of such a log ends with
+//! ` gap_us=N`. Without the option, or with 0, nothing sleeps and the header
+//! has no such field.
 
 use std::fs::OpenOptions;
 use std::hint::black_box;
@@ -162,7 +173,7 @@ use std::os::fd::{AsFd, OwnedFd};
 use std::path::PathBuf;
 use std::process::ExitCode;
 use std::sync::atomic::{AtomicU32, AtomicU64, Ordering};
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use composition_blend::{self as cb, CoverageMap, DstFormat, Params, SrcMode, Surface, SurfaceMut};
 use composition_core::{
@@ -426,6 +437,8 @@ impl Precompose {
 pub const BENCH_ITERATIONS: u32 = 100;
 /// Most iterations per case.
 pub const BENCH_MAX_ITERATIONS: u32 = 100_000;
+/// Longest `--gap-us`: one second.
+pub const BENCH_MAX_GAP_US: u32 = 1_000_000;
 /// Default overlay sizes (clipped to the output).
 pub const BENCH_SIZES: [(u32, u32); 4] = [(64, 64), (256, 256), (1920, 120), (1920, 1080)];
 
@@ -673,6 +686,34 @@ pub struct CaseResult {
     pub ns: (u64, u64, u64),
 }
 
+/// How the timed iterations of a case run: how many, and the idle gap before
+/// each (0: back to back).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Rounds {
+    /// Timed iterations.
+    pub iterations: u32,
+    /// Microseconds slept before each iteration, outside the timing.
+    pub gap_us: u32,
+}
+
+impl Rounds {
+    /// The iteration numbers. Each is handed out after the gap, so a loop
+    /// body that starts with a clock read times nothing of the sleep and has
+    /// nothing between the two.
+    fn paced(self) -> impl Iterator<Item = u32> {
+        (0..self.iterations).inspect(move |_| {
+            if self.gap_us > 0 {
+                std::thread::sleep(Duration::from_micros(self.gap_us.into()));
+            }
+        })
+    }
+
+    /// An empty sample vector with room for every iteration.
+    fn samples(self) -> Vec<u64> {
+        Vec::with_capacity(self.iterations as usize)
+    }
+}
+
 /// The bench's settings.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct BenchOptions {
@@ -684,6 +725,8 @@ pub struct BenchOptions {
     pub output: Option<(u32, u32)>,
     /// Timed iterations per case.
     pub iterations: u32,
+    /// Microseconds slept before each timed iteration; 0 for back to back.
+    pub gap_us: u32,
     /// `soc=` of the header.
     pub soc: Option<String>,
     /// Overlay sizes.
@@ -699,6 +742,7 @@ impl Default for BenchOptions {
             connector: None,
             output: None,
             iterations: BENCH_ITERATIONS,
+            gap_us: 0,
             soc: None,
             sizes: BENCH_SIZES.to_vec(),
             paths: Path::ALL.to_vec(),
@@ -713,6 +757,7 @@ pub fn bench_usage() -> String {
          \x20      [--output <WxH>] [--iterations <N>] [--soc <NAME>] [--sizes <WxH,...>]\n\
          \x20      [--paths <blend,blend+sync,heap,shadow,shadow-heapsrc,shadow-refresh,\n\
          \x20               shadow-frame,shadow-frame-heapsrc,map,direct,direct-heapsrc>]\n\
+         \x20      [--gap-us <N>]\n\
          \n\
          Times the CPU pre-composition blend (docs/precomposition-design.md section 9):\n\
          overlays of each size (clipped to the output, centred), as opaque XRGB8888, as\n\
@@ -775,6 +820,11 @@ pub fn bench_usage() -> String {
          \x20                      (its four lines), shadow-frame-heapsrc (its four lines), map\n\
          \x20                      (its three lines), direct, direct-heapsrc, or\n\
          \x20                      a comma list [default: blend,blend+sync,heap,shadow]\n\
+         \x20 --gap-us <N>         opt-in: sleep N microseconds before each timed iteration, outside\n\
+         \x20                      the timed interval, on every selected path, so that no\n\
+         \x20                      iteration starts right after the one before; the header then\n\
+         \x20                      ends with gap_us=N [default: 0, back to back; at most\n\
+         \x20                      {BENCH_MAX_GAP_US}]\n\
          Exit 0 if every case ran, 1 if the device failed, 2 on a usage error.\n"
     )
 }
@@ -855,6 +905,18 @@ pub fn parse_bench(args: &[String]) -> Result<Option<BenchOptions>, String> {
                 }
                 o.iterations = n;
             }
+            "--gap-us" => {
+                let text = value(key)?;
+                let n: u32 = text
+                    .parse()
+                    .map_err(|_| format!("precompose-bench: --gap-us: not a number: {text}"))?;
+                if n > BENCH_MAX_GAP_US {
+                    return Err(format!(
+                        "precompose-bench: --gap-us must be at most {BENCH_MAX_GAP_US} (one second)"
+                    ));
+                }
+                o.gap_us = n;
+            }
             "--soc" => o.soc = Some(soc_value(&value(key)?)),
             "--sizes" => {
                 let text = value(key)?;
@@ -930,20 +992,26 @@ pub fn utc_iso(secs: u64) -> String {
     )
 }
 
-/// The `PRECOMPOSE-BENCH v1` header line.
+/// The `PRECOMPOSE-BENCH v1` header line. A paced run has one more field at
+/// its end, `gap_us=`; a back-to-back run has none.
 pub fn header_line(
     date: &str,
     soc: &str,
     output: (u32, u32),
     format: PixelFormat,
-    iterations: u32,
+    rounds: Rounds,
 ) -> String {
-    format!(
-        "PRECOMPOSE-BENCH v1 date={date} soc={soc} output={}x{} format={} iterations={iterations}",
+    let mut line = format!(
+        "PRECOMPOSE-BENCH v1 date={date} soc={soc} output={}x{} format={} iterations={}",
         output.0,
         output.1,
-        crate::session::fourcc(format)
-    )
+        crate::session::fourcc(format),
+        rounds.iterations
+    );
+    if rounds.gap_us > 0 {
+        line.push_str(&format!(" gap_us={}", rounds.gap_us));
+    }
+    line
 }
 
 /// A `BENCH` line.
@@ -1025,15 +1093,16 @@ fn blend_once(
     cb::blend(dst, pos, src, rect, params, Some(&map))
 }
 
-/// Times `iterations` calls of `once`, which returns the pixels written.
-/// Returns the pixels of the first call and the per-call nanoseconds.
+/// Times the calls of `once` that `rounds` asks for; `once` returns the
+/// pixels written. Returns the pixels of the first call and the per-call
+/// nanoseconds.
 fn time_blends<E>(
-    iterations: u32,
+    rounds: Rounds,
     mut once: impl FnMut() -> Result<u32, E>,
 ) -> Result<(u64, Vec<u64>), E> {
     let mut covered = 0u64;
-    let mut samples = Vec::with_capacity(iterations as usize);
-    for i in 0..iterations {
+    let mut samples = rounds.samples();
+    for i in rounds.paced() {
         let start = now_ns();
         let pixels = once()?;
         samples.push(now_ns().saturating_sub(start));
@@ -1050,7 +1119,7 @@ pub fn host_case(
     output: (u32, u32),
     size: (u32, u32),
     kind: Kind,
-    iterations: u32,
+    rounds: Rounds,
 ) -> Result<CaseResult, String> {
     let ((w, h), pos) = placement(size, output);
     let mut base = vec![BASE; output.0 as usize * output.1 as usize];
@@ -1070,7 +1139,7 @@ pub fn host_case(
         height: output.1,
         stride: output.0,
     };
-    let (covered, mut samples) = time_blends(iterations, || {
+    let (covered, mut samples) = time_blends(rounds, || {
         blend_once(&mut dst, pos, &src, &params, &mut words)
     })
     .map_err(|e| format!("blend: {e:?}"))?;
@@ -1137,7 +1206,7 @@ pub fn shadow_case(
     output: (u32, u32),
     size: (u32, u32),
     kind: Kind,
-    iterations: u32,
+    rounds: Rounds,
     src: &Surface,
     base: &mut [u8],
     pitch: usize,
@@ -1157,9 +1226,8 @@ pub fn shadow_case(
     let params = bench_params(kind);
     let mut words = Vec::new();
     let mut covered = 0u64;
-    let mut samples: [Vec<u64>; 3] =
-        std::array::from_fn(|_| Vec::with_capacity(iterations as usize));
-    for i in 0..iterations {
+    let mut samples: [Vec<u64>; 3] = std::array::from_fn(|_| rounds.samples());
+    for i in rounds.paced() {
         let t0 = now_ns();
         let pixels = {
             let mut dst = SurfaceMut {
@@ -1214,7 +1282,7 @@ fn host_shadow_case(
     output: (u32, u32),
     size: (u32, u32),
     kind: Kind,
-    iterations: u32,
+    rounds: Rounds,
     pitch: usize,
     lines: [Path; 3],
 ) -> Result<([CaseResult; 3], Vec<u8>), String> {
@@ -1234,9 +1302,7 @@ fn host_shadow_case(
             px.copy_from_slice(&BASE.to_ne_bytes());
         }
     }
-    let results = shadow_case(
-        output, size, kind, iterations, &src, &mut base, pitch, lines,
-    )?;
+    let results = shadow_case(output, size, kind, rounds, &src, &mut base, pitch, lines)?;
     Ok((results, base))
 }
 
@@ -1272,7 +1338,7 @@ pub fn refresh_case(
     output: (u32, u32),
     size: (u32, u32),
     kind: Kind,
-    iterations: u32,
+    rounds: Rounds,
     base: &[u8],
     pitch: usize,
 ) -> Result<CaseResult, String> {
@@ -1283,7 +1349,7 @@ pub fn refresh_case(
     }
     let mut shadow = vec![0u32; width * output.1 as usize];
     let pixels = w * h;
-    let (covered, mut samples) = time_blends(iterations, || {
+    let (covered, mut samples) = time_blends(rounds, || {
         read_rect(base, pitch, &mut shadow, width, pos, (w, h));
         Ok::<u32, String>(pixels)
     })?;
@@ -1375,7 +1441,7 @@ pub fn frame_case(
     output: (u32, u32),
     size: (u32, u32),
     kind: Kind,
-    iterations: u32,
+    rounds: Rounds,
     src: &Surface,
     source: &[u8],
     source_pitch: usize,
@@ -1396,9 +1462,8 @@ pub fn frame_case(
     let params = bench_params(kind);
     let mut words = Vec::new();
     let mut covered = 0u64;
-    let mut samples: [Vec<u64>; 4] =
-        std::array::from_fn(|_| Vec::with_capacity(iterations as usize));
-    for i in 0..iterations {
+    let mut samples: [Vec<u64>; 4] = std::array::from_fn(|_| rounds.samples());
+    for i in rounds.paced() {
         let t0 = now_ns();
         read_rect(source, source_pitch, &mut shadow, width, pos, (w, h));
         let t1 = now_ns();
@@ -1478,7 +1543,7 @@ pub fn direct_copy(src: &Surface, dst: &mut [u32], stride: usize, pos: (u32, u32
 pub fn direct_case(
     output: (u32, u32),
     size: (u32, u32),
-    iterations: u32,
+    rounds: Rounds,
     src: &Surface,
     base: &mut [u32],
     stride: usize,
@@ -1493,7 +1558,7 @@ pub fn direct_case(
         let at = y * stride + pos.0 as usize;
         base[at..at + w as usize].fill(UNWRITTEN);
     }
-    let (covered, mut samples) = time_blends(iterations, || {
+    let (covered, mut samples) = time_blends(rounds, || {
         direct_copy(src, base, stride, pos);
         // Keeps the stores of every iteration, not only of the last one.
         black_box(&mut *base);
@@ -1566,7 +1631,7 @@ fn map_case(
     output: (u32, u32),
     size: (u32, u32),
     kind: Kind,
-    iterations: u32,
+    rounds: Rounds,
     base: &mut impl Mappable,
     overlay: &mut impl Mappable,
     pitches: (usize, usize),
@@ -1575,9 +1640,8 @@ fn map_case(
     let ((w, h), pos) = placement(size, output);
     let dst_at = page_words(pitches.0, pos, (w, h), page);
     let src_at = page_words(pitches.1, (0, 0), (w, h), page);
-    let mut samples: [Vec<u64>; 3] =
-        std::array::from_fn(|_| Vec::with_capacity(iterations as usize));
-    for _ in 0..iterations {
+    let mut samples: [Vec<u64>; 3] = std::array::from_fn(|_| rounds.samples());
+    for _ in rounds.paced() {
         let t0 = now_ns();
         let mut dmap = base.map()?;
         let mut smap = overlay.map()?;
@@ -1725,12 +1789,16 @@ fn bench_device(o: &BenchOptions) -> Result<Vec<String>, String> {
             .duration_since(UNIX_EPOCH)
             .map_or(0, |d| d.as_secs()),
     );
+    let rounds = Rounds {
+        iterations: o.iterations,
+        gap_us: o.gap_us,
+    };
     let mut lines = vec![header_line(
         &date,
         &soc,
         output,
         PixelFormat::XRGB8888,
-        o.iterations,
+        rounds,
     )];
     let mut base = Dumb::new(&card, output, DrmFourcc::Xrgb8888)?;
     let base_pitch = base.pitch();
@@ -1791,7 +1859,7 @@ fn bench_device(o: &BenchOptions) -> Result<Vec<String>, String> {
             for &path in o.paths.iter().filter(|p| p.runs(kind)) {
                 let (covered, mut samples) = match path {
                     Path::Heap => {
-                        let result = host_case(output, size, kind, o.iterations)
+                        let result = host_case(output, size, kind, rounds)
                             .map_err(|e| format!("{}: {e}", case_name(size, kind, path)))?;
                         lines.push(case_line(&result));
                         cases += 1;
@@ -1816,7 +1884,7 @@ fn bench_device(o: &BenchOptions) -> Result<Vec<String>, String> {
                             output,
                             size,
                             kind,
-                            o.iterations,
+                            rounds,
                             &src,
                             dmap.as_mut(),
                             base_pitch as usize,
@@ -1848,7 +1916,7 @@ fn bench_device(o: &BenchOptions) -> Result<Vec<String>, String> {
                             output,
                             size,
                             kind,
-                            o.iterations,
+                            rounds,
                             &src,
                             dmap.as_mut(),
                             base_pitch as usize,
@@ -1868,7 +1936,7 @@ fn bench_device(o: &BenchOptions) -> Result<Vec<String>, String> {
                             output,
                             size,
                             kind,
-                            o.iterations,
+                            rounds,
                             dmap.as_ref(),
                             base_pitch as usize,
                         )?;
@@ -1916,7 +1984,7 @@ fn bench_device(o: &BenchOptions) -> Result<Vec<String>, String> {
                             output,
                             size,
                             kind,
-                            o.iterations,
+                            rounds,
                             &src,
                             source.as_ref(),
                             unblended_pitch,
@@ -1937,7 +2005,7 @@ fn bench_device(o: &BenchOptions) -> Result<Vec<String>, String> {
                             output,
                             size,
                             kind,
-                            o.iterations,
+                            rounds,
                             &mut base,
                             &mut overlay,
                             (base_pitch as usize, pitch as usize),
@@ -1978,7 +2046,7 @@ fn bench_device(o: &BenchOptions) -> Result<Vec<String>, String> {
                         let result = direct_case(
                             output,
                             size,
-                            o.iterations,
+                            rounds,
                             &src,
                             mapped_words(dmap.as_mut())?,
                             base_pitch as usize / 4,
@@ -2008,7 +2076,7 @@ fn bench_device(o: &BenchOptions) -> Result<Vec<String>, String> {
                             stride: base_pitch / 4,
                         };
                         let mut words = Vec::new();
-                        time_blends(o.iterations, || {
+                        time_blends(rounds, || {
                             blend_once(&mut dst, pos, &src, &params, &mut words)
                         })
                         .map_err(|e| format!("blend: {e:?}"))?
@@ -2051,7 +2119,7 @@ fn bench_device(o: &BenchOptions) -> Result<Vec<String>, String> {
                             alpha: ALPHA_OPAQUE,
                             mode: kind.mode(),
                         };
-                        time_blends(o.iterations, || blender.blend(dst_id, &[op]))
+                        time_blends(rounds, || blender.blend(dst_id, &[op]))
                             .map_err(|e| format!("DrmBlender: {e:?}"))?
                     }
                 };
@@ -2111,6 +2179,14 @@ pub fn bench_main(args: &[String]) -> ExitCode {
 mod tests {
     use super::*;
     use composition_core::Size;
+
+    /// `iterations` without a gap, as in a run without `--gap-us`.
+    fn back_to_back(iterations: u32) -> Rounds {
+        Rounds {
+            iterations,
+            gap_us: 0,
+        }
+    }
 
     #[test]
     fn the_mask_holds_every_layer_above_the_bottom_one() {
@@ -2364,11 +2440,11 @@ mod tests {
     #[test]
     fn host_cases_cover_what_their_kind_says() {
         let output = (320, 240);
-        let full = host_case(output, (64, 64), Kind::Premul100, 3).unwrap();
+        let full = host_case(output, (64, 64), Kind::Premul100, back_to_back(3)).unwrap();
         assert_eq!(full.covered, 64 * 64);
-        let quarter = host_case(output, (64, 64), Kind::Premul25, 3).unwrap();
+        let quarter = host_case(output, (64, 64), Kind::Premul25, back_to_back(3)).unwrap();
         assert_eq!(quarter.covered, 64 * 16);
-        let opaque = host_case(output, (400, 10), Kind::Opaque, 2).unwrap();
+        let opaque = host_case(output, (400, 10), Kind::Opaque, back_to_back(2)).unwrap();
         assert_eq!((opaque.src, opaque.covered), ((320, 10), 320 * 10));
         assert!(full.ns.0 <= full.ns.1 && full.ns.1 <= full.ns.2 && full.ns.1 >= 1);
     }
@@ -2411,7 +2487,7 @@ mod tests {
             "fsl,imx8mp",
             (1920, 1080),
             PixelFormat::XRGB8888,
-            100,
+            back_to_back(100),
         );
         assert_eq!(
             header,
@@ -2501,8 +2577,15 @@ mod tests {
             let at = y * pitch + x * 4;
             u32::from_ne_bytes(base[at..at + 4].try_into().unwrap())
         };
-        let (results, base) =
-            host_shadow_case(output, (8, 4), Kind::Opaque, 3, pitch, Path::SHADOW).unwrap();
+        let (results, base) = host_shadow_case(
+            output,
+            (8, 4),
+            Kind::Opaque,
+            back_to_back(3),
+            pitch,
+            Path::SHADOW,
+        )
+        .unwrap();
         let paths: Vec<Path> = results.iter().map(|r| r.path).collect();
         assert_eq!(paths, Path::SHADOW.to_vec());
         let names: Vec<&str> = results.iter().map(|r| r.name.as_str()).collect();
@@ -2532,8 +2615,15 @@ mod tests {
         // the copy moves the whole rectangle, the blend writes one row. The
         // shadow is reused, so two iterations blend twice (as path=heap and
         // path=blend do on their base).
-        let (results, base) =
-            host_shadow_case(output, (8, 4), Kind::Premul25, 2, pitch, Path::SHADOW).unwrap();
+        let (results, base) = host_shadow_case(
+            output,
+            (8, 4),
+            Kind::Premul25,
+            back_to_back(2),
+            pitch,
+            Path::SHADOW,
+        )
+        .unwrap();
         assert_eq!(results[0].covered, 8);
         let mut want = vec![BASE; 16 * 8];
         let overlay = vec![TRANSLUCENT; 8];
@@ -2566,7 +2656,15 @@ mod tests {
             }
         }
         // A mapping smaller than the output is refused.
-        assert!(host_shadow_case(output, (8, 4), Kind::Opaque, 1, 60, Path::SHADOW).is_err());
+        assert!(host_shadow_case(
+            output,
+            (8, 4),
+            Kind::Opaque,
+            back_to_back(1),
+            60,
+            Path::SHADOW
+        )
+        .is_err());
     }
 
     /// A bench log made of host cases (real timings of the blend on host
@@ -2582,14 +2680,14 @@ mod tests {
             "host-test",
             output,
             PixelFormat::XRGB8888,
-            3,
+            back_to_back(3),
         )];
         let mut n = 0;
         for size in [(64, 64), (256, 256), (1920, 120), (1920, 1080)] {
             for kind in Kind::ALL {
                 // The heap case is real; the two mapped-buffer paths' lines
                 // have the same shape: the summary accepts all path names.
-                let heap = host_case(output, size, kind, 3).unwrap();
+                let heap = host_case(output, size, kind, back_to_back(3)).unwrap();
                 assert_eq!(heap.path, Path::Heap);
                 for path in [Path::Blend, Path::BlendSync] {
                     let mut mapped = heap.clone();
@@ -2603,20 +2701,28 @@ mod tests {
                 // The shadow lines are real too (a heap stand-in for the
                 // mapping), in the order the bench prints them.
                 let (shadow, _) =
-                    host_shadow_case(output, size, kind, 3, 640 * 4, Path::SHADOW).unwrap();
+                    host_shadow_case(output, size, kind, back_to_back(3), 640 * 4, Path::SHADOW)
+                        .unwrap();
                 for result in &shadow {
                     lines.push(case_line(result));
                     n += 1;
                 }
                 if opt_in {
-                    let (heapsrc, base) =
-                        host_shadow_case(output, size, kind, 3, 640 * 4, Path::SHADOW_HEAPSRC)
-                            .unwrap();
+                    let (heapsrc, base) = host_shadow_case(
+                        output,
+                        size,
+                        kind,
+                        back_to_back(3),
+                        640 * 4,
+                        Path::SHADOW_HEAPSRC,
+                    )
+                    .unwrap();
                     for result in &heapsrc {
                         lines.push(case_line(result));
                         n += 1;
                     }
-                    let refresh = refresh_case(output, size, kind, 3, &base, 640 * 4).unwrap();
+                    let refresh =
+                        refresh_case(output, size, kind, back_to_back(3), &base, 640 * 4).unwrap();
                     lines.push(case_line(&refresh));
                     n += 1;
                 }
@@ -2627,7 +2733,7 @@ mod tests {
                             output,
                             size,
                             kind,
-                            3,
+                            back_to_back(3),
                             (&source, 640 * 4),
                             640 * 4,
                             paths,
@@ -2827,10 +2933,18 @@ mod tests {
         // the shadow-heapsrc names.
         let (output, pitch) = ((16, 8), 16 * 4 + 16);
         for kind in Kind::ALL {
-            let (results, base) =
-                host_shadow_case(output, (8, 4), kind, 2, pitch, Path::SHADOW_HEAPSRC).unwrap();
+            let (results, base) = host_shadow_case(
+                output,
+                (8, 4),
+                kind,
+                back_to_back(2),
+                pitch,
+                Path::SHADOW_HEAPSRC,
+            )
+            .unwrap();
             let (shadow, want) =
-                host_shadow_case(output, (8, 4), kind, 2, pitch, Path::SHADOW).unwrap();
+                host_shadow_case(output, (8, 4), kind, back_to_back(2), pitch, Path::SHADOW)
+                    .unwrap();
             assert_eq!(base, want, "{kind:?}");
             let paths: Vec<Path> = results.iter().map(|r| r.path).collect();
             assert_eq!(paths, Path::SHADOW_HEAPSRC.to_vec());
@@ -2849,8 +2963,15 @@ mod tests {
                 assert!(r.ns.0 <= r.ns.1 && r.ns.1 <= r.ns.2 && r.ns.1 >= 1);
             }
         }
-        let (results, base) =
-            host_shadow_case(output, (8, 4), Kind::Opaque, 1, pitch, Path::SHADOW_HEAPSRC).unwrap();
+        let (results, base) = host_shadow_case(
+            output,
+            (8, 4),
+            Kind::Opaque,
+            back_to_back(1),
+            pitch,
+            Path::SHADOW_HEAPSRC,
+        )
+        .unwrap();
         assert_eq!(results[0].covered, 32);
         let at = |x: usize, y: usize| {
             let i = y * pitch + x * 4;
@@ -2903,20 +3024,29 @@ mod tests {
         }
         let before = base.clone();
         for kind in Kind::ALL {
-            let r = refresh_case(output, (8, 4), kind, 3, &base, pitch).unwrap();
+            let r = refresh_case(output, (8, 4), kind, back_to_back(3), &base, pitch).unwrap();
             assert_eq!(r.path, Path::ShadowRefresh);
             assert_eq!(r.name, format!("8x4-{}-shadow-refresh", kind.name()));
             // The pixels copied: the whole rectangle, whatever the kind.
             assert_eq!((r.dst, r.src, r.covered), ((8, 4), (8, 4), 32));
             assert!(r.ns.0 <= r.ns.1 && r.ns.1 <= r.ns.2 && r.ns.1 >= 1);
         }
-        let clipped = refresh_case(output, (40, 2), Kind::Opaque, 1, &base, pitch).unwrap();
+        let clipped =
+            refresh_case(output, (40, 2), Kind::Opaque, back_to_back(1), &base, pitch).unwrap();
         assert_eq!((clipped.dst, clipped.covered), ((16, 2), 32));
         // The mapping is only read.
         assert_eq!(base, before);
         // A mapping smaller than the output is refused.
-        assert!(refresh_case(output, (8, 4), Kind::Opaque, 1, &base, 60).is_err());
-        assert!(refresh_case(output, (8, 4), Kind::Opaque, 1, &base[..pitch * 7], pitch).is_err());
+        assert!(refresh_case(output, (8, 4), Kind::Opaque, back_to_back(1), &base, 60).is_err());
+        assert!(refresh_case(
+            output,
+            (8, 4),
+            Kind::Opaque,
+            back_to_back(1),
+            &base[..pitch * 7],
+            pitch
+        )
+        .is_err());
     }
 
     /// A stand-in for a mapping of `output`: rows `pitch` bytes apart, the
@@ -2960,7 +3090,7 @@ mod tests {
         output: (u32, u32),
         size: (u32, u32),
         kind: Kind,
-        iterations: u32,
+        rounds: Rounds,
         source: (&[u8], usize),
         target_pitch: usize,
         lines: [Path; 4],
@@ -2971,7 +3101,7 @@ mod tests {
             output,
             size,
             kind,
-            iterations,
+            rounds,
             &overlay_surface(output, size, &overlay),
             source.0,
             source.1,
@@ -3080,7 +3210,7 @@ mod tests {
                     output,
                     size,
                     kind,
-                    5,
+                    back_to_back(5),
                     (&source, source_pitch),
                     target_pitch,
                     lines,
@@ -3113,7 +3243,7 @@ mod tests {
             output,
             (40, 2),
             Kind::Opaque,
-            2,
+            back_to_back(2),
             (&source, source_pitch),
             target_pitch,
             Path::SHADOW_FRAME,
@@ -3131,7 +3261,7 @@ mod tests {
                 output,
                 size,
                 Kind::Opaque,
-                1,
+                back_to_back(1),
                 &overlay_surface(output, size, &overlay),
                 source.0,
                 source.1,
@@ -3155,10 +3285,10 @@ mod tests {
             };
             // The shadow path does not refresh: one iteration blends once,
             // two blend the second time over the first result.
-            let once = host_shadow_case(output, size, kind, 1, pitch, Path::SHADOW)
+            let once = host_shadow_case(output, size, kind, back_to_back(1), pitch, Path::SHADOW)
                 .unwrap()
                 .1;
-            let twice = host_shadow_case(output, size, kind, 2, pitch, Path::SHADOW)
+            let twice = host_shadow_case(output, size, kind, back_to_back(2), pitch, Path::SHADOW)
                 .unwrap()
                 .1;
             assert_eq!(check(&clean, &once), Ok(()));
@@ -3174,7 +3304,7 @@ mod tests {
                 output,
                 size,
                 kind,
-                2,
+                back_to_back(2),
                 (&once, pitch),
                 pitch,
                 Path::SHADOW_FRAME,
@@ -3342,7 +3472,7 @@ mod tests {
         output: (u32, u32),
         size: (u32, u32),
         kind: Kind,
-        iterations: u32,
+        rounds: Rounds,
     ) -> ([CaseResult; 3], Vec<u32>, Vec<String>) {
         let log = std::cell::RefCell::new(Vec::new());
         let ((w, _), _) = placement(size, output);
@@ -3360,7 +3490,7 @@ mod tests {
             output,
             size,
             kind,
-            iterations,
+            rounds,
             &mut base,
             &mut overlay,
             (output.0 as usize * 4, w as usize * 4),
@@ -3376,7 +3506,7 @@ mod tests {
         // 32x8 output: two 64-byte pages per row. The 8x4 overlay at (12, 2)
         // lies on both pages of its rows, from word 12 and from word 16.
         for kind in Kind::ALL {
-            let (results, base, log) = host_map_case((32, 8), (8, 4), kind, 2);
+            let (results, base, log) = host_map_case((32, 8), (8, 4), kind, back_to_back(2));
             let once = ["map base", "map overlay", "unmap overlay", "unmap base"];
             assert_eq!(log, [once, once].concat());
             assert_eq!(results.each_ref().map(|r| r.path), Path::MAP);
@@ -3405,7 +3535,7 @@ mod tests {
     ) -> Result<(CaseResult, Vec<u32>), String> {
         let mut base = vec![OUTSIDE; stride * output.1 as usize];
         let src = overlay_surface(output, size, pixels);
-        let result = direct_case(output, size, 3, &src, &mut base, stride, path)?;
+        let result = direct_case(output, size, back_to_back(3), &src, &mut base, stride, path)?;
         Ok((result, base))
     }
 
@@ -3479,11 +3609,13 @@ mod tests {
             "host-test",
             output,
             PixelFormat::XRGB8888,
-            3,
+            back_to_back(3),
         )];
         for size in BENCH_SIZES {
             for kind in Kind::ALL {
-                let mut map = host_map_case(output, size, kind, 3).0.into_iter();
+                let mut map = host_map_case(output, size, kind, back_to_back(3))
+                    .0
+                    .into_iter();
                 let pixels = overlay_words(output, size, kind);
                 for &path in paths.iter().filter(|p| p.runs(kind)) {
                     let result = if Path::MAP.contains(&path) {
@@ -3524,5 +3656,131 @@ mod tests {
             stdout.contains("| 64x64-premul25-map-touch | 64x64 | 64x64 | 4096 | map-touch |"),
             "{stdout}"
         );
+    }
+
+    #[test]
+    fn the_gap_option_parses_and_refuses() {
+        let args = |t: &str| t.split_whitespace().map(String::from).collect::<Vec<_>>();
+        let gap = |t: &str| parse_bench(&args(t)).unwrap().unwrap().gap_us;
+        assert_eq!(gap(""), 0);
+        assert_eq!(gap("--gap-us 16667"), 16_667);
+        assert_eq!(gap("--gap-us=2000 --paths heap"), 2000);
+        assert_eq!(gap("--gap-us 1000000"), BENCH_MAX_GAP_US);
+        // 0 is the run without the option.
+        assert_eq!(
+            parse_bench(&args("--gap-us 0")),
+            Ok(Some(BenchOptions::default()))
+        );
+        for (bad, why) in [
+            ("--gap-us 1000001", "at most 1000000"),
+            ("--gap-us 99999999999", "not a number"),
+            ("--gap-us x", "not a number"),
+            ("--gap-us 2ms", "not a number"),
+            ("--gap-us 1.5", "not a number"),
+            ("--gap-us -1", "not a number"),
+            ("--gap-us=", "not a number"),
+            ("--gap-us", "needs a value"),
+            ("--gap-us --soc x", "needs a value"),
+        ] {
+            let refused = parse_bench(&args(bad)).unwrap_err();
+            assert!(refused.contains(why), "{bad}: {refused}");
+        }
+    }
+
+    #[test]
+    fn only_a_paced_header_names_the_gap() {
+        let header = |rounds| {
+            header_line(
+                "2026-12-24T10:00:00Z",
+                "fsl,imx8mp",
+                (1920, 1080),
+                PixelFormat::XRGB8888,
+                rounds,
+            )
+        };
+        let plain = "PRECOMPOSE-BENCH v1 date=2026-12-24T10:00:00Z soc=fsl,imx8mp \
+                     output=1920x1080 format=XR24 iterations=100";
+        assert_eq!(header(back_to_back(100)), plain);
+        let paced = Rounds {
+            iterations: 100,
+            gap_us: 2000,
+        };
+        assert_eq!(header(paced), format!("{plain} gap_us=2000"));
+    }
+
+    #[test]
+    fn every_path_sleeps_before_each_iteration_and_does_not_time_it() {
+        // Tiny cases, so that a sample holding the 20 ms sleep stands out.
+        let (output, size, kind) = ((16, 8), (8, 4), Kind::Opaque);
+        let rounds = Rounds {
+            iterations: 3,
+            gap_us: 20_000,
+        };
+        let pixels = overlay_words(output, size, kind);
+        let base = pitched(output, 64, BASE);
+        let paced = |what: &str, run: &dyn Fn() -> Vec<CaseResult>| {
+            let start = std::time::Instant::now();
+            let results = run();
+            // One sleep per iteration, the first included.
+            assert!(start.elapsed() >= Duration::from_millis(60), "{what}");
+            for r in results {
+                assert!(r.ns.0 < 20_000_000, "{what}: {r:?}");
+            }
+        };
+        paced("heap", &|| {
+            vec![host_case(output, size, kind, rounds).unwrap()]
+        });
+        for lines in [Path::SHADOW, Path::SHADOW_HEAPSRC] {
+            paced("shadow", &|| {
+                let run = host_shadow_case(output, size, kind, rounds, 64, lines);
+                run.unwrap().0.to_vec()
+            });
+        }
+        paced("shadow-refresh", &|| {
+            vec![refresh_case(output, size, kind, rounds, &base, 64).unwrap()]
+        });
+        for lines in [Path::SHADOW_FRAME, Path::SHADOW_FRAME_HEAPSRC] {
+            paced("shadow-frame", &|| {
+                let run = host_frame_case(output, size, kind, rounds, (&base, 64), 64, lines);
+                run.unwrap().0.to_vec()
+            });
+        }
+        paced("map", &|| {
+            host_map_case(output, size, kind, rounds).0.to_vec()
+        });
+        paced("direct", &|| {
+            let mut base = vec![OUTSIDE; 16 * 8];
+            let src = overlay_surface(output, size, &pixels);
+            vec![direct_case(output, size, rounds, &src, &mut base, 16, Path::Direct).unwrap()]
+        });
+    }
+
+    #[test]
+    fn a_paced_log_is_labelled_by_the_summary_script() {
+        let plain = canned_log(false, false);
+        assert!(!plain.contains("gap_us"));
+        let paced = plain.replacen(" iterations=3\n", " iterations=3 gap_us=2000\n", 1);
+        let header = header_line(
+            &utc_iso(1_798_106_400),
+            "host-test",
+            (640, 360),
+            PixelFormat::XRGB8888,
+            Rounds {
+                iterations: 3,
+                gap_us: 2000,
+            },
+        );
+        assert_eq!(paced.lines().next(), Some(header.as_str()));
+        let (Some(plain), Some(paced)) = (
+            summarise_with_script(&plain, "unpaced"),
+            summarise_with_script(&paced, "paced"),
+        ) else {
+            return;
+        };
+        assert!(!plain.contains("gap_us"), "{plain}");
+        assert!(paced.starts_with("Table: "), "{paced}");
+        let caption = paced.lines().next().unwrap();
+        assert!(caption.contains("gap_us=2000"), "{caption}");
+        assert!(paced.contains("Verdict: OK, 72 cases"), "{paced}");
     }
 }

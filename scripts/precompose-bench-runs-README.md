@@ -31,8 +31,9 @@ carry several paths. A log may lack some paths, but every log must have the same
 
 ## Refused (exit 1)
 
-Headers that disagree on `soc`, `output`, `format` or `iterations` (`date` may
-differ); a malformed log (missing header or `BENCH-END`, bad line, duplicate
+Headers that disagree on `soc`, `output`, `format`, `iterations` or `gap_us`
+(`date` may differ): a paced log (`--gap-us`) is not combined with a
+back-to-back one, nor with one of another gap; a malformed log (missing header or `BENCH-END`, bad line, duplicate
 (case, path), `ns_min <= ns_median <= ns_max` violated, `cases=` mismatch, no
 cases); a (case, path) present in some logs but not others.
 
@@ -51,5 +52,7 @@ Per row, over the per-run `ns_median` values: `median ms` is their median,
 the median over `covered`. The two ratio columns are the medians of the case's
 `shadow` and `heap` rows divided by its `blend+sync` median (same for all rows
 of the case); `n/a` when either path is missing for that case. They only fill in
-when the paths share a case name. Dates are the header dates, one value when all
+when the paths share a case name. For paced logs the caption ends with
+`, paced: gap_us=<n> (idle sleep before each iteration)`; without it the runs
+were back to back. Dates are the header dates, one value when all
 are equal.

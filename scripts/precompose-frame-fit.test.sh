@@ -50,6 +50,15 @@ run --refresh-hz 60 "$root/extra-1" "$root/extra-2"
 sed 's/path=direct /path=direct-copy /' "$root/extra-1" >"$root/near"
 run --refresh-hz 60 "$root/near" "$root/near"; refused "unknown direct path" 1 'unknown path direct-copy'
 
+# Paced logs (--gap-us): the caption and the fit line name the gap, nothing else changes.
+for i in 1 2; do sed '1s/$/ gap_us=2000/' "$fx/good-$i.log" >"$root/gap-$i"; done
+run --refresh-hz 60 "$root/gap-1" "$root/gap-2"
+[ $rc -eq 0 ] && ok "paced set exits 0" || bad "paced set rc $rc: $(cat "$root/err")"
+has "paced caption" "Table: precompose-bench one-frame path (refresh, blend, copy) over 2 runs, observed 2026-12-30T10:01:00Z to 2026-12-30T10:02:00Z, paced: gap_us=2000 (idle sleep before each iteration)"
+grep -q '^Sizes whose median total fits .* by size asked for, gap_us=2000: ' "$root/out" && ok "paced fit line" || bad "paced fit line"
+sed 's/, paced: gap_us=2000 (idle sleep before each iteration)$//; s/, gap_us=2000: /: /' "$root/out" >"$root/unlabelled"
+cmp -s "$root/plain" "$root/unlabelled" && ok "paced rows unchanged" || bad "paced rows"
+
 # The output satisfies the bench page checker's shadow-frame rule.
 page=$root/precompose-bench-synthetic-2026-12-30.md
 run --refresh-hz 60 "$fx/good-1.log" "$fx/good-2.log"
@@ -72,6 +81,12 @@ variant soc 's/soc=synthetic/soc=other/'
 run --refresh-hz 60 "$g" "$root/soc"; refused "soc differs" 1 'soc=other differs'
 variant iter 's/iterations=100/iterations=50/'
 run --refresh-hz 60 "$g" "$root/iter"; refused "iterations differ" 1 'iterations=50 differs'
+variant gap '1s/$/ gap_us=2000/'
+run --refresh-hz 60 "$g" "$root/gap"; refused "back to back and paced" 1 'has gap_us=2000 but .* has no gap_us (back to back)'
+variant gap5 '1s/$/ gap_us=5000/'
+run --refresh-hz 60 "$root/gap" "$root/gap5"; refused "gaps differ" 1 'has gap_us=5000 but .* has gap_us=2000'
+variant gap0 '1s/$/ gap_us=0/'
+run --refresh-hz 60 "$root/gap0" "$root/gap0"; refused "gap of 0 in the header" 1 'malformed header'
 variant cov '2s/covered=65536/covered=65535/'
 run --refresh-hz 60 "$g" "$root/cov"; refused "covered differs" 1 'covered pixels of .* differ'
 variant dst 's/dst=256x256/dst=256x200/'

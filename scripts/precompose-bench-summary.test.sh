@@ -115,11 +115,31 @@ for near in 's/path=map /path=maps /' 's/path=map-unmap /path=unmap /' 's/path=m
     fi
 done
 
+# A paced log (--gap-us): the caption names the gap, the rows are those of the same log without it.
+py "$tool" "$fx/good-gap.log" > "$root/out" 2> "$root/err"; rc=$?
+[ $rc -eq 0 ] && ok "paced input exits 0" || bad "paced input rc $rc"
+head -n 1 "$root/out" | grep -qF ', 100 iterations per case, paced: gap_us=2000 (idle sleep before each iteration).' \
+    && ok "paced caption" || bad "paced caption"
+py "$tool" "$fx/good-frame.log" > "$root/plain"
+grep -q 'gap_us' "$root/plain" && bad "back-to-back output names a gap" || ok "back-to-back output names no gap"
+sed 1d "$root/plain" > "$root/plain-rows"; sed 1d "$root/out" > "$root/paced-rows"
+cmp -s "$root/plain-rows" "$root/paced-rows" && ok "paced rows unchanged" || bad "paced rows"
+for near in 's/gap_us=2000/gap_us=2ms/' 's/gap_us=2000/gap_us=/' 's/gap_us=2000/gap=2000/' \
+    's/iterations=100 gap_us=2000/gap_us=2000 iterations=100/'; do
+    sed "$near" "$fx/good-gap.log" > "$root/near.log"
+    py "$tool" "$root/near.log" > "$root/out" 2> "$root/err"; rc=$?
+    if [ $rc -eq 1 ] && grep -q "malformed header" "$root/err" && [ ! -s "$root/out" ]; then
+        ok "near miss refused: $near"
+    else
+        bad "near miss $near (rc $rc)"
+    fi
+done
+
 for pair in no-header:"missing PRECOMPOSE-BENCH header" no-end:"missing BENCH-END" \
     duplicate:"duplicate case" zero-covered:"zero covered" non-numeric:"malformed BENCH line" \
     count:"BENCH-END cases=3" order:"ns_min <= ns_median" path:"malformed BENCH line" \
     opt-in-path:"line 3: malformed BENCH line" frame-path:"line 3: malformed BENCH line" \
-    map-path:"line 3: malformed BENCH line"; do
+    map-path:"line 3: malformed BENCH line" gap:"line 1: malformed header"; do
     n=${pair%%:*}; why=${pair#*:}
     py "$tool" "$fx/bad-$n.log" > "$root/out" 2> "$root/err"; rc=$?
     if [ $rc -eq 1 ] && grep -q "$why" "$root/err" && [ ! -s "$root/out" ]; then
