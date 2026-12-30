@@ -1,0 +1,36 @@
+/*
+ * ../rt1170_blend_check/src/main.c places buffers in DTCM, OCRAM1 and OCRAM2.
+ * mps2/an500 has none of these: carve three regions of those names out of the
+ * upper half of its 4 MiB of RAM at 0x20000000. They are ordinary RAM of the
+ * emulator; only the linker section names match the RT1170.
+ */
+
+#include <mem.h>
+
+/ {
+	chosen {
+		zephyr,dtcm = &dtcm;
+	};
+
+	dtcm: memory@20200000 {
+		compatible = "zephyr,memory-region", "arm,dtcm";
+		reg = <0x20200000 DT_SIZE_K(256)>;
+		zephyr,memory-region = "DTCM";
+	};
+
+	ocram1: memory@20240000 {
+		compatible = "zephyr,memory-region", "mmio-sram";
+		reg = <0x20240000 DT_SIZE_K(256)>;
+		zephyr,memory-region = "OCRAM1";
+	};
+
+	ocram2: memory@20280000 {
+		compatible = "zephyr,memory-region", "mmio-sram";
+		reg = <0x20280000 DT_SIZE_K(256)>;
+		zephyr,memory-region = "OCRAM2";
+	};
+};
+
+&sram0 {
+	reg = <0x20000000 DT_SIZE_M(2)>;
+};
