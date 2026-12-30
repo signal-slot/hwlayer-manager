@@ -22,11 +22,13 @@ printf '%s\r\n' \
     '*** Booting Zephyr OS build v4.5.0 ***' \
     'BENCH-INFO app=rt1170_blend_bench board=mimxrt1170_evk@B/mimxrt1176/cm7 output=1920x1080 iterations=20' \
     'BENCH-INFO buffers sdram_dst=0x80000000 sdram_src=0x80800000 sdram_map=0x81000000' \
+    'BENCH-INFO placement ce_blend=0x300084fe main_stack=0x80002f60' \
     'BENCH-INFO abi_check_blend=1' \
     'CLOCK m7_root_hz=1000000000 sys_clock_hw_cycles_per_sec=999000000 SystemCoreClock=528000000 (unused)' \
     'CLOCK ns_from=m7_root hz=1000000000' \
     'CACHE dcache=on icache=on ccr=0x00070200 (board default, not changed by the app)' \
     'DWT lsr=0x00000000 unlocked=0 ctrl=0x40000001 count_check_cycles=4012 read_overhead_cycles=1' \
+    'BENCH-INFO at=header uptime_ms=45012' \
     'PRECOMPOSE-BENCH v1 date=@DATE@ soc=nxp,mimxrt1176 output=1920x1080 format=XR24 iterations=20' \
     'CASE-MEM case=64x64-opaque-blend dst=SDRAM src=SDRAM map=none dst_surface=1920x1080 at=928,508' \
     'CASE-CHECK case=64x64-opaque-blend ok opaque copy first=0xffff0000 last_row=0xffff0000' \
@@ -49,6 +51,7 @@ printf '%s\r\n' \
     '[00:00:03.000,000] <inf> blend_bench: CASE-CHECK case=64x64-premul25-blend+sync.ocram ok top quarter blended' \
     'CASE-CYCLES case=64x64-premul25-blend+sync.ocram covered=1024 min=20000000 median=21000000 max=22000000' \
     'BENCH case=64x64-premul25-blend+sync.ocram dst=64x64 src=64x64 covered=1024 path=blend+sync ns_min=20000000 ns_median=21000000 ns_max=22000000' \
+    'BENCH-INFO at=end uptime_ms=47012' \
     'BENCH-END cases=5' \
     'BENCH-DONE status=ok errors=0' \
     > "$work/good.txt"
@@ -120,6 +123,11 @@ refused 's/BENCH-END cases=5/BENCH-END cases=4/' 'BENCH-END cases=4 but 5 BENCH 
 refused '/BENCH-END/d' 'missing BENCH-END' "missing BENCH-END"
 refused '/CASE-CHECK case=64x64-opaque-blend /d' 'has no CASE-CHECK' "BENCH without CASE-CHECK"
 refused '/CASE-CYCLES case=64x64-opaque-blend /d' 'has no CASE-CYCLES' "BENCH without CASE-CYCLES"
+# A counter that stopped: 0 cycles, which the app once printed as 1 ns.
+refused '/ case=64x64-opaque-blend /{s/ min=8192/ min=0/;s/ns_min=8192/ns_min=1/;}' \
+    'case 64x64-opaque-blend: minimum of 0 cycles' "minimum of 0 cycles"
+refused '/^BENCH case=64x64-opaque-blend /s/ns_min=8192/ns_min=0/' \
+    'case 64x64-opaque-blend needs 0 < ns_min' "ns_min=0"
 refused '/^DWT /d' 'missing DWT line' "missing DWT line"
 refused 's/ns_median=10240/ns_median=1x/' 'malformed line' "garbled BENCH line"
 refused '/^PRECOMPOSE-BENCH/p' 'second header' "two runs in one log"

@@ -153,8 +153,10 @@ def validate(run, mem, checks, cycles, benches, done, errors):
         if covered == 0 or int(cycles[name]["covered"]) != covered:
             raise Bad("case %s: covered is zero or differs between CASE-CYCLES and BENCH"
                       % name)
-        if med == 0 or not lo <= med <= hi:
-            raise Bad("case %s needs 0 < ns_median and ns_min <= ns_median <= ns_max" % name)
+        if int(cycles[name]["min"]) == 0:
+            raise Bad("case %s: minimum of 0 cycles, the cycle counter had stopped" % name)
+        if not 0 < lo <= med <= hi:
+            raise Bad("case %s needs 0 < ns_min <= ns_median <= ns_max" % name)
         cases.append({
             "name": name, "dst": bench["dst"], "src": bench["src"], "covered": covered,
             "path": bench["path"], "min": lo, "median": med, "max": hi,

@@ -17,13 +17,16 @@ date=2026-12-24T12:34:56Z
 # A good run: CR LF line ends, a boot banner, a Zephyr log prefix on one bench
 # line, serial noise before another, CASE-MEM/CASE-CYCLES/CASE-CHECK lines.
 printf '%s\r\n' \
-    '*** Booting Zephyr OS build v4.5.0 ***' \
+    '***** delaying boot 45000ms (per build configuration) *****' \
+    '*** Booting Zephyr OS build v4.5.0 (delayed boot 45000ms) ***' \
     'BENCH-INFO app=rt1170_blend_bench board=mimxrt1170_evk@B/mimxrt1176/cm7 output=1920x1080 iterations=20' \
+    'BENCH-INFO placement ce_blend=0x300084fe main_stack=0x80002f60' \
     'BENCH-INFO abi_check_blend=1' \
     'CLOCK m7_root_hz=996000000 sys_clock_hw_cycles_per_sec=996000000 SystemCoreClock=528000000 (unused)' \
     'CLOCK ns_from=m7_root hz=996000000' \
     'CACHE dcache=on icache=on ccr=0x00070200 (board default, not changed by the app)' \
     'DWT lsr=0x00000000 unlocked=0 ctrl=0x40000001 count_check_cycles=4012 read_overhead_cycles=1' \
+    'BENCH-INFO at=header uptime_ms=45012' \
     'PRECOMPOSE-BENCH v1 date=@DATE@ soc=nxp,mimxrt1176 output=1920x1080 format=XR24 iterations=20' \
     'CASE-MEM case=64x64-opaque-blend dst=SDRAM src=SDRAM map=none dst_surface=1920x1080 at=928,508' \
     'CASE-CHECK case=64x64-opaque-blend ok opaque copy first=0xffff0000 last_row=0xffff0000' \
@@ -38,6 +41,7 @@ printf '%s\r\n' \
     'CASE-CYCLES case=64x64-opaque-blend+sync covered=4096 min=11000 median=11100 max=13000' \
     'BENCH case=64x64-opaque-blend+sync dst=64x64 src=64x64 covered=4096 path=blend+sync ns_min=11044 ns_median=11145 ns_max=13052' \
     '[00:00:03.000,000] <inf> blend_bench: BENCH case=64x64-premul25-blend+sync.ocram dst=64x64 src=64x64 covered=1024 path=blend+sync ns_min=5500 ns_median=5600 ns_max=6500' \
+    'BENCH-INFO at=end uptime_ms=47012' \
     'BENCH-END cases=5' \
     'BENCH-DONE status=ok errors=0' \
     > "$work/good.txt"
@@ -75,6 +79,13 @@ sed -e '/^BENCH case=64x64-opaque-blend+sync /s/.*/BENCH-ERROR case=64x64-opaque
 sh "$extract" "$work/noclean.txt" "$date" > "$work/out" 2> "$work/err"; rc=$?
 [ $rc -eq 1 ] && [ ! -s "$work/out" ] && grep -q 'D-cache clean returned -134' "$work/err" \
     && ok "failed D-cache clean refused and shown" || bad "noclean rc $rc"
+# A cycle counter that stopped: likewise no BENCH line, and refused.
+sed -e '/^BENCH case=64x64-opaque-blend /s/.*/BENCH-ERROR case=64x64-opaque-blend cycle counter stopped: DEMCR=0x00000000 CTRL=0x00000000 min=0/' \
+    -e 's/BENCH-END cases=5/BENCH-END cases=4/' \
+    -e 's/BENCH-DONE status=ok errors=0/BENCH-DONE status=fail errors=1/' "$work/good.txt" > "$work/stopped.txt"
+sh "$extract" "$work/stopped.txt" "$date" > "$work/out" 2> "$work/err"; rc=$?
+[ $rc -eq 1 ] && [ ! -s "$work/out" ] && grep -q 'cycle counter stopped' "$work/err" \
+    && ok "stopped cycle counter refused and shown" || bad "stopped rc $rc"
 grep -v 'PRECOMPOSE-BENCH' "$work/good.txt" > "$work/nohead.txt"
 sh "$extract" "$work/nohead.txt" "$date" > "$work/out" 2> "$work/err"; rc=$?
 [ $rc -eq 1 ] && ok "no header refused" || bad "no header rc $rc"

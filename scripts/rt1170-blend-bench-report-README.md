@@ -95,8 +95,9 @@ is. A key with more than one case on a side is not paired.
   - `BENCH-END` missing or its count differs from the `BENCH` lines, or no
     `BENCH` line;
   - a run-fact line missing;
-  - a malformed line with one of the keywords above, `ns_min <= ns_median <=
-    ns_max` violated, or zero `covered` or median;
+  - a `CASE-CYCLES` minimum of 0 cycles: the cycle counter had stopped;
+  - a malformed line with one of the keywords above, `0 < ns_min <= ns_median
+    <= ns_max` violated, or zero `covered`;
   - a repeated line (header, run fact, or the same case twice): more than one
     run in the log. Cut the log to one run.
 - 2: usage error, or the log cannot be read.
