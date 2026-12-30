@@ -10,9 +10,15 @@
 # The line formats are read at run time from the printk calls of the apps'
 # src/main.c, the boot delay from its prj.conf, the blend bench's cases from its
 # cases[] table, the engine bench's warm and cold cases from its scenes[] table
-# and has_case(), and the producer bench's cases from its targets[] table. Each
-# app also gets a run whose cycle counter stops partway, as its guard prints it,
-# which the tools must refuse.
+# and has_case(), the producer bench's cases from its targets[] table, the frame
+# bench's cases and spans from its cases[], span_name[] and span_used(), and the
+# latch probe's write offsets and classes from coarse_lines[], FINE_OFFSETS and
+# class_name[]. Each app also gets a run whose cycle counter stops partway, as
+# its guard prints it, which the tools must refuse. The latch probe also gets a
+# run that ends status=ok without a figure, which its report must accept.
+#
+# The latch probe's log is shortened: 2 trials per write offset in place of the
+# 50 and 100 of its Kconfig (about 300 kB on a board, inferred).
 #
 # Pairs checked:
 #   capture -> extract.sh -> precompose-bench-summary.py
@@ -22,6 +28,8 @@
 #   capture -> rt1170_mem_bench/host/summary.py
 #   capture -> rt1170_sync_bench/host/summary.py
 #   capture (engine, producer) -> rt1170-engine-producer-report.py
+#   capture -> rt1170-frame-bench-report.py
+#   capture -> rt1170-latch-report.py
 here=$(cd "$(dirname "$0")" && pwd)
 repo=$(cd "$here/.." && pwd)
 command -v python3 >/dev/null 2>&1 || { echo "skip: python3 missing"; exit 0; }
@@ -444,6 +452,197 @@ def producer_log(noisy=(), stop=None):
     return console(lines, noisy), count
 
 
+def define(app, name):
+    """The number of a `#define name <n>[u]`."""
+    return int(app.table(r"\n#define %s (\d+)u?\b" % name, "#define " + name))
+
+
+def frame_cases(app):
+    """(name, w, h, blend, spans) from cases[], span_name[] and span_used()."""
+    body = app.table(r"\bcases\[\] = \{(.*?)\n\};", "cases[]")
+    found = re.findall(
+        r'\{"([^"]+)", (\w+), (\w+), CE_BLEND_(\w+), (true|false)\}', body)
+    rule = ("switch (s) { case SPAN_DRAW: case SPAN_REST: return true; "
+            "case SPAN_DRAW_CLEAN: return fc->draw_clean; "
+            "case SPAN_ENGINE: return fc->w == 0; "
+            "default: return fc->w != 0; }")
+    used = app.table(r"\bbool span_used\([^)]*\)\n\{(.*?)\n\}", "span_used()")
+    spans = names(app, "span_name")
+    if (" ".join(used.split()) != rule or len(found) != body.count("{")
+            or spans != ["draw", "draw_clean", "before_blend", "blend", "clean",
+                         "after_blend", "engine", "rest"]):
+        sys.exit("FAIL: the frame bench's cases, spans or span_used() changed")
+    sizes = {"0": 0, "OVER_W": define(app, "OUT_W") // 2,
+             "OVER_H": define(app, "OUT_H") // 2}
+    out = []
+    for name, w, h, blend, clean in found:
+        w, h = (sizes[v] if v in sizes else int(v) for v in (w, h))
+        used = [n for n in spans
+                if n in ("draw", "rest")
+                or (clean == "true" if n == "draw_clean"
+                    else (w == 0) == (n == "engine"))]
+        out.append((name, w, h, blend.lower(), used))
+    return out
+
+
+def kconfig_default(name, symbol):
+    with open(os.path.join(board, name, "Kconfig")) as f:
+        return int(re.search(r'^config %s\n\tint [^\n]*\n\tdefault (\d+)$'
+                             % symbol, f.read(), re.M).group(1))
+
+
+# Made-up medians of the frame's spans, in STEPs (1000 ns) times the case number.
+FRAME_PARTS = {"draw": 40, "draw_clean": 5, "before_blend": 3, "blend": 20,
+               "clean": 2, "after_blend": 1, "engine": 4, "rest": 1}
+
+
+def frame_log(noisy=(), stop=None):
+    """One run. stop: the cycle counter stops after that many cases, and every
+    later case fails on its first timed frame."""
+    app = App("rt1170_frame_bench")
+    out_w, out_h = define(app, "OUT_W"), define(app, "OUT_H")
+    iterations = kconfig_default("rt1170_frame_bench", "FRAME_BENCH_ITERATIONS")
+    lines = app.boot() + [
+        app.line("FRAME-INFO app=", BOARD, iterations, define(app, "WARMUP")),
+        app.line("FRAME-INFO buffers", "0x80000000", "0x80384000",
+                 "0x80708000", "0x807e9000", "0x20000000"),
+        app.line("FRAME-INFO placement", "0x30002000", "0x30001000",
+                 "0x80800000", "0x20008000"),
+        app.line("FRAME-INFO abi_check=", 1),
+        app.line("CLOCK m7_root_hz=", HZ, HZ, 528000000),
+        app.line("CLOCK ns_from=m7_root", HZ),
+        app.line("CACHE ", "on", "on", 0x70200),
+        app.line("DWT lsr=", 0, 0, 0x40000001, 4012, 1),
+        app.line("FRAME-INFO at=header", 45012),
+        app.line("FRAME-BENCH v1", out_w, out_h, iterations)]
+    count = errors = 0
+    for k, (name, w, h, blend, spans) in enumerate(frame_cases(app), 1):
+        lines.append(app.line(
+            "FRAME-SCENE ", name, out_w, out_h, w, h,
+            (out_w - w) // 2 if w else 0, (out_h - h) // 2 if w else 0,
+            blend if w else "none"))
+        if stop is not None and count >= stop:
+            # A redraw takes over 2 ms, so sample_ok() sees it first.
+            lines.append(app.line("FRAME-ERROR case=%s iteration %d counted",
+                                  name, 0, 0, 20))
+            errors += 1
+            continue
+        lines.append(app.line("FRAME-CHECK ", name, "ok", w * h, 0,
+                              out_w * out_h - w * h, 0))
+        frame = sum(FRAME_PARTS[s] for s in spans) * k * STEP
+        lines.append(app.start("FRAME-CASE ", name)
+                     + app.line(" cycles_min=", *stats(frame)))
+        count += 1
+        for span in spans:
+            lines.append(app.start("FRAME-SPAN ", name, span)
+                         + app.line(" cycles_min=",
+                                    *stats(FRAME_PARTS[span] * k * STEP)))
+    lines.append(app.line("FRAME-INFO at=end", 55012, 24576, 9272))
+    lines.append(app.line("FRAME-DONE status=%s",
+                          "fail" if errors else "ok", count, errors))
+    return console(lines, noisy), count
+
+
+# Trials per offset in the shortened latch log.
+LATCH_REPS = 2
+# Made-up line time, ns: a write at offset o is at w = o lines, plus 1000 ns in
+# the second trial.
+LINE_NS = 14000
+
+
+def latch_log(kind="figure", noisy=()):
+    """One run; returns (bytes, LATCH-OFFSET lines). kind "figure": pass 1 and 2
+    give a pair of offsets. "none": every write is taken at the next boundary,
+    so pass 1 has no figure and pass 2 is skipped. "stopped": the cycle counter
+    stops in the first trial."""
+    app = App("rt1170_latch_probe")
+    coarse = [int(v) for v in re.findall(r"-?\d+", app.table(
+        r"\bcoarse_lines\[\] = \{(.*?)\};", "coarse_lines[]"))]
+    fine = define(app, "FINE_OFFSETS")
+    unit = define(app, "O_UNIT")
+    classes = names(app, "class_name")
+    if classes != ["next", "later", "never", "mixed", "bad"]:
+        sys.exit("FAIL: the latch probe's classes changed")
+    w, h, vtotal = 720, 1280, 1316
+    period = vtotal * LINE_NS
+    lines = [app.line("LATCH-BOOT ")] + app.boot() + [
+        app.line("LATCH-PROBE v1", BOARD, "himax,hx8394", w, h, vtotal,
+                 len(coarse), LATCH_REPS, fine, LATCH_REPS),
+        app.line("LATCH-INFO display=", "display", 1, "panel", 1),
+        app.line("LATCH-INFO core_hz=", HZ, HZ, 62000000),
+        app.line("LATCH-INFO dwt ", 0, 0, 0x40000001, 4012),
+        app.line("LATCH-INFO buffers", 0x80000000, 0x801c2000),
+        app.line("LATCH-INFO at=start", 45012),
+        app.line("LATCH-CAL frames=", define(app, "CAL_FRAMES"), period - 1000,
+                 period, period + 1000, 0, LINE_NS),
+        app.line("LATCH-CAL vsync_after_done n=", define(app, "CAL_FRAMES"),
+                 1000, 2000, 3000),
+        app.line("LATCH-CAL crc_a=", 0x1234abcd, 0x4321dcba, 1, 1),
+        app.line("LATCH-CAL irq_latency_ns=%", 2000)]
+    offsets = 0
+
+    def lines_str(o):
+        m = abs(o)
+        return app.name_format() % ("-" if o < 0 else "", m // unit,
+                                    m % unit * (1000 // unit))
+
+    def run_pass(number, units):
+        """units: offsets in 1/8 lines. Next up to -26, later from -8, one of
+        each in between."""
+        nonlocal offsets
+        rows, trials = [], []
+        for o in units:
+            ws = [o * LINE_NS // unit + rep * 1000 for rep in range(LATCH_REPS)]
+            got = []
+            for rep in range(LATCH_REPS):
+                later = kind != "none" and (o >= -8 or o > -26 and rep > 0)
+                got.append("later" if later else "next")
+            rows.append((number, lines_str(o), LATCH_REPS)
+                        + tuple(got.count(c) for c in classes)
+                        + (0, 0, ws[0], ws[-1]))
+            trials.append((o, ws, got))
+        for rep in range(LATCH_REPS):
+            for o, ws, got in trials:
+                cur, crc = (("AAB", "AAB") if got[rep] == "later"
+                            else ("ABB", "ABB"))
+                lines.append(
+                    app.start("LATCH-TRIAL ", number, lines_str(o), rep,
+                              ws[rep], ws[rep] - 500)
+                    + app.start("%d", ws[rep] + 500)
+                    + app.line(" cur=", cur, crc, got[rep]))
+        for row in rows:
+            lines.append(app.line("LATCH-OFFSET ", *row))
+        offsets += len(rows)
+
+    status = "ok"
+    if kind == "stopped":
+        lines.append(app.line("LATCH-ERROR %s: counted", "trial", 0, 100,
+                              0x01000000, 0x40000001))
+        lines.append(app.line("LATCH-ERROR pass=", 1,
+                              lines_str(coarse[0] * unit), 0))
+        status = "fail"
+    else:
+        run_pass(1, [c * unit for c in coarse])
+        lines.append(app.line("LATCH-CUR n=", LATCH_REPS, -1000, 1000))
+        if kind == "none":
+            lines.append(app.line("LATCH-RESULT pass=%d none",
+                                  1, "no_offset_without_next", 1))
+            lines.append(app.line("LATCH-INFO pass=2 skipped"))
+        else:
+            # Pass 1: all next up to -4 lines, none from -1 line. Pass 2 spans
+            # those two in FINE_OFFSETS steps.
+            result = "LATCH-RESULT pass=%d last"
+            lines.append(app.line(result, 1, -4 * LINE_NS + 1000, -LINE_NS))
+            first, step = -4 * unit, (-unit + 4 * unit) // (fine - 1)
+            run_pass(2, [first + i * step for i in range(fine)])
+            lines.append(app.line(result, 2, -26 * LINE_NS // unit + 1000,
+                                  -LINE_NS))
+    lines.append(app.line("LATCH-INFO underflow_events=", 0, 40))
+    lines.append(app.line("LATCH-INFO at=end", 395012))
+    lines.append(app.line("LATCH-DONE status=%s", status))
+    return console(lines, noisy), offsets
+
+
 # --- the tools ---------------------------------------------------------------
 
 def capture(name, data, done, timeout="30"):
@@ -515,6 +714,8 @@ VS_MEM = "scripts/rt1170-blend-vs-memory.py"
 MEM = "tests/board/rt1170_mem_bench/host/summary.py"
 SYNC = "tests/board/rt1170_sync_bench/host/summary.py"
 EP = "scripts/rt1170-engine-producer-report.py"
+FRAME = "scripts/rt1170-frame-bench-report.py"
+LATCH = "scripts/rt1170-latch-report.py"
 DATED = ("--date", "2026-12-30")
 CASE = r"\| (64x64|256x256|1920x120|1920x1080|960x540)-"
 
@@ -668,6 +869,53 @@ check(len(re.findall(r"^\| [^|]*-sdram-draw\+clean-all \| \w+ \| "
                      r"draw\+clean-all \|", text, re.M)) == 6,
       "producer report: 6 draw+clean-all rows, SDRAM only")
 
+data, count = frame_log(noisy=("FRAME-BENCH",
+                               "FRAME-CASE case=360x640-opaque "))
+rc, frame_path, got = capture("frame", data, "FRAME-DONE")
+check(rc == 0 and got == data and count == 10,
+      "frame bench: capture exit 0, 10 cases")
+check_boot("frame bench", got)
+rc, text = tool(FRAME, *DATED, frame_path)
+# 10 case rows, and 27 + 32 span rows (without and with +draw_clean).
+check(rc == 0 and len(re.findall(r"^\| [^|]+ \| - \|", text, re.M)) == 10
+      and len(re.findall(r"^\| [^|]+ \| [a-z_]+ \| - \|", text, re.M)) == 59,
+      "capture -> frame report: exit 0, 10 case rows, 59 span rows")
+check("| frame.log | %s | 50 | 996000000 Hz, from m7_root | 10 |" % BOARD in text,
+      "frame report: run facts")
+# Case 1: spans of 67 us in all, the blend 20 of them; case 5 has no overlay.
+check("| 360x640-opaque | - | 66500 | 67000 | 68000 | - |" in text
+      and "| 360x640-opaque | blend | - | 20000 | - | 29.9 % |" in text
+      and "| no-overlay | engine | - | 20000 | - | 8.9 % |" in text
+      and "| no-overlay+draw_clean | draw_clean | - | 50000 | - | 10.0 % |"
+      in text, "frame report: case and span rows")
+
+data, count = latch_log(noisy=("LATCH-PROBE",))
+rc, latch_path, got = capture("latch", data, "LATCH-DONE")
+check(rc == 0 and got == data and count == 35,
+      "latch probe: capture exit 0, 26 coarse and 9 fine offsets")
+check_boot("latch probe", got)
+rc, text = tool(LATCH, *DATED, latch_path)
+check(rc == 0 and len(re.findall(r"^\| [12] \| -?\d+\.\d{3} \|", text, re.M)) == 35
+      and "| checked against the trials |" in text,
+      "capture -> latch report: exit 0, 35 offset rows, counts checked")
+# Pass 2: the last all-next write is -26/8 lines, -45500 + 1000 ns; with the
+# 2000 ns latency g = 42500 ns. Pass 1 alone would give 53000.
+check("| latch.log | 1 | -55000 | -14000 | - |" in text
+      and "| latch.log | 2 | -44500 | -14000 | - |" in text
+      and "| latch.log | 2 | 42500 | 2000 | the frame-done event |" in text,
+      "latch report: result lines and g from the fine pass")
+
+data, count = latch_log("none")
+rc, path, got = capture("latch-none", data, "LATCH-DONE")
+check(rc == 0 and got == data and count == 26,
+      "latch probe without a figure: capture exit 0, 26 offsets")
+rc, text = tool(LATCH, *DATED, path)
+check(rc == 0
+      and "| latch-none.log | 1 | - | - | none: no_offset_without_next |" in text
+      and "| latch-none.log | 1 | - | - | no figure: no_offset_without_next |"
+      in text and "the frame-done event |" not in text,
+      "latch report: status=ok with 'none reason=' accepted, no figure")
+
 # --- stopped cycle counter: the apps' guards ---------------------------------
 
 stopped = {}
@@ -676,7 +924,9 @@ for name, (data, count), done, want in (
         ("mem", mem_log(stop=5), "MEM-DONE", 5),
         ("sync", sync_log(stop=2), "SYNC-DONE", 2),
         ("engine", engine_log(stop=5), "ENGINE-DONE", 5),
-        ("producer", producer_log(stop=4), "PRODUCER-DONE", 4)):
+        ("producer", producer_log(stop=4), "PRODUCER-DONE", 4),
+        ("frame", frame_log(stop=3), "FRAME-DONE", 3),
+        ("latch", latch_log("stopped"), "LATCH-DONE", 0)):
     rc, stopped[name], got = capture("stopped-" + name, data, done)
     check(rc == 1 and got == data and count == want
           and (done + " status=fail").encode() in got,
@@ -696,7 +946,11 @@ for label, why, args in (
         ("engine report", "cycle counter stopped",
          (EP,) + DATED + (stopped["engine"],)),
         ("producer report", "cycle counter stopped",
-         (EP,) + DATED + (stopped["producer"],))):
+         (EP,) + DATED + (stopped["producer"],)),
+        ("frame report", "cycle counter stopped",
+         (FRAME,) + DATED + (stopped["frame"],)),
+        ("latch report", "cycle counter stopped",
+         (LATCH,) + DATED + (stopped["latch"],))):
     rc, text = tool(*args)
     check(rc == 1 and text == "" and why in tool.err,
           "stopped-counter log refused: " + label)
@@ -708,7 +962,9 @@ for name, data, done in (("blend", blend_log()[0], b"BENCH-DONE"),
                          ("mem", mem_log()[0], b"MEM-DONE"),
                          ("sync", sync_log()[0], b"SYNC-DONE"),
                          ("engine", engine_log()[0], b"ENGINE-DONE"),
-                         ("producer", producer_log()[0], b"PRODUCER-DONE")):
+                         ("producer", producer_log()[0], b"PRODUCER-DONE"),
+                         ("frame", frame_log()[0], b"FRAME-DONE"),
+                         ("latch", latch_log()[0], b"LATCH-DONE")):
     data = data[:data.index(done)]
     rc, cuts[name], got = capture("cut-" + name, data, done.decode(), "2")
     check(rc == 2 and got == data,
@@ -722,7 +978,9 @@ for label, args in (
         ("mem summary", (MEM, cuts["mem"])),
         ("sync summary", (SYNC, cuts["sync"])),
         ("engine report", (EP,) + DATED + (cuts["engine"],)),
-        ("producer report", (EP,) + DATED + (cuts["producer"],))):
+        ("producer report", (EP,) + DATED + (cuts["producer"],)),
+        ("frame report", (FRAME,) + DATED + (cuts["frame"],)),
+        ("latch report", (LATCH,) + DATED + (cuts["latch"],))):
     rc, text = tool(*args)
     check(rc == 1 and text == "", "truncated log refused: " + label)
 
