@@ -1,0 +1,32 @@
+# SYNTHETIC test data: written by hand from the documented formats, every number
+# invented. Not a board run, no measurement, no hardware claim. The dropped and
+# latch_timeout cases do not occur in today's --precompose runs; they are here
+# to test the counts. Harness records first, then the --trace file of the "run".
+compose submission=1 destination=0 destination_buffer=1 blended=1 pixels=518400 blend_us=12000 result=ok
+commit step=precompose-fill submission=1 destination_buffer=1 compositions=1 validate_us=150 commit_us=12400 latency_us=16000
+compose submission=2 destination=0 destination_buffer=2 blended=1 pixels=518400 blend_us=20000 result=ok
+commit step=precompose-fill submission=2 destination_buffer=2 compositions=1 validate_us=140 commit_us=20300 latency_us=33000
+compose submission=3 destination=0 destination_buffer=1 blended=1 pixels=518400 blend_us=13000 result=ok
+commit step=precompose-fill submission=3 destination_buffer=1 compositions=1 validate_us=145 commit_us=13500 latency_us=16700
+commit step=precompose-fill submission=4 destination_buffer=2 compositions=0 validate_us=100 commit_us=200 latency_us=9000
+compose submission=5 destination=0 destination_buffer=1 blended=1 pixels=518400 blend_us=14000 result=ok
+compose submission=6 destination=0 destination_buffer=2 blended=1 pixels=518400 blend_us=15000 result=ok
+compose submission=- destination=0 destination_buffer=1 blended=1 pixels=518400 blend_us=12500 result=Backend(Rejected)
+CETRACE v=1 ev=hdr seq=0 src=linux clock=monotonic_ns freq_hz=1000000000 t0=1000000000 at_unit=ms build="synthetic" board="synthetic"
+CETRACE v=1 ev=compose seq=1 t=1012400000 at=1 out=0 sub=1 dst=0 blended=1 pixels=518400 blend_dur=0
+CETRACE v=1 ev=commit seq=2 t=1012500000 at=1 out=0 result=ok sub=1
+CETRACE v=1 ev=latched seq=3 t=1016000000 at=16 out=0 sub=1
+CETRACE v=1 ev=compose seq=4 t=1037000000 at=17 out=0 sub=2 dst=0 blended=1 pixels=518400 blend_dur=0
+CETRACE v=1 ev=commit seq=5 t=1037100000 at=17 out=0 result=ok sub=2
+CETRACE v=1 ev=latched seq=6 t=1049900000 at=50 out=0 sub=2
+CETRACE v=1 ev=compose seq=7 t=1063500000 at=50 out=0 sub=3 dst=0 blended=1 pixels=518400 blend_dur=0
+CETRACE v=1 ev=commit seq=8 t=1063600000 at=50 out=0 result=ok sub=3
+CETRACE v=1 ev=latched seq=9 t=1066700000 at=67 out=0 sub=3
+CETRACE v=1 ev=commit seq=10 t=1067000000 at=67 out=0 result=ok sub=4
+CETRACE v=1 ev=latched seq=11 t=1075800000 at=76 out=0 sub=4
+CETRACE v=1 ev=compose seq=12 t=1090000000 at=76 out=0 sub=5 dst=0 blended=1 pixels=518400 blend_dur=0
+CETRACE v=1 ev=commit seq=13 t=1090100000 at=76 out=0 result=ok sub=5
+CETRACE v=1 ev=dropped seq=14 t=1095000000 at=95 out=0 sub=5 reason=replaced
+CETRACE v=1 ev=compose seq=15 t=1110000000 at=95 out=0 sub=6 dst=0 blended=1 pixels=518400 blend_dur=0
+CETRACE v=1 ev=commit seq=16 t=1110100000 at=95 out=0 result=ok sub=6
+CETRACE v=1 ev=latch_timeout seq=17 t=2110100000 at=1095 out=0 sub=6
