@@ -89,6 +89,48 @@ are. The macros are those of `rt1170_blend_bench`.
 SDRAM and OCRAM are cacheable. The CPU writes and reads every buffer itself,
 so no cache maintenance is done.
 
+## RAM image (writes no flash)
+
+`ram.overlay` and `ram.conf` link the app into internal RAM (code in ITCM), so
+that a debug probe can load it without touching the boot flash. The build
+above does not use them. Background:
+[section 5 of the flash path page](../../../docs/rt1170-flash-path.md#5-fallback-that-writes-no-flash).
+
+**Never run `west flash` on this build.** It would write the image to the boot
+flash at `0x30000000` and overwrite what is there.
+
+**Cases without a suffix, which this README calls SDRAM, are in OCRAM in this
+image.** Nothing sets up SDRAM here. A log of this image must say so; its
+output does not.
+
+From `$ZEPHYR_WORKSPACE`, for revision `B` (use `@A` for revision `A`):
+
+```sh
+west build -p always -b mimxrt1170_evk@B/mimxrt1176/cm7 -d <build>/rt1170_blend_check_ram \
+  <repo>/tests/board/rt1170_blend_check -- \
+  -DEXTRA_DTC_OVERLAY_FILE=<repo>/tests/board/rt1170_blend_check/ram.overlay \
+  -DEXTRA_CONF_FILE=<repo>/tests/board/rt1170_blend_check/ram.conf
+```
+
+The first two words of `zephyr.bin` are the initial SP and PC, in that order:
+
+```sh
+xxd -e -l 8 <build>/rt1170_blend_check_ram/zephyr/zephyr.bin
+```
+
+Load sequence, **not run on a board**. `$PYOCD` is the pyocd executable
+(installation: section 3 of the flash path page). Replace the SP and PC values
+with those of your own build; they can change with every build.
+
+```sh
+"$PYOCD" commander -W -t mimxrt1170_cm7 \
+  -c 'reset halt' \
+  -c "load <build>/rt1170_blend_check_ram/zephyr/zephyr.elf" \
+  -c 'wreg sp 0x20202f00' -c 'wreg pc 0x00000e21' -c 'go'
+```
+
+Do not reset after the load, because that leaves the image.
+
 ## Keeping the table right
 
 `crates/composition-ffi/tests/blend_check_vectors.rs` parses `src/vectors.h`,
