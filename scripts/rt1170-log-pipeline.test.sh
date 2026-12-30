@@ -8,7 +8,9 @@
 # measurement, and no log is kept. A pseudo-terminal stands in for the board.
 #
 # The line formats are read at run time from the printk calls of the apps'
-# src/main.c, and the blend bench's cases from its cases[] table.
+# src/main.c, the boot delay from its prj.conf, and the blend bench's cases from
+# its cases[] table. Each app also gets a run whose cycle counter stops partway,
+# as its guard prints it, which the tools must refuse.
 #
 # Pairs checked:
 #   capture -> extract.sh -> precompose-bench-summary.py
@@ -54,8 +56,19 @@ class App:
     def __init__(self, name):
         with open(os.path.join(board, name, "src", "main.c")) as f:
             self.src = f.read()
+        with open(os.path.join(board, name, "prj.conf")) as f:
+            self.delay = int(re.search(r"^CONFIG_BOOT_DELAY=(\d+)$", f.read(),
+                                       re.M).group(1))
         self.formats = [c_string(s) for s in
                         re.findall(r"\bprintk\(\s*" + STRINGS, self.src)]
+
+    def boot(self):
+        """Zephyr's lines before main with CONFIG_BOOT_DELAY set
+        (lib/os/boot_banner.c of v4.5.0)."""
+        return ["***** delaying boot %dms (per build configuration) *****"
+                % self.delay,
+                "*** Booting Zephyr OS build v4.5.0 (delayed boot %dms) ***"
+                % self.delay]
 
     def line(self, prefix, *args):
         """The one printk format starting with prefix, filled in."""
@@ -74,7 +87,6 @@ STEP = 996
 ITER = 20
 BOARD = "mimxrt1170_evk@B/mimxrt1176/cm7"
 OUT_W, OUT_H = 1920, 1080
-BANNER = "*** Booting Zephyr OS build v4.5.0 ***"
 # Line noise of a reset: a line of its own, then bytes (not UTF-8) in front of
 # the first line.
 BOOT_NOISE = b"\x00\xff\xfe U\x80\r\n\xff\x80"
@@ -100,14 +112,12 @@ def blend_cases(app):
                 r"\{([^{},]+), ([^{},]+), MEM_(\w+)(?:, true)?\}", table)]
 
 
-def blend_log(offset=0, noisy=()):
+def blend_log(offset=0, noisy=(), stop=None):
     """One run. Median cycles: 10 per covered pixel, 2 steps more with the
-    D-cache clean, and offset steps for the run."""
+    D-cache clean, and offset steps for the run. stop: the cycle counter stops
+    after that many cases, and every later sample reads 0."""
     app = App("rt1170_blend_bench")
-    # The app sets CONFIG_BOOT_DELAY: Zephyr prints one more line and names the
-    # delay in the banner (lib/os/boot_banner.c).
-    lines = ["***** delaying boot 45000ms (per build configuration) *****",
-             BANNER.replace(" ***", " (delayed boot 45000ms) ***"),
+    lines = app.boot() + [
              app.line("BENCH-INFO app=", BOARD, OUT_W, OUT_H, ITER),
              app.line("BENCH-INFO buffers sdram", "0x80000000", "0x807e9000",
                       "0x80fd2000"),
@@ -125,6 +135,7 @@ def blend_log(offset=0, noisy=()):
              app.line("PRECOMPOSE-BENCH", OUT_W, OUT_H, ITER)]
     cases = blend_cases(app)
     emitted = {"blend": 0, "blend+sync": 0}
+    errors = 0
     for path in ("blend", "blend+sync"):
         sync = path == "blend+sync"
         for w, h, mem in cases:
@@ -145,6 +156,20 @@ def blend_log(offset=0, noisy=()):
                 if sync:
                     lines.append(app.line("CASE-SYNC case=", name, rows, w * 4,
                                           1 if w == dw else rows))
+                if stop is not None and sum(emitted.values()) >= stop:
+                    # A sample over 3 ms of uptime fails sample_ok() at once, a
+                    # shorter one counter_ok() after the case.
+                    ms = covered * 10 * 1000 // HZ
+                    if ms > 3:
+                        lines.append(app.line(
+                            "BENCH-ERROR case=%s iteration %d counted", name,
+                            0, 0, ms))
+                    else:
+                        lines.append(app.line(
+                            "BENCH-ERROR case=%s cycle counter stopped", name,
+                            0, 0x40000000, 0))
+                    errors += 1
+                    continue
                 lines.append(app.line("CASE-CHECK ", name, "ok", "synthetic",
                                       0xffff0000, 0xff002080))
                 med = covered * 10 + offset * STEP + (2 * STEP if sync else 0)
@@ -157,23 +182,32 @@ def blend_log(offset=0, noisy=()):
     total = sum(emitted.values())
     lines.append(app.line("BENCH-INFO at=end", 55012))
     lines.append(app.line("BENCH-END ", total))
-    lines.append(app.line("BENCH-DONE status=%s", "ok", 0))
+    lines.append(app.line("BENCH-DONE status=%s",
+                          "fail" if errors else "ok", errors))
     return console(lines, noisy), emitted
 
 
-def mem_log():
+def mem_log(stop=None):
+    """stop: the cycle counter stops after that many result lines."""
     app = App("rt1170_mem_bench")
     per_word = {"read": 1, "write": 1, "copy": 2, "rmw": 4, "flush-dirty": 1,
                 "flush-clean": 1}
-    lines = [BANNER,
+    lines = app.boot() + [
              app.line("MEM-BENCH v1", BOARD, HZ, "m7_root", "on", "on", 32768,
                       ITER),
              app.line("MEM-INFO buffers", *["0x20000000"] * 6),
              app.line("MEM-INFO dwt", 0, 0, 0x40000001, 4012, 1)]
-    count = 0
+    count = errors = 0
 
     def case(region, op, size):
-        nonlocal count
+        nonlocal count, errors
+        if stop is not None and count >= stop:
+            # run_flush() checks flush-dirty first and stops there.
+            if op != "flush-clean":
+                lines.append(app.line("MEM-ERROR %s-%s-%u cycle counter stopped",
+                                      region, op, size, 0, 1))
+                errors += 1
+            return
         med = size // 4 * per_word[op]
         lines.append(app.line("MEM case=", region, op, size, region, op, size,
                               med - 100, med, med + 100))
@@ -191,13 +225,15 @@ def mem_log():
                 case(region, "flush-clean", size)
     for size in chip:
         case("sdram-ocram", "copy", size)
-    lines.append(app.line("MEM-DONE status=%s", "ok", count, 0))
+    lines.append(app.line("MEM-DONE status=%s", "fail" if errors else "ok",
+                          count, errors))
     return console(lines, noisy=("MEM-BENCH",)), count
 
 
-def sync_log():
+def sync_log(stop=None):
+    """stop: the cycle counter is disabled after that many cases."""
     app = App("rt1170_sync_bench")
-    lines = [BANNER,
+    lines = app.boot() + [
              app.line("SYNC-BENCH v1", BOARD, HZ, "m7_root", "on", "on", 32768,
                       ITER),
              app.line("SYNC-BENCH info clock", HZ, HZ, 528000000),
@@ -206,7 +242,11 @@ def sync_log():
              app.line("SYNC-BENCH info dwt", 0, 0, 0x40000001, 4012, 1)]
     medians = [("blend", 996000), ("rect", 99600), ("ranges-list", 2000),
                ("ranges-flush", 3000), ("ranges-total", 5000), ("all", 8000)]
-    count = 0
+    count = errors = 0
+    # The text counter_ok() passes to fail().
+    disabled = "the cycle counter was disabled"
+    if 'fail(j, "%s", 0)' % disabled not in app.src:
+        sys.exit("FAIL: the sync bench no longer says " + disabled)
     for mem, sw, sh, w, h, x, y in (("SDRAM", 1920, 1080, 960, 540, 480, 270),
                                     ("OCRAM", 256, 256, 256, 256, 0, 0)):
         for overlay, part, alpha_part in (("full", 1, 1), ("block25", 4, 4),
@@ -218,13 +258,18 @@ def sync_log():
                 "SYNC-BENCH case=", name, mem, mem, mem, sw, sh, w, h, x, y,
                 covered, w * h // alpha_part if part else 0,
                 h if part else 0, h * w // 8, covered // 8))
+            if stop is not None and count >= stop:
+                lines.append(app.line("SYNC-BENCH error case=", name, disabled, 0))
+                errors += 1
+                continue
             for op, med in medians:
                 lines.append(app.line("SYNC-BENCH time ", name, op, med - 1000,
                                       med, med + 1000))
             lines.append(app.line("SYNC-BENCH check ", name, "ok", "ok", "ok",
                                   "differs" if part else "none", 0x1234abcd))
             count += 1
-    lines.append(app.line("SYNC-DONE status=%s", "ok", count, 0))
+    lines.append(app.line("SYNC-DONE status=%s", "fail" if errors else "ok",
+                          count, errors))
     return console(lines, noisy=("SYNC-BENCH v1",)), count
 
 
@@ -272,9 +317,11 @@ def tool(path, *args):
                        capture_output=True, timeout=60,
                        env=dict(os.environ, LC_ALL="C.UTF-8"))
     out = r.stdout.decode("utf-8", "replace")
+    tool.err = r.stderr.decode("utf-8", "replace")
     if r.returncode:
-        sys.stdout.write("  %s: %s" % (os.path.basename(path),
-                                       r.stderr.decode("utf-8", "replace")))
+        lines = tool.err.splitlines()
+        more = " (+%d lines)" % (len(lines) - 2) if len(lines) > 2 else ""
+        print("  %s: %s%s" % (os.path.basename(path), "\n".join(lines[:2]), more))
     return r.returncode, out
 
 
@@ -298,6 +345,15 @@ MEM = "tests/board/rt1170_mem_bench/host/summary.py"
 SYNC = "tests/board/rt1170_sync_bench/host/summary.py"
 CASE = r"\| (64x64|256x256|1920x120|1920x1080|960x540)-"
 
+
+def check_boot(name, got):
+    """The captured bytes have the delayed boot's two lines, none plain."""
+    check(b"***** delaying boot 45000ms (per build configuration) *****\r\n" in got
+          and b" (delayed boot 45000ms) ***\r\n" in got
+          and got.count(b"Booting Zephyr") == 1,
+          name + ": the boot lines of a 45000 ms boot delay")
+
+
 # Five blend-bench runs, each captured, then extracted. Noise on the header and
 # on one BENCH line of each run, which extract.sh must strip.
 benches, blend_path = [], None
@@ -310,6 +366,7 @@ for run, offset in enumerate((0, 1, -1, 2, -2)):
           "run %d: capture exit 0, bytes up to the done line unchanged" % run)
     if run == 0:
         blend_path = path
+        check_boot("blend bench", got)
         check(emitted == {"blend": 24, "blend+sync": 21},
               "cases[] of the blend bench: 24 blend + 21 blend+sync")
         # 3 noise/banner, 12 start-up, 24 x 4, 21 x 5, uptime, BENCH-END,
@@ -360,6 +417,7 @@ data, count = mem_log()
 rc, mem_path, got = capture("mem", data, "MEM-DONE")
 check(rc == 0 and got == data and count == 40,
       "mem bench: capture exit 0, 40 cases")
+check_boot("mem bench", got)
 rc, text = tool(MEM, mem_path)
 check(rc == 0 and len(rows(text, "| dtcm ")) + len(rows(text, "| ocram "))
       + len(rows(text, "| sdram")) == 40,
@@ -382,6 +440,7 @@ data, count = sync_log()
 rc, sync_path, got = capture("sync", data, "SYNC-DONE")
 check(rc == 0 and got == data and count == 8,
       "sync bench: capture exit 0, 8 cases")
+check_boot("sync bench", got)
 rc, text = tool(SYNC, sync_path)
 # 8 rows of facts, 8 x 6 rows of times.
 check(rc == 0 and len(re.findall(r"^\| \d+x\d+-", text, re.M)) == 56,
@@ -391,6 +450,35 @@ check("| 256x256-full.ocram | rect | 98600 | 99600 | 100600 | 100.0 | 10.0 |"
       in text and "| 256x256-full.ocram | OCRAM / OCRAM / OCRAM | 256x256 at 0,0 "
       "of 256x256 | 65536 | 100.0 | 65536 | 8192 | 256 | 8192 | ok |" in text,
       "sync summary: rect 100.0 us, 10.0 % of blend")
+
+# --- stopped cycle counter: the apps' guards ---------------------------------
+
+stopped = {}
+for name, (data, count), done, want in (
+        ("blend", blend_log(stop=5), "BENCH-DONE", {"blend": 5, "blend+sync": 0}),
+        ("mem", mem_log(stop=5), "MEM-DONE", 5),
+        ("sync", sync_log(stop=2), "SYNC-DONE", 2)):
+    rc, stopped[name], got = capture("stopped-" + name, data, done)
+    check(rc == 1 and got == data and count == want
+          and (done + " status=fail").encode() in got,
+          "stopped counter, %s: capture exit 1 on status=fail" % name)
+
+for label, why, args in (
+        # Not the error lines: its grep says only "binary file matches" for a
+        # log with the NUL byte of the boot noise.
+        ("extract.sh", "the app reported a failure",
+         (EXTRACT, stopped["blend"], "2026-12-30T10:00:00Z")),
+        ("blend report", "cycle counter stopped", (REPORT, stopped["blend"])),
+        ("blend vs memory, stopped blend log", "cycle counter stopped",
+         (VS_MEM, stopped["blend"], mem_path)),
+        ("blend vs memory, stopped mem log", "cycle counter stopped",
+         (VS_MEM, blend_path, stopped["mem"])),
+        ("mem summary", "cycle counter stopped", (MEM, stopped["mem"])),
+        ("sync summary", "cycle counter was disabled",
+         (SYNC, stopped["sync"]))):
+    rc, text = tool(*args)
+    check(rc == 1 and text == "" and why in tool.err,
+          "stopped-counter log refused: " + label)
 
 # --- truncated logs: no done line --------------------------------------------
 
