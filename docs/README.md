@@ -725,6 +725,7 @@ and [`sow-traceability.md`](sow-traceability.md).
 - [`cortex-m7-dwt-timing-source.md`](cortex-m7-dwt-timing-source.md): Cortex-M7 DWT cycle counter on the i.MX RT1170 in Zephyr v4.5.0 (enable sequence, wrap, core clock), read from source.
 - [`rt1170-cm7-memory-source.md`](rt1170-cm7-memory-source.md): i.MX RT1170 cm7 memory regions, section placement, cache/MPU defaults and core clock in Zephyr v4.5.0, read from source.
 - [`rt1170-lcdifv2-source.md`](rt1170-lcdifv2-source.md): i.MX RT1170 display path (eLCDIF, LCDIFv2, PXP), read from source.
+- [`rt1170-blend-expectation.md`](rt1170-blend-expectation.md): RT1170 cm7: lower bound and questionable-above figure for every blend-bench case, worked out before the measurement (inferred, nothing measured).
 - [`rt1170-rk055-frame-period-source.md`](rt1170-rk055-frame-period-source.md): RT1170 EVK RK055 panel timings, refresh rate and frame period, formats and latch, read from the Zephyr v4.5.0 shield (host-only; no blend figure, no fit verdict).
 - [`sl1680-display-source-limits.md`](sl1680-display-source-limits.md): SL1680 (Synaptics Astra) VPP plane, CPCB and scaler limits, read from source.
 - [`sl1680-display-source.md`](sl1680-display-source.md): SL1680 (Synaptics Astra) display stack: desk source evaluation
