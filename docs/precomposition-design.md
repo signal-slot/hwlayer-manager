@@ -627,21 +627,25 @@ of `board-scenarios.md` blend one opaque XRGB8888 overlay of (w/2) x (h/2),
 [`precompose-overlay-sizes-source.md`](precompose-overlay-sizes-source.md). The
 2026-12-30 runs measured 960x540 on the shadow paths, so every shadow cell but
 the A35's is a measured median, and the fit-bounds runs of that day measured the
-in-place `blend+sync` at 960x540 on the Pi 5, the X2, the T6 and the OK3572-C. No bench
-page has a 960x540 case of the all-heap blend, so the other
-times below are ns per covered pixel of the 1920x1080
+in-place `blend+sync` at 960x540 on the Pi 5, the X2, the T6 and the OK3572-C, and the
+mapping-cost runs of that day measured it on the Pi 4, the AM62P and the SL1680. No bench
+page has a 960x540 case of the all-heap blend, so the heap-blend column, and the
+A35's mapped and shadow cells, are ns per covered pixel of the 1920x1080
 opaque row times 518400, which is **inferred** from the cost per pixel being
 flat across sizes (the 2026-12-24 X2 row blends measured 123.7
 to 124.3 ms against 122.9 ms from this scaling, observed 2026-12-24; the
 2026-12-26 pages show the opaque ns per covered pixel flat across the sizes). The measured in-place medians show how far that holds:
 against the scaling they replace they are 11 % lower on the Pi 5, 5.5 % lower on
-the T6 A76, 16 % lower on the OK3572-C A73 and within 2 % on the X2, the T6 A55
+the T6 A76, 16 % lower on the OK3572-C A73, 12 % lower on the Pi 4 and the AM62P,
+18 % lower on the SL1680 and within 2 % on the X2, the T6 A55
 and the OK3572-C A53 (inferred), so a scaled mapped cell can be off by that much.
 The scaled cells use the medians of 2026-12-26;
 the Pi 4 and OK3572-C rows keep their 2026-12-25 single runs in the scaled
 columns, and the AM62P and SL1680 rows scale the 2026-12-27 and 2026-12-29
-medians of Table 9.1a. The Pi 4 and AM62P shadow cells are from the full-size
-buffers, not from a displayed frame.
+medians of Table 9.1a. The Pi 4 and AM62P mapped-blend and shadow cells are from
+full-size 1920x1080 buffers, not from a displayed frame. The Pi 4 ran under
+`ondemand`, the AM62P under `performance` with a display demo running and the
+SL1680 under `schedutil` (the linked pages).
 
 | board / core | mapped blend, 518400 px | fits 16.7 ms? | heap blend | fits? | shadow plus copy | fits? |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -652,15 +656,15 @@ buffers, not from a displayed frame.
 | STM32MP257F-DK, A35 | 186.2 ms | no | 23.2 ms | no | 92.2 ms | no |
 | OK3572-C, A53 (heap: 2026-12-25) | 146.734 ms ([observed 2026-12-30](observed/precompose-bench-fit-bounds-ok3572-c-2026-12-30.md)) | no | 11.5 ms | yes | 74.484 ms ([observed 2026-12-30](observed/precompose-bench-ok3572-c-2026-12-30.md)) | no |
 | OK3572-C, A73 (heap: 2026-12-25) | 141.965 ms ([observed 2026-12-30](observed/precompose-bench-fit-bounds-ok3572-c-2026-12-30.md)) | no | 10.4 ms | yes | 72.910 ms ([observed 2026-12-30](observed/precompose-bench-ok3572-c-2026-12-30.md)) | no |
-| Raspberry Pi 4, A72 (mapped and heap: 2026-12-25) | 122.1 ms | no | 9.2 ms | yes | 78.501 ms ([observed 2026-12-30](observed/precompose-bench-rpi4-2026-12-30.md)) | no |
-| Verdin AM62P, A53 (mapped and heap: 2026-12-27) | 224.2 ms | no | 17.5 ms | no | 105.032 ms ([observed 2026-12-30](observed/precompose-bench-verdin-am62p-2026-12-30.md)) | no |
-| SL1680, A73 (mapped and heap: 2026-12-29) | 140.9 ms | no | 11.0 ms | yes | 71.675 ms ([observed 2026-12-30](observed/precompose-bench-sl1680-2026-12-30.md)) | no |
+| Raspberry Pi 4, A72 (heap: 2026-12-25) | 107.272 ms ([observed 2026-12-30](observed/precompose-bench-map-direct-rpi4-2026-12-30.md)) | no | 9.2 ms | yes | 78.501 ms ([observed 2026-12-30](observed/precompose-bench-rpi4-2026-12-30.md)) | no |
+| Verdin AM62P, A53 (heap: 2026-12-27) | 196.226 ms ([observed 2026-12-30](observed/precompose-bench-map-direct-verdin-am62p-2026-12-30.md)) | no | 17.5 ms | no | 105.032 ms ([observed 2026-12-30](observed/precompose-bench-verdin-am62p-2026-12-30.md)) | no |
+| SL1680, A73 (heap: 2026-12-29) | 116.032 ms ([observed 2026-12-30](observed/precompose-bench-map-direct-sl1680-2026-12-30.md)) | no | 11.0 ms | yes | 71.675 ms ([observed 2026-12-30](observed/precompose-bench-sl1680-2026-12-30.md)) | no |
 
 Everything in the table is **inferred** from observed numbers (dates above),
 except the A1-A6 row on the X2 and the cells that link a 2026-12-30
 page, which are direct observations. So the blend of the
 board-scenarios overlay does not fit one 60 Hz frame on any measured board
-when the destination is the mapped dumb buffer, by 5.9 to 13.5 times; the
+when the destination is the mapped dumb buffer, by 5.9 to 11.8 times; the
 shadow plus copy takes 2 to 6.3 times the frame on all ten rows (eight
 boards), so it does not fit either, with the overlay read from a mapped buffer. In
 heap memory the blend fits on eight of the ten rows (all but the A35, which
@@ -1001,7 +1005,7 @@ Not measured, still:
   sizes (§9.4), a refresh of only the changed area, and a frame that starts on an
   idle core. The one-frame path under `performance` on the Pi 4 and the SL1680,
   and under the governor as found on the AM62P; on those three also the sizes
-  between the five tested and the in-place `blend+sync` at 960x540.
+  between the five tested.
 - A presented composed frame through the shadow, with its commit-to-latch time,
   on any board.
 
