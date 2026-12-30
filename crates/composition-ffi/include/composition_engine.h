@@ -279,12 +279,16 @@ enum {
 	CE_EVENT_DROPPED = 1,              /* output, submission: never shown */
 	CE_EVENT_RELEASED = 2,             /* buffer: may be reused */
 	/*
-	 * The device is gone. Reported last: when a frame was pending, the
-	 * events before it, in this order, are CE_EVENT_DROPPED for the
-	 * pending submission, CE_EVENT_RELEASED for its buffers, and
-	 * CE_EVENT_RELEASED for the buffer that was on screen, if any. No
-	 * CE_EVENT_PRESENTED is reported. Every buffer ends in
-	 * CE_BUFFER_READY. With nothing pending, only this event is reported.
+	 * The device is gone. Reported last. The events before it, in this
+	 * order: CE_EVENT_DROPPED for each pending submission, if any; then,
+	 * output by output, CE_EVENT_RELEASED for the buffers of that
+	 * output's pending submission, then for those it had on screen,
+	 * whether or not a frame was pending. A buffer in more than one of
+	 * these, on one output or several, is released once. No
+	 * CE_EVENT_PRESENTED is reported. Every buffer that was pending or on
+	 * screen ends in CE_BUFFER_READY; one being drawn stays
+	 * CE_BUFFER_WRITABLE. With nothing pending and nothing on screen, only
+	 * this event is reported.
 	 */
 	CE_EVENT_DEVICE_LOST = 3,
 	/*
@@ -365,7 +369,8 @@ int32_t ce_buffer_state(const ce_engine *engine, uint32_t buffer);
  * failure nothing changed and *info (if not NULL) says why. While a frame
  * is pending on the output (accepted, its latch not yet reported by the
  * backend) and the backend cannot replace it (replace_pending is 0), it
- * fails with CE_ERR_BUSY.
+ * fails with CE_ERR_BUSY; a buffer the frame shows that is being drawn gives
+ * CE_ERR_BUFFER_NOT_READY all the same.
  */
 ce_status ce_present(ce_engine *engine, const ce_frame *frame, uint64_t *submission,
 		     ce_error_info *info);
@@ -768,8 +773,8 @@ ce_status ce_explain_layer(const ce_capabilities *caps, uint32_t output, const c
 
 /*
  * Status codes of pre-composition:
- *   CE_ERR_ALREADY_BLENDED       the destination was blended for another
- *                                frame and not redrawn since (see
+ *   CE_ERR_ALREADY_BLENDED       the destination was blended and not redrawn
+ *                                since, and that blend cannot be reused (see
  *                                ce_present_mask); info->buffer names it.
  *   CE_ERR_NO_BLENDER            a composition and no blender; nothing
  *                                written.
@@ -910,14 +915,25 @@ ce_status ce_validate_mask(ce_engine *engine, const ce_frame *frame, uint32_t co
  * The destination counts as blended from the blend until its producer
  * redraws it (ce_begin_write), even if the blend or the backend commit
  * failed. Meanwhile another frame blending into it is refused with
- * CE_ERR_ALREADY_BLENDED (info->buffer names it); the same frame again (a
- * retry after a failed commit) is not blended twice.
+ * CE_ERR_ALREADY_BLENDED (info->buffer names it). The same frame again (a
+ * retry after a failed commit) is not blended twice; it is refused with
+ * CE_ERR_ALREADY_BLENDED too if the blend had failed or a blended layer's
+ * buffer was redrawn since.
  *
- * A pending frame gives CE_ERR_BUSY as by ce_present. A destination that is
- * being drawn or waits for a readiness token is refused with
- * CE_ERR_BUFFER_NOT_READY; one that is submitted or on screen and was not
- * blended since its producer drew it, with CE_ERR_BUFFER_IN_USE, unless
- * CE_ERR_BUSY applies. info->buffer names the buffer.
+ * A pending frame gives CE_ERR_BUSY as by ce_present. A destination or a
+ * blended layer's buffer that is being drawn or waits for a readiness token
+ * is refused with CE_ERR_BUFFER_NOT_READY, also when the same frame is
+ * retried and the layer would not be read again. A destination that is
+ * submitted or on screen and was not blended since its producer drew it is
+ * refused with CE_ERR_BUFFER_IN_USE, unless CE_ERR_BUSY applies.
+ * info->buffer names the buffer.
+ *
+ * While a frame is pending and cannot be replaced, a buffer the frame shows
+ * (the destination is one) that is being drawn still gives
+ * CE_ERR_BUFFER_NOT_READY, but a buffer that is only a blended layer and is
+ * being drawn gives CE_ERR_BUSY first. A pending readiness token likewise
+ * gives CE_ERR_BUSY first on a blended layer, and on the destination if the
+ * backend waits for tokens (ce_set_readiness_ops).
  *
  * On CE_OK *submission and *composition (each if not NULL) are written; on
  * failure neither is and *info (if not NULL) says why. With
@@ -941,13 +957,16 @@ ce_status ce_set_blender(ce_engine *engine, const ce_blender *blender, size_t bl
  * Fills spare with the whole of background through *blender, so that spare
  * can be the destination of a composition while the producer of the usual
  * destination has stopped (docs/precomposition-q10-stopped-producer.md,
- * §5). spare must be registered CE_BUFFER_FLAG_ENGINE_WRITABLE; background
- * is a buffer of the same size the client owns (a copy of the destination
- * taken before its first blend, or a solid colour). Two spares, used in
- * turn: the one on screen cannot be filled. blender is this call's table,
- * not the one of ce_set_blender (which may be the same); its blend is
- * called once, with dst = spare and one op: src = background, src_rect =
- * dst_rect = the whole buffer, CE_ALPHA_OPAQUE, CE_BLEND_OPAQUE.
+ * §5). The blender decides the alpha bytes: with ce_blend the colour
+ * channels are copied exactly and every alpha byte of spare becomes 0xFF, so
+ * a translucent CE_FORMAT_ARGB8888 background comes out opaque. spare must be
+ * registered CE_BUFFER_FLAG_ENGINE_WRITABLE; background is a buffer of the
+ * same size the client owns (a copy of the destination taken before its first
+ * blend, or a solid colour). Two spares, used in turn: the one on screen
+ * cannot be filled. blender is this call's table, not the one of
+ * ce_set_blender (which may be the same); its blend is called once, with
+ * dst = spare and one op: src = background, src_rect = dst_rect = the whole
+ * buffer, CE_ALPHA_OPAQUE, CE_BLEND_OPAQUE.
  *
  * Refused with nothing changed (spare keeps its state, blend is not
  * called), checked in this order:
@@ -1029,9 +1048,10 @@ ce_status ce_validate_multi(ce_engine *engine, const ce_frame *frame, uint32_t c
  * On CE_OK *submission (if not NULL), out and *written (if not NULL) are
  * written; on failure none of them is and *info (if not NULL) says why.
  * out_count is checked as by ce_validate_multi, before anything is planned,
- * blended or committed. A pending frame and a destination that is not ready
- * give the codes of ce_present_mask: CE_ERR_BUSY,
- * CE_ERR_BUFFER_NOT_READY or CE_ERR_BUFFER_IN_USE.
+ * blended or committed. A pending frame, and a destination or a blended
+ * layer's buffer that is not ready, give the codes of ce_present_mask
+ * (CE_ERR_BUSY, CE_ERR_BUFFER_NOT_READY or CE_ERR_BUFFER_IN_USE), with the
+ * same precedence between them.
  */
 ce_status ce_present_multi(ce_engine *engine, const ce_frame *frame, uint32_t compose_mask,
 			   uint64_t *submission, ce_composition *out, size_t out_count,
@@ -1100,8 +1120,15 @@ size_t ce_blend_map_words(uint32_t width, uint32_t height);
  * returns the number of destination pixels written (0 to UINT32_MAX) or a
  * negative ce_status, so that a ce_blender can return it as is. Parts
  * outside either surface are clipped away; a rectangle entirely outside
- * writes 0 pixels. The result is within 1 LSB of the exact blend; an opaque
- * source at plane alpha CE_ALPHA_OPAQUE is copied exactly.
+ * writes 0 pixels. The result is within 1 LSB of the exact blend. At plane
+ * alpha CE_ALPHA_OPAQUE an opaque source pixel (any pixel with
+ * CE_BLEND_OPAQUE, else one with alpha 0xFF) has its colour channels copied
+ * exactly, and 0xFF is written to the destination's alpha byte in either
+ * dst_format, whatever the source's alpha byte holds. In every mode but
+ * CE_BLEND_OPAQUE a source pixel with alpha 0 leaves its destination pixel as
+ * it was, alpha byte included, even where the return value counts it. Every
+ * other source pixel inside the clipped rectangle leaves 0xFF in the alpha
+ * byte of a CE_FORMAT_XRGB8888 destination.
  *
  * With map_words not NULL the coverage map of the source is rebuilt there
  * first (map_word_count must be at least ce_blend_map_words(src->width,

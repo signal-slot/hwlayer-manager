@@ -80,9 +80,10 @@ pub const CE_ERR_UNEXPECTED_LATCH: ce_status = -39;
 /// `ce_buffer_release_fd`: no release fence to hand over (no hooks, no
 /// `CE_EVENT_RELEASED` since the last take, or the backend has none).
 pub const CE_ERR_NO_RELEASE_FENCE: ce_status = -40;
-/// The destination buffer of a pre-composition was already blended into
-/// for another frame and not redrawn since (`ce_begin_write`); the buffer
-/// is in `ce_error_info.buffer`.
+/// The destination buffer of a pre-composition was already blended into and
+/// not redrawn since (`ce_begin_write`), and that blend cannot be reused: it
+/// was for another frame, it failed, or a blended layer's buffer was redrawn
+/// since. The buffer is in `ce_error_info.buffer`.
 pub const CE_ERR_ALREADY_BLENDED: ce_status = -41;
 /// The backend cannot take a commit yet.
 pub const CE_ERR_BACKEND_BUSY: ce_status = -50;
@@ -499,7 +500,8 @@ pub struct ce_release_fence_ops {
 /// An event from `ce_poll_event`; the fields a kind does not use are zero.
 /// `kind` 0 presented, 1 dropped, 2 released, 3 device lost, 4 capabilities
 /// changed, 5 latch timeout. `kind` 3 (device lost) comes last, after
-/// the Dropped and Released events of a pending frame; `kind` 4
+/// the Dropped and Released events of a pending frame and the Released
+/// events of the buffers on screen; `kind` 4
 /// (capabilities changed) leaves a pending submission valid.
 #[repr(C)]
 #[derive(Clone, Copy)]
@@ -1385,7 +1387,8 @@ pub unsafe extern "C" fn ce_buffer_state(engine: *const ce_engine, buffer: u32) 
 ///
 /// While a frame is pending on the output (accepted, its latch not yet
 /// reported by the backend) and the backend cannot replace it
-/// (`replace_pending` is 0), it fails with `CE_ERR_BUSY`.
+/// (`replace_pending` is 0), it fails with `CE_ERR_BUSY`; a buffer the frame
+/// shows that is being drawn gives `CE_ERR_BUFFER_NOT_READY` all the same.
 ///
 /// # Safety
 ///
@@ -1437,9 +1440,12 @@ pub unsafe extern "C" fn ce_present(
 /// Takes the next event: 1 with `*event` filled, 0 for none, negative on a
 /// backend inconsistency.
 ///
-/// On a device loss with a pending frame the events come in this order:
-/// Dropped (the pending submission), Released (its buffers), Released (the
-/// on-screen buffer, if any), DeviceLost last. Every buffer ends READY.
+/// On a device loss the events come in this order: Dropped (each pending
+/// submission, if any); then, output by output, Released for the buffers of
+/// that output's pending submission, then for those it had on screen, whether
+/// or not a frame was pending (a buffer in more than one of these is released
+/// once); DeviceLost last. Every buffer that was pending or on screen ends
+/// READY; one being drawn stays WRITABLE.
 /// CapabilitiesChanged does not invalidate a pending submission: it still
 /// latches and is reported as Presented in queue order.
 ///
@@ -1947,13 +1953,24 @@ pub unsafe extern "C" fn ce_validate_mask(
 /// destination is refused with `CE_ERR_ALREADY_BLENDED` in another frame
 /// until its producer redraws it (`ce_begin_write`). A failed blend fails
 /// the call with `CE_ERR_BLEND_*`, and the destination counts as blended
-/// all the same.
+/// all the same. The same frame again after a failed commit is not blended
+/// twice; it is refused with `CE_ERR_ALREADY_BLENDED` if the blend had failed
+/// or a blended layer's buffer was redrawn since.
 ///
-/// A pending frame gives `CE_ERR_BUSY` as by `ce_present`. A destination that
-/// is being drawn or waits for a readiness token is refused with
-/// `CE_ERR_BUFFER_NOT_READY`; one that is submitted or on screen and was not
-/// blended since its producer drew it, with `CE_ERR_BUFFER_IN_USE`, unless
-/// `CE_ERR_BUSY` applies. `ce_error_info.buffer` names the buffer.
+/// A pending frame gives `CE_ERR_BUSY` as by `ce_present`. A destination or a
+/// blended layer's buffer that is being drawn or waits for a readiness token
+/// is refused with `CE_ERR_BUFFER_NOT_READY`, also when the same frame is
+/// retried and the layer would not be read again. A destination that is
+/// submitted or on screen and was not blended since its producer drew it is
+/// refused with `CE_ERR_BUFFER_IN_USE`, unless `CE_ERR_BUSY` applies.
+/// `ce_error_info.buffer` names the buffer.
+///
+/// While a frame is pending and cannot be replaced, a buffer the frame shows
+/// (the destination is one) that is being drawn still gives
+/// `CE_ERR_BUFFER_NOT_READY`, but a buffer that is only a blended layer and
+/// is being drawn gives `CE_ERR_BUSY` first. A pending readiness token
+/// likewise gives `CE_ERR_BUSY` first on a blended layer, and on the
+/// destination if the backend waits for tokens (`ce_set_readiness_ops`).
 ///
 /// On `CE_OK` `*submission` and `*composition` (each if not null) are
 /// written; on failure neither is, and `*info` (if not null) says why. With
@@ -2153,9 +2170,10 @@ pub unsafe extern "C" fn ce_validate_multi(
 /// and `*written` (if not null) are written; on failure none of them is,
 /// and `*info` (if not null) says why. A failed blend stops at that
 /// composition: the destinations blended before it, and its own, count as
-/// blended, the ones after it are untouched. A pending frame and a destination
-/// that is not ready give the codes of `ce_present_mask`: `CE_ERR_BUSY`,
-/// `CE_ERR_BUFFER_NOT_READY` or `CE_ERR_BUFFER_IN_USE`.
+/// blended, the ones after it are untouched. A pending frame, and a
+/// destination or a blended layer's buffer that is not ready, give the codes
+/// of `ce_present_mask` (`CE_ERR_BUSY`, `CE_ERR_BUFFER_NOT_READY` or
+/// `CE_ERR_BUFFER_IN_USE`), with the same precedence between them.
 ///
 /// # Safety
 ///
@@ -2248,7 +2266,10 @@ pub unsafe extern "C" fn ce_set_blender(
 /// the usual destination has stopped (`Engine::fill_buffer`;
 /// `docs/precomposition-q10-stopped-producer.md`, §5). The blender is
 /// called once, with one opaque op copying all of `background` into
-/// `spare`; it is this call's table, not the one of `ce_set_blender`.
+/// `spare`; it is this call's table, not the one of `ce_set_blender`. The
+/// blender decides the alpha bytes: with `ce_blend` the colour channels are
+/// copied exactly and every alpha byte becomes 0xFF, so a translucent ARGB8888
+/// background comes out opaque.
 ///
 /// Refused with nothing changed (the spare keeps its state and the blender
 /// is not called), in this order:
@@ -2789,6 +2810,14 @@ fn blend_status(error: composition_blend::Error) -> ce_status {
 /// within 1 LSB; `docs/precomposition-design.md` §4.2), and returns the
 /// number of destination pixels written (0 to `UINT32_MAX`) or a negative
 /// `ce_status`. Parts outside either surface are clipped away.
+///
+/// At plane alpha `CE_ALPHA_OPAQUE` an opaque source pixel (any pixel with
+/// `CE_BLEND_OPAQUE`, else one with alpha 0xFF) has its colour channels copied
+/// exactly, and 0xFF is written to the destination's alpha byte in either
+/// format. In every mode but `CE_BLEND_OPAQUE` a source pixel with alpha 0
+/// leaves its destination pixel as it was, alpha byte included, even where the
+/// return value counts it. Every other source pixel inside the clipped
+/// rectangle leaves 0xFF in the alpha byte of an XRGB8888 destination.
 ///
 /// With `map_words` not null the coverage map of `src` is rebuilt there
 /// first (`map_word_count` must be at least `ce_blend_map_words` of the
