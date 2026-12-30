@@ -22,13 +22,19 @@ fail() {
     exit 1
 }
 
-# A repository with two apps, one directory without CMakeLists.txt and one
-# directory of another board.
-repo=$work/repo
+# A repository with four apps (two of them with a variant), one directory
+# without CMakeLists.txt and one directory of another board. The space in its
+# path shows that a variant's file arguments stay one word each.
+repo="$work/re po"
 mkdir -p "$repo/scripts" "$repo/tests/board/rt1170_alpha" \
     "$repo/tests/board/rt1170_vsync_probe" "$repo/tests/board/rt1170_notes" \
     "$repo/tests/board/other_app"
 cp "$here/build-rt1170-apps.sh" "$repo/scripts/"
+mkdir -p "$repo/tests/board/rt1170_blend_bench" "$repo/tests/board/rt1170_blend_check"
+: >"$repo/tests/board/rt1170_blend_bench/CMakeLists.txt"
+: >"$repo/tests/board/rt1170_blend_check/CMakeLists.txt"
+: >"$repo/tests/board/rt1170_blend_check/ram.overlay"
+: >"$repo/tests/board/rt1170_blend_check/ram.conf"
 : >"$repo/tests/board/rt1170_alpha/CMakeLists.txt"
 : >"$repo/tests/board/rt1170_vsync_probe/CMakeLists.txt"
 : >"$repo/tests/board/other_app/CMakeLists.txt"
@@ -43,13 +49,19 @@ for t in sh dirname mkdir mktemp awk cat; do
 done
 
 # The fake west records its directory and arguments. FAKE_FAIL names the
-# "<app>_<revision>" build that fails, FAKE_NOFLASH the one without a report.
+# "<app>_<revision>[_<variant>]" build that fails, FAKE_NOFLASH the one
+# without a report. An EXTRA_*_FILE argument must name an existing file.
 cat >"$work/fake/west" <<'EOW'
 #!/bin/sh
 echo "$PWD: $*" >>"$FAKE_CALLS"
 build=
 while [ $# -gt 0 ]; do
     [ "$1" = -d ] && build=${2##*/}
+    case $1 in
+        -DEXTRA_*_FILE=*)
+            [ -f "${1#*=}" ] || { echo "FAKE no such file: ${1#*=}" >&2; exit 1; }
+            ;;
+    esac
     shift
 done
 if [ "$build" = "${FAKE_FAIL:-}" ]; then
@@ -59,7 +71,7 @@ fi
 [ "$build" = "${FAKE_NOFLASH:-}" ] && exit 0
 echo "Memory region         Used Size  Region Size  %age Used"
 case $build in
-    *_A) echo "           FLASH:       61100 B        16 MB      0.36%" ;;
+    *_A | *_A_*) echo "           FLASH:       61100 B        16 MB      0.36%" ;;
     *) echo "           FLASH:          64 KB        64 MB      0.10%" ;;
 esac
 echo "             RAM:        7222 KB        64 MB     11.02%"
@@ -98,14 +110,41 @@ run "$with_west" --out "$work/out"
 expect_rc 0 success
 expect_out "ok rt1170_alpha A flash=61100
 ok rt1170_alpha B flash=65536
+ok rt1170_blend_bench A flash=61100
+ok rt1170_blend_bench B flash=65536
+ok rt1170_blend_bench 720x1280 A flash=61100
+ok rt1170_blend_bench 720x1280 B flash=65536
+ok rt1170_blend_check A flash=61100
+ok rt1170_blend_check B flash=65536
+ok rt1170_blend_check ram A ram-image=61100
+ok rt1170_blend_check ram B ram-image=65536
 ok rt1170_vsync_probe A flash=61100
 ok rt1170_vsync_probe B flash=65536" success
+# call BUILD-DIR REVISION APP [ARGS]: the expected line of one west call.
+call() {
+    echo "$work/ws: build -p always -b mimxrt1170_evk@$2/mimxrt1176/cm7 -d $work/out/$1 $repo/tests/board/$3${4:+ $4}"
+}
+bench=rt1170_blend_bench
+check=rt1170_blend_check
+ram="-- -DEXTRA_DTC_OVERLAY_FILE=$repo/tests/board/$check/ram.overlay -DEXTRA_CONF_FILE=$repo/tests/board/$check/ram.conf"
 {
     for rev in A B; do
-        echo "$work/ws: build -p always -b mimxrt1170_evk@$rev/mimxrt1176/cm7 -d $work/out/rt1170_alpha_$rev $repo/tests/board/rt1170_alpha"
+        call "rt1170_alpha_$rev" $rev rt1170_alpha
     done
     for rev in A B; do
-        echo "$work/ws: build -p always -b mimxrt1170_evk@$rev/mimxrt1176/cm7 -d $work/out/rt1170_vsync_probe_$rev $repo/tests/board/rt1170_vsync_probe --shield rk055hdmipi4ma0"
+        call "${bench}_$rev" $rev $bench
+    done
+    for rev in A B; do
+        call "${bench}_${rev}_720x1280" $rev $bench "-- -DCONFIG_BLEND_BENCH_OUTPUT_720X1280=y"
+    done
+    for rev in A B; do
+        call "${check}_$rev" $rev $check
+    done
+    for rev in A B; do
+        call "${check}_${rev}_ram" $rev $check "$ram"
+    done
+    for rev in A B; do
+        call "rt1170_vsync_probe_$rev" $rev rt1170_vsync_probe "--shield rk055hdmipi4ma0"
     done
 } >"$work/expected_calls"
 [ "$(cat "$FAKE_CALLS")" = "$(cat "$work/expected_calls")" ] ||
@@ -127,10 +166,32 @@ unset FAKE_FAIL
 expect_rc 1 one-fail
 expect_out "ok rt1170_alpha A flash=61100
 fail rt1170_alpha B $work/out-fail/rt1170_alpha_B.log
+ok rt1170_blend_bench A flash=61100
+ok rt1170_blend_bench B flash=65536
+ok rt1170_blend_bench 720x1280 A flash=61100
+ok rt1170_blend_bench 720x1280 B flash=65536
+ok rt1170_blend_check A flash=61100
+ok rt1170_blend_check B flash=65536
+ok rt1170_blend_check ram A ram-image=61100
+ok rt1170_blend_check ram B ram-image=65536
 ok rt1170_vsync_probe A flash=61100
 ok rt1170_vsync_probe B flash=65536" one-fail
 grep -q "FAKE compile error" "$work/out-fail/rt1170_alpha_B.log" ||
     fail "one-fail: the log lacks the compiler output"
+
+# --app builds the app with its variants. A failing variant is named after its
+# app; the other builds still run.
+FAKE_FAIL=rt1170_blend_check_A_ram
+export FAKE_FAIL
+run "$with_west" --out "$work/out-var" --app rt1170_blend_check
+unset FAKE_FAIL
+expect_rc 1 variant-fail
+expect_out "ok rt1170_blend_check A flash=61100
+ok rt1170_blend_check B flash=65536
+fail rt1170_blend_check ram A $work/out-var/rt1170_blend_check_A_ram.log
+ok rt1170_blend_check ram B ram-image=65536" variant-fail
+grep -q "FAKE compile error" "$work/out-var/rt1170_blend_check_A_ram.log" ||
+    fail "variant-fail: the log lacks the compiler output"
 
 # A build that exits 0 without a FLASH line is not reported as ok.
 FAKE_NOFLASH=rt1170_alpha_A
@@ -146,6 +207,14 @@ run "$tools" --list
 expect_rc 0 list
 expect_out "rt1170_alpha A mimxrt1170_evk@A/mimxrt1176/cm7
 rt1170_alpha B mimxrt1170_evk@B/mimxrt1176/cm7
+rt1170_blend_bench A mimxrt1170_evk@A/mimxrt1176/cm7
+rt1170_blend_bench B mimxrt1170_evk@B/mimxrt1176/cm7
+rt1170_blend_bench 720x1280 A mimxrt1170_evk@A/mimxrt1176/cm7 -- -DCONFIG_BLEND_BENCH_OUTPUT_720X1280=y
+rt1170_blend_bench 720x1280 B mimxrt1170_evk@B/mimxrt1176/cm7 -- -DCONFIG_BLEND_BENCH_OUTPUT_720X1280=y
+rt1170_blend_check A mimxrt1170_evk@A/mimxrt1176/cm7
+rt1170_blend_check B mimxrt1170_evk@B/mimxrt1176/cm7
+rt1170_blend_check ram A mimxrt1170_evk@A/mimxrt1176/cm7 $ram
+rt1170_blend_check ram B mimxrt1170_evk@B/mimxrt1176/cm7 $ram
 rt1170_vsync_probe A mimxrt1170_evk@A/mimxrt1176/cm7 --shield rk055hdmipi4ma0
 rt1170_vsync_probe B mimxrt1170_evk@B/mimxrt1176/cm7 --shield rk055hdmipi4ma0" list
 
