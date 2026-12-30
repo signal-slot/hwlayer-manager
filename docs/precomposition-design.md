@@ -608,10 +608,12 @@ is the run-to-run spread of §9, the larger of the two paths' own.
   1920x1080 on every core run (observed 2026-12-26, 2026-12-28 and
   2026-12-30).
 - SL1680: within 0.02 % at 1920x1080, under 0.2 ms (observed 2026-12-27 and
+  2026-12-30), and at most 1.5 % at 64x64, about 0.014 ms (observed
   2026-12-30).
 - Verdin AM62P: within 0.1 % at 1920x1080, clipped to 1024x600 (observed
   2026-12-27) and on full-size buffers (observed 2026-12-30), under 0.5 ms,
-  inside the spread.
+  inside the spread. At 64x64 `premul25` it is 4.9 % on 2026-12-27 and 1.0 %
+  on 2026-12-30, 0.04 ms or less (observed on those dates).
 - NanoPC-T6, A55: within 0.01 % at 1920x1080 on 2026-12-25 (observed
   2026-12-25), and on 2026-12-26 426.892 against 427.165 ms (0.06 %); at most
   0.04 % on 2026-12-30 (observed 2026-12-30).
@@ -636,7 +638,7 @@ is the run-to-run spread of §9, the larger of the two paths' own.
   together from run to run: within a run `blend+sync` is above `blend` in every
   case of this table except one (A53 `opaque`, one run of 2026-12-28). At
   1920x120 the difference is 1.1 to 3.3 % on the A53 (0.7 to 1.6 ms) and 2.0 to
-  7.8 % on the A73 (1.4 to 2.8 ms). A 64x64 overlay pays 0.5 to 1.1 ms on the
+  7.8 % on the A73 (1.5 to 2.8 ms). A 64x64 overlay pays 0.5 to 1.1 ms on the
   A53 and 1.1 to 2.3 ms on the A73 (for example 64x64 `premul25`: 0.67 ms
   against 1.72 ms on the A53 and 2.89 ms on the A73, observed 2026-12-25). The
   cause is **not measured**, and the vendor driver's sync path was not read.
