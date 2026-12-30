@@ -1822,6 +1822,7 @@ mod tests {
             palette: Palette::HARNESS,
             precompose: false,
             max_compositions: 1,
+            frame_records: false,
         }
     }
 

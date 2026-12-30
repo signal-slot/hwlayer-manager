@@ -15,8 +15,8 @@ grepq() { if grep -qF -- "$2" "$1"; then ok "$3"; else bad "$3"; fi; }
 
 # A good log.
 run --refresh-us 16667 "$D" >"$tmp/good" || bad "good log exit"
-has "$tmp/good" "FRAME n=1 run=1 sub=1 pixels=518400 blend_us=12000 commit_us=12400 commit_minus_blend_us=400 latched_us=16000 periods=1 outcome=latched" "frame 1"
-has "$tmp/good" "FRAME n=2 run=1 sub=2 pixels=518400 blend_us=20000 commit_us=20300 commit_minus_blend_us=300 latched_us=33000 periods=2 outcome=latched" "frame 2, two periods"
+has "$tmp/good" "FRAME n=1 run=1 sub=1 pixels=518400 blend_us=12000 commit_us=12400 commit_minus_blend_us=400 latched_us=16000 periods=1 commit_to_flip_us=n/a flip_seq_diff=n/a outcome=latched" "frame 1"
+has "$tmp/good" "FRAME n=2 run=1 sub=2 pixels=518400 blend_us=20000 commit_us=20300 commit_minus_blend_us=300 latched_us=33000 periods=2 commit_to_flip_us=n/a flip_seq_diff=n/a outcome=latched" "frame 2, two periods"
 has "$tmp/good" "STAT metric=blend_us n=5 of=5 median=14000 p95=20000 max=20000" "blend stats"
 has "$tmp/good" "STAT metric=commit_us n=3 of=5 median=13500 p95=20300 max=20300" "commit stats"
 has "$tmp/good" "STAT metric=commit_minus_blend_us n=3 of=5 median=400 p95=500 max=500" "commit without blend"
@@ -34,7 +34,13 @@ if grep -q "^FRAME.* sub=4 " "$tmp/good"; then bad "not composed excluded"; else
 has "$tmp/good" "COUNT latched=3" "latched"
 has "$tmp/good" "COUNT dropped=1" "dropped"
 has "$tmp/good" "COUNT timed_out=1" "timed out"
-grepq "$tmp/good" "sub=6 pixels=518400 blend_us=15000 commit_us=n/a commit_minus_blend_us=n/a latched_us=n/a periods=n/a outcome=latch_timeout" "timeout frame"
+grepq "$tmp/good" "sub=6 pixels=518400 blend_us=15000 commit_us=n/a commit_minus_blend_us=n/a latched_us=n/a periods=n/a commit_to_flip_us=n/a flip_seq_diff=n/a outcome=latch_timeout" "timeout frame"
+
+# An older log has no frame_times record: n/a and a reason for the flip values.
+for m in commit_to_flip_us flip_seq_diff; do
+	has "$tmp/good" "STAT metric=$m n=0 of=5 median=n/a p95=n/a max=n/a" "old log: $m n/a"
+	has "$tmp/good" "NA metric=$m frames=5 reason=\"no \`frame_times\` record for this submission (only \`rotate --frame-records\` prints them)\"" "old log: $m reason"
+done
 
 # Missing fields give n/a with a reason.
 run "$D" >"$tmp/norefresh" || bad "no --refresh-us exit"
@@ -65,8 +71,55 @@ compose submission=1 destination=0 destination_buffer=3 blended=1 pixels=4 blend
 commit step=modeset-after submission=1 validate_us=1 commit_us=21 latency_us=31
 X
 run "$tmp/reopen.log" >"$tmp/reopen" || bad "reopen exit"
-has "$tmp/reopen" "FRAME n=2 run=2 sub=1 pixels=4 blend_us=11 commit_us=21 commit_minus_blend_us=10 latched_us=31 periods=n/a outcome=latched" "second run"
+has "$tmp/reopen" "FRAME n=2 run=2 sub=1 pixels=4 blend_us=11 commit_us=21 commit_minus_blend_us=10 latched_us=31 periods=n/a commit_to_flip_us=n/a flip_seq_diff=n/a outcome=latched" "second run"
 has "$tmp/reopen" "COUNT latched=2" "all latched without a trace"
+
+# `rotate --frame-records`. SYNTHETIC records, every number invented; no
+# measurement. The sequence number wraps after submission 2; submission 4 is
+# not composed; submission 5 was not latched.
+cat >"$tmp/times.log" <<'X'
+compose submission=1 destination=0 destination_buffer=1 blended=1 pixels=4 blend_us=9000 result=ok
+frame_times step=rotate submission=1 commit_start_ns=1000000000 commit_us=9400 flip_clock=monotonic flip_ns=1016000000 flip_sequence=4294967294 latency_us=16200
+compose submission=2 destination=0 destination_buffer=2 blended=1 pixels=4 blend_us=9100 result=ok
+frame_times step=rotate submission=2 commit_start_ns=1020000500 commit_us=9500 flip_clock=monotonic flip_ns=1032667000 flip_sequence=4294967295 latency_us=12900
+compose submission=3 destination=0 destination_buffer=3 blended=1 pixels=4 blend_us=20000 result=ok
+frame_times step=rotate submission=3 commit_start_ns=1036000000 commit_us=20400 flip_clock=monotonic flip_ns=1066000000 flip_sequence=1 latency_us=30100
+frame_times step=rotate submission=4 commit_start_ns=1070000000 commit_us=200 flip_clock=monotonic flip_ns=1082667000 flip_sequence=2 latency_us=12700
+compose submission=5 destination=0 destination_buffer=2 blended=1 pixels=4 blend_us=9000 result=ok
+frame_times step=rotate submission=5 commit_start_ns=1090000000 commit_us=9300 flip_clock=monotonic flip_ns=- flip_sequence=- latency_us=-
+X
+run --refresh-us 16667 "$tmp/times.log" >"$tmp/times" || bad "frame_times exit"
+has "$tmp/times" "FRAME n=1 run=1 sub=1 pixels=4 blend_us=9000 commit_us=9400 commit_minus_blend_us=400 latched_us=16200 periods=1 commit_to_flip_us=16000 flip_seq_diff=n/a outcome=latched" "times: frame 1"
+has "$tmp/times" "FRAME n=2 run=1 sub=2 pixels=4 blend_us=9100 commit_us=9500 commit_minus_blend_us=400 latched_us=12900 periods=1 commit_to_flip_us=12666 flip_seq_diff=1 outcome=latched" "times: frame 2, rounded down"
+has "$tmp/times" "FRAME n=3 run=1 sub=3 pixels=4 blend_us=20000 commit_us=20400 commit_minus_blend_us=400 latched_us=30100 periods=2 commit_to_flip_us=30000 flip_seq_diff=2 outcome=latched" "times: sequence wraps"
+has "$tmp/times" "FRAME n=4 run=1 sub=5 pixels=4 blend_us=9000 commit_us=9300 commit_minus_blend_us=300 latched_us=n/a periods=n/a commit_to_flip_us=n/a flip_seq_diff=n/a outcome=n/a" "times: not latched"
+has "$tmp/times" "STAT metric=commit_to_flip_us n=3 of=4 median=16000 p95=30000 max=30000" "times: commit-to-flip stats"
+has "$tmp/times" "STAT metric=flip_seq_diff n=2 of=4 median=1.5 p95=2 max=2" "times: sequence stats"
+has "$tmp/times" 'NA metric=commit_to_flip_us frames=1 reason="flip_ns=-: no page-flip event of this submission"' "times: no flip reason"
+has "$tmp/times" 'NA metric=latched_us frames=1 reason="latency_us=-: the harness saw no latch of this submission"' "times: no latch reason"
+has "$tmp/times" 'NA metric=flip_seq_diff frames=1 reason="no flip_sequence of the previous submission in this run"' "times: first frame reason"
+
+# New records without flip times: another clock, or no page-flip data at all.
+sed 's/flip_clock=monotonic flip_ns=[0-9][0-9]*/flip_clock=other flip_ns=-/' "$tmp/times.log" >"$tmp/other.log"
+run "$tmp/other.log" >"$tmp/other" || bad "other clock exit"
+has "$tmp/other" "STAT metric=commit_to_flip_us n=0 of=4 median=n/a p95=n/a max=n/a" "other clock: no commit-to-flip"
+grepq "$tmp/other" 'NA metric=commit_to_flip_us frames=3 reason="flip_ns=-, flip_clock=other:' "other clock: reason"
+has "$tmp/other" "STAT metric=flip_seq_diff n=2 of=4 median=1.5 p95=2 max=2" "other clock: sequence still used"
+sed 's/flip_ns=[0-9][0-9]*/flip_ns=-/; s/flip_sequence=[0-9][0-9]*/flip_sequence=-/' "$tmp/times.log" >"$tmp/noflip.log"
+run "$tmp/noflip.log" >"$tmp/noflip" || bad "no flip exit"
+has "$tmp/noflip" "STAT metric=commit_us n=4 of=4 median=9450 p95=20400 max=20400" "no flip: commit stats stay"
+has "$tmp/noflip" "STAT metric=latched_us n=3 of=4 median=16200 p95=30100 max=30100" "no flip: latched stats stay"
+has "$tmp/noflip" 'NA metric=commit_to_flip_us frames=4 reason="flip_ns=-: no page-flip event of this submission"' "no flip: reason"
+has "$tmp/noflip" 'NA metric=flip_seq_diff frames=4 reason="flip_sequence=-: no page-flip event of this submission"' "no flip: sequence reason"
+
+# Values that cannot be right are n/a, not a figure.
+sed 's/flip_sequence=[0-9][0-9]*/flip_sequence=0/; s/flip_ns=1016000000/flip_ns=999999000/' "$tmp/times.log" >"$tmp/odd.log"
+run "$tmp/odd.log" >"$tmp/odd" || bad "odd flip exit"
+grepq "$tmp/odd" 'NA metric=flip_seq_diff frames=2 reason="the sequence number did not change' "sequence stuck at 0"
+grepq "$tmp/odd" 'NA metric=commit_to_flip_us frames=1 reason="the flip timestamp is before' "flip before the commit start"
+sed 's/flip_sequence=4294967295/flip_sequence=4294967290/' "$tmp/times.log" >"$tmp/back.log"
+run "$tmp/back.log" >"$tmp/back" || bad "backwards exit"
+grepq "$tmp/back" 'NA metric=flip_seq_diff frames=1 reason="the sequence number went backwards"' "sequence backwards"
 
 # Malformed input: exit 1, a reason on stderr, nothing on stdout.
 malformed() {
@@ -81,6 +134,12 @@ for e in 's/blend_us=12000/blend_us=abc/' 's/submission=2 destination/destinatio
 	'$s/$/ trailing/'; do
 	sed "$e" "$D" >"$tmp/bad.log"
 	malformed "malformed: $e"
+done
+for e in 's/commit_start_ns=1000000000/commit_start_ns=-/' 's/ flip_ns=1016000000//' \
+	's/flip_ns=1016000000/flip_ns=x/' 's/flip_clock=monotonic/flip_clock=other/' \
+	's/flip_clock=monotonic/flip_clock=tai/' 's/flip_sequence=1 /flip_sequence=4294967296 /'; do
+	sed "$e" "$tmp/times.log" >"$tmp/bad.log"
+	malformed "malformed frame_times: $e"
 done
 : >"$tmp/bad.log"
 malformed "empty log"
@@ -104,22 +163,22 @@ usage "missing file" "$tmp/none"
 # The sample lines against the real formatters. Harness records: the keys, in
 # order, of the `.field(` calls in the source. Trace lines: the keys of the
 # golden lines in the composition-trace tests (the harness writes no tev/dur).
-if python3 -I - "$D" <<'EOF_PY'
+if python3 -I - "$D" "$tmp/times.log" <<'EOF_PY'
 import re
 import sys
 
 def read(p):
     return open(p, encoding="utf-8").read()
 
-def rust_keys(path, start):
+def rust_keys(path, start, end=".emit()"):
     body = read(path)
     body = body[body.index(start):]
-    return re.findall(r'\.field\(\s*"([a-z_]+)"', body[:body.index(".emit()")])
+    return re.findall(r'\.field\(\s*"([a-z_]+)"', body[:body.index(end)])
 
 def keys(line):
     return re.findall(r'(?:^| )([a-z][a-z0-9_]*)=', line)
 
-log = read(sys.argv[1]).splitlines()
+log = read(sys.argv[1]).splitlines() + read(sys.argv[2]).splitlines()
 bad = []
 def first(prefix):
     return keys(next(l for l in log if l.startswith(prefix)))
@@ -130,6 +189,8 @@ for what, got, want in (
      rust_keys(h + "precompose.rs", 'Record::new("compose")')),
     ("commit record", first("commit "),
      rust_keys(h + "precompose_rows.rs", 'Record::new("commit")')),
+    ("frame_times record", first("frame_times "),
+     rust_keys(h + "scenarios.rs", 'Record::new("frame_times")', "\n    }\n")),
 ):
     if got != want:
         bad.append("%s: %s != %s" % (what, got, want))

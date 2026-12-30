@@ -220,6 +220,16 @@ fn usage() -> String {
          \x20                       for one frame (Engine::set_max_compositions). The VERDICT\n\
          \x20                       reason adds `max-compositions N: 1 composition in A frames,\n\
          \x20                       2 in B frames`. CPU pre-composition, not hardware composition\n\
+         \x20 --frame-records       rotate only, with or without --precompose: after each frame's\n\
+         \x20                       latch print `frame_times step=rotate submission=\n\
+         \x20                       commit_start_ns= commit_us= flip_clock= flip_ns=\n\
+         \x20                       flip_sequence= latency_us=`. commit_start_ns and flip_ns (the\n\
+         \x20                       kernel's page-flip timestamp) are CLOCK_MONOTONIC;\n\
+         \x20                       flip_clock is monotonic, other or unknown\n\
+         \x20                       (DRM_CAP_TIMESTAMP_MONOTONIC), and flip_ns is `-` unless it\n\
+         \x20                       is monotonic. A value that is not there is `-`. With\n\
+         \x20                       --precompose, commit_us includes the CPU blend, which is not\n\
+         \x20                       hardware composition [default: off, nothing printed]\n\
          \x20 --profile <PROFILE>   driver profile: generic, imx95 or imx8mp [default: generic]\n\
          \x20 --palette <NAME>      scene colours: harness or camera (below full scale, for a\n\
          \x20                       camera that clips) [default: harness]\n\
@@ -531,6 +541,7 @@ fn parse(args: &[String]) -> Result<Command, String> {
     let mut early_release = false;
     let mut precompose = false;
     let mut max_compositions = 1;
+    let mut frame_records = false;
     let mut palette = Palette::HARNESS;
     let mut trace = None;
     let mut check_file = None;
@@ -585,6 +596,12 @@ fn parse(args: &[String]) -> Result<Command, String> {
             }
             "--max-compositions" if mode == "run" => {
                 max_compositions = precompose_rows::parse_max_compositions(&value(key)?)?
+            }
+            "--frame-records" if mode == "run" => {
+                if inline.is_some() {
+                    return Err("--frame-records takes no value".into());
+                }
+                frame_records = true;
             }
             "--layer" if mode == "producer" => {
                 let n = number(key, value(key)?)?;
@@ -823,6 +840,11 @@ fn parse(args: &[String]) -> Result<Command, String> {
             "--mode is for the modeset scenario, not {scenario}"
         ));
     }
+    if frame_records && scenario != "rotate" {
+        return Err(format!(
+            "--frame-records is for the rotate scenario, not {scenario}"
+        ));
+    }
     precompose_rows::check_options(&scenario, precompose, max_compositions, &producers, provoke)?;
     if precompose_rows::is_scenario(&scenario) {
         // The fill row is a `--precompose` row of its own.
@@ -846,6 +868,7 @@ fn parse(args: &[String]) -> Result<Command, String> {
         palette,
         precompose,
         max_compositions,
+        frame_records,
     });
     if fenced {
         let fence_options = fences::FenceOptions::new(
@@ -1609,6 +1632,31 @@ mod tests {
         ] {
             assert!(parse(&args(bad)).is_err(), "{bad}");
         }
+    }
+
+    #[test]
+    fn frame_records_parses_for_rotate_only_and_is_off_by_default() {
+        for text in ["rotate", "--precompose rotate", "all", "two-planes"] {
+            assert!(!options(text).0.frame_records, "{text}");
+        }
+        let (o, _) = options("--frame-records rotate");
+        assert!(o.frame_records && !o.precompose);
+        let (o, _) = options("--precompose --frame-records --frames 30 rotate");
+        assert!(o.frame_records && o.precompose);
+        assert_eq!(o.frames, Some(30));
+        for bad in [
+            "--frame-records all",
+            "--frame-records two-planes",
+            "--frame-records revoke",
+            "--frame-records precompose-fill",
+            "--frame-records fence-hold",
+            "--frame-records=yes rotate",
+            "trace-check --frame-records f",
+            "lessor --lease x --dlm-dir d --frame-records",
+        ] {
+            assert!(parse(&args(bad)).is_err(), "{bad}");
+        }
+        assert!(usage().contains("--frame-records"));
     }
 
     #[test]
