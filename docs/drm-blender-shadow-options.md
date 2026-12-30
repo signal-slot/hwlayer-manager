@@ -813,7 +813,7 @@ The kind has no material effect, as the path blends nothing (inferred).
 `K`: `direct` (mapped overlay) and `direct-heapsrc` (heap overlay), `opaque`,
 median with the spread over runs in percent in brackets (observed 2026-12-30,
 spreads inferred). The large spreads on the Pi 4 (64x64 heap, 256x256 mapped) come
-from one run of five. The NanoPC-T6 A76 spreads of 19 to 95 % have no measured
+from one run of five. The NanoPC-T6 A76 spreads of 19 to 94 % have no measured
 cause (pages of 11.1).
 
 | board / core | source | 64x64 | 256x256 | 1920x120 | 960x540 | 1920x1080 |
@@ -1138,6 +1138,25 @@ have `F_max` over `T` even before `M` (inferred from observed values of
 - Luna SL1680: none. Heap 960x540 `opaque` has a largest total of 17.234 ms,
   refresh included, but `F_max` as defined here (blend plus copy) is 12.577 ms.
 
+On the NanoPC-T6 fit-bounds sizes (`performance` sets; inferred from observed
+values of 2026-12-30,
+[page](observed/precompose-bench-fit-bounds-nanopc-t6-2026-12-30.md)) these
+median fits fail. `M` is **not measured** at these sizes, and `O` is the 0.20 ms
+above:
+
+- A76, `F_max` over `T` even before `M`: mapped 800x450 `premul25` (17.695 ms)
+  and heap 1280x720 `premul100` (16.806 ms).
+- A76, over only with `O` added: heap 1600x900 `premul25` (16.481 ms).
+- A55, over even before `M`: mapped 512x288 `opaque` (16.940 ms as blend plus
+  copy; its median fits as `b + c` only, not as the total with the refresh).
+
+At the fit-bounds sizes other than the five of 11.2, no further case has a median
+fit and a largest iteration alone over `T` in the `performance` sets of the
+Raspberry Pi 5, the OK3572-C A53 and A73 and the Armadillo-X2 (same definition of
+`F_max`; inferred, observed 2026-12-30). The default-governor sets are a
+different matter on the Pi 5: mapped 640x360 `premul100` under `ondemand` has a
+largest iteration of 16.703 ms (median 15.932).
+
 **Rule 11** (is `M` a large part of the 64x64 or 256x256 time?). `M` as a percent
 of the one-frame total, range over the kinds. The rule gives no threshold for
 "large". At 64x64 with the heap source `M` is at least half the total on every
@@ -1150,7 +1169,7 @@ not give. `M` applies to dumb-buffer bindings; a DMA-BUF is mapped once, at bind
 
 | board / core | 64x64 mapped | 64x64 heap | 256x256 mapped | 256x256 heap |
 | --- | --- | --- | --- | --- |
-| Raspberry Pi 5, A76 | 26-64 | 132-230 | 1.7-4.5 | 10-20 |
+| Raspberry Pi 5, A76 | 26-64 | 132-230 | 1.7-4.5 | 10-19 |
 | OK3572-C, A53 | 112-124 | 360-477 | 7.2-8.0 | 23-31 |
 | OK3572-C, A73 | 75-85 | 381-691 | 4.9-5.6 | 25-47 |
 | Raspberry Pi 4, A72 | 14-34 | 76-136 | 0.9-2.2 | 5.0-9.5 |
