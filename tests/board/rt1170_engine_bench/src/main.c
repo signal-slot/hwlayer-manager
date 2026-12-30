@@ -18,10 +18,12 @@
  *   ENGINE-BENCH v1 ...  header
  *   ENGINE-SCENE ...     what the next cases present
  *   ENGINE-CASE ...      one timed call: min, median, max in cycles and ns
+ *                        (-cold: the caches were emptied before every call)
  *   ENGINE-SPAN ...      a part of the composed present
  *   ENGINE-ERROR ...     something went wrong; ENGINE-DONE then says fail
  *   ENGINE-DONE status=<ok|fail> cases=<n> errors=<n>
  */
+#include <zephyr/cache.h>
 #include <zephyr/kernel.h>
 #include <zephyr/sys/printk.h>
 #include <zephyr/sys/util.h>
@@ -460,9 +462,38 @@ static ce_engine *scene_engine(const struct scene *sc)
 	return engine;
 }
 
+/* Whether a pass over a scene has a case for this call. The warm pass has all
+ * three, the cold one validate and the composed present. */
+static bool has_case(const struct scene *sc, enum call c, bool cold)
+{
+	return !cold || c == CALL_VALIDATE || (c == CALL_PRESENT && sc->blended != 0);
+}
+
+static void case_name(char *buf, size_t size, const struct scene *sc, enum call c, bool cold)
+{
+	snprintk(buf, size, "%s-%s%s", sc->name, call_name[c], cold ? "-cold" : "");
+}
+
+/* Before a timed call, outside its span. For a cold case: writes back and
+ * empties the whole D-cache and empties the I-cache. Dirty lines go to memory
+ * first, so the live stack is safe, and each call ends with DSB and ISB
+ * (README, "Cold cases"). Does nothing for the other calls. */
+static bool prepare_caches(const struct scene *sc, int i, enum call c, bool cold)
+{
+	if (!cold || !has_case(sc, c, cold)) {
+		return true;
+	}
+
+	int rc_data = sys_cache_data_flush_and_invd_all();
+	int rc_instr = sys_cache_instr_invd_all();
+
+	return status_ok(sc->name, i, "sys_cache_data_flush_and_invd_all", rc_data, 0) &&
+	       status_ok(sc->name, i, "sys_cache_instr_invd_all", rc_instr, 0);
+}
+
 /* One frame: the producer's redraw (bookkeeping only), validate, present, the
  * latch, poll. n is the sample index, or negative for a warm-up frame. */
-static bool run_frame(ce_engine *engine, const struct scene *sc, int frame_no, int n)
+static bool run_frame(ce_engine *engine, const struct scene *sc, bool cold, int frame_no, int n)
 {
 	uint32_t set = (uint32_t)frame_no % SETS;
 	ce_layer layers[MAX_LAYERS_USED];
@@ -499,6 +530,9 @@ static bool run_frame(ce_engine *engine, const struct scene *sc, int frame_no, i
 	backend.blends = 0;
 	backend.commits = 0;
 	written = UINT32_MAX;
+	if (!prepare_caches(sc, frame_no, CALL_VALIDATE, cold)) {
+		return false;
+	}
 	t0 = k_uptime_get_32();
 	c0 = DWT->CYCCNT;
 	rc = ce_validate_multi(engine, &frame, sc->compose_mask, &comp, 1, &written, &info);
@@ -515,6 +549,9 @@ static bool run_frame(ce_engine *engine, const struct scene *sc, int frame_no, i
 
 	/* present */
 	written = UINT32_MAX;
+	if (!prepare_caches(sc, frame_no, CALL_PRESENT, cold)) {
+		return false;
+	}
 	t0 = k_uptime_get_32();
 	c0 = DWT->CYCCNT;
 	rc = ce_present_multi(engine, &frame, sc->compose_mask, &submission, &comp, 1, &written,
@@ -592,7 +629,10 @@ static bool run_frame(ce_engine *engine, const struct scene *sc, int frame_no, i
 	for (int c = 0; c < CALLS; c++) {
 		char name[32];
 
-		snprintk(name, sizeof(name), "%s-%s", sc->name, call_name[c]);
+		if (!has_case(sc, c, cold)) {
+			continue;
+		}
+		case_name(name, sizeof(name), sc, c, cold);
 		if (!sample_ok(name, n, cycles[c], ms[c])) {
 			return false;
 		}
@@ -604,25 +644,26 @@ static bool run_frame(ce_engine *engine, const struct scene *sc, int frame_no, i
 	return true;
 }
 
-static void run_scene(const struct scene *sc)
+/* All frames of a scene on a fresh engine, then the results of its cases. */
+static bool run_pass(const struct scene *sc, bool cold)
 {
-	printk("ENGINE-SCENE scene=%s planes=%u layers=%u compose_mask=0x%x blended=%u\n", sc->name,
-	       sc->planes, sc->layers, sc->compose_mask, sc->blended);
-
 	ce_engine *engine = scene_engine(sc);
 
 	if (engine == NULL) {
-		return;
+		return false;
 	}
 	for (int f = 0; f < WARMUP + ITERATIONS; f++) {
-		if (!run_frame(engine, sc, f, f - WARMUP)) {
-			return;
+		if (!run_frame(engine, sc, cold, f, f - WARMUP)) {
+			return false;
 		}
 	}
 	for (int c = 0; c < CALLS; c++) {
 		char name[32];
 
-		snprintk(name, sizeof(name), "%s-%s", sc->name, call_name[c]);
+		if (!has_case(sc, c, cold)) {
+			continue;
+		}
+		case_name(name, sizeof(name), sc, c, cold);
 		if (!counter_ok(name, samples[c])) {
 			continue;
 		}
@@ -636,6 +677,17 @@ static void run_scene(const struct scene *sc)
 			printk("ENGINE-SPAN case=%s span=%s", name, span_name[s]);
 			print_stats(span_samples[s]);
 		}
+	}
+	return true;
+}
+
+static void run_scene(const struct scene *sc)
+{
+	printk("ENGINE-SCENE scene=%s planes=%u layers=%u compose_mask=0x%x blended=%u\n", sc->name,
+	       sc->planes, sc->layers, sc->compose_mask, sc->blended);
+
+	if (run_pass(sc, false)) {
+		run_pass(sc, true);
 	}
 }
 
