@@ -23,7 +23,10 @@ One-frame lines: `path=shadow-frame-refresh`, `shadow-frame-blend`,
 source, the same four with `shadow-frame-heapsrc` for the cacheable heap source.
 Each has the case name `<W>x<H>-<kind>-<path>` (kind `opaque`, `premul100`,
 `premul25`), and a case has all four or none. Other `path=` values are those of
-`precompose-bench-runs.py`.
+`precompose-bench-runs.py`. The `map` and `direct` lines (`map-unmap`,
+`map-touch`, `map`, `direct`, `direct-heapsrc`) are accepted and checked like
+any line, but not used: the table and the fits stay those of the one-frame lines
+alone, without the mapping cost.
 
 Refused as by `precompose-bench-runs.py`: a malformed log (missing header or
 `BENCH-END`, bad line, unknown path, duplicate (case, path),

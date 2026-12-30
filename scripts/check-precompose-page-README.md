@@ -66,6 +66,11 @@ Each is looked for on one line. The fit line of `precompose-frame-fit.py`
 satisfies the last two. Pages that do not name `shadow-frame` are judged without
 these three checks.
 
+The opt-in paths `map` (`map-unmap`, `map-touch`, `map`), `direct` and
+`direct-heapsrc` add no check: a page may name them in its tables, and a page
+that has them is judged like any other page of this shape. A page with only
+these paths still needs the `shadow` line above (`not measured`).
+
 Not checked for this shape: the ROW A1-A6 lines of item 2, the composed-frame
 statement of item 3 and the table row of item 4. A board without a DRM output has
 no results table, only `not measured`. The pages under `docs/observed/` dated

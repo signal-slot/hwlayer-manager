@@ -22,8 +22,9 @@ and the opt-in ones (printed only with `--paths`, see
 `shadow-heapsrc-copy`, `shadow-heapsrc`, `shadow-refresh`,
 `shadow-frame-refresh`, `shadow-frame-blend`, `shadow-frame-copy`,
 `shadow-frame`, `shadow-frame-heapsrc-refresh`, `shadow-frame-heapsrc-blend`,
-`shadow-frame-heapsrc-copy`, `shadow-frame-heapsrc`: eighteen in all; any other
-path is refused. The opt-in rows get no ratio column of their own: the two ratio
+`shadow-frame-heapsrc-copy`, `shadow-frame-heapsrc`, `map-unmap`, `map-touch`,
+`map`, `direct`, `direct-heapsrc`: twenty-three in all; any other path is
+refused. The two `direct` paths exist for the `opaque` kind only. The opt-in rows get no ratio column of their own: the two ratio
 columns stay `shadow` and `heap` over `blend+sync`. A case is keyed by (case, path), so one case name may
 carry several paths. A log may lack some paths, but every log must have the same
 (case, path) set and the same covered pixels.

@@ -377,6 +377,32 @@ and no run of them counts toward M1, M2 or M3.
 `--precompose-fill`, `--fill-frames N`); see
 `scripts/board-scenarios-README.md`.
 
+## precompose-bench: mapping cost and direct copy
+
+`drm-harness precompose-bench` times the CPU pre-composition blend
+(`docs/precomposition-design.md` §9). It commits nothing and needs no DRM
+master; its timings are never a display result and count toward no milestone.
+`--help` describes every path, `scripts/precompose-bench-summary-README.md` the
+output format. The default run is `blend,blend+sync,heap,shadow`; every other
+path is opt-in with `--paths`. Three of those are for the figures `M` and `K` of
+`docs/drm-blender-shadow-options.md` §11:
+
+```
+drm-harness precompose-bench --paths map,direct,direct-heapsrc
+```
+
+| `--paths` | Lines, in order | Contents |
+|-----------|-----------------|----------|
+| `map` | `map-unmap`, `map-touch`, `map` | Per iteration: map the base, map the overlay, touch both, unmap the overlay, unmap the base, with the `drm` crate call and in the order of `DrmBlender`. `map-unmap` is the two maps plus the two unmaps (`M`). `map-touch` is one word read in each page of the overlay's pixels and one word written in each page of its rectangle in the base, so the page faults plus these accesses. `map` is all of it. All three kinds; `covered=` is the pixels of the rectangle, nothing is blended. |
+| `direct` | `direct` | `source \| 0xFF000000` written row by row from the mapped overlay over its rectangle in the mapped base, the destination never loaded (`K`). Mapped once outside the timing, no sync brackets. |
+| `direct-heapsrc` | `direct-heapsrc` | The same with the overlay in a heap copy. |
+
+`direct` and `direct-heapsrc` print a line for the `opaque` overlays only: the
+premultiplied kinds need the destination, so they have none, and this is not an
+error. After the timing the rectangle must equal the normal opaque blend,
+computed apart in heap memory, or the run fails. With the default sizes the
+command above prints 44 lines: 5 per opaque case, 3 per premultiplied one.
+
 ## On vkms
 
 `scripts/vkms-harness-test.sh` builds the harness statically for
