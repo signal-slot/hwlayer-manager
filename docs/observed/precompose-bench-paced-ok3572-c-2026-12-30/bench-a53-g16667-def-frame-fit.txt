@@ -1,0 +1,26 @@
+Table: precompose-bench one-frame path (refresh, blend, copy) over 5 runs, observed 2026-12-30T15:42:25Z to 2026-12-30T16:19:29Z, paced: gap_us=16667 (idle sleep before each iteration)
+
+| size asked | dst | kind | source | shadow-frame refresh ms | shadow-frame blend ms | shadow-frame copy ms | shadow-frame total ms | total spread % | total ns_max ms | frame period ms | median fits | max fits | separate sum ms | total vs sum % |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| 256x256 | 256x256 | opaque | mapped | 2.332 | 11.178 | 0.186 | 13.709 | 0.46 | 15.113 | 16.667 | yes | yes | n/a | n/a |
+| 256x256 | 256x256 | opaque | heap | 2.329 | 2.458 | 0.175 | 4.961 | 0.39 | 5.387 | 16.667 | yes | yes | n/a | n/a |
+| 256x256 | 256x256 | premul100 | mapped | 2.288 | 11.475 | 0.189 | 13.956 | 4.92 | 15.202 | 16.667 | yes | yes | n/a | n/a |
+| 256x256 | 256x256 | premul100 | heap | 2.328 | 2.731 | 0.198 | 5.261 | 0.55 | 6.157 | 16.667 | yes | yes | n/a | n/a |
+| 256x256 | 256x256 | premul25 | mapped | 2.320 | 9.854 | 0.192 | 12.369 | 0.14 | 12.858 | 16.667 | yes | yes | n/a | n/a |
+| 256x256 | 256x256 | premul25 | heap | 2.331 | 0.984 | 0.205 | 3.521 | 0.24 | 3.788 | 16.667 | yes | yes | n/a | n/a |
+| 640x360 | 640x360 | opaque | mapped | 7.290 | 32.577 | 0.630 | 40.515 | 0.19 | 42.959 | 16.667 | no | no | n/a | n/a |
+| 640x360 | 640x360 | opaque | heap | 7.726 | 6.780 | 0.646 | 15.170 | 3.04 | 16.399 | 16.667 | yes | yes | n/a | n/a |
+| 640x360 | 640x360 | premul100 | mapped | 7.288 | 34.714 | 0.630 | 42.651 | 0.27 | 43.443 | 16.667 | no | no | n/a | n/a |
+| 640x360 | 640x360 | premul100 | heap | 7.571 | 6.938 | 0.651 | 15.169 | 0.72 | 16.143 | 16.667 | yes | yes | n/a | n/a |
+| 640x360 | 640x360 | premul25 | mapped | 7.290 | 29.858 | 0.553 | 37.706 | 0.25 | 38.611 | 16.667 | no | no | n/a | n/a |
+| 640x360 | 640x360 | premul25 | heap | 8.133 | 3.563 | 0.614 | 12.316 | 1.01 | 12.862 | 16.667 | yes | yes | n/a | n/a |
+| 960x540 | 960x540 | opaque | mapped | 16.482 | 73.183 | 1.254 | 91.032 | 0.29 | 92.354 | 16.667 | no | no | n/a | n/a |
+| 960x540 | 960x540 | opaque | heap | 16.306 | 11.857 | 1.239 | 29.419 | 0.47 | 30.493 | 16.667 | no | no | n/a | n/a |
+| 960x540 | 960x540 | premul100 | mapped | 16.473 | 77.856 | 1.251 | 95.600 | 0.22 | 96.562 | 16.667 | no | no | n/a | n/a |
+| 960x540 | 960x540 | premul100 | heap | 16.369 | 13.546 | 1.246 | 31.174 | 0.18 | 32.073 | 16.667 | no | no | n/a | n/a |
+| 960x540 | 960x540 | premul25 | mapped | 16.320 | 67.148 | 1.212 | 84.741 | 0.63 | 86.090 | 16.667 | no | no | n/a | n/a |
+| 960x540 | 960x540 | premul25 | heap | 16.305 | 4.837 | 1.219 | 22.370 | 0.53 | 23.324 | 16.667 | no | no | n/a | n/a |
+
+Sizes whose median total fits the frame period 16.667 ms (60 Hz), by size asked for, gap_us=16667: opaque mapped: 256x256; opaque heap: 256x256, 640x360; premul100 mapped: 256x256; premul100 heap: 256x256, 640x360; premul25 mapped: 256x256; premul25 heap: 256x256, 640x360.
+
+Sums, differences and fits are inferred (computed) from observed medians. A CPU blend timing is not a display result and never counts toward M1, M2 or M3.
