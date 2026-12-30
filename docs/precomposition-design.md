@@ -300,8 +300,11 @@ NanoPC-T6) of the per-run medians of 100 blends, with the run-to-run spread
 `scripts/precompose-bench-runs.py`, under the `performance` governor with the
 clock and temperature recorded on the pages. The 2026-12-24 and 2026-12-25
 figures are one run each, with no spread known. The 2026-12-30 figures are
-medians over 5 runs (6 on the Armadillo-X2 and the NanoPC-T6) of 100 iterations
-each, also under `performance`. A CPU blend is a timing, not a
+medians over 5 runs (6 on the Armadillo-X2 and the NanoPC-T6; 5 on every board
+of the fit-bounds pages of §9.4) of 100 iterations
+each, also under `performance`, except on the Raspberry Pi 4 (`ondemand`) and
+the SL1680 (`schedutil`), where the governor was left as found, and in the
+default-governor sets of §9.4. A CPU blend is a timing, not a
 display result; none of it counts toward M1, M2 or M3.
 
 ### 9.1 Blend time per board
@@ -464,7 +467,11 @@ rectangle from a mapped, unblended base into the heap shadow, blend into the
 shadow, and copy back to the mapped buffer, timed in the same iterations (paths
 `shadow-frame`, overlay source mapped, and `shadow-frame-heapsrc`, overlay
 source in cacheable heap). `opaque` overlay, 1920x1080 output, `performance`
-governor, clock at the maximum in every sample. Medians in ms, observed on the
+governor, clock at the maximum in every sample, unless the row says otherwise. On
+the Raspberry Pi 4 and the Verdin AM62P the driver allowed `--output 1920x1080`
+(observed 2026-12-30), so their full-size rows time 1920x1080 dumb buffers: a
+full-size blend timing, not a displayed frame. Their second rows use the output
+the board really shows, which clips the 1920x1080 overlay. Medians in ms, observed on the
 date in the last column; "against the sum" is the total against
 `shadow-refresh` plus the blend and copy parts of `shadow` (mapped) or
 `shadow-heapsrc` (heap), measured separately in the same runs (inferred). It is
@@ -479,11 +486,18 @@ composition.
 | Armadillo-X2, A53 at 1.6 GHz (6, unpinned) | 59.018 / 276.124 / 3.502 | 338.742 (0.82 %) | 58.926 / 59.569 / 3.400 | 122.042 (1.67 %) | 85.068 | 30.961 | +0.08 / -0.21 % | +0.12 / -0.02 % | [observed 2026-12-30](observed/precompose-bench-armadillo-x2-2026-12-30.md) |
 | NanoPC-T6, A76 core cpu4 at 2.4 GHz (6) | 8.727 / 166.535 / 2.158 | 178.275 (4.27 %) | 8.780 / 19.024 / 2.104 | 29.959 (10.56 %) | 42.618 | 7.742 | -1.43 / -0.80 % | -0.07 / +0.41 % | [observed 2026-12-30](observed/precompose-bench-nanopc-t6-2026-12-30.md) |
 | NanoPC-T6, A55 core cpu0 at 1.8 GHz (6) | 46.608 / 232.800 / 1.272 | 280.687 (0.04 %) | 46.758 / 51.108 / 1.318 | 99.217 (0.11 %) | 70.439 | 25.156 | +0.08 / +0.28 % | -0.10 / -0.48 % | [observed 2026-12-30](observed/precompose-bench-nanopc-t6-2026-12-30.md) |
+| Raspberry Pi 4, A72 core cpu2 at 1.8 GHz (5, `ondemand`, not pinned); full-size buffers, not a displayed frame | 16.127 / 308.560 / 3.634 | 328.377 (0.09 %) | 16.123 / 36.829 / 3.451 | 56.407 (0.48 %) | 82.506 | 14.390 | +0.10 / +0.04 % | -0.12 / -1.19 % | [observed 2026-12-30](observed/precompose-bench-rpi4-2026-12-30.md) |
+| Raspberry Pi 4, same core and governor (5); output 1080x1080, so the 1920x1080 columns are a clipped 1080x1080 overlay | 9.027 / 173.433 / 5.308 | 187.917 (0.56 %) | 9.026 / 20.734 / 4.901 | 34.717 (2.19 %) | 82.743 | 14.567 | +0.33 / +2.38 % | -0.02 / -0.64 % | [observed 2026-12-30](observed/precompose-bench-rpi4-2026-12-30.md) |
+| Verdin AM62P, A53 core cpu0 at 1.4 GHz under Torizon, a display demo running on the other cores (5); full-size buffers, not a displayed frame | 87.308 / 412.434 / 5.297 | 505.556 (0.28 %) | 86.788 / 70.694 / 5.323 | 163.070 (0.81 %) | 127.214 | 41.963 | +0.12 / -0.36 % | +0.38 / +0.76 % | [observed 2026-12-30](observed/precompose-bench-verdin-am62p-2026-12-30.md) |
+| Verdin AM62P, same core and conditions (5); output 1024x600, so the 1920x1080 columns are a clipped 1024x600 overlay | 25.749 / 121.566 / 1.626 | 148.989 (0.33 %) | 25.719 / 20.890 / 1.618 | 48.317 (0.78 %) | 125.906 | 41.399 | +0.01 / -0.02 % | +0.03 / -0.08 % | [observed 2026-12-30](observed/precompose-bench-verdin-am62p-2026-12-30.md) |
+| SL1680, A73 core cpu3 at 2100 MHz in 3218 of 3220 samples (5, `schedutil`, not pinned) | 17.440 / 283.562 / 1.787 | 302.654 (0.09 %) | 17.436 / 43.933 / 1.699 | 63.149 (1.56 %) | 75.581 | 15.713 | -0.27 / -1.28 % | -0.31 / -2.67 % | [observed 2026-12-30](observed/precompose-bench-sl1680-2026-12-30.md) |
 
 The parts are medians of their own, so they need not add up exactly to the
 total. The refresh and the copy move the whole rectangle for every kind (read
 from source); the pages carry `premul100`, `premul25` and the smaller sizes.
-Which sizes fit one frame is in §9.4, and the agreement with the sum in §9.5. The one-frame paths under `ondemand` or `schedutil` and the mapping
+Which sizes fit one frame is in §9.4, with the default governor against
+`performance`, and the agreement with the sum in §9.5. The one-frame paths under
+`performance` on the Pi 4 and the SL1680 and the mapping
 attribute are **not measured** on these pages.
 
 Table 9.1b, earlier single runs without the shadow path (observed on the dates
@@ -516,7 +530,6 @@ Other rows:
 | --- | --- |
 | i.MX 8M Nano EVK, A53 | mapped path only, 364 ns per covered pixel ([observed 2026-12-24](precompose-bench-imx8m-nano-evk-2026-12-24.md)); heap, shadow, spread and clock: **not measured (bench pending)**; its board run is held and a later item fills these cells |
 | tailvision-01 (SG2002, riscv64 C906) | **not measured, no DRM output**: kernel 5.10.4 has no `/dev/dri` and no `/sys/class/drm` ([observed 2026-12-26](observed/precompose-bench-tailvision-01-2026-12-26.md)) |
-| Verdin AM62P | not measured (board busy) |
 | MCU core (RT1170 and similar) | **Not measured:** the same on an MCU core (plan #490) |
 
 Conditions recorded on the 2026-12-26 pages (observed 2026-12-26): governor
@@ -612,53 +625,61 @@ text up to the one-frame path leave out the refresh of the shadow. The scenario 
 of `board-scenarios.md` blend one opaque XRGB8888 overlay of (w/2) x (h/2),
 518400 covered pixels at 1920x1080 in every row, read from source in
 [`precompose-overlay-sizes-source.md`](precompose-overlay-sizes-source.md). The
-2026-12-30 runs measured 960x540 on the shadow paths, so the shadow cells of
-the Pi 5, the X2, the T6 and the OK3572-C are measured medians. No bench
-page has a 960x540 case of the in-place or the all-heap blend, so the other
+2026-12-30 runs measured 960x540 on the shadow paths, so every shadow cell but
+the A35's is a measured median, and the fit-bounds runs of that day measured the
+in-place `blend+sync` at 960x540 on the Pi 5, the X2, the T6 and the OK3572-C. No bench
+page has a 960x540 case of the all-heap blend, so the other
 times below are ns per covered pixel of the 1920x1080
 opaque row times 518400, which is **inferred** from the cost per pixel being
-flat across sizes on every page (the 2026-12-24 X2 row blends measured 123.7
+flat across sizes (the 2026-12-24 X2 row blends measured 123.7
 to 124.3 ms against 122.9 ms from this scaling, observed 2026-12-24; the
-2026-12-26 pages show the opaque ns per covered pixel flat across the sizes). The scaled cells use the medians of 2026-12-26;
-the Pi 4 and OK3572-C rows keep their 2026-12-25 single runs in the mapped and
-heap columns, and the Pi 4 shadow cell is scaled from the 2026-12-27 median of
-Table 9.1a (the Pi 4 output is 1080x1080, so a 540x540 overlay would be 291600
-pixels; **not measured** at 960x540).
+2026-12-26 pages show the opaque ns per covered pixel flat across the sizes). The measured in-place medians show how far that holds:
+against the scaling they replace they are 11 % lower on the Pi 5, 5.5 % lower on
+the T6 A76, 16 % lower on the OK3572-C A73 and within 2 % on the X2, the T6 A55
+and the OK3572-C A53 (inferred), so a scaled mapped cell can be off by that much.
+The scaled cells use the medians of 2026-12-26;
+the Pi 4 and OK3572-C rows keep their 2026-12-25 single runs in the scaled
+columns, and the AM62P and SL1680 rows scale the 2026-12-27 and 2026-12-29
+medians of Table 9.1a. The Pi 4 and AM62P shadow cells are from the full-size
+buffers, not from a displayed frame.
 
 | board / core | mapped blend, 518400 px | fits 16.7 ms? | heap blend | fits? | shadow plus copy | fits? |
 | --- | --- | --- | --- | --- | --- | --- |
-| Raspberry Pi 5, A76 | 110.2 ms | no | 4.3 ms | yes | 33.084 ms ([observed 2026-12-30](observed/precompose-bench-rpi5-2026-12-30.md)) | no |
-| Armadillo-X2, A53 | 123.6 ms (observed 2026-12-24 on the row itself: 123.7 to 124.3 ms) | no | 14.9 ms | yes, 1.8 ms to spare | 70.252 ms ([observed 2026-12-30](observed/precompose-bench-armadillo-x2-2026-12-30.md)) | no |
-| NanoPC-T6, A76 | 146.8 ms | no | 4.7 ms | yes | 40.342 ms ([observed 2026-12-30](observed/precompose-bench-nanopc-t6-2026-12-30.md)) | no |
-| NanoPC-T6, A55 | 106.8 ms | no | 12.8 ms | yes | 58.929 ms ([observed 2026-12-30](observed/precompose-bench-nanopc-t6-2026-12-30.md)) | no |
+| Raspberry Pi 5, A76 | 98.113 ms ([observed 2026-12-30](observed/precompose-bench-fit-bounds-rpi5-2026-12-30.md)) | no | 4.3 ms | yes | 33.084 ms ([observed 2026-12-30](observed/precompose-bench-rpi5-2026-12-30.md)) | no |
+| Armadillo-X2, A53 | 122.012 ms ([observed 2026-12-30](observed/precompose-bench-fit-bounds-armadillo-x2-2026-12-30.md); observed 2026-12-24 on the row itself: 123.7 to 124.3 ms) | no | 14.9 ms | yes, 1.8 ms to spare | 70.252 ms ([observed 2026-12-30](observed/precompose-bench-armadillo-x2-2026-12-30.md)) | no |
+| NanoPC-T6, A76 | 138.705 ms ([observed 2026-12-30](observed/precompose-bench-fit-bounds-nanopc-t6-2026-12-30.md)) | no | 4.7 ms | yes | 40.342 ms ([observed 2026-12-30](observed/precompose-bench-nanopc-t6-2026-12-30.md)) | no |
+| NanoPC-T6, A55 | 108.595 ms ([observed 2026-12-30](observed/precompose-bench-fit-bounds-nanopc-t6-2026-12-30.md)) | no | 12.8 ms | yes | 58.929 ms ([observed 2026-12-30](observed/precompose-bench-nanopc-t6-2026-12-30.md)) | no |
 | STM32MP257F-DK, A35 | 186.2 ms | no | 23.2 ms | no | 92.2 ms | no |
-| OK3572-C, A53 (2026-12-25) | 148.1 ms | no | 11.5 ms | yes | 74.484 ms ([observed 2026-12-30](observed/precompose-bench-ok3572-c-2026-12-30.md)) | no |
-| OK3572-C, A73 (2026-12-25) | 168.3 ms | no | 10.4 ms | yes | 72.910 ms ([observed 2026-12-30](observed/precompose-bench-ok3572-c-2026-12-30.md)) | no |
-| Raspberry Pi 4, A72 (2026-12-25) | 122.1 ms | no | 9.2 ms | yes | 79.2 ms (inferred from Table 9.1a, [observed 2026-12-27](observed/precompose-bench-rpi4-2026-12-27.md); ns/px of the clipped 1080x1080 run) | no |
+| OK3572-C, A53 (heap: 2026-12-25) | 146.734 ms ([observed 2026-12-30](observed/precompose-bench-fit-bounds-ok3572-c-2026-12-30.md)) | no | 11.5 ms | yes | 74.484 ms ([observed 2026-12-30](observed/precompose-bench-ok3572-c-2026-12-30.md)) | no |
+| OK3572-C, A73 (heap: 2026-12-25) | 141.965 ms ([observed 2026-12-30](observed/precompose-bench-fit-bounds-ok3572-c-2026-12-30.md)) | no | 10.4 ms | yes | 72.910 ms ([observed 2026-12-30](observed/precompose-bench-ok3572-c-2026-12-30.md)) | no |
+| Raspberry Pi 4, A72 (mapped and heap: 2026-12-25) | 122.1 ms | no | 9.2 ms | yes | 78.501 ms ([observed 2026-12-30](observed/precompose-bench-rpi4-2026-12-30.md)) | no |
+| Verdin AM62P, A53 (mapped and heap: 2026-12-27) | 224.2 ms | no | 17.5 ms | no | 105.032 ms ([observed 2026-12-30](observed/precompose-bench-verdin-am62p-2026-12-30.md)) | no |
+| SL1680, A73 (mapped and heap: 2026-12-29) | 140.9 ms | no | 11.0 ms | yes | 71.675 ms ([observed 2026-12-30](observed/precompose-bench-sl1680-2026-12-30.md)) | no |
 
 Everything in the table is **inferred** from observed numbers (dates above),
-except the A1-A6 row on the X2 and the six shadow cells that link a 2026-12-30
+except the A1-A6 row on the X2 and the cells that link a 2026-12-30
 page, which are direct observations. So the blend of the
 board-scenarios overlay does not fit one 60 Hz frame on any measured board
-when the destination is the mapped dumb buffer, by 6.4 to 11 times; the
-shadow plus copy takes 2 to 5.5 times the frame on all eight rows (six
+when the destination is the mapped dumb buffer, by 5.9 to 13.5 times; the
+shadow plus copy takes 2 to 6.3 times the frame on all ten rows (eight
 boards), so it does not fit either, with the overlay read from a mapped buffer. In
-heap memory the blend fits on seven of the eight rows (all but the A35, which
-takes 23.2 ms). The `shadow` column is the bench's
+heap memory the blend fits on eight of the ten rows (all but the A35, which
+takes 23.2 ms, and the AM62P, 17.5 ms). The `shadow` column is the bench's
 shadow with the overlay in a mapped buffer. With the overlay source in
 cacheable memory (`shadow-heapsrc`, Table 9.1c and §9.5), 960x540 opaque takes
 4.774 ms on the Pi 5 ([observed 2026-12-30](observed/precompose-bench-rpi5-2026-12-30.md)),
 16.235 ms on the X2 ([observed 2026-12-30](observed/precompose-bench-armadillo-x2-2026-12-30.md)),
 5.403 ms on the T6 A76 and 13.696 ms on the T6 A55 ([observed 2026-12-30](observed/precompose-bench-nanopc-t6-2026-12-30.md)), and
-13.014 ms on the OK3572-C A53 and 10.638 ms on its A73 ([observed 2026-12-30](observed/precompose-bench-ok3572-c-2026-12-30.md)). The SL1680,
-which has no row above, gives 11.4 ms by scaling (inferred from a run
-[observed 2026-12-29](observed/precompose-bench-sl1680-2026-12-29.md)). All
-seven medians are within 16.7 ms, but the X2 only by 0.4 ms (inferred), and its
+13.014 ms on the OK3572-C A53 and 10.638 ms on its A73 ([observed 2026-12-30](observed/precompose-bench-ok3572-c-2026-12-30.md)),
+10.476 ms on the Pi 4 with full-size buffers ([observed 2026-12-30](observed/precompose-bench-rpi4-2026-12-30.md)),
+12.021 ms on the SL1680 ([observed 2026-12-30](observed/precompose-bench-sl1680-2026-12-30.md)) and
+19.811 ms on the AM62P with full-size buffers ([observed 2026-12-30](observed/precompose-bench-verdin-am62p-2026-12-30.md)). All
+but the AM62P are within 16.7 ms, but the X2 only by 0.4 ms (inferred), and its
 largest single iteration, 17.610 ms (observed 2026-12-30, from the page's raw
-logs), is not. The six measured values are 2.0 to 5.4 % above a quarter of the 1920x1080 median of the
+logs), is not. The nine measured values are 2.0 to 5.4 % above a quarter of the 1920x1080 median of the
 same runs (inferred), so the scaling is slightly low for this path. This assumes
 the shadow already holds the base; refreshing it is not in these figures. The
-A35 and Pi 4 rows were not run with `shadow-heapsrc` (**not measured**). The smaller overlays measured by the pages fit mapped
+A35 row was not run with `shadow-heapsrc` (**not measured**). The smaller overlays measured by the pages fit mapped
 at 64x64 on every board (0.8 to 3.4 ms) and at 256x256 opaque only on the Pi 4
 (13.2 ms) and the T6 (A76 10.2 ms on 2026-12-25 and 16.3 ms on 2026-12-26, narrowly;
 A55 13.4 to 13.7 ms); the shadow path fits 256x256 opaque on the
@@ -671,8 +692,11 @@ scenes other than A1-A6 are **not measured**; the cost scales with the covered
 pixels (inferred).
 
 With the refresh included, the one-frame path (Table 9.1e) was measured at
-64x64, 256x256, 1920x120, 960x540 and 1920x1080. The sizes whose median total
-fits 16.667 ms (medians observed 2026-12-30, the fit inferred):
+64x64, 256x256, 1920x120, 960x540 and 1920x1080. The table gives the sizes whose median total fits
+16.667 ms (medians observed 2026-12-30, the fit inferred). The two rows of the
+Pi 4 and of the AM62P are the two outputs of Table 9.1e; for the full-size
+buffers the 60 Hz period is a what-if, because neither board shows 1920x1080
+here:
 
 | board / core | mapped overlay source | heap overlay source | page |
 | --- | --- | --- | --- |
@@ -682,17 +706,86 @@ fits 16.667 ms (medians observed 2026-12-30, the fit inferred):
 | Armadillo-X2, A53 | 64x64 and 256x256, all kinds | up to 1920x120, all kinds | [observed 2026-12-30](observed/precompose-bench-armadillo-x2-2026-12-30.md) |
 | NanoPC-T6, A76 | 64x64 and 256x256, all kinds; 1920x120 `premul25` only (9.908 ms) | up to 960x540, all kinds | [observed 2026-12-30](observed/precompose-bench-nanopc-t6-2026-12-30.md) |
 | NanoPC-T6, A55 | 64x64 and 256x256, all kinds | up to 1920x120, all kinds (960x540 `premul25` misses at 17.152 ms) | [observed 2026-12-30](observed/precompose-bench-nanopc-t6-2026-12-30.md) |
+| Raspberry Pi 4, A72, full-size buffers (not displayed) | 64x64 and 256x256, all kinds; 1920x120 `premul25` only (15.460 ms, largest iteration 17.253 ms) | up to 960x540, all kinds (`premul100` 16.206 ms; largest iterations of `opaque` 17.057 ms and `premul100` 19.195 ms) | [observed 2026-12-30](observed/precompose-bench-rpi4-2026-12-30.md) |
+| Raspberry Pi 4, A72, 1080x1080 output, period 16.647 ms | 64x64 and 256x256, all kinds; 1920x120 clipped to 1080x120, `premul25` only (9.114 ms) | up to 960x540, all kinds, 1920x120 clipped to 1080x120 (960x540 `premul100` 16.188 ms, largest iteration 18.698 ms) | [observed 2026-12-30](observed/precompose-bench-rpi4-2026-12-30.md) |
+| Verdin AM62P, A53, full-size buffers (not displayed) | 64x64, all kinds; 256x256 `opaque` (16.409 ms) and `premul25` (14.962 ms) only, largest iterations 18.278 and 18.111 ms | 64x64 and 256x256, all kinds; 1920x120 `premul25` only (13.437 ms) | [observed 2026-12-30](observed/precompose-bench-verdin-am62p-2026-12-30.md) |
+| Verdin AM62P, A53, 1024x600 panel, period 16.994 ms | 64x64, all kinds; 256x256 `opaque` (16.315 ms) and `premul25` (14.852 ms) only, largest iterations 17.845 and 17.149 ms | up to 1920x120 clipped to 1024x120, all kinds | [observed 2026-12-30](observed/precompose-bench-verdin-am62p-2026-12-30.md) |
+| SL1680, A73 | 64x64 and 256x256, all kinds | up to 1920x120, all kinds; 960x540 `opaque` (15.713 ms) and `premul25` (8.628 ms) only (`premul100` misses at 16.923 ms) | [observed 2026-12-30](observed/precompose-bench-sl1680-2026-12-30.md) |
+
+As a what-if, the full-size totals set against the period of the mode the board
+really shows (Pi 4 16.647 ms, AM62P 16.994 ms) fit at the same sizes as against
+16.667 ms (inferred).
 
 So the board-scenarios overlay, 960x540 `opaque`, fits with its refresh only
-with a heap overlay source, and only on three of the six cores (fits inferred):
-the Pi 5 (6.031 ms), T6 A76 (7.742 ms) and OK3572-C A73 (14.946 ms), observed 2026-12-30.
-It does not on the X2 (30.961 ms), T6 A55 (25.156 ms) and OK3572-C A53 (29.393 ms), observed 2026-12-30. An `opaque` 1920x1080 overlay fits on none of the six cores. In
+with a heap overlay source, and only on five of the nine cores (fits inferred):
+the Pi 5 (6.031 ms), T6 A76 (7.742 ms), OK3572-C A73 (14.946 ms), Pi 4 (14.390 ms
+with full-size buffers, 14.567 ms at 1080x1080) and SL1680 (15.713 ms), observed 2026-12-30.
+It does not on the X2 (30.961 ms), T6 A55 (25.156 ms), OK3572-C A53 (29.393 ms)
+and AM62P (41.963 and 41.399 ms), observed 2026-12-30. An `opaque` 1920x1080 overlay fits on none of the nine cores,
+nor does its clipped form on the Pi 4 and the AM62P. In
 every case that fits by median, the largest single iteration of the linked runs
-fits too (inferred), but a discarded Pi 5 session of the same day had one of
-18.602 ms at 1920x120 `premul100`, mapped (observed 2026-12-30). The largest size that fits
-between two measured ones is **not measured**. A fit is CPU time on one core
+fits too (inferred), except where the Pi 4 and AM62P rows give a larger one; the
+margin is 0.036 ms on the SL1680 and 0.012 ms on the Pi 4 at 1080x1080, both
+960x540 `opaque`, heap (inferred). A discarded Pi 5 session of the same day had one of
+18.602 ms at 1920x120 `premul100`, mapped (observed 2026-12-30). A fit is CPU time on one core
 that does nothing else; commit and latch are not included, so it does not show
 that a frame is presented in time.
+
+Runs at 16:9 sizes between those narrow the limit on four boards (5 runs per
+core, `performance`). Each cell is the largest tested size whose median one-frame
+total fits 16.667 ms and the smallest that does not, with the medians in ms; the
+next column is the in-place `blend+sync` at 960x540, in ms (medians observed
+2026-12-30, fits inferred):
+
+| board / core | kind | mapped overlay source: fits / does not | heap overlay source: fits / does not | in-place `blend+sync`, 960x540 | page |
+| --- | --- | --- | --- | --- | --- |
+| Raspberry Pi 5, A76 | `opaque` | 640x360 (15.117) / 800x450 (23.715) | 1280x720 (10.780) / 1600x900 (16.911) | 98.113 | [observed 2026-12-30](observed/precompose-bench-fit-bounds-rpi5-2026-12-30.md) |
+| Raspberry Pi 5, A76 | `premul100` | 640x360 (15.923) / 800x450 (24.947) | 1280x720 (11.578) / 1600x900 (17.940) | 99.154 | [observed 2026-12-30](observed/precompose-bench-fit-bounds-rpi5-2026-12-30.md) |
+| Raspberry Pi 5, A76 | `premul25` | 960x540 (13.999) / 1280x720 (25.070) | 1600x900 (9.283) / none tested | 28.521 | [observed 2026-12-30](observed/precompose-bench-fit-bounds-rpi5-2026-12-30.md) |
+| OK3572-C, A53 | `opaque` | 384x216 (14.321) / 512x288 (25.823) | 640x360 (13.184) / 800x450 (20.474) | 146.734 | [observed 2026-12-30](observed/precompose-bench-fit-bounds-ok3572-c-2026-12-30.md) |
+| OK3572-C, A53 | `premul100` | 384x216 (15.090) / 512x288 (27.233) | 640x360 (13.841) / 800x450 (21.537) | 151.764 | [observed 2026-12-30](observed/precompose-bench-fit-bounds-ok3572-c-2026-12-30.md) |
+| OK3572-C, A53 | `premul25` | 384x216 (13.401) / 512x288 (24.016) | 800x450 (15.566) / 960x540 (22.311) | 86.467 | [observed 2026-12-30](observed/precompose-bench-fit-bounds-ok3572-c-2026-12-30.md) |
+| OK3572-C, A73 | `opaque` | 384x216 (12.285) / 512x288 (22.025) | 960x540 (15.553) / 1280x720 (27.599) | 141.965 | [observed 2026-12-30](observed/precompose-bench-fit-bounds-ok3572-c-2026-12-30.md) |
+| OK3572-C, A73 | `premul100` | 384x216 (13.400) / 512x288 (24.043) | 960x540 (16.220) / 1280x720 (28.999) | 149.467 | [observed 2026-12-30](observed/precompose-bench-fit-bounds-ok3572-c-2026-12-30.md) |
+| OK3572-C, A73 | `premul25` | 384x216 (11.604) / 512x288 (20.691) | 1280x720 (14.992) / none tested | 87.614 | [observed 2026-12-30](observed/precompose-bench-fit-bounds-ok3572-c-2026-12-30.md) |
+| Armadillo-X2, A53 (unpinned) | `opaque` | 384x216 (13.196) / 512x288 (24.006) | 640x360 (13.716) / 800x450 (21.282) | 122.012 | [observed 2026-12-30](observed/precompose-bench-fit-bounds-armadillo-x2-2026-12-30.md) |
+| Armadillo-X2, A53 (unpinned) | `premul100` | 384x216 (13.994) / 512x288 (25.325) | 640x360 (14.647) / 800x450 (22.581) | 126.703 | [observed 2026-12-30](observed/precompose-bench-fit-bounds-armadillo-x2-2026-12-30.md) |
+| Armadillo-X2, A53 (unpinned) | `premul25` | 384x216 (11.887) / 512x288 (21.420) | 800x450 (15.135) / 960x540 (21.828) | 73.187 | [observed 2026-12-30](observed/precompose-bench-fit-bounds-armadillo-x2-2026-12-30.md) |
+| NanoPC-T6, A76 | `opaque` | none / 640x360 (18.909) | 1280x720 (13.550) / 1600x900 (21.407) | 138.705 | [observed 2026-12-30](observed/precompose-bench-fit-bounds-nanopc-t6-2026-12-30.md) |
+| NanoPC-T6, A76 | `premul100` | none / 640x360 (19.784) | 1280x720 (14.370) / 1600x900 (22.623) | 140.495 | [observed 2026-12-30](observed/precompose-bench-fit-bounds-nanopc-t6-2026-12-30.md) |
+| NanoPC-T6, A76 | `premul25` | 800x450 (13.937) / 960x540 (20.127) | 1600x900 (12.948) / none tested | 39.768 | [observed 2026-12-30](observed/precompose-bench-fit-bounds-nanopc-t6-2026-12-30.md) |
+| NanoPC-T6, A55 | `opaque` | 384x216 (11.232) / 512x288 (19.915) | 640x360 (10.986) / 800x450 (17.362) | 108.595 | [observed 2026-12-30](observed/precompose-bench-fit-bounds-nanopc-t6-2026-12-30.md) |
+| NanoPC-T6, A55 | `premul100` | 384x216 (11.890) / 512x288 (21.072) | 640x360 (11.485) / 800x450 (18.332) | 112.754 | [observed 2026-12-30](observed/precompose-bench-fit-bounds-nanopc-t6-2026-12-30.md) |
+| NanoPC-T6, A55 | `premul25` | 384x216 (10.086) / 512x288 (17.893) | 800x450 (11.992) / 960x540 (16.996) | 63.393 | [observed 2026-12-30](observed/precompose-bench-fit-bounds-nanopc-t6-2026-12-30.md) |
+
+The sizes run were 640x360 to 1600x900 on the Pi 5 and the T6 A76, 384x216 to
+960x540 on the X2, the T6 A55 and the OK3572-C A53, and 384x216 to 1280x720 on
+the OK3572-C A73. The pages of the table before close the open cells: on the T6
+A76, 256x256 fits mapped for `opaque` and `premul100` (5.355 and 6.208 ms) and
+1920x1080 `premul25`, heap, misses (18.076 ms); 1920x1080 `premul25`, heap, fits
+on the Pi 5 (12.930 ms) and misses on the OK3572-C A73 (32.232 ms) (observed
+2026-12-30, fits inferred).
+
+By the largest single iteration the same sizes fit, except on the T6 A76, where
+`premul100` heap falls to 960x540 and `premul25` mapped to 640x360 (inferred).
+The OK3572-C A73 at 960x540 `premul100`, heap, has a largest iteration of 16.658
+ms (observed 2026-12-30), 0.009 ms to spare (inferred). The T6 A76 mapped
+`opaque` and `premul100` cases at 640x360 missed in all five runs, but their
+run-to-run range is larger than the miss, so the page counts them as deciding
+nothing (inferred). The limit between two tested sizes, and these sizes on the
+Pi 4, the AM62P and the SL1680, are **not measured**; for those three the
+largest tested size that fits is in the table before.
+
+In place, `blend+sync` at 960x540 fits on none of the six cores for any kind. Of
+the sizes run it fits only for `premul25`, at 640x360 on the Pi 5 (12.542 ms)
+and at 384x216 on the X2 (11.702 ms), the T6 A55 (10.146 ms) and the OK3572-C
+(A53 14.713 ms, A73 15.011 ms) (observed 2026-12-30, fits inferred).
+
+The default governor (`ondemand`; `schedutil` on the OK3572-C) gives one-frame
+medians within -4.1 to +2.0 % of `performance`, and no size changes its fit by
+median (observed 2026-12-30 on the four pages above, ratios inferred); these
+were back-to-back runs with the core at its maximum clock in all but at most one
+sample per set, and a frame that starts on an idle core is **not measured**.
 
 ### 9.5 Does a shadow buffer plus copy beat the in-place mapped blend?
 
@@ -746,7 +839,7 @@ computed and so inferred):
   The second A53 policy (cpu4, five runs, observed 2026-12-28): 296.331 against
   560.714 ms, 0.528, the same ratio as cpu0, with `shadow` within 3 % of cpu0
   over the cases (spread 0.11 % for `shadow`, 18.05 % for `blend+sync`)
-  ([observed 2026-12-28](observed/precompose-bench-ok3572-c-2026-12-28.md)
+  ([observed 2026-12-28](observed/precompose-bench-ok3572-c-2026-12-28.md)).
 - **OK3572-C, A73:** yes. 291.7 against 473.1 ms, 0.62 (spread 0.49 % and
   20.27 %, so less certain); 0.18 to 0.83 over all cases
   ([observed 2026-12-27](observed/precompose-bench-ok3572-c-2026-12-27.md)).
@@ -754,7 +847,7 @@ computed and so inferred):
   436.084 ms, 0.662, against 0.62 on cpu6; `shadow` is 1 % below cpu6 and
   `heap` equal, and the `blend+sync` median differs from cpu6 by 8 % with an
   18.36 % spread, so no core difference is claimed
-  ([observed 2026-12-28](observed/precompose-bench-ok3572-c-2026-12-28.md)
+  ([observed 2026-12-28](observed/precompose-bench-ok3572-c-2026-12-28.md)).
   Weston's share while the bench ran, from `/proc` ticks only (observed
   2026-12-28): 0.051 % of one core (0.0063 % of 8 CPUs) over the ten counted
   runs. Its memory, GPU use and per-thread placement are not measured.
@@ -787,7 +880,7 @@ What this does not show. The shadow wins on the blend, not on a frame: it
 still takes 33 to 368 ms for a full frame and none of the nine fits 16.7 ms
 for a full-screen overlay (§9.4); the bench assumes the shadow already holds
 the base (the refresh from a mapped, unblended base is in the one-frame figures
-of Table 9.1e, on four boards), and the scanout of the result and display are
+of Table 9.1e, on seven boards), and the scanout of the result and display are
 **not measured**; the remaining cost is reading the overlay from
 the mapped buffer (`shadow-blend` is 4 to 8 times `heap`), so the gain depends
 on the overlay source being in the mapping. The reason for the gap, the
@@ -831,11 +924,18 @@ ratios inferred; none counts toward M1, M2 or M3). On the Pi 5 A76
 and `shadow-refresh` 5.129 ms ([observed 2026-12-30](observed/precompose-bench-rpi5-2026-12-30.md)).
 On the OK3572-C A53 they take 49.401 ms against 295.613 ms, 0.17, and 65.247 ms ([observed 2026-12-30](observed/precompose-bench-ok3572-c-2026-12-30.md));
 on its A73 40.935 ms against 290.244 ms, 0.14, and 18.169 ms (observed 2026-12-30, same page).
+On the Pi 4 and the AM62P they were first run on 2026-12-30, with 1920x1080
+buffers that were not displayed: on the Pi 4 A72 (`ondemand`) 40.265 ms against 311.927 ms, 0.13,
+and 16.127 ms ([observed 2026-12-30](observed/precompose-bench-rpi4-2026-12-30.md)); on the AM62P A53 76.664 ms against
+417.852 ms, 0.18, and 87.110 ms ([observed 2026-12-30](observed/precompose-bench-verdin-am62p-2026-12-30.md)). The SL1680 A73
+repeats its 2026-12-29 figures: 45.652 ms against 285.136 ms, 0.16, and 18.319 ms ([observed 2026-12-30](observed/precompose-bench-sl1680-2026-12-30.md)).
+On the Pi 4 at 1080x1080 the `shadow` medians under `ondemand` are within 1.0 %
+of those of 2026-12-27 under `performance` (inferred), at the maximum clock in both.
 
 **Does the one-frame total agree with the sum of the separately measured
 parts?** The total is `shadow-frame` or `shadow-frame-heapsrc`; the sum is
 `shadow-refresh` plus the blend and copy parts of `shadow` or `shadow-heapsrc`
-from the same runs. Over the 30 cases of each core (five sizes, three kinds, two
+from the same runs. Over the 30 cases of each core and output (five sizes, three kinds, two
 overlay sources; medians observed 2026-12-30, every difference inferred):
 
 - **Raspberry Pi 5, A76:** yes, -2.83 to +3.85 %; the larger differences are
@@ -854,12 +954,25 @@ overlay sources; medians observed 2026-12-30, every difference inferred):
   29 to 77 %), so this is read as noise, not as a cost of doing the three steps
   in one iteration ([observed 2026-12-30](observed/precompose-bench-nanopc-t6-2026-12-30.md)).
 - **NanoPC-T6, A55:** yes, -0.48 to +0.75 % (same page).
+- **Raspberry Pi 4, A72:** yes, -1.64 to +3.80 % with full-size buffers (not
+  displayed) and -0.97 to +5.81 % at 1080x1080; the largest differences are heap
+  cases, and the 1920x1080 overlay with full-size buffers is within 0.84 %
+  ([observed 2026-12-30](observed/precompose-bench-rpi4-2026-12-30.md)).
+- **Verdin AM62P, A53 under Torizon:** yes, -0.36 to +1.85 % with full-size
+  buffers (not displayed) and -0.24 to +2.47 % at 1024x600, except one case there,
+  64x64 `premul25` with the heap source: +14.99 %, 0.272 against 0.236 ms, with a
+  12 % spread over runs (cause **not measured**)
+  ([observed 2026-12-30](observed/precompose-bench-verdin-am62p-2026-12-30.md)).
+- **Luna SL1680, A73:** yes, -0.31 to +0.47 % with the mapped source and -2.67 to
+  +3.83 % with the heap source, the last at 64x64 `premul25`, 0.002 ms
+  ([observed 2026-12-30](observed/precompose-bench-sl1680-2026-12-30.md)).
 
-So on these four boards the separately measured parts predict the one-frame
+So on these seven boards the separately measured parts predict the one-frame
 total to within 5 % at 960x540 and 1920x1080 (inferred). With the mapped overlay
 source the blend is most of the 1920x1080 opaque frame, 81 to 95 %; with the
 heap source the refresh is 22 to 56 % of it (inferred from Table 9.1e), so on
-the A53 and A55 cores the refresh costs about as much as the blend or more.
+the A53 and A55 cores the refresh costs about as much as the blend or more, and on
+the A72 and A73 cores less than half of it.
 
 Not measured, still:
 
@@ -867,24 +980,28 @@ Not measured, still:
 - The separate-buffer form, if it is ever built, to confirm or correct §2.
 - The i.MX 8M Nano figures against the heap and shadow paths (bench pending).
 - The mapping attribute on any board; Weston's memory and GPU use on the
-  OK3572-C and the other cores of its policies (cpu5, cpu1-3); a full 1920x1080
+  OK3572-C and the other cores of its policies (cpu5, cpu1-3); a displayed 1920x1080
   frame on the Pi 4 (the sink offers no 1920x1080 mode, so it needs a sink or
-  EDID change and a reboot) and on the AM62P.
+  EDID change and a reboot) and on the AM62P (1024x600 panel); only full-size
+  buffers were timed there.
 - A shadow path with the overlay in cacheable memory, and refresh of the
-  shadow, on the boards not run with them (the A35, the Pi 4 and the AM62P);
-  and the governor as found against `performance` for the shadow path on those
-  boards, the Pi 5 and the OK3572-C.
+  shadow, on the board not run with them (the A35);
+  and the governor as found against `performance` for the separate `shadow` path on that
+  board, the AM62P, the Pi 5 and the OK3572-C.
 - The SL1680 under `performance` (the governor file is root-owned and was not
-  writable by the session user on 2026-12-29, so it ran `schedutil` only).
+  writable by the session user on 2026-12-29 and 2026-12-30, so it ran `schedutil` only).
 - The T6 cores not run with the shadow paths: the A55 cores cpu1 and cpu3 and
   the A76 cores cpu5 and cpu7 (cpu0, cpu2, cpu4 and cpu6 are measured); the
   other SL1680 A73 cores; `ondemand` on the T6 A55 cores for the two opt-in
   paths; and the X2 pinned to one core (no `taskset`) or a shorter-burst
   `ondemand` ramp on any board.
-- The one-frame path (refresh, blend and copy, Table 9.1e) on the boards other
-  than the Pi 5, the OK3572-C, the Armadillo-X2 and the NanoPC-T6; on those
-  four, the largest overlay that fits one frame, the one-frame path under the
-  governor as found, and a refresh of only the changed area.
+- The one-frame path (refresh, blend and copy, Table 9.1e) on the STM32MP257F-DK
+  and the i.MX 8M Nano EVK.
+- On the seven boards that ran it: the exact largest overlay between two tested
+  sizes (§9.4), a refresh of only the changed area, and a frame that starts on an
+  idle core. The one-frame path under `performance` on the Pi 4 and the SL1680,
+  and under the governor as found on the AM62P; on those three also the sizes
+  between the five tested and the in-place `blend+sync` at 960x540.
 - A presented composed frame through the shadow, with its commit-to-latch time,
   on any board.
 
