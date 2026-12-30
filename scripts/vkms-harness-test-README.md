@@ -68,9 +68,11 @@ Runs the in-fence group (F1-F4 of `docs/fences/imx95-board-check-design.md`) in 
 | Code | Meaning |
 | --- | --- |
 | 0 | `VM_TEST_RESULT=0` was on the console: every command exited with 0, or the only exception was `video-ui` ending BLOCKED (exit 3). |
-| 1 | The console has no `VM_TEST_RESULT=0`: a command failed, the VM timed out, or it never got far enough (check `console.log`). |
+| 1 | The console has no `VM_TEST_RESULT=0` (and the `video-ui` exception does not apply): a command failed, the VM timed out, or it never got far enough (check `console.log`). |
 | 2 | Setup failed before the VM: kernel image not readable, no `modules.dep`, `COMMANDS-FILE` not readable, vkms module not found, or a compressed module. |
 | other | `cargo build` failed (set -e), with cargo's status. |
+
+With `--fences`, 0 and 1 follow the rule of the `--fences` section instead; `VM_TEST_RESULT` is not looked at, so a VM run cut off by `VKMS_TIMEOUT` after a `VERDICT` line was printed can still exit 0 if the order check passes. Check `console.log` for `VM_TEST_RESULT=`.
 
 ## Test
 
@@ -78,14 +80,14 @@ Runs the in-fence group (F1-F4 of `docs/fences/imx95-board-check-design.md`) in 
 
 ## Relation to `scripts/vkms-vm-test.sh`
 
-Both scripts build the same VM: the host's kernel image, an initramfs with `tools/vm-init` as PID 1, and the vkms modules loaded in dependency order (`enable_overlay=1 enable_cursor=1` on vkms only). They share the `VKMS_KERNEL` and `VKMS_MODULES` variables and the exit-2 setup errors. They differ in what they run:
+Both scripts build the same VM: the host's kernel image, an initramfs with `tools/vm-init` as PID 1, and the vkms modules loaded in dependency order (`enable_overlay=1 enable_cursor=1` on vkms only). They share the `VKMS_KERNEL` and `VKMS_MODULES` variables and the exit-2 setup errors; only `vkms-vm-test.sh` also checks that the kernel and module versions match (exit 2). They differ in what they run:
 
 | | `vkms-vm-test.sh` | `vkms-harness-test.sh` |
 | --- | --- | --- |
-| Runs | the ignored tests of `composition-drm`'s `vkms` test, and the `twoplane` example | `drm-harness` scenarios (`tools/drm-harness`) |
+| Runs | the ignored tests of `composition-drm`'s `vkms`, `vkms_fence`, `vkms_outfence`, `vkms_implicit_sync`, `vkms_errored_fence`, `latch_two_events` and `vkms_compose` tests, and the `twoplane`, `probe`, `props` and `kms_sweep` examples | `drm-harness` scenarios (`tools/drm-harness`) |
 | Command list | fixed | built in, or `COMMANDS-FILE` |
-| VM | 512 MB, 300 s fixed | 1024 MB, 2 CPUs, `VKMS_TIMEOUT` |
-| Pass condition | `VERDICT twoplane: PASS` and `VM_TEST_RESULT=0` | `VM_TEST_RESULT=0` |
+| VM | 512 MB, `VKMS_VM_TIMEOUT` (default 900 s) | 1024 MB, 2 CPUs, `VKMS_TIMEOUT` (default 900 s) |
+| Pass condition | `VERDICT twoplane: PASS`, `VM_TEST_RESULT=0`, every `VERDICT-EXAMPLE` and `VERDICT-COMPOSE` PASS | `VM_TEST_RESULT=0` or only `video-ui` BLOCKED; `--fences` has its own rule |
 | Work directory | `target/vkms-vm/` | `target/vkms-harness/` |
 
 ## Not for
