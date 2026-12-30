@@ -2766,7 +2766,8 @@ fn blend_status(error: composition_blend::Error) -> ce_status {
     match error {
         composition_blend::Error::BadSurface => CE_ERR_BLEND_BAD_SURFACE,
         composition_blend::Error::BadMap => CE_ERR_BLEND_BAD_MAP,
-        // Only `touched_ranges` reports it, which `ce_blend` does not call.
+        // Only `touched_ranges` reports it: `ce_blend_touched_ranges` without
+        // room for any range. `ce_blend` does not call it.
         composition_blend::Error::NoRoom => CE_ERR_INVALID_ARGUMENT,
     }
 }
@@ -2935,6 +2936,257 @@ fn blend_with_map(
     let mut map = composition_blend::CoverageMap::new(words, src.width, src.height)?;
     map.rebuild_all(src)?;
     composition_blend::blend(dst, dst_pos, src, src_rect, params, Some(&map))
+}
+
+/// See `ce_blend_range` in the header: `length` bytes from byte `offset` of
+/// the destination surface.
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct ce_blend_range {
+    offset: usize,
+    length: usize,
+}
+
+/// Returns true if the caller's size of `ce_blend_range` matches this
+/// library. Apart from `ce_abi_check_blend`, which keeps its signature.
+#[no_mangle]
+pub extern "C" fn ce_abi_check_blend_range(range: usize) -> bool {
+    range == size_of::<ce_blend_range>()
+}
+
+/// Whether `ce_blend` accepts the sizes of the surface: an empty one, or
+/// `stride >= width` and `(height - 1) * stride + width` words within `len`
+/// (as `composition_blend` checks the surfaces of a blend).
+fn surface_fits(surface: &ce_blend_surface) -> bool {
+    if surface.width == 0 || surface.height == 0 {
+        return true;
+    }
+    let need =
+        (u64::from(surface.height) - 1) * u64::from(surface.stride) + u64::from(surface.width);
+    surface.stride >= surface.width && need <= surface.len as u64
+}
+
+/// Reports the destination byte ranges that `ce_blend` with the same
+/// `dst`, `src`, `params` and map writes
+/// (`composition_blend::touched_ranges`), for cache maintenance, and returns
+/// the number of entries of `ranges` used or a negative `ce_status`. Pixel
+/// memory is neither read nor written: the surfaces' pointers are only
+/// checked.
+///
+/// Offsets are bytes from the start of the destination surface
+/// (`dst->pixels`), ascending; adjacent spans are merged. When `ranges` is
+/// too small its last entry is widened to bound the rest. The caller rounds
+/// the ranges to cache lines.
+///
+/// `map_words` not null is the map as a `ce_blend` of the same source that
+/// returned 0 or more left it there; it is only read, and not at all for
+/// `CE_BLEND_OPAQUE`. Null with a count of 0 gives the ranges of a blend
+/// without a map.
+///
+/// Refuses what `ce_blend` refuses, with the same codes, and with
+/// `CE_ERR_INVALID_ARGUMENT` a `ranges` that is null with a non-zero
+/// capacity, misaligned, too long for a slice, overlapping the pixels or the
+/// map (when it is used), or without room for any entry (capacity 0) while
+/// the clipped rectangle is not empty. A refusal writes nothing.
+///
+/// # Safety
+///
+/// `dst`, `src` and `params` must be valid for reads or null. When not null,
+/// `map_words` must be valid for reads of `map_word_count` initialised words
+/// and `ranges` for writes of `range_capacity` entries, and no other thread
+/// may write the map or access `ranges` during the call.
+#[no_mangle]
+pub unsafe extern "C" fn ce_blend_touched_ranges(
+    dst: *const ce_blend_surface,
+    src: *const ce_blend_surface,
+    params: *const ce_blend_params,
+    map_words: *const u32,
+    map_word_count: usize,
+    ranges: *mut ce_blend_range,
+    range_capacity: usize,
+) -> i64 {
+    // SAFETY: per the contract each is valid for reads when not null.
+    let (Some(&dst), Some(&src), Some(&params)) =
+        (unsafe { dst.as_ref() }, unsafe { src.as_ref() }, unsafe {
+            params.as_ref()
+        })
+    else {
+        return CE_ERR_INVALID_ARGUMENT.into();
+    };
+    // The checks of `ce_blend`, in its order, so that both give one answer.
+    if !matches!(params.dst_format, CE_FORMAT_XRGB8888 | CE_FORMAT_ARGB8888) {
+        return CE_ERR_BLEND_UNSUPPORTED.into();
+    }
+    let opaque = match params.blend {
+        CE_BLEND_OPAQUE => true,
+        CE_BLEND_PREMULTIPLIED | CE_BLEND_COVERAGE => false,
+        _ => return CE_ERR_BLEND_UNSUPPORTED.into(),
+    };
+    let (Some(dst_span), Some(src_span)) = (surface_span(&dst), surface_span(&src)) else {
+        return CE_ERR_INVALID_ARGUMENT.into();
+    };
+    let Some(map_span) = array_span(map_words, map_word_count) else {
+        return CE_ERR_INVALID_ARGUMENT.into();
+    };
+    let Some(range_span) = array_span(ranges, range_capacity) else {
+        return CE_ERR_INVALID_ARGUMENT.into();
+    };
+    let use_map = !map_words.is_null() && !opaque;
+    if spans_overlap(dst_span, src_span)
+        || spans_overlap(range_span, dst_span)
+        || spans_overlap(range_span, src_span)
+        || (use_map
+            && (spans_overlap(map_span, dst_span)
+                || spans_overlap(map_span, src_span)
+                || spans_overlap(map_span, range_span)))
+    {
+        return CE_ERR_INVALID_ARGUMENT.into();
+    }
+    let map: Option<&[u32]> = if use_map {
+        let need = ce_blend_map_words(src.width, src.height);
+        if map_word_count < need {
+            return CE_ERR_BLEND_BAD_MAP.into();
+        }
+        // SAFETY: not null, aligned and within `isize::MAX` bytes as checked
+        // above; valid for reads of `map_word_count >= need` words and not
+        // written during the call per the contract: it does not overlap
+        // `ranges`, as checked above.
+        Some(unsafe { core::slice::from_raw_parts(map_words, need) })
+    } else {
+        None
+    };
+    if !surface_fits(&dst) || !surface_fits(&src) {
+        return CE_ERR_BLEND_BAD_SURFACE.into();
+    }
+    let out: &mut [MaybeUninit<ce_blend_range>] = if range_capacity == 0 {
+        &mut []
+    } else {
+        // SAFETY: not null, aligned and within `isize::MAX` bytes as checked
+        // above; valid for writes of `range_capacity` entries, not accessed
+        // by anyone else during the call, per the contract; overlaps no
+        // other slice made here. The entries need not be initialised.
+        unsafe { core::slice::from_raw_parts_mut(ranges.cast(), range_capacity) }
+    };
+    match write_ranges(&dst, &src, &params, map, out) {
+        Ok(used) => used as i64,
+        Err(error) => blend_status(error).into(),
+    }
+}
+
+/// The memory span of a caller's array of `count` entries, if its pointer is
+/// usable for a slice: null only with `count` 0, aligned, and within
+/// `isize::MAX` bytes and the address space.
+fn array_span<T>(ptr: *const T, count: usize) -> Option<(usize, usize)> {
+    if ptr.is_null() {
+        return (count == 0).then_some((0, 0));
+    }
+    if (ptr as usize) % align_of::<T>() != 0 {
+        return None;
+    }
+    byte_span(ptr as usize, count.checked_mul(size_of::<T>() / 4)?)
+}
+
+/// `composition_blend::touched_ranges` into the caller's entries, which are
+/// not its `ByteRange`s, with a map that is already built, which a
+/// `CoverageMap` cannot take (`CoverageMap::new` clears its words). So the
+/// spans are walked here, each is clipped and placed by `touched_ranges`,
+/// and they are merged and widened by its rule. The surfaces must fit
+/// ([`surface_fits`]) and `map` hold the words of the whole source.
+fn write_ranges(
+    dst: &ce_blend_surface,
+    src: &ce_blend_surface,
+    params: &ce_blend_params,
+    map: Option<&[u32]>,
+    out: &mut [MaybeUninit<ce_blend_range>],
+) -> Result<usize, composition_blend::Error> {
+    // The ranges of `rect` of the source placed at `pos`. The mode only says
+    // whether a map is used, and none is passed.
+    let touched = |rect, pos, found: &mut [composition_blend::ByteRange]| {
+        composition_blend::touched_ranges(
+            (dst.width, dst.height, dst.stride),
+            pos,
+            (src.width, src.height),
+            rect,
+            composition_blend::SrcMode::Opaque,
+            None,
+            found,
+        )
+    };
+    if out.is_empty() {
+        let rect = composition_blend::Rect {
+            x: params.src_x,
+            y: params.src_y,
+            w: params.src_width,
+            h: params.src_height,
+        };
+        return touched(rect, (params.dst_x, params.dst_y), &mut []);
+    }
+    let x_end = params.src_x.saturating_add(params.src_width).min(src.width);
+    let y_end = params
+        .src_y
+        .saturating_add(params.src_height)
+        .min(src.height);
+    if params.src_x >= x_end {
+        return Ok(0);
+    }
+    let run = composition_blend::RUN;
+    let words_per_row = ce_blend_map_words(src.width, 1);
+    let covered = |x: u32, y: u32| {
+        map.is_none_or(|words| {
+            let bit = x / run;
+            let word = words[y as usize * words_per_row + (bit / 32) as usize];
+            word >> (bit % 32) & 1 != 0
+        })
+    };
+    let mut used = 0usize;
+    // The last entry written, as `[start, end)`.
+    let mut last = composition_blend::ByteRange::default();
+    for y in params.src_y..y_end {
+        // A position past `u32::MAX` is past every destination.
+        let Some(dst_y) = params.dst_y.checked_add(y - params.src_y) else {
+            break;
+        };
+        if dst_y >= dst.height {
+            break;
+        }
+        let mut x = params.src_x;
+        while x < x_end {
+            // Without a map the whole row is one span; with one, a run.
+            let end = match map {
+                None => x_end,
+                Some(_) => (x / run + 1).saturating_mul(run).min(x_end),
+            };
+            let start = core::mem::replace(&mut x, end);
+            if !covered(start, y) {
+                continue;
+            }
+            let Some(dst_x) = params.dst_x.checked_add(start - params.src_x) else {
+                break;
+            };
+            let rect = composition_blend::Rect {
+                x: start,
+                y,
+                w: end - start,
+                h: 1,
+            };
+            let mut found = [composition_blend::ByteRange::default()];
+            if touched(rect, (dst_x, dst_y), &mut found)? == 0 {
+                break; // Right of the destination, as is the rest of the row.
+            }
+            let [span] = found;
+            if used > 0 && (last.end == span.start || used == out.len()) {
+                last.end = span.end;
+            } else {
+                last = span;
+                used += 1;
+            }
+            out[used - 1].write(ce_blend_range {
+                offset: last.start,
+                length: last.end - last.start,
+            });
+        }
+    }
+    Ok(used)
 }
 
 #[cfg(test)]

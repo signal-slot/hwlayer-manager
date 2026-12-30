@@ -49,6 +49,7 @@ release, rename **Unreleased** to the version and date and open a new empty one.
 - composition-ffi: readiness tokens for asynchronously written buffers in the C ABI, declared in `crates/composition-ffi/include/composition_engine.h` (host tests).
 - composition-ffi-staticlib: static library for C programs, split out of `composition-ffi`, which is now an rlib (2026-11-21).
 - composition-ffi: `ce_blend`, the reference blender of `composition-blend` for C callers (`ce_blend_surface`, `ce_blend_params`, `ce_blend_map_words`, `ce_abi_check_blend`, `CE_ERR_BLEND_BAD_SURFACE` (-64), `CE_ERR_BLEND_BAD_MAP` (-65)), declared in `crates/composition-ffi/include/composition_engine.h`; host tests compare it with `composition_blend::blend`; no board run (2026-12-24).
+- composition-ffi: `ce_blend_touched_ranges`, the destination byte ranges a `ce_blend` with the same arguments writes (`composition_blend::touched_ranges`), for cache maintenance (`ce_blend_range`, `ce_abi_check_blend_range`, `CE_ABI_CHECK_BLEND_RANGE()`); `ce_blend`, its structures and `CE_ABI_CHECK_BLEND()` unchanged; host tests only, no board run (2026-12-30).
 - backends/twoplane: the two-plane C backend taken from the AM62P demo firmware, free of Zephyr (port table instead), host-tested, with adversarial event-ordering host tests (2026-11-26, 2026-11-28).
 - scripts: `cross-aarch64.sh`, a static aarch64 Linux cross-build of the DRM backend, probe and harness (2026-11-28).
 - scripts: `build-dlm-aarch64.sh`, which builds AGL drm-lease-manager for aarch64 with a self-bootstrapped sysroot (2026-11-28).
