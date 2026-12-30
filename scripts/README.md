@@ -169,7 +169,9 @@ Data that tests read is under [`testdata/`](testdata/).
 
 ## i.MX RT1170
 
+- [`build-rt1170-apps`](build-rt1170-apps-README.md)
 - [`rt1170-blend-bench-report`](rt1170-blend-bench-report-README.md)
+- [`rt1170-blend-vs-memory.py`](rt1170-blend-vs-memory-README.md): RT1170 blend cycles per pixel next to the mem-bench cycles per word; the ratio is inferred.
 
 ## libliftoff cross-check
 
