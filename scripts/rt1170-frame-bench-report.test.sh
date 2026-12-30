@@ -1,0 +1,129 @@
+#!/bin/sh
+# Self-test for rt1170-frame-bench-report.py.
+# Run: sh scripts/rt1170-frame-bench-report.test.sh
+# SYNTHETIC: every console log below is made up (invented numbers, written by
+# hand in the app's formats) and says so in its first line. None is a board run
+# and no figure in them is a measurement.
+here=$(cd "$(dirname "$0")" && pwd)
+report=$here/rt1170-frame-bench-report.py
+work=$(mktemp -d "${TMPDIR:-/tmp}/rt1170-frame-report-test.XXXXXX") || exit 2
+trap 'rm -rf "$work"' EXIT HUP INT TERM
+fail=0
+ok() { echo "ok: $1"; }
+bad() { echo "FAIL: $1"; fail=1; }
+
+# stats CMIN CMED CMAX: at 1 GHz, so that ns equal cycles.
+stats() { echo "cycles_min=$1 cycles_median=$2 cycles_max=$3 ns_min=$1 ns_median=$2 ns_max=$3"; }
+
+# CR LF, a boot banner, a Zephyr log prefix, serial noise, a span name the app
+# does not have. The span medians of the first case do not add up to its frame.
+printf '%s\r\n' \
+    'SYNTHETIC console log: invented numbers, not a board run' \
+    '*** Booting Zephyr OS build v4.5.0 ***' \
+    'FRAME-INFO app=rt1170_frame_bench board=mimxrt1170_evk@B/mimxrt1176/cm7 iterations=50 warmup=2' \
+    'FRAME-INFO buffers dst0=0x80000000 dst1=0x80384000 overlay=0x80708000 map=0x807e9000 ranges=0x20000000' \
+    'FRAME-INFO placement ce_present_multi=0x30001000 ce_blend=0x30002000 engine=0x80800000 main_stack=0x80002f60' \
+    'FRAME-INFO abi_check=1' \
+    'CLOCK m7_root_hz=1000000000 sys_clock_hw_cycles_per_sec=999000000 SystemCoreClock=528000000 (unused)' \
+    'CLOCK ns_from=m7_root hz=1000000000' \
+    'CACHE dcache=on icache=on ccr=0x00070200 (board default, not changed by the app)' \
+    'DWT lsr=0x00000000 unlocked=0 ctrl=0x40000001 count_check_cycles=4012 read_overhead_cycles=1' \
+    'FRAME-INFO at=header uptime_ms=45012' \
+    'FRAME-BENCH v1 soc=nxp,mimxrt1176 output=720x1280 iterations=50' \
+    'FRAME-SCENE case=64x64-opaque output=720x1280 overlay=64x64 at=328,608 blend=opaque' \
+    'FRAME-CHECK case=64x64-opaque ok inside=4096 inside_bad=0 outside=917504 outside_bad=0' \
+    "FRAME-CASE case=64x64-opaque $(stats 900 1000 1500)" \
+    "xx@@FRAME-SPAN case=64x64-opaque span=draw $(stats 600 750 800)" \
+    "[00:00:45.100,000] <inf> x: FRAME-SPAN case=64x64-opaque span=brand_new_span $(stats 100 125 130)" \
+    "FRAME-SPAN case=64x64-opaque span=rest $(stats 10 20 30)" \
+    'FRAME-SCENE case=no-overlay+draw_clean output=720x1280 overlay=0x0 at=0,0 blend=none' \
+    'FRAME-CHECK case=no-overlay+draw_clean ok inside=0 inside_bad=0 outside=921600 outside_bad=0' \
+    "FRAME-CASE case=no-overlay+draw_clean $(stats 1800 2000 2500)" \
+    "FRAME-SPAN case=no-overlay+draw_clean span=draw $(stats 1400 1500 1600)" \
+    "FRAME-SPAN case=no-overlay+draw_clean span=engine $(stats 300 340 400)" \
+    'FRAME-INFO at=end uptime_ms=47012 main_stack_size=24576 main_stack_unused=9272' \
+    'FRAME-DONE status=ok cases=2 errors=0' \
+    > "$work/frame.txt"
+
+run() { python3 -I "$report" --date 2026-12-30 "$@" > "$work/out" 2> "$work/err"; rc=$?; }
+has() { grep -F -x -q -- "$1" "$work/out" && ok "$2" || bad "$2: missing line: $1"; }
+good() { [ $rc -eq 0 ] && ok "$1 exits 0" || bad "$1 rc $rc: $(cat "$work/err")"; }
+
+run "$work/frame.txt"
+good "good log"
+has '| frame.txt | mimxrt1170_evk@B/mimxrt1176/cm7 | 50 | 1000000000 Hz, from m7_root | 2 |' "run facts"
+has '| 64x64-opaque | - | 900 | 1000 | 1500 | - |' "whole frame"
+has '| 64x64-opaque | draw | - | 750 | - | 75.0 % |' "span, noise before it stripped"
+has '| 64x64-opaque | brand_new_span | - | 125 | - | 12.5 % |' "unknown span, log prefix stripped"
+has '| no-overlay+draw_clean | engine | - | 340 | - | 17.0 % |' "share of its own case"
+has 'Medians of the spans need not add up to the median frame.' "note under the table"
+grep -q '2026-12-30' "$work/out" && ok "date in caption" || bad "date in caption"
+grep -q 'spread of the medians' "$work/out" && bad "spread with one log" || ok "no spread with one log"
+
+sed 's/ns_median=1000 /ns_median=1100 /' "$work/frame.txt" > "$work/frame2.txt"
+run "$work/frame.txt" "$work/frame2.txt" "$work/frame.txt"
+good "several logs"
+has '| 64x64-opaque | - | 3 | 1000 | 1100 | 100 | 10.0 % |' "frame spread"
+has '| 64x64-opaque | brand_new_span | 3 | 125 | 125 | 0 | 0.0 % |' "span spread"
+has '| 64x64-opaque | draw | - | 750 | - | 68.2 % |' "share uses its own log's median frame"
+
+# Noise: NUL bytes inside lines, non-UTF-8 bytes on their own and before a
+# keyword, unrelated lines, ANSI colour around a line, bare CR line ends.
+{
+    printf '\377\376\000\000 garbage \200\n'
+    awk '{ sub(/\r$/, ""); if (/FRAME-CASE/) printf "\377\200"; print }' "$work/frame.txt" \
+        | sed 's/ cases=2/ cas\x00es=2/; s/^FRAME-BENCH.*/\x1b[0m&\x1b[0m\x00/' | tr '\n' '\r'
+    printf 'unrelated line\n'
+} > "$work/noise.txt"
+run "$work/frame.txt"
+sed 's/frame\.txt/X/' "$work/out" > "$work/want"
+run "$work/noise.txt"
+good "noisy log"
+sed 's/noise\.txt/X/' "$work/out" > "$work/got"
+cmp -s "$work/want" "$work/got" && ok "noise changes no figure" || bad "noise changed the tables"
+
+# refused SED_EXPRESSION REASON NAME
+refused() {
+    tr -d '\r' < "$work/frame.txt" | sed -e "$1" > "$work/bad.txt"
+    run "$work/bad.txt"
+    if [ $rc -eq 1 ] && [ ! -s "$work/out" ] && grep -F -q -- "$2" "$work/err"; then
+        ok "$3 refused"
+    else
+        bad "$3: rc $rc: $(cat "$work/err")"
+    fi
+}
+refused '/FRAME-DONE/,$d' 'no FRAME-DONE line' "cut log"
+refused 's/DONE status=ok/DONE status=fail/' 'status=fail, not ok' "status=fail"
+refused 's/ cases=2/ cases=3/' 'cases=3 but 2 case lines' "wrong case count"
+refused 's/^FRAME-DONE/FRAME-ERROR synthetic\n&/' 'FRAME-ERROR synthetic' "FRAME-ERROR"
+refused '/CHECK case=64x64/s/ ok / fail /' 'failed FRAME-CHECK' "failed check"
+refused '/CHECK case=64x64/d' 'no FRAME-CHECK line' "missing check"
+refused '/^FRAME-CASE case=64x64/s/cycles_min=900/cycles_min=0/' '64x64-opaque: minimum of 0' \
+    "zero case minimum"
+refused '/span=rest/s/cycles_min=10/cycles_min=0/' 'span rest: minimum of 0' "zero span minimum"
+refused '/span=rest/s/ns_min=10/ns_min=0/' 'span rest: minimum of 0' "zero ns minimum"
+refused '/^FRAME-BENCH/d' 'no FRAME-BENCH v1 header' "no header"
+refused '/^FRAME-BENCH/p' 'second FRAME-BENCH' "two runs"
+refused '/^FRAME-CASE case=64x64/d; s/cases=2/cases=1/' 'has no FRAME-CASE' "span without case"
+refused '/SPAN case=no-overlay/d' 'no FRAME-SPAN line' "case without spans"
+refused 's/ns_max=30$/ns_max=30x/' 'malformed line' "garbled line"
+refused 's/ns_median=20 /ns_median=40 /' 'min <= median <= max' "median above max"
+
+# A bad second log: nothing on stdout.
+head -n 16 "$work/frame.txt" > "$work/cut.txt"
+run "$work/frame.txt" "$work/cut.txt"
+[ $rc -eq 1 ] && [ ! -s "$work/out" ] && grep -q 'cut.txt' "$work/err" \
+    && ok "bad second log refused" || bad "bad second log rc $rc"
+
+exits2() {
+    name=$1; shift
+    python3 -I "$report" "$@" > "$work/out" 2> "$work/err"; rc=$?
+    [ $rc -eq 2 ] && [ ! -s "$work/out" ] && ok "$name exits 2" || bad "$name rc $rc"
+}
+exits2 "no --date" "$work/frame.txt"
+exits2 "bad date" --date 2026-13-01 "$work/frame.txt"
+exits2 "no log" --date 2026-12-30
+exits2 "missing log" --date 2026-12-30 "$work/missing.txt"
+
+[ $fail -eq 0 ] && echo "all passed (synthetic logs, not a board run)" || echo "FAILED"
+exit $fail
