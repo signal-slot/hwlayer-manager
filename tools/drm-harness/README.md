@@ -78,6 +78,7 @@ drm-harness [OPTIONS] <SCENARIO>
 | `--producers local\|external` | `local` | who allocates and draws the buffers, see [Producers](#producers) |
 | `--max-compositions 1\|2` | 1 | with `--precompose` or `precompose-fill` only: how many compositions the engine may plan for one frame (`Engine::set_max_compositions`); with 2 the `VERDICT` reason adds the per-frame counts. See [Stopped producer and two compositions](#stopped-producer-and-two-compositions-cpu-pre-composition) |
 | `--trace <FILE>` | off | write the engine's structured trace to FILE, see [Trace](#trace) |
+| `--frame-records` | off | `rotate` only: print one `frame_times` record per committed frame, see [Frame records](#frame-records) |
 | `--fence-source auto\|sw_sync\|vgem\|panthor\|v3d\|kbase-kcpu\|pvr-sw\|galcore\|none` | `auto` | fence scenarios: where fences come from, see [In-fence scenarios](#in-fence-scenarios) |
 | `--hold-ms <N>` | 5000 | `fence-hold`, `fence-timeout`: how long the fence stays unsignalled (1 to 86400000) |
 | `--repeats <N>` | 20 | `fence-signal`: repetitions (1 to 1000) |
@@ -116,6 +117,67 @@ prints `TRACE <type> <count>` lines in a fixed order, zeros included: `lines`
 with the line number and reason (nothing is counted around a bad line) for a
 malformed line or a file without trace lines, 2 if it cannot be read.
 `scripts/board-scenarios.sh --trace` uses both.
+
+## Frame records
+
+`--frame-records` (`rotate` only, with or without `--precompose`; refused with
+any other scenario) prints one record per committed frame, after the wait for
+its latch:
+
+```text
+frame_times step=rotate submission=<n> commit_start_ns=<ns> commit_us=<us>
+  flip_clock=monotonic|other|unknown flip_ns=<ns>|- flip_sequence=<n>|- latency_us=<us>|-
+```
+
+(one line). Without the flag no `frame_times` record is printed and the output
+is unchanged.
+
+| Field | Contents | Clock |
+|-------|----------|-------|
+| `step` | always `rotate` | none |
+| `submission` | the submission id of the commit | none |
+| `commit_start_ns` | read just before the commit call, ns | `CLOCK_MONOTONIC` |
+| `commit_us` | duration of the commit call; with `--precompose` it includes the CPU blend (and printing the `compose` record) | Rust `Instant`, a duration (`CLOCK_MONOTONIC` on Linux) |
+| `flip_clock` | the clock of the kernel's flip timestamps, from `DRM_CAP_TIMESTAMP_MONOTONIC`, asked once per run: `monotonic`, `other` (the capability is 0) or `unknown` (the query failed) | none |
+| `flip_ns` | the timestamp of this submission's page-flip event, ns (µs resolution); `-` without that event or unless `flip_clock=monotonic` | `CLOCK_MONOTONIC` |
+| `flip_sequence` | the vertical blank counter in that event, 32 bits; `-` without the event | none, a count |
+| `latency_us` | from just before the commit call to the harness seeing the latch, as in `commit` records; `-` if not latched | Rust `Instant`, a duration |
+
+A frame that is dropped, lost with the device or not latched within 1 s ends
+`rotate`, and still gets its record, with `-` for what is missing. A failed
+commit gets no record, and neither does the last frame of a run that a stop
+signal, an `--early-release` error or a failed event read ends before its latch
+is seen.
+
+For the blend and commit-to-flip times of composed frames:
+
+```sh
+drm-harness ... --precompose --frame-records --frames N rotate > run.log
+python3 -I scripts/compose-latch-metrics.py [--refresh-us N] run.log
+```
+
+`--refresh-us N` is the refresh period, `1000000000 / refresh_mhz` of the
+`output` record. The script computes `commit_to_flip_us` (`flip_ns` minus
+`commit_start_ns`) and `flip_seq_diff` (`flip_sequence` minus that of the
+previous submission); see
+[`scripts/compose-latch-metrics-README.md`](../../scripts/compose-latch-metrics-README.md).
+A CPU blend is not hardware composition, and none of these figures counts
+toward M1, M2 or M3.
+
+Limits (read from source):
+
+- The output must be one where the planner has to compose. On an output with
+  enough planes the `frame_times` records are still printed, but the script has
+  no composed frame to report.
+- The first frame includes the modeset. Neither the records nor the script
+  remove it (the `rotate_result` latency and interval statistics still leave it
+  out).
+- `commit_to_flip_us` includes the blend. A driver with precise vertical blank
+  timestamps reports the end of the vertical blank, so it can be larger than
+  the script's `latched_us` (from `latency_us`).
+- A driver without a vertical blank counter reports sequence 0 for every flip;
+  `flip_seq_diff` is then `n/a`, with an `NA` line.
+- No board run has been made with the flag yet.
 
 ## Rows, exit codes and a board run
 
@@ -401,7 +463,8 @@ drm-harness precompose-bench --paths map,direct,direct-heapsrc
 premultiplied kinds need the destination, so they have none, and this is not an
 error. After the timing the rectangle must equal the normal opaque blend,
 computed apart in heap memory, or the run fails. With the default sizes the
-command above prints 44 lines: 5 per opaque case, 3 per premultiplied one.
+command above prints 44 `BENCH` lines (between the header and `BENCH-END`): 5
+per opaque case, 3 per premultiplied one.
 
 ## On vkms
 
