@@ -19,9 +19,13 @@
 #                  VERDICT lines are printed and the exit status is 0 if the
 #                  VM finished (VM_TEST_RESULT= on the console) and the group
 #                  printed VERDICT lines, whatever they say: a
-#                  FAIL (F1 is expected to FAIL on vkms, which does not wait
-#                  on a non-blocking commit) or BLOCKED is the result, not a
-#                  script error. The trace goes to the console and
+#                  FAIL or BLOCKED is the result, not a script error. F1
+#                  passed on vkms in the QEMU VM (observed 2026-12-12,
+#                  docs/fences/vkms-source.md section 7a). Why, inferred
+#                  from source: a nonblocking vkms commit is held until the
+#                  in-fence signals
+#                  (docs/fences/vkms-errored-fence-source.md sections 3
+#                  and 4). The trace goes to the console and
 #                  scripts/check-fence-order.sh runs on it afterwards.
 #                  vkms-VM result only, never a board result.
 #
