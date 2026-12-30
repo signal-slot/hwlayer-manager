@@ -4,7 +4,7 @@
 # Project rule: no board addresses, host names, IPs, serial numbers, UART
 # paths or credentials in any file or commit message.
 #
-# Run (needs only git, grep and a POSIX sh):
+# Run (needs git, grep, sed, a POSIX sh, and gzip for compressed files):
 #   scripts/check-no-board-secrets.sh [BASE_REF]      # see "Base" below
 #   scripts/check-no-board-secrets.sh FILE_OR_DIR...  # path form, see below
 #   scripts/check-no-board-secrets.sh -- FILE_OR_DIR...  # path form, forced
@@ -32,7 +32,25 @@
 # every tracked file counts as added, and the messages of all commits in
 # `git rev-list HEAD` are scanned. The base or mode used is printed to stderr.
 # Exit status: 0 clean, 1 hit(s) (printed as "kind: file:line: text"),
-# 2 usage error.
+# 2 usage error, 3 incomplete scan (see below).
+#
+# Compressed files: a *.gz or *.tgz file is decompressed with gzip and the
+# decompressed lines are scanned, reported as "kind: file.gz:line: text"; path
+# exclusions and FIXTURES match the path of the compressed file. In the diff
+# form every .gz added or modified between the base and HEAD (every tracked
+# one in a full scan) is read with `git show HEAD:path` and scanned in FULL,
+# not only its changed lines. Only HEAD is read: an earlier version of a file
+# inside the branch is not. A .gz that cannot be decompressed (corrupt, empty,
+# trailing garbage) or a missing gzip program prints
+# "check-no-board-secrets: cannot scan <path>: <reason>" on stderr and the
+# exit status is 3, also when there are hits (they are still printed).
+#
+# Binary files: a file (or decompressed content) with a NUL byte is binary if
+# its extension is a known binary one (.jpg, .png, ...) or, for an extension
+# that is neither that nor a known text one, more than a tenth of its bytes are
+# control bytes. It prints "not scanned (binary): <path>" on stderr and does
+# not change the exit status; pictures get no text recognition. Every other
+# file is scanned, NUL bytes read as spaces (a .tar inside .gz included).
 #
 # Patterns:
 #   ipv4      a.b.c.d dotted quad
@@ -269,35 +287,146 @@ else
     log_range="$base..HEAD"
     desc="$base...HEAD"
 fi
-# Path form: present each file as an all-added diff so the loop below, its
-# exclusions and every pattern apply unchanged.
-file_lines() {
-    for f in "$@"; do
-        p=$f
-        while :; do
-            case $p in ./*) p=${p#./} ;; *) break ;; esac
-        done
-        printf '+++ b/%s\n@@ -0,0 +1 @@\n' "$p"
-        while IFS= read -r l || [ -n "$l" ]; do
-            printf '+%s\n' "$l"
-        done <"$f"
-    done
-}
-added_diff() {
-    if [ "$filemode" -eq 1 ]; then
-        file_lines "$@"
-    elif [ "$full" -eq 1 ]; then
-        git -c core.quotepath=off diff -U0 --no-color --no-ext-diff "$base" HEAD
-    else
-        git -c core.quotepath=off diff -U0 --no-color --no-ext-diff "$base...HEAD"
-    fi
-}
+# Bytes, not characters: a byte that is invalid in the user's locale must not
+# make grep treat the stream as binary and drop its lines.
+LC_ALL=C
+export LC_ALL
+unset GZIP
 
 work=$(mktemp -d "${TMPDIR:-.}/nbs.XXXXXX") || exit 2
 trap 'rm -rf "$work"' EXIT HUP INT TERM
 raw=$work/raw
 stream=$work/stream
 hits=$work/hits
+errors=$work/errors
+
+# scan_error PATH REASON: something could not be scanned; exit 3 at the end.
+scan_error() {
+    echo "check-no-board-secrets: cannot scan $1: $2" >&2
+    echo "$1" >>"$errors"
+}
+
+# is_binary NAME FILE: see "Binary files" in the header.
+is_binary() {
+    size=$(wc -c <"$2")
+    nonul=$(tr -d '\000' <"$2" | wc -c)
+    [ "$nonul" -ne "$size" ] || return 1
+    case $1 in
+    *.txt | *.log | *.md | *.err | *.out | *.json | *.csv | *.yml | *.yaml | \
+        *.toml | *.conf | *.sh | *.py | *.rs | *.c | *.h) return 1 ;;
+    *.[Jj][Pp][Gg] | *.[Jj][Pp][Ee][Gg] | *.[Pp][Nn][Gg] | *.[Gg][Ii][Ff] | \
+        *.[Bb][Mm][Pp] | *.[Ww][Ee][Bb][Pp] | *.[Tt][Ii][Ff] | *.[Tt][Ii][Ff][Ff] | \
+        *.ico | *.pdf | *.mp4 | *.webm | *.mkv | *.avi | *.ppm | *.raw | \
+        *.ttf | *.otf | *.woff | *.woff2 | *.zip | *.xz | *.bz2 | *.zst | *.7z | \
+        *.bin | *.img | *.dtb | *.dtbo | *.o | *.a | *.so | *.elf | *.ko | \
+        *.wasm | *.pyc) return 0 ;;
+    esac
+    ctl=$(tr -dc '\000-\010\016-\032\034-\037' <"$2" | wc -c)
+    [ $((ctl * 10)) -gt "$size" ]
+}
+
+# prepare PATH FILE: FILE holds the bytes of PATH. Sets src to the file whose
+# lines are to be scanned; returns 1 (after saying why) if there is none.
+prepare() {
+    src=$2
+    inner=$1
+    case $1 in
+    *.[Gg][Zz] | *.[Tt][Gg][Zz])
+        if ! command -v gzip >/dev/null 2>&1; then
+            scan_error "$1" "gzip program not found"
+            return 1
+        fi
+        if ! gzip -dc <"$2" >"$work/plain" 2>"$work/gzerr"; then
+            scan_error "$1" "$(sed -n '/./{p;q;}' "$work/gzerr")"
+            return 1
+        fi
+        src=$work/plain
+        inner=${1%.*}
+        case $1 in *.[Tt][Gg][Zz]) return 0 ;; esac
+        case $inner in *.tar) return 0 ;; esac
+        ;;
+    esac
+    if is_binary "$inner" "$src"; then
+        echo "not scanned (binary): $1" >&2
+        return 1
+    fi
+}
+
+# as_added PATH FILE: present FILE as an all-added diff of PATH, so the loop
+# below, its exclusions and every pattern apply unchanged.
+as_added() {
+    printf '+++ b/%s\n@@ -0,0 +1 @@\n' "$1"
+    tr '\000' ' ' <"$2" |
+    while IFS= read -r l || [ -n "$l" ]; do
+        printf '+%s\n' "$l"
+    done
+}
+file_lines() {
+    for f in "$@"; do
+        p=$f
+        while :; do
+            case $p in ./*) p=${p#./} ;; *) break ;; esac
+        done
+        prepare "$p" "$f" || continue
+        as_added "$p" "$src"
+    done
+}
+
+# Diff form: handle the files git would not show as lines (compressed ones and
+# those it calls binary). "$@" becomes the pathspecs to leave out of the diff;
+# the lines of compressed files are collected in $work/extra.
+tab=$(printf '\t')
+: >"$work/extra"
+if [ "$filemode" -eq 0 ]; then
+    if [ "$full" -eq 1 ]; then
+        set -- "$base" HEAD
+    else
+        set -- "$base...HEAD"
+    fi
+    git -c core.quotepath=off -c diff.relative=false diff --numstat \
+        --no-renames --diff-filter=AMT "$@" >"$work/names" || exit 2
+    set --
+    while IFS="$tab" read -r added deleted path; do
+        case $path in
+        *.[Gg][Zz] | *.[Tt][Gg][Zz] | *.[Gg][Zz]\" | *.[Tt][Gg][Zz]\") gz=1 ;;
+        *) gz=0 ;;
+        esac
+        [ "$gz" -eq 1 ] || [ "$added" = - ] || continue
+        case $path in
+        \"*)
+            scan_error "$path" "file name that git quotes"
+            continue
+            ;;
+        esac
+        # Regular files only (no symbolic link or submodule).
+        case $(git ls-tree --full-tree HEAD -- ":(literal)$path") in
+        100*) ;;
+        *) continue ;;
+        esac
+        if ! git show "HEAD:$path" >"$work/blob"; then
+            scan_error "$path" "git show failed"
+        elif prepare "$path" "$work/blob"; then
+            # Text that git calls binary stays in the diff (--text below).
+            [ "$gz" -eq 1 ] || continue
+            as_added "$path" "$src" >>"$work/extra"
+        fi
+        set -- "$@" ":(top,exclude,literal)$path"
+    done <"$work/names"
+fi
+added_diff() {
+    if [ "$filemode" -eq 1 ]; then
+        file_lines "$@"
+        return
+    fi
+    if [ "$full" -eq 1 ]; then
+        set -- "$base" HEAD -- ':(top)' "$@"
+    else
+        set -- "$base...HEAD" -- ':(top)' "$@"
+    fi
+    git -c core.quotepath=off -c diff.relative=false diff -U0 --text --no-color \
+        --no-ext-diff --no-textconv "$@" | tr '\000' ' '
+    cat "$work/extra"
+}
 
 # Stream format: "<where>:<line><TAB><text>"; where is a path or commit:<sha>.
 # Added lines of the diff.
@@ -305,7 +434,11 @@ added_diff "$@" |
 while IFS= read -r l; do
     case $l in
     "+++ /dev/null") file= ;;
-    "+++ b/"*) file=${l#"+++ b/"} ;;
+    "+++ b/"*)
+        # git ends a header path that holds a space with a tab.
+        file=${l#"+++ b/"}
+        file=${file%"$tab"}
+        ;;
     "@@ "*)
         n=${l#*+}
         n=${n%% *}
@@ -568,13 +701,19 @@ grep -iE "$secret_re" "$stream" |
     done |
     report secret
 
+status=0
 if [ -s "$hits" ]; then
+    status=1
     if [ "$filemode" -eq 1 ]; then
         echo "check-no-board-secrets: possible board secrets in $desc:" >&2
     else
         echo "check-no-board-secrets: possible board secrets added since $desc:" >&2
     fi
     sort -u "$hits" >&2
-    exit 1
 fi
+if [ -s "$errors" ]; then
+    echo "check-no-board-secrets: scan incomplete ($desc)" >&2
+    exit 3
+fi
+[ "$status" -eq 0 ] || exit "$status"
 echo "check-no-board-secrets: clean ($desc)"
