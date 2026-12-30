@@ -362,7 +362,10 @@ int32_t ce_buffer_state(const ce_engine *engine, uint32_t buffer);
 /*
  * Plans and submits a frame. On success *submission (if not NULL) receives
  * its identifier; CE_EVENT_PRESENTED follows once it is on screen. On
- * failure nothing changed and *info (if not NULL) says why.
+ * failure nothing changed and *info (if not NULL) says why. While a frame
+ * is pending on the output (accepted, its latch not yet reported by the
+ * backend) and the backend cannot replace it (replace_pending is 0), it
+ * fails with CE_ERR_BUSY.
  */
 ce_status ce_present(ce_engine *engine, const ce_frame *frame, uint64_t *submission,
 		     ce_error_info *info);
@@ -910,6 +913,12 @@ ce_status ce_validate_mask(ce_engine *engine, const ce_frame *frame, uint32_t co
  * CE_ERR_ALREADY_BLENDED (info->buffer names it); the same frame again (a
  * retry after a failed commit) is not blended twice.
  *
+ * A pending frame gives CE_ERR_BUSY as by ce_present. A destination that is
+ * being drawn or waits for a readiness token is refused with
+ * CE_ERR_BUFFER_NOT_READY; one that is submitted or on screen and was not
+ * blended since its producer drew it, with CE_ERR_BUFFER_IN_USE, unless
+ * CE_ERR_BUSY applies. info->buffer names the buffer.
+ *
  * On CE_OK *submission and *composition (each if not NULL) are written; on
  * failure neither is and *info (if not NULL) says why. With
  * ce_set_max_compositions above 1 it may blend more compositions than the
@@ -1020,7 +1029,9 @@ ce_status ce_validate_multi(ce_engine *engine, const ce_frame *frame, uint32_t c
  * On CE_OK *submission (if not NULL), out and *written (if not NULL) are
  * written; on failure none of them is and *info (if not NULL) says why.
  * out_count is checked as by ce_validate_multi, before anything is planned,
- * blended or committed.
+ * blended or committed. A pending frame and a destination that is not ready
+ * give the codes of ce_present_mask: CE_ERR_BUSY,
+ * CE_ERR_BUFFER_NOT_READY or CE_ERR_BUFFER_IN_USE.
  */
 ce_status ce_present_multi(ce_engine *engine, const ce_frame *frame, uint32_t compose_mask,
 			   uint64_t *submission, ce_composition *out, size_t out_count,

@@ -192,7 +192,7 @@ was blended for.
 | Event | Rule |
 | --- | --- |
 | `begin_write` | Clears *blended*: the producer is drawing a fresh frame. |
-| Commit of a plan with a composition into *D* | Requires *D*'s buffer `Ready` and not *blended*, or *blended* for this same fingerprint (then the blend is not repeated). Otherwise refused with a new `PresentError::AlreadyBlended`, and nothing is written. |
+| Commit of a plan with a composition into *D* | Requires *D*'s buffer `Ready` and not *blended*, or *blended* for this same fingerprint (then the blend is not repeated). Refused, with nothing written: `BufferNotReady` if *D* is being drawn or has a readiness token; `Busy` if a frame is pending on the output and the backend cannot replace it (so also while *D* waits for its latch there); `BufferInUse` if *D* is otherwise submitted or on screen and not *blended*; the new `PresentError::AlreadyBlended` if *D* is *blended* and the blend cannot be reused (another fingerprint, a blended layer redrawn since, or a failed blend). |
 | Blend done | Sets *blended*. From here the buffer's content is the engine's output, whatever happens to the commit. |
 | Backend `commit` fails after the blend | The buffer stays *blended*. A retry of the same plan commits without blending again; a different plan into it is refused until the producer redraws it. |
 | Latch, release | As today. *D*'s buffer is released when a later latch replaces it. |

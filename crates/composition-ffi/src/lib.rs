@@ -1383,6 +1383,10 @@ pub unsafe extern "C" fn ce_buffer_state(engine: *const ce_engine, buffer: u32) 
 
 /// Plans and submits a frame.
 ///
+/// While a frame is pending on the output (accepted, its latch not yet
+/// reported by the backend) and the backend cannot replace it
+/// (`replace_pending` is 0), it fails with `CE_ERR_BUSY`.
+///
 /// # Safety
 ///
 /// `engine` must come from `ce_engine_init`. `frame` must be valid, with
@@ -1945,6 +1949,12 @@ pub unsafe extern "C" fn ce_validate_mask(
 /// the call with `CE_ERR_BLEND_*`, and the destination counts as blended
 /// all the same.
 ///
+/// A pending frame gives `CE_ERR_BUSY` as by `ce_present`. A destination that
+/// is being drawn or waits for a readiness token is refused with
+/// `CE_ERR_BUFFER_NOT_READY`; one that is submitted or on screen and was not
+/// blended since its producer drew it, with `CE_ERR_BUFFER_IN_USE`, unless
+/// `CE_ERR_BUSY` applies. `ce_error_info.buffer` names the buffer.
+///
 /// On `CE_OK` `*submission` and `*composition` (each if not null) are
 /// written; on failure neither is, and `*info` (if not null) says why. With
 /// `ce_set_max_compositions` above 1 it may blend more compositions than the
@@ -2143,7 +2153,9 @@ pub unsafe extern "C" fn ce_validate_multi(
 /// and `*written` (if not null) are written; on failure none of them is,
 /// and `*info` (if not null) says why. A failed blend stops at that
 /// composition: the destinations blended before it, and its own, count as
-/// blended, the ones after it are untouched.
+/// blended, the ones after it are untouched. A pending frame and a destination
+/// that is not ready give the codes of `ce_present_mask`: `CE_ERR_BUSY`,
+/// `CE_ERR_BUFFER_NOT_READY` or `CE_ERR_BUFFER_IN_USE`.
 ///
 /// # Safety
 ///
