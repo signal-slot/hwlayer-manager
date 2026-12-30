@@ -27,7 +27,7 @@ use composition_core::{
     DisplayEvent, Engine, Error, Frame, Layer, Modifier, OutputId, PixelFormat, PlanError,
     PlaneKind, PresentError, Rect, RejectReasons, Size, SubmissionId,
 };
-use composition_drm::{Card, DrmBackend, DrmFailure, DrmOptions, Operation};
+use composition_drm::{Card, DrmBackend, DrmBlender, DrmFailure, DrmOptions, Operation};
 use drm::control::Device as ControlDevice;
 
 /// The tests share one device and one DRM master role.
@@ -950,4 +950,88 @@ fn requiring_the_primary_plane_refuses_overlay_only_plans() {
             })
         ));
     }
+}
+
+/// An NV12 dumb buffer scans out as one picture: solid black in YCbCr
+/// (0, 128, 128) gives the CRC of the same picture painted in RGB. That is
+/// black in limited range too (clamped), so the plane's `COLOR_RANGE`, which
+/// the backend does not set, does not matter. Which planes list NV12 depends
+/// on the kernel; without one this prints `SKIP`.
+#[test]
+#[ignore = "needs root and vkms"]
+fn an_nv12_dumb_buffer_shows_like_its_rgb_reference() {
+    let vkms = vkms();
+    let mut engine = vkms.engine();
+    let (out, size) = output(&engine);
+    let square = Size::new(256, 128);
+    let nv12 = |size| BufferInfo {
+        size,
+        format: PixelFormat::NV12,
+        modifier: Modifier::LINEAR,
+    };
+
+    // Odd sizes are refused whatever the planes take.
+    for odd in [Size::new(255, 128), Size::new(256, 127)] {
+        let error = engine
+            .backend_mut()
+            .create_dumb_buffer(BufferId(9), nv12(odd))
+            .unwrap_err();
+        assert_eq!(error.kind(), std::io::ErrorKind::InvalidInput);
+    }
+    let listed = engine.capabilities().planes.iter().any(|p| {
+        p.kind == PlaneKind::Overlay
+            && p.formats
+                .iter()
+                .any(|f| f.format == PixelFormat::NV12 && f.modifier == Modifier::LINEAR)
+    });
+    if !listed {
+        eprintln!("SKIP: no vkms overlay lists NV12 on this kernel");
+        return;
+    }
+
+    let background = solid(&mut engine, 1, size, XRGB, RED);
+    let black = buffer(
+        &mut engine,
+        2,
+        square,
+        PixelFormat::NV12,
+        |pixels, pitch| {
+            let chroma = pitch * square.height as usize;
+            assert!(pixels.len() >= chroma + chroma / 2, "both planes mapped");
+            pixels[..chroma].fill(0);
+            pixels[chroma..].fill(128);
+        },
+    );
+    let reference = buffer(&mut engine, 3, size, XRGB, |pixels, pitch| {
+        fill(pixels, pitch, whole(size), RED);
+        fill(pixels, pitch, Rect::new(100, 100, 256, 128), 0xFF00_0000);
+    });
+
+    // The blender must not take the buffer for RGB.
+    let error = DrmBlender::new()
+        .bind_dumb(engine.backend(), black)
+        .unwrap_err();
+    assert_eq!(error.kind(), std::io::ErrorKind::Unsupported);
+
+    show(
+        &mut engine,
+        out,
+        &[
+            Layer::new(background, whole(size), whole(size), 0),
+            overlay(black, square, 100, 100, 1),
+        ],
+    );
+    let composed = vkms.crc();
+    show(
+        &mut engine,
+        out,
+        &[Layer::new(reference, whole(size), whole(size), 0)],
+    );
+    assert_eq!(composed, vkms.crc());
+    show(
+        &mut engine,
+        out,
+        &[Layer::new(background, whole(size), whole(size), 0)],
+    );
+    assert_ne!(composed, vkms.crc());
 }

@@ -310,6 +310,61 @@ fn missing(message: &'static str) -> io::Error {
     io::Error::new(io::ErrorKind::NotFound, message)
 }
 
+/// Bits per pixel and rows of the dumb allocation for a buffer of `format`
+/// and `size`, or an error for what
+/// [`DrmBackend::create_dumb_buffer`] does not support.
+fn dumb_shape(format: DrmFourcc, size: Size) -> io::Result<(u32, u32)> {
+    let even = |n: u32| n != 0 && n % 2 == 0;
+    match format {
+        DrmFourcc::Rgb565 => Ok((16, size.height)),
+        DrmFourcc::Xrgb8888 | DrmFourcc::Argb8888 | DrmFourcc::Xbgr8888 | DrmFourcc::Abgr8888 => {
+            Ok((32, size.height))
+        }
+        // 8 bits per luma sample; the CbCr plane adds half the rows, each as
+        // many bytes long as a luma row.
+        DrmFourcc::Nv12 => {
+            if !even(size.width) || !even(size.height) {
+                return Err(invalid("NV12 needs an even width and height"));
+            }
+            let rows = size.height.checked_add(size.height / 2);
+            Ok((8, rows.ok_or_else(|| invalid("NV12 buffer too large"))?))
+        }
+        DrmFourcc::Yuyv => {
+            if !even(size.width) {
+                return Err(invalid("YUYV needs an even width"));
+            }
+            Ok((16, size.height))
+        }
+        _ => Err(invalid("unsupported dumb buffer format")),
+    }
+}
+
+/// The framebuffer planes of a dumb allocation shaped by [`dumb_shape`]:
+/// one plane, or for `NV12` a second one in the same allocation.
+fn dumb_planes(
+    format: DrmFourcc,
+    size: Size,
+    handle: drm::buffer::Handle,
+    pitch: u32,
+) -> io::Result<ImportedBuffer> {
+    let mut planar = ImportedBuffer {
+        size: (size.width, size.height),
+        format,
+        modifier: None,
+        pitches: [pitch, 0, 0, 0],
+        handles: [Some(handle), None, None, None],
+        offsets: [0; 4],
+    };
+    if format == DrmFourcc::Nv12 {
+        planar.pitches[1] = pitch;
+        planar.handles[1] = Some(handle);
+        planar.offsets[1] = pitch
+            .checked_mul(size.height)
+            .ok_or_else(|| invalid("NV12 buffer too large"))?;
+    }
+    Ok(planar)
+}
+
 /// Named properties of a KMS object with their current raw values.
 fn named_properties<H: drm::control::ResourceHandle>(
     card: &Card,
@@ -738,31 +793,38 @@ impl DrmBackend {
 
     /// Allocates a dumb buffer on the device and imports it as `buffer`.
     ///
-    /// Meant for tests and simple producers that draw with the CPU. Only
-    /// 16- and 32-bit single-plane RGB formats are supported.
+    /// Meant for tests and simple producers that draw with the CPU. These
+    /// linear formats are supported, all others are refused:
+    ///
+    /// - 16- and 32-bit single-plane RGB: `RGB565`, `XRGB8888`, `ARGB8888`,
+    ///   `XBGR8888`, `ABGR8888`;
+    /// - `NV12`, with a width and height that are even and not zero: one
+    ///   allocation holding the Y plane at offset 0 and the interleaved CbCr
+    ///   plane at `pitch * height`, both with the same pitch;
+    /// - `YUYV`, one plane of 16 bits per pixel, with a width that is even
+    ///   and not zero.
+    ///
+    /// Whether a plane takes the format is for the driver to say.
     pub fn create_dumb_buffer(&mut self, buffer: BufferId, info: BufferInfo) -> io::Result<()> {
         let format = DrmFourcc::try_from(info.format.0).map_err(|_| invalid("unknown fourcc"))?;
-        let bpp = match format {
-            DrmFourcc::Rgb565 => 16,
-            DrmFourcc::Xrgb8888
-            | DrmFourcc::Argb8888
-            | DrmFourcc::Xbgr8888
-            | DrmFourcc::Abgr8888 => 32,
-            _ => return Err(invalid("unsupported dumb buffer format")),
-        };
+        let (bpp, rows) = dumb_shape(format, info.size)?;
         if info.modifier != Modifier::LINEAR {
             return Err(invalid("dumb buffers are linear"));
         }
-        let dumb =
-            self.card
-                .create_dumb_buffer((info.size.width, info.size.height), format, bpp)?;
-        let planar = ImportedBuffer {
-            size: (info.size.width, info.size.height),
+        let dumb = self
+            .card
+            .create_dumb_buffer((info.size.width, rows), format, bpp)?;
+        let planar = match dumb_planes(
             format,
-            modifier: None,
-            pitches: [drm::buffer::Buffer::pitch(&dumb), 0, 0, 0],
-            handles: [Some(drm::buffer::Buffer::handle(&dumb)), None, None, None],
-            offsets: [0; 4],
+            info.size,
+            drm::buffer::Buffer::handle(&dumb),
+            drm::buffer::Buffer::pitch(&dumb),
+        ) {
+            Ok(planar) => planar,
+            Err(error) => {
+                let _ = self.card.destroy_dumb_buffer(dumb);
+                return Err(error);
+            }
         };
         let framebuffer = match self
             .card
@@ -794,6 +856,10 @@ impl DrmBackend {
     /// [`DrmBackend::remove_buffer`]; it does not keep the engine's
     /// framebuffer alive.
     ///
+    /// The descriptor carries no format or layout. An `NV12` buffer is one
+    /// dma-buf holding both planes, laid out as
+    /// [`DrmBackend::create_dumb_buffer`] says.
+    ///
     /// Only buffers made by [`DrmBackend::create_dumb_buffer`] can be
     /// exported. A buffer from [`DrmBackend::import_dmabuf`] gives
     /// [`io::ErrorKind::Unsupported`]: its GEM handles are closed right after
@@ -819,6 +885,9 @@ impl DrmBackend {
     }
 
     /// Gives `draw` the pixels of a dumb buffer and its pitch in bytes.
+    ///
+    /// The slice is the whole allocation. For `NV12` that is both planes: the
+    /// CbCr rows start at `pitch * height` and have the same pitch.
     pub fn draw_dumb_buffer<R>(
         &mut self,
         buffer: BufferId,
@@ -1629,6 +1698,82 @@ fn bottom_on_primary(
 mod tests {
     use super::*;
     use composition_core::Rect;
+
+    #[test]
+    fn dumb_shape_of_the_rgb_formats() {
+        // Odd and empty sizes are left to the kernel, as before.
+        for size in [Size::new(64, 48), Size::new(5, 3), Size::new(0, 0)] {
+            assert_eq!(
+                dumb_shape(DrmFourcc::Rgb565, size).unwrap(),
+                (16, size.height)
+            );
+            for format in [
+                DrmFourcc::Xrgb8888,
+                DrmFourcc::Argb8888,
+                DrmFourcc::Xbgr8888,
+                DrmFourcc::Abgr8888,
+            ] {
+                assert_eq!(dumb_shape(format, size).unwrap(), (32, size.height));
+            }
+        }
+    }
+
+    #[test]
+    fn dumb_shape_of_nv12_and_yuyv() {
+        let shape = |format, w, h| dumb_shape(format, Size::new(w, h)).map_err(|e| e.kind());
+        let refused = Err(io::ErrorKind::InvalidInput);
+        assert_eq!(shape(DrmFourcc::Nv12, 640, 360), Ok((8, 540)));
+        assert_eq!(shape(DrmFourcc::Nv12, 2, 2), Ok((8, 3)));
+        for (w, h) in [(641, 360), (640, 361), (0, 360), (640, 0)] {
+            assert_eq!(shape(DrmFourcc::Nv12, w, h), refused, "{w}x{h}");
+        }
+        assert_eq!(shape(DrmFourcc::Nv12, 2, u32::MAX - 1), refused);
+        assert_eq!(shape(DrmFourcc::Yuyv, 640, 360), Ok((16, 360)));
+        assert_eq!(shape(DrmFourcc::Yuyv, 640, 361), Ok((16, 361)));
+        assert_eq!(shape(DrmFourcc::Yuyv, 641, 360), refused);
+        assert_eq!(shape(DrmFourcc::Yuyv, 0, 360), refused);
+    }
+
+    #[test]
+    fn dumb_planes_of_one_allocation() {
+        let handle = drm::control::from_u32::<drm::buffer::Handle>(7).unwrap();
+        let size = Size::new(640, 360);
+        for format in [DrmFourcc::Argb8888, DrmFourcc::Rgb565, DrmFourcc::Yuyv] {
+            let fb = dumb_planes(format, size, handle, 2560).unwrap();
+            assert_eq!((fb.size, fb.format), ((640, 360), format));
+            assert_eq!(fb.modifier, None);
+            assert_eq!(fb.pitches, [2560, 0, 0, 0]);
+            assert_eq!(fb.handles, [Some(handle), None, None, None]);
+            assert_eq!(fb.offsets, [0; 4]);
+        }
+        // The driver's pitch, not the width, places the CbCr plane.
+        let fb = dumb_planes(DrmFourcc::Nv12, size, handle, 1024).unwrap();
+        assert_eq!(fb.size, (640, 360));
+        assert_eq!(fb.pitches, [1024, 1024, 0, 0]);
+        assert_eq!(fb.handles, [Some(handle), Some(handle), None, None]);
+        assert_eq!(fb.offsets, [0, 1024 * 360, 0, 0]);
+        let tall = Size::new(2, 1 << 20);
+        assert!(dumb_planes(DrmFourcc::Nv12, tall, handle, 1 << 12).is_err());
+    }
+
+    #[test]
+    fn dumb_shape_refuses_every_other_format() {
+        for format in [
+            DrmFourcc::Nv21,
+            DrmFourcc::Nv16,
+            DrmFourcc::Uyvy,
+            DrmFourcc::Vyuy,
+            DrmFourcc::Yvyu,
+            DrmFourcc::Yuv420,
+            DrmFourcc::C8,
+            DrmFourcc::Rgb888,
+            DrmFourcc::Xrgb2101010,
+        ] {
+            let error = dumb_shape(format, Size::new(64, 64)).unwrap_err();
+            assert_eq!(error.kind(), io::ErrorKind::InvalidInput);
+            assert_eq!(error.to_string(), "unsupported dumb buffer format");
+        }
+    }
 
     #[test]
     fn reachable_planes_survive_truncation_on_a_many_crtc_device() {

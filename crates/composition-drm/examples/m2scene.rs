@@ -12,6 +12,10 @@
 //!                   any other value is a variant, not the scene, and the RUN line says
 //!                   `alpha=A`. Meant for drivers without plane alpha (vkms), which refuse
 //!                   the scene with `plan.no_plane ... reasons=0x10`
+//!   --top-format F  format of `top`: AR24 (default, the scene's), NV12 or YUYV; the last
+//!                   two are a variant, not the scene, and the RUN line says
+//!                   `top_format=F`. Meant for outputs with one RGB plane and a YUV-only
+//!                   overlay, which refuse the scene with FORMAT (0x2) in `reasons`
 //!   --dry-run       open no device: print the RUN line, the scene and the plan
 //!                   the planner makes for it on a modelled topology, then exit
 //! ```
@@ -36,6 +40,10 @@
 //! buffer slots, alternately, so a slot is free again once the next frame
 //! latched.
 //!
+//! With `--top-format NV12` or `YUYV` the width and height of `top` are
+//! rounded down to even numbers (at least 2), and its pixels are the scene's
+//! colour in limited-range BT.601. The rest is as above.
+//!
 //! # What it does
 //!
 //! Opens the device, becomes DRM master (or exits with status 2; it never
@@ -50,7 +58,7 @@
 //! ```text
 //! # date: YYYY-MM-DD
 //! # not a hardware result: host dry run                  (--dry-run only)
-//! RUN date=YYYY-MM-DD side=linux stage=B tool=m2scene-<version> time=<ISO 8601 UTC> frames=N mode=device|dry-run [alpha=A]
+//! RUN date=YYYY-MM-DD side=linux stage=B tool=m2scene-<version> time=<ISO 8601 UTC> frames=N mode=device|dry-run [alpha=A] [top_format=F]
 //! DEVICE / KERNEL / DRIVER / MODE lines
 //! SCENE layer=base buffer=1,3 format=AR24 src=0,0,WxH dst=0,0,WxH zorder=0 blend=premultiplied alpha=0xffff
 //! SCENE layer=top ...
@@ -86,14 +94,15 @@ use composition_core::planner::{plan, BufferLookup};
 use composition_core::{
     BackendError, BlendError, BlendMode, BufferId, BufferInfo, BufferState, Capabilities,
     DisplayEvent, DropReason, Engine, Error, FormatModifier, Frame, Layer, LayerTraits, Modifier,
-    OutputCaps, OutputId, PixelFormat, PlanError, PlaneCaps, PlaneId, PlaneKind, PresentError,
-    Rect, ResourceGroup, ScaleLimits, Size, SubmissionId, Trace, TraceEvent, Transform, Zpos,
+    OutputCaps, OutputId, PixelFormat, Plan, PlanError, PlaneCaps, PlaneId, PlaneKind,
+    PresentError, Rect, ResourceGroup, ScaleLimits, Size, SubmissionId, Trace, TraceEvent,
+    Transform, Zpos,
 };
 use composition_drm::{DriverProfile, DrmBackend, DrmOptions, LatchInfo};
 use drm::Device as _;
 
 const USAGE: &str =
-    "usage: m2scene [--device PATH] [--frames N] [--output N] [--profile generic|imx95] [--plane-alpha A] [--dry-run]";
+    "usage: m2scene [--device PATH] [--frames N] [--output N] [--profile generic|imx95] [--plane-alpha A] [--top-format AR24|NV12|YUYV] [--dry-run]";
 
 /// Plane alpha of `top`: one half (`m2_scene.rs`).
 const HALF_ALPHA: u16 = 0x8000;
@@ -112,19 +121,20 @@ struct Options {
     output: usize,
     profile: DriverProfile,
     plane_alpha: u16,
+    top_format: PixelFormat,
     dry_run: bool,
 }
 
-fn parse_args() -> Result<Options, String> {
+fn parse_args(mut args: impl Iterator<Item = String>) -> Result<Options, String> {
     let mut options = Options {
         device: "/dev/dri/card0".into(),
         frames: 300,
         output: 0,
         profile: DriverProfile::Generic,
         plane_alpha: HALF_ALPHA,
+        top_format: FORMAT,
         dry_run: false,
     };
-    let mut args = std::env::args().skip(1);
     while let Some(arg) = args.next() {
         let mut value = |name: &str| args.next().ok_or(format!("{name} needs a value"));
         match arg.as_str() {
@@ -145,6 +155,14 @@ fn parse_args() -> Result<Options, String> {
                         u16::from_str_radix(hex, 16).map_err(|_| format!("bad number {text}"))?
                     }
                     None => number(&text)?,
+                }
+            }
+            "--top-format" => {
+                options.top_format = match value("--top-format")?.as_str() {
+                    "AR24" => FORMAT,
+                    "NV12" => PixelFormat::NV12,
+                    "YUYV" => PixelFormat::YUYV,
+                    other => return Err(format!("unknown top format {other}")),
                 }
             }
             "--dry-run" => options.dry_run = true,
@@ -205,11 +223,12 @@ fn rect_text(r: Rect) -> String {
     format!("{},{},{}x{}", r.x, r.y, r.width, r.height)
 }
 
-/// The scene's two layers for an output of `size`, from buffer slot `slot`.
-fn scene(size: Size, slot: usize, alpha: u16) -> [Layer; 2] {
+/// The scene's two layers for an output of `size`, from buffer slot `slot`,
+/// with `top` of `top_format`.
+fn scene(size: Size, slot: usize, alpha: u16, top_format: PixelFormat) -> [Layer; 2] {
     let (base, top) = SLOTS[slot];
     let full = Rect::new(0, 0, size.width, size.height);
-    let top_size = top_size(size);
+    let top_size = top_size(size, top_format);
     let x = (u64::from(size.width) * 500 / 1280) as i32;
     let y = (u64::from(size.height) * 300 / 800) as i32;
     [
@@ -230,34 +249,50 @@ fn scene(size: Size, slot: usize, alpha: u16) -> [Layer; 2] {
     ]
 }
 
-fn top_size(size: Size) -> Size {
-    Size::new((size.width / 3).max(1), (size.height / 3).max(1))
+/// A third of the output each way; for a YUV `format` rounded down to even
+/// numbers, because its chroma samples are shared by two pixels.
+fn top_size(size: Size, format: PixelFormat) -> Size {
+    let third = Size::new((size.width / 3).max(1), (size.height / 3).max(1));
+    if format == FORMAT {
+        third
+    } else {
+        Size::new((third.width & !1).max(2), (third.height & !1).max(2))
+    }
 }
 
-fn buffer_info(size: Size) -> BufferInfo {
+fn buffer_info(size: Size, format: PixelFormat) -> BufferInfo {
     BufferInfo {
         size,
-        format: FORMAT,
+        format,
         modifier: Modifier::LINEAR,
     }
 }
 
-fn print_scene(size: Size, alpha: u16) {
+/// The two `SCENE` lines.
+fn scene_lines(size: Size, alpha: u16, top_format: PixelFormat) -> [String; 2] {
     let names = ["base", "top"];
-    let slot0 = scene(size, 0, alpha);
-    let slot1 = scene(size, 1, alpha);
-    for (i, layer) in slot0.iter().enumerate() {
-        println!(
+    let formats = [FORMAT, top_format];
+    let slot0 = scene(size, 0, alpha, top_format);
+    let slot1 = scene(size, 1, alpha, top_format);
+    [0, 1].map(|i| {
+        let layer = &slot0[i];
+        format!(
             "SCENE layer={} buffer={},{} format={} src={} dst={} zorder={} blend=premultiplied alpha=0x{:04x}",
             names[i],
             layer.buffer.0,
             slot1[i].buffer.0,
-            fourcc(FORMAT),
+            fourcc(formats[i]),
             rect_text(layer.source),
             rect_text(layer.destination),
             layer.z_order,
             layer.alpha
-        );
+        )
+    })
+}
+
+fn print_scene(size: Size, options: &Options) {
+    for line in scene_lines(size, options.plane_alpha, options.top_format) {
+        println!("{line}");
     }
 }
 
@@ -266,12 +301,52 @@ fn print_scene(size: Size, alpha: u16) {
 /// B, G, R, A.
 const BASE_PIXEL: [u8; 4] = [0x20, 0x20, 0x20, 0xff];
 const TOP_PIXEL: [u8; 4] = [0xff, 0xc0, 0x00, 0xff];
+/// `TOP_PIXEL` as (Y, Cb, Cr) in limited-range BT.601, for R, G, B =
+/// 0, 192, 255:
+///
+/// - Y  =  16 + ( 65.481 * R + 128.553 * G +  24.966 * B) / 255 = 137.76
+/// - Cb = 128 + (-37.797 * R -  74.203 * G + 112.000 * B) / 255 = 184.13
+/// - Cr = 128 + (112.000 * R -  93.786 * G -  18.214 * B) / 255 =  39.17
+const TOP_YCBCR: [u8; 3] = [138, 184, 39];
 
 fn fill(pixels: &mut [u8], pitch: usize, size: Size, pixel: [u8; 4]) {
     for row in pixels.chunks_mut(pitch).take(size.height as usize) {
         for px in row.chunks_exact_mut(4).take(size.width as usize) {
             px.copy_from_slice(&pixel);
         }
+    }
+}
+
+/// Fills an NV12 buffer: the Y rows, then from `pitch * height` the rows of
+/// (Cb, Cr) pairs, the layout of `DrmBackend::create_dumb_buffer`.
+fn fill_nv12(pixels: &mut [u8], pitch: usize, size: Size, [y, cb, cr]: [u8; 3]) {
+    let (width, height) = (size.width as usize, size.height as usize);
+    let (luma, chroma) = pixels.split_at_mut(pitch * height);
+    for row in luma.chunks_mut(pitch) {
+        row[..width].fill(y);
+    }
+    for row in chroma.chunks_mut(pitch).take(height / 2) {
+        for pair in row[..width].chunks_exact_mut(2) {
+            pair.copy_from_slice(&[cb, cr]);
+        }
+    }
+}
+
+/// Fills a YUYV buffer: bytes Y, Cb, Y, Cr for each two pixels.
+fn fill_yuyv(pixels: &mut [u8], pitch: usize, size: Size, [y, cb, cr]: [u8; 3]) {
+    for row in pixels.chunks_mut(pitch).take(size.height as usize) {
+        for pair in row[..size.width as usize * 2].chunks_exact_mut(4) {
+            pair.copy_from_slice(&[y, cb, y, cr]);
+        }
+    }
+}
+
+/// Fills the `top` buffer with its colour in `format`.
+fn fill_top(pixels: &mut [u8], pitch: usize, size: Size, format: PixelFormat) {
+    match format {
+        PixelFormat::NV12 => fill_nv12(pixels, pitch, size, TOP_YCBCR),
+        PixelFormat::YUYV => fill_yuyv(pixels, pitch, size, TOP_YCBCR),
+        _ => fill(pixels, pitch, size, TOP_PIXEL),
     }
 }
 
@@ -662,27 +737,90 @@ fn modelled_dpu(size: Size) -> Capabilities {
     caps
 }
 
+/// One RGB primary plane and one overlay that takes only YUV, both with plane
+/// alpha: the two planes of the HDMI CRTC in
+/// `docs/observed/sl1680-luna-metrics-2026-12-29.md` (planes 40 and 32), as
+/// the generic profile reports them. A model, not a device.
+fn modelled_yuv_overlay(size: Size) -> Capabilities {
+    let mut caps = Capabilities::default();
+    caps.outputs
+        .push(OutputCaps {
+            id: OutputId(0),
+            size,
+            refresh_mhz: 60_000,
+        })
+        .unwrap();
+    let rgb: &[PixelFormat] = &[
+        PixelFormat::XRGB8888,
+        PixelFormat::ARGB8888,
+        PixelFormat::XBGR8888,
+        PixelFormat::ABGR8888,
+    ];
+    let yuv: &[PixelFormat] = &[
+        PixelFormat::NV12,
+        PixelFormat::NV21,
+        PixelFormat::UYVY,
+        PixelFormat::fourcc(b"VYUY"),
+        PixelFormat::YUYV,
+        PixelFormat::fourcc(b"YVYU"),
+    ];
+    for (id, kind, formats) in [(1, PlaneKind::Primary, rgb), (2, PlaneKind::Overlay, yuv)] {
+        let mut p = PlaneCaps {
+            id: PlaneId(id),
+            kind,
+            outputs: 1,
+            plane_alpha: true,
+            blend_modes: BlendMode::Premultiplied.mask(),
+            transforms: Transform::Normal.mask(),
+            zpos: Zpos::Range { min: 0, max: 2 },
+            ..PlaneCaps::default()
+        };
+        for f in formats {
+            p.formats.push(FormatModifier::linear(*f)).unwrap();
+        }
+        caps.planes.push(p).unwrap();
+    }
+    caps
+}
+
+/// Plans the scene, with `top` of `top_format`, on `caps`.
+fn plan_scene(
+    caps: &Capabilities,
+    size: Size,
+    alpha: u16,
+    top_format: PixelFormat,
+) -> Result<Plan, PlanError> {
+    let layers = scene(size, 0, alpha, top_format);
+    let buffers = Buffers(vec![
+        (layers[0].buffer, buffer_info(size, FORMAT)),
+        (
+            layers[1].buffer,
+            buffer_info(top_size(size, top_format), top_format),
+        ),
+    ]);
+    let frame = Frame {
+        output: OutputId(0),
+        layers: &layers,
+    };
+    plan(&frame, caps, &buffers)
+}
+
 fn dry_run(options: &Options, clock: Clock) -> ExitCode {
     println!(
         "NOTE dry run: no device opened, nothing committed; size {}x{} is the docs' inferred panel mode",
         DOC_SIZE.width, DOC_SIZE.height
     );
     println!("DEVICE {} (not opened)", options.device);
-    print_scene(DOC_SIZE, options.plane_alpha);
-    let caps = modelled_dpu(DOC_SIZE);
-    let layers = scene(DOC_SIZE, 0, options.plane_alpha);
-    let buffers = Buffers(vec![
-        (layers[0].buffer, buffer_info(DOC_SIZE)),
-        (layers[1].buffer, buffer_info(top_size(DOC_SIZE))),
-    ]);
-    let frame = Frame {
-        output: OutputId(0),
-        layers: &layers,
+    print_scene(DOC_SIZE, options);
+    let (model, caps) = if options.top_format == FORMAT {
+        ("imx95-dpu-m2_scene", modelled_dpu(DOC_SIZE))
+    } else {
+        ("rgb-primary-yuv-overlay", modelled_yuv_overlay(DOC_SIZE))
     };
-    match plan(&frame, &caps, &buffers) {
+    match plan_scene(&caps, DOC_SIZE, options.plane_alpha, options.top_format) {
         Ok(p) => {
             println!(
-                "PLAN model=imx95-dpu-m2_scene n={} assign={}",
+                "PLAN model={model} n={} assign={}",
                 p.assignments().len(),
                 assign_text(p.assignments())
             );
@@ -696,10 +834,7 @@ fn dry_run(options: &Options, clock: Clock) -> ExitCode {
             ExitCode::SUCCESS
         }
         Err(e) => {
-            println!(
-                "PLAN model=imx95-dpu-m2_scene result={}",
-                error_code(e.into())
-            );
+            println!("PLAN model={model} result={}", error_code(e.into()));
             println!("VERDICT m2scene: FAIL the modelled topology refused the scene");
             ExitCode::from(1)
         }
@@ -843,14 +978,17 @@ fn device_run(options: &Options, clock: Clock) -> ExitCode {
         options.output,
         output.id.0
     );
-    print_scene(size, options.plane_alpha);
+    print_scene(size, options);
     println!("{}", engine.trace().header(&driver));
 
     let mut errors = Vec::new();
     'create: for (base, top) in SLOTS {
-        for (id, info, pixel) in [
-            (base, buffer_info(size), BASE_PIXEL),
-            (top, buffer_info(top_size(size)), TOP_PIXEL),
+        for (id, info) in [
+            (base, buffer_info(size, FORMAT)),
+            (
+                top,
+                buffer_info(top_size(size, options.top_format), options.top_format),
+            ),
         ] {
             let made = engine
                 .backend_mut()
@@ -864,7 +1002,13 @@ fn device_run(options: &Options, clock: Clock) -> ExitCode {
                 .and_then(|()| {
                     engine
                         .backend_mut()
-                        .draw_dumb_buffer(id, |pixels, pitch| fill(pixels, pitch, info.size, pixel))
+                        .draw_dumb_buffer(id, |pixels, pitch| {
+                            if id == base {
+                                fill(pixels, pitch, info.size, BASE_PIXEL);
+                            } else {
+                                fill_top(pixels, pitch, info.size, info.format);
+                            }
+                        })
                         .map_err(|e| format!("draw {}: {e}", id.0))
                 })
                 .and_then(|()| {
@@ -882,7 +1026,12 @@ fn device_run(options: &Options, clock: Clock) -> ExitCode {
     let mut latches = HashMap::new();
     if errors.is_empty() {
         for frame_no in 0..options.frames {
-            let layers = scene(size, frame_no as usize % SLOTS.len(), options.plane_alpha);
+            let layers = scene(
+                size,
+                frame_no as usize % SLOTS.len(),
+                options.plane_alpha,
+                options.top_format,
+            );
             let frame = Frame {
                 output: output.id,
                 layers: &layers,
@@ -959,8 +1108,26 @@ fn device_run(options: &Options, clock: Clock) -> ExitCode {
     }
 }
 
+/// The `RUN` line. What makes the run a variant comes last: `alpha=`, then
+/// `top_format=`; the scene has neither.
+fn run_line(options: &Options, date: &str, time: &str) -> String {
+    let mut line = format!(
+        "RUN date={date} side=linux stage=B tool=m2scene-{} time={time} frames={} mode={}",
+        env!("CARGO_PKG_VERSION"),
+        options.frames,
+        if options.dry_run { "dry-run" } else { "device" },
+    );
+    if options.plane_alpha != HALF_ALPHA {
+        line.push_str(&format!(" alpha=0x{:04x}", options.plane_alpha));
+    }
+    if options.top_format != FORMAT {
+        line.push_str(&format!(" top_format={}", fourcc(options.top_format)));
+    }
+    line
+}
+
 fn main() -> ExitCode {
-    let options = match parse_args() {
+    let options = match parse_args(std::env::args().skip(1)) {
         Ok(options) => options,
         Err(message) => {
             if !message.is_empty() {
@@ -976,20 +1143,195 @@ fn main() -> ExitCode {
     if options.dry_run {
         println!("# not a hardware result: host dry run");
     }
-    println!(
-        "RUN date={date} side=linux stage=B tool=m2scene-{} time={time} frames={} mode={}{}",
-        env!("CARGO_PKG_VERSION"),
-        options.frames,
-        if options.dry_run { "dry-run" } else { "device" },
-        if options.plane_alpha == HALF_ALPHA {
-            String::new()
-        } else {
-            format!(" alpha=0x{:04x}", options.plane_alpha)
-        }
-    );
+    println!("{}", run_line(&options, &date, &time));
     if options.dry_run {
         dry_run(&options, clock)
     } else {
         device_run(&options, clock)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use composition_core::RejectReasons;
+
+    const NV12: PixelFormat = PixelFormat::NV12;
+    const YUYV: PixelFormat = PixelFormat::YUYV;
+
+    fn args(text: &str) -> Result<Options, String> {
+        parse_args(text.split_whitespace().map(String::from))
+    }
+
+    fn run(text: &str) -> String {
+        run_line(&args(text).unwrap(), "D", "T")
+    }
+
+    #[test]
+    fn top_format_option() {
+        assert_eq!(args("").unwrap().top_format, FORMAT);
+        assert_eq!(args("--top-format AR24").unwrap().top_format, FORMAT);
+        assert_eq!(args("--top-format NV12").unwrap().top_format, NV12);
+        assert_eq!(args("--top-format YUYV").unwrap().top_format, YUYV);
+        let both = args("--top-format NV12 --plane-alpha 0xffff --dry-run").unwrap();
+        assert_eq!((both.top_format, both.plane_alpha), (NV12, 0xffff));
+        assert!(both.dry_run);
+        for bad in ["XR24", "NV21", "nv12", "YUYV,NV12"] {
+            let error = args(&format!("--top-format {bad}")).err();
+            assert_eq!(error, Some(format!("unknown top format {bad}")));
+        }
+        let error = args("--top-format").err();
+        assert_eq!(error.as_deref(), Some("--top-format needs a value"));
+    }
+
+    #[test]
+    fn run_line_names_the_variant_last() {
+        let scene = concat!(
+            "RUN date=D side=linux stage=B tool=m2scene-",
+            env!("CARGO_PKG_VERSION"),
+            " time=T frames=300 mode=device"
+        );
+        assert_eq!(run(""), scene);
+        assert_eq!(run("--top-format AR24"), scene);
+        assert_eq!(run("--top-format NV12"), format!("{scene} top_format=NV12"));
+        assert_eq!(run("--top-format YUYV"), format!("{scene} top_format=YUYV"));
+        assert_eq!(run("--plane-alpha 0xffff"), format!("{scene} alpha=0xffff"));
+        assert_eq!(
+            run("--top-format NV12 --plane-alpha 0xffff"),
+            format!("{scene} alpha=0xffff top_format=NV12")
+        );
+        assert!(run("--dry-run --top-format YUYV").ends_with(" mode=dry-run top_format=YUYV"));
+    }
+
+    #[test]
+    fn default_scene_lines_are_unchanged() {
+        assert_eq!(
+            scene_lines(DOC_SIZE, HALF_ALPHA, FORMAT),
+            [
+                "SCENE layer=base buffer=1,3 format=AR24 src=0,0,1280x800 dst=0,0,1280x800 zorder=0 blend=premultiplied alpha=0xffff",
+                "SCENE layer=top buffer=2,4 format=AR24 src=0,0,426x266 dst=500,300,426x266 zorder=1 blend=premultiplied alpha=0x8000",
+            ]
+        );
+        assert_eq!(
+            scene_lines(Size::new(1920, 1080), HALF_ALPHA, FORMAT)[1],
+            "SCENE layer=top buffer=2,4 format=AR24 src=0,0,640x360 dst=750,405,640x360 zorder=1 blend=premultiplied alpha=0x8000"
+        );
+    }
+
+    #[test]
+    fn variant_scene_lines_differ_in_the_top_format_only() {
+        let size = Size::new(1920, 1080);
+        let default = scene_lines(size, HALF_ALPHA, FORMAT);
+        for (format, name) in [(NV12, "format=NV12"), (YUYV, "format=YUYV")] {
+            let lines = scene_lines(size, HALF_ALPHA, format);
+            assert_eq!(lines[0], default[0]);
+            assert_eq!(lines[1], default[1].replace("format=AR24", name));
+        }
+    }
+
+    #[test]
+    fn variant_top_size_is_even() {
+        for (output, rgb, yuv) in [
+            ((1920, 1080), (640, 360), (640, 360)),
+            ((1366, 768), (455, 256), (454, 256)),
+            ((1024, 600), (341, 200), (340, 200)),
+            ((1080, 1081), (360, 360), (360, 360)),
+            ((1280, 1024), (426, 341), (426, 340)),
+            ((5, 2), (1, 1), (2, 2)),
+        ] {
+            let output = Size::new(output.0, output.1);
+            assert_eq!(top_size(output, FORMAT), Size::new(rgb.0, rgb.1));
+            for format in [NV12, YUYV] {
+                assert_eq!(top_size(output, format), Size::new(yuv.0, yuv.1));
+            }
+        }
+        // The layer and its buffer have the same size.
+        let top = scene(Size::new(1366, 768), 0, HALF_ALPHA, NV12)[1];
+        assert_eq!((top.source.width, top.source.height), (454, 256));
+        assert_eq!((top.destination.width, top.destination.height), (454, 256));
+    }
+
+    #[test]
+    fn top_colour_is_limited_range_bt601() {
+        let [b, g, r, _] = TOP_PIXEL.map(f64::from);
+        assert_eq!((r, g, b), (0.0, 192.0, 255.0));
+        let y = 16.0 + (65.481 * r + 128.553 * g + 24.966 * b) / 255.0;
+        let cb = 128.0 + (-37.797 * r - 74.203 * g + 112.0 * b) / 255.0;
+        let cr = 128.0 + (112.0 * r - 93.786 * g - 18.214 * b) / 255.0;
+        assert_eq!([y, cb, cr].map(|v| v.round() as u8), TOP_YCBCR);
+    }
+
+    #[test]
+    fn nv12_fill_keeps_the_padding() {
+        // 4x2 at pitch 6, with a spare row after the CbCr plane.
+        let mut buf = [0xee; 24];
+        fill_nv12(&mut buf, 6, Size::new(4, 2), [1, 2, 3]);
+        #[rustfmt::skip]
+        assert_eq!(buf, [
+            1, 1, 1, 1, 0xee, 0xee,
+            1, 1, 1, 1, 0xee, 0xee,
+            2, 3, 2, 3, 0xee, 0xee,
+            0xee, 0xee, 0xee, 0xee, 0xee, 0xee,
+        ]);
+        let mut tight = [0; 6];
+        fill_nv12(&mut tight, 2, Size::new(2, 2), [1, 2, 3]);
+        assert_eq!(tight, [1, 1, 1, 1, 2, 3]);
+    }
+
+    #[test]
+    fn yuyv_fill_keeps_the_padding() {
+        // 2x2 at pitch 6, with a spare row.
+        let mut buf = [0xee; 18];
+        fill_yuyv(&mut buf, 6, Size::new(2, 2), [1, 2, 3]);
+        #[rustfmt::skip]
+        assert_eq!(buf, [
+            1, 2, 1, 3, 0xee, 0xee,
+            1, 2, 1, 3, 0xee, 0xee,
+            0xee, 0xee, 0xee, 0xee, 0xee, 0xee,
+        ]);
+        let mut tight = [0; 8];
+        fill_yuyv(&mut tight, 8, Size::new(4, 1), [1, 2, 3]);
+        assert_eq!(tight, [1, 2, 1, 3, 1, 2, 1, 3]);
+    }
+
+    #[test]
+    fn top_fill_follows_the_format() {
+        let size = Size::new(2, 2);
+        let [y, cb, cr] = TOP_YCBCR;
+        let mut buf = [0; 16];
+        fill_top(&mut buf, 8, size, FORMAT);
+        assert_eq!(buf[..4], TOP_PIXEL);
+        fill_top(&mut buf, 4, size, YUYV);
+        assert_eq!(buf[4..8], [y, cb, y, cr]);
+        fill_top(&mut buf, 4, size, NV12);
+        assert_eq!(buf[8..10], [cb, cr]);
+    }
+
+    #[test]
+    fn yuv_overlay_model_takes_only_the_variants() {
+        let caps = modelled_yuv_overlay(DOC_SIZE);
+        match plan_scene(&caps, DOC_SIZE, HALF_ALPHA, FORMAT) {
+            Err(PlanError::NoPlane { layer: 1, reasons }) => {
+                assert!(reasons.contains(RejectReasons::FORMAT), "{reasons:?}");
+            }
+            other => panic!("{other:?}"),
+        }
+        for format in [NV12, YUYV] {
+            for alpha in [HALF_ALPHA, 0xffff] {
+                let plan = plan_scene(&caps, DOC_SIZE, alpha, format).unwrap();
+                let planes: Vec<_> = plan.assignments().iter().map(|a| a.plane.0).collect();
+                assert_eq!(planes, [1, 2]);
+            }
+        }
+    }
+
+    #[test]
+    fn dpu_model_takes_the_scene() {
+        let caps = modelled_dpu(DOC_SIZE);
+        let plan = plan_scene(&caps, DOC_SIZE, HALF_ALPHA, FORMAT).unwrap();
+        assert_eq!(
+            assign_text(plan.assignments()),
+            "0:1:0:0:0,0,1280,800:0,0,1280,800;1:2:1:1:0,0,426,266:500,300,426,266"
+        );
     }
 }
