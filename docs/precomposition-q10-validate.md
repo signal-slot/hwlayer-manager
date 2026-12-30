@@ -28,14 +28,14 @@ measured* here; no board was used and no milestone is claimed.
   blended for another plan (`AlreadyBlended`), not ready, or on screen. The
   client can read `Engine::buffer_blended` (`engine.rs:424`) beforehand; there
   is no C getter for it (grep of `crates/composition-ffi/src/lib.rs` finds
-  none; `ce_buffer_state` is at `lib.rs:1370`).
+  none; `ce_buffer_state` is at `lib.rs:1372`).
 
-**C.** `ce_validate_mask` (`crates/composition-ffi/src/lib.rs:1901`) calls
-`validate_with` and writes a `ce_composition` (`lib.rs:593`, filled by
-`composition_to`, `lib.rs:1799`; header `composition_engine.h:818-827`) on
-`CE_OK`, before any commit. `ce_present_mask` (`lib.rs:1957`) validates and
+**C.** `ce_validate_mask` (`crates/composition-ffi/src/lib.rs:1911`) calls
+`validate_with` and writes a `ce_composition` (`lib.rs:595`, filled by
+`composition_to`, `lib.rs:1809`; header `composition_engine.h:826-835`) on
+`CE_OK`, before any commit. `ce_present_mask` (`lib.rs:1984`) validates and
 commits in one call and writes the same structure afterwards.
-`ce_abi_check_precompose` (`lib.rs:1224`) pins the sizes.
+`ce_abi_check_precompose` (`lib.rs:1226`) pins the sizes.
 
 **`advise()`** (`crates/composition-core/src/advise.rs:344`;
 `advise_with_memory`, `advise_stateful.rs:817`) is the other direction: it
@@ -120,7 +120,7 @@ does.
   different client models: client draws (advise) versus engine draws
   (plan).
 - C ABI: `ce_layer_advice`, `ce_advice` and `ce_compose_target` change
-  (`composition_engine.h:608-660`), so `ce_abi_check_advise` changes and
+  (`composition_engine.h:616-668`), so `ce_abi_check_advise` changes and
   every existing C client rebuilds.
 - no_std: `Advice` is `Copy` with `FixedVec`s; extra fields add stack; no
   allocation. Cost of the doubled search: not measured.

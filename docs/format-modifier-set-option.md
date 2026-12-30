@@ -33,7 +33,7 @@ listing every RK3588 Cluster pair needs `MAX_FORMATS >= 126`.
   (`crates/composition-drm/src/profile/rk3588.rs:54-57`). read from source
 - The C ABI mirrors the array: `ce_format { modifier: u64, format: u32 }`
   and `formats: [ce_format; MAX_FORMATS]` in `ce_plane_caps`
-  (`crates/composition-ffi/src/lib.rs:176-188`, converted at `:471`; header
+  (`crates/composition-ffi/src/lib.rs:391-405`, converted at `:868`; header
   `crates/composition-ffi/include/composition_engine.h`). read from source
 - `advise.rs` does not read `PlaneCaps::formats`; it only reports the
   planner's `FORMAT` reject reason (`advise.rs:642`). read from source
@@ -171,7 +171,7 @@ inferred):
   lookup) and its test helper (`planner.rs:838`). `advise.rs` is not
   affected by the type; only if its tests build `PlaneCaps` directly.
 - `crates/composition-ffi`: `ce_plane_caps`, `ce_format`, the conversion
-  at `lib.rs:471` and `include/composition_engine.h` (an ABI change that
+  at `lib.rs:868` and `include/composition_engine.h` (an ABI change that
   `scripts/check-ffi-header.sh` guards). The C side could keep a flat pair
   array and convert, which keeps the header stable but then keeps the
   `MAX_FORMATS` cap at the ABI edge (inferred).

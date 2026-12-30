@@ -182,7 +182,7 @@ The place for a patch is `drm_assign_planes` or `drm_output_propose_state` in
 `:667`, `:963`). The patch would:
 
 1. Build a `ce_frame` from `paint_node_z_order_list`.
-2. Call `ce_advise` (C ABI, `crates/composition-ffi/include/composition_engine.h:450`;
+2. Call `ce_advise` (C ABI, `crates/composition-ffi/include/composition_engine.h:738`;
    read from source (this repo)), with a `check` callback that wraps
    `drm_pending_state_test`.
 3. Use the result to pre-place nodes on planes and to send the "compose" nodes

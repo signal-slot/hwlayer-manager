@@ -201,7 +201,7 @@ impl<B: DisplayBackend, T: Trace> Engine<B, T> {
 
 ### 3.3 Bounded memory and time (inferred)
 
-* Memory: `Advice` is `MAX_LAYERS` x (an `Assignment` of about 40 bytes plus a few words) = on the order of 1 KiB on a 32-bit target; `explain_layer` out-array is `MAX_PLANES x 4` = 64 bytes; the search reuses `plan_into`'s fixed tables. The figures are estimates to be replaced by a `size_of` assertion test (§5); the ABI check pattern `CE_ENGINE_SIZE` (`lib.rs:85`) shows how.
+* Memory: `Advice` is `MAX_LAYERS` x (an `Assignment` of about 40 bytes plus a few words) = on the order of 1 KiB on a 32-bit target; `explain_layer` out-array is `MAX_PLANES x 4` = 64 bytes; the search reuses `plan_into`'s fixed tables. The figures are estimates to be replaced by a `size_of` assertion test (§5); the ABI check pattern `CE_ENGINE_SIZE` (`lib.rs:108`) shows how.
 * Time: at most `1 + n(n+1)/2` candidate runs, each bounded by the shared `SearchLimits.steps`/`backend_checks`; `max_candidates` stops earlier. When the budget ends, the best candidate found so far is returned with `Blocker::Budget` on undecided layers, or `AdviceError::LimitExceeded` if nothing was found. No measurement of the cost exists; none is claimed.
 * No allocation, no recursion beyond `Search::descend`, which is already bounded by `MAX_LAYERS`.
 
@@ -297,8 +297,8 @@ ce_status ce_explain_layer(const ce_capabilities *caps, uint32_t output,
 
 Notes (**proposal**):
 
-* `ce_advise` takes `ce_capabilities` from the caller. A compositor that has no engine builds it from its own KMS properties (the same table a backend's `ops.capabilities` fills, `lib.rs:221`). A new status `CE_ERR_NO_COMPOSE_PLANE` is needed; the rest map onto existing `CE_ERR_*` through `describe` (`lib.rs:520`).
-* The `check` callback matches the signature of `ce_backend_ops.check` (`lib.rs:222-224`); the `ctx` pointer is the caller's. Unsafe code stays confined to `composition-ffi`, as today; `composition-core` remains `forbid(unsafe_code)`.
+* `ce_advise` takes `ce_capabilities` from the caller. A compositor that has no engine builds it from its own KMS properties (the same table a backend's `ops.capabilities` fills, `lib.rs:468`). A new status `CE_ERR_NO_COMPOSE_PLANE` is needed; the rest map onto existing `CE_ERR_*` through `describe` (`lib.rs:1082`).
+* The `check` callback matches the signature of `ce_backend_ops.check` (`lib.rs:469-471`); the `ctx` pointer is the caller's. Unsafe code stays confined to `composition-ffi`, as today; `composition-core` remains `forbid(unsafe_code)`.
 * The stateless form is the one Weston-like callers need: no storage block (`CE_ENGINE_SIZE` = 28 672), no buffer lifecycle (`register_buffer`, `finish_write`) and no event queue.
 
 ## 5. How a compositor such as Weston would use it (inferred)
