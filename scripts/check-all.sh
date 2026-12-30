@@ -155,6 +155,17 @@ if [ "$cross" -eq 1 ]; then
         scripts/cross-aarch64.sh --locked -p composition-drm-harness --bin drm-harness
 fi
 
+# shell_for FILE: print bash when the first line of FILE names bash (sh may be
+# dash), sh otherwise.
+shell_for() {
+    first=""
+    IFS= read -r first <"$1" || true
+    case $first in
+        '#!'*bash*) echo bash ;;
+        *) echo sh ;;
+    esac
+}
+
 # Script self-tests and lints that run on every invocation. A script that is
 # not on the tree is skipped with a message.
 for t in format-cut-report decode-modifiers scrub-kms-dump \
@@ -166,7 +177,7 @@ for t in format-cut-report decode-modifiers scrub-kms-dump \
         echo "SKIP  script test $t: $f does not exist"
         continue
     fi
-    step "script test $t" sh "$f"
+    step "script test $t" "$(shell_for "$f")" "$f"
 done
 # Board regression wrapper and its page checker (synthetic pictures and logs;
 # the wrapper calls python3).
@@ -188,7 +199,7 @@ for l in check-fixture-provenance check-test-data check-profile-tags; do
         echo "SKIP  lint $l: $f does not exist"
         continue
     fi
-    step "lint $l" sh "$f"
+    step "lint $l" "$(shell_for "$f")" "$f"
 done
 # Committed board-regression pages and baselines (compare needs python3).
 if [ ! -f scripts/check-board-regression-all.sh ]; then
@@ -286,7 +297,7 @@ if [ "$lint" -eq 1 ]; then
             echo "SKIP  script test $t: $f does not exist"
             continue
         fi
-        step "script test $t" sh "$f"
+        step "script test $t" "$(shell_for "$f")" "$f"
     done
     # Tests written for bash; the name:tools list gives the tools a test needs
     # (empty = none). They are skipped with a message when a tool is missing.
