@@ -55,6 +55,9 @@ cat "$work/good.txt" "$work/good.txt" > "$work/tworuns.txt"
 refused tworuns 'more than one MEM-BENCH'
 sed 's/cycles_median=8192/cycles_median=0/' "$work/good.txt" > "$work/zero.txt"
 refused zero 'impossible'
+# A stopped cycle counter: only the smallest sample of a case is 0.
+sed 's/cycles_min=8000 /cycles_min=0 /' "$work/good.txt" > "$work/zeromin.txt"
+refused zeromin 'impossible figures: .*cycles_min=0 '
 : > "$work/empty.txt"
 refused empty 'no MEM-BENCH'
 

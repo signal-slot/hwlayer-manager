@@ -32,12 +32,16 @@ commands exit 0 with no compiler warning in the app. Link report:
 
 | `-b` | FLASH | RAM (SDRAM) | DTCM | OCRAM1 | OCRAM2 |
 |---|---|---|---|---|---|
-| `...@A/...` | 46612 B of 16 MB | 4202048 B of 64 MB | 256 KB of 256 KB | 128 KB of 512 KB | 128 KB of 512 KB |
-| `...@B/...` | 46808 B of 64 MB | 4202048 B of 64 MB | 256 KB of 256 KB | 128 KB of 512 KB | 128 KB of 512 KB |
+| `...@A/...` | 46972 B of 16 MB | 4202048 B of 64 MB | 256 KB of 256 KB | 128 KB of 512 KB | 128 KB of 512 KB |
+| `...@B/...` | 47168 B of 64 MB | 4202048 B of 64 MB | 256 KB of 256 KB | 128 KB of 512 KB | 128 KB of 512 KB |
 
 The two DTCM buffers fill the whole 256 KiB of the devicetree. That the board's
 FlexRAM split really gives that much is not checked from source
 (`docs/rt1170-cm7-memory-source.md` §1); if it does not, the DTCM cases fault.
+
+`prj.conf` sets `CONFIG_BOOT_DELAY=45000`: the image busy-waits 45 s before
+`main` (`lib/os/boot_banner.c` of Zephyr v4.5.0, run at the `APPLICATION` init
+level), so that the console can be attached again after a power cycle.
 
 The console is the board's `zephyr,console` (LPUART1, 115200). Flashing is not
 covered here. Capture from reset to the `MEM-DONE` line.
@@ -93,8 +97,10 @@ written, not of that many dirty lines. The Zephyr call ends with a DSB.
 app, interrupts stay enabled (a SysTick tick may land in a sample) and no
 barrier is added around the loops, so stores still in the write buffer or dirty
 in the cache are not part of a pass. A pass of 4 s or more is an error (the
-counter wraps after about 4.3 s at 996 MHz). The figures include the loop's own
-instructions and, for the four loops, the call and dispatch.
+counter wraps after about 4.3 s at 996 MHz). After a case, a sample of 0 or a
+cleared `TRCENA` or `CYCCNTENA` bit (a debugger that disconnects stops the
+counter) is a `MEM-ERROR`: the case gets no result line. The figures include
+the loop's own instructions and, for the four loops, the call and dispatch.
 
 ## The loops in the disassembly
 

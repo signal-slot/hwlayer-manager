@@ -251,6 +251,32 @@ static bool too_long(uint32_t t0_ms)
 	return false;
 }
 
+/*
+ * A debugger that disconnects during a run clears DEMCR, CYCCNT stops and a
+ * sample can be 0. Called after a case, before its result lines.
+ */
+static bool counter_ok(const char *region, const char *op, size_t bytes, const uint32_t *v)
+{
+#if defined(DCB)
+	bool trace = (DCB->DEMCR & DCB_DEMCR_TRCENA_Msk) != 0;
+#else
+	bool trace = (CoreDebug->DEMCR & CoreDebug_DEMCR_TRCENA_Msk) != 0;
+#endif
+	bool counting = trace && (DWT->CTRL & DWT_CTRL_CYCCNTENA_Msk) != 0;
+	bool zero = false;
+
+	for (int i = 0; i < ITERATIONS; i++) {
+		zero = zero || v[i] == 0;
+	}
+	if (!counting || zero) {
+		printk("MEM-ERROR %s-%s-%zu cycle counter stopped (enabled=%d zero_sample=%d)\n",
+		       region, op, bytes, counting ? 1 : 0, zero ? 1 : 0);
+		errors++;
+		return false;
+	}
+	return true;
+}
+
 /* For op read only src is used (the caller passes the region's dst buffer
  * filled like a source); for op write only dst. */
 static void run_case(const char *region, enum op op, uint32_t *dst, uint32_t *src, size_t bytes)
@@ -311,6 +337,9 @@ static void run_case(const char *region, enum op op, uint32_t *dst, uint32_t *sr
 		errors++;
 		return;
 	}
+	if (!counter_ok(region, op_name[op], bytes, samples)) {
+		return;
+	}
 	report(region, op_name[op], bytes, samples);
 }
 
@@ -361,6 +390,10 @@ static void run_flush(const char *region, uint32_t *dst, uint32_t *src, size_t b
 			samples[i] = c1 - c0;
 			samples2[i] = c3 - c2;
 		}
+	}
+	if (!counter_ok(region, "flush-dirty", bytes, samples) ||
+	    !counter_ok(region, "flush-clean", bytes, samples2)) {
+		return;
 	}
 	report(region, "flush-dirty", bytes, samples);
 	report(region, "flush-clean", bytes, samples2);

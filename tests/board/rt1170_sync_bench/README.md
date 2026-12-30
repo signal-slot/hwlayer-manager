@@ -44,10 +44,14 @@ commands exit 0 with no compiler warning in the app. Link report:
 
 | `-b` | FLASH | RAM (SDRAM) | DTCM | OCRAM1 | OCRAM2 |
 |---|---|---|---|---|---|
-| `...@A/...` | 63524 B of 16 MB | 10384992 B of 64 MB | 32 KB of 256 KB | 256 KB of 512 KB | 257 KB of 512 KB |
-| `...@B/...` | 63716 B of 64 MB | 10384992 B of 64 MB | 32 KB of 256 KB | 256 KB of 512 KB | 257 KB of 512 KB |
+| `...@A/...` | 63760 B of 16 MB | 10384992 B of 64 MB | 32 KB of 256 KB | 256 KB of 512 KB | 257 KB of 512 KB |
+| `...@B/...` | 63952 B of 64 MB | 10384992 B of 64 MB | 32 KB of 256 KB | 256 KB of 512 KB | 257 KB of 512 KB |
 
 ## Capture and summary
+
+`prj.conf` sets `CONFIG_BOOT_DELAY=45000`: the image busy-waits 45 s before
+`main` (`lib/os/boot_banner.c` of Zephyr v4.5.0, run at the `APPLICATION` init
+level), so that the console can be attached again after a power cycle.
 
 The console is the board's `zephyr,console` (LPUART1, 115200). Flashing is not
 covered here. Capture from reset to the `SYNC-DONE` line, one run per file, then:
@@ -139,6 +143,9 @@ sum of the other two.
   `CYCCNT`; the core clock is `CLOCK_GetRootClockFreq(kCLOCK_Root_M7)` (fallback
   `sys_clock_hw_cycles_per_sec()`), printed as `clock_from=`. A pass of 4 s or
   more is an error (the counter wraps).
+- After the timing of a case, a sample of 0 or a cleared `TRCENA` or
+  `CYCCNTENA` bit (a debugger that disconnects stops the counter) is a
+  `SYNC-BENCH error`: the case gets no `time` or `check` line.
 
 ## The correctness check
 

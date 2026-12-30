@@ -54,6 +54,12 @@ to the panel (reads are not implemented, `drivers/mipi_dsi/dsi_mcux_2l.c:679-681
 so a wrong shield, or no panel, still reports ready. The build without a
 `--shield` stops with an `#error`.
 
+`prj.conf` sets `CONFIG_BOOT_DELAY=45000`: the image busy-waits 45 s before
+`main` (`lib/os/boot_banner.c` of Zephyr v4.5.0, run at the `APPLICATION` init
+level), so that the console can be attached again after a power cycle.
+`VSYNC-BOOT` and anything the display drivers print while they start come
+before the delay.
+
 Options (`-- -DCONFIG_...=...`):
 
 | Option | Default | Meaning |
@@ -70,10 +76,10 @@ warning. With `rk055hdmipi4ma0`, Kconfig prints one upstream warning about
 
 | Shield | Revision | FLASH | RAM (SDRAM) |
 |---|---|---|---|
-| `rk055hdmipi4ma0` | A | 57844 B of 16 MB | 9231296 B of 64 MB |
-| `rk055hdmipi4ma0` | B | 58044 B of 64 MB | 9231296 B of 64 MB |
-| `rk055hdmipi4m` | A | 62096 B of 16 MB | 9231296 B of 64 MB |
-| `rk055hdmipi4m` | B | 62296 B of 64 MB | 9231296 B of 64 MB |
+| `rk055hdmipi4ma0` | A | 57948 B of 16 MB | 9231296 B of 64 MB |
+| `rk055hdmipi4ma0` | B | 58148 B of 64 MB | 9231296 B of 64 MB |
+| `rk055hdmipi4m` | A | 62200 B of 16 MB | 9231296 B of 64 MB |
+| `rk055hdmipi4m` | B | 62400 B of 64 MB | 9231296 B of 64 MB |
 
 ## What the camera should see
 
