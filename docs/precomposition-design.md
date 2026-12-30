@@ -1037,10 +1037,15 @@ Decision notes, host tests only; nothing here is a board or milestone result.
   `CE_REJECT_COMPOSE_BELOW`; `ce_abi_check` and `CE_ENGINE_SIZE` unchanged.
   Blending into a layer other than the lowest of a run stays refused.
   `drm-harness` has `--max-compositions 2` (`ce_set_max_compositions` /
-  `Engine::set_max_compositions`). Stack frames, host build, 2026-12-26
-  (compiler figures, not board figures): `ce_present_multi` 6488 bytes and
-  `ce_fill_buffer` 656 bytes on armv7r; thumbv7em not measured
-  (`docs/precomposition-ffi-fill-stack.md`).
+  `Engine::set_max_compositions`). Stack use, host builds (compiler figures,
+  not board figures; `docs/precomposition-ffi-fill-stack.md`). armv7r,
+  `codegen-units=1` build, 2026-12-26: frames of `ce_present_multi` 6488
+  bytes and `ce_fill_buffer` 656 bytes. thumbv7em, the release build a board
+  app links (16 codegen units), 2026-12-30: `ce_present_multi` frame 5720
+  bytes, deepest chain in the library 16392 bytes; `ce_fill_buffer` frame 72
+  bytes, chain 840 bytes. A thumbv7em thread calling `ce_present_multi` in
+  that build therefore needs more than 16 KB of stack, plus what its
+  callbacks use.
   `docs/precomposition-q10-multi.md`.
 - **Board and VM runs of (b) and (c).** All are **non-milestone CPU
   blends, not hardware composition**; none claims M1, M2 or M3. Pages in
@@ -1067,4 +1072,8 @@ Decision notes, host tests only; nothing here is a board or milestone result.
   kernel image, no x86_64 musl target), so there is no vkms result.
 - **Roadmap.** The cost of the C-blender fill on boards (plan #492); the
   separate-buffer form only if §2 is ever challenged; the hardware
-  milestones M1-M3, which this work does not claim.
+  milestones M1-M3, which this work does not claim. On the RT1170, its 2D
+  engine PXP is a possible alternative to the CPU blend on that chip
+  ([`rt1170-pxp-blend-source.md`](rt1170-pxp-blend-source.md): **read from
+  source**, its alpha modes **inferred**, **not measured**); it is not
+  planned.
