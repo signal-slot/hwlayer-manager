@@ -15,6 +15,36 @@ extra_args() {
     esac
 }
 
+# The table of named variants, built after the app's default configuration:
+# "<app> <variant> <size> <further west build arguments>", one per line.
+# <size> is flash, or ram for an image linked into internal RAM, which writes
+# no flash. @APP@ stands for the app's directory.
+variants='
+rt1170_blend_bench 720x1280 flash -- -DCONFIG_BLEND_BENCH_OUTPUT_720X1280=y
+rt1170_blend_check ram ram -- -DEXTRA_DTC_OVERLAY_FILE=@APP@/ram.overlay -DEXTRA_CONF_FILE=@APP@/ram.conf
+'
+
+# variant_names APP: the names of its variants, in table order.
+variant_names() {
+    while read -r a v _; do
+        [ "$a" != "$1" ] || echo "$v"
+    done <<EOF
+$variants
+EOF
+}
+
+# find_variant APP VARIANT: sets size and more from the table.
+find_variant() {
+    while read -r a v s rest; do
+        if [ "$a" = "$1" ] && [ "$v" = "$2" ]; then
+            size=$s
+            more=$rest
+        fi
+    done <<EOF
+$variants
+EOF
+}
+
 revisions="A B"
 
 usage() {
@@ -76,13 +106,47 @@ if [ -z "$apps" ]; then
     die "no app under $root/tests/board/rt1170_*"
 fi
 
-if [ "$list" -eq 1 ]; then
+# for_each_build FUNCTION: calls it once per build, with app, variant (empty
+# for the default configuration), rev and size set and the further west build
+# arguments as its positional parameters.
+for_each_build() {
+    call=$1
     for app in $apps; do
-        args=$(extra_args "$app")
-        for rev in $revisions; do
-            echo "$app $rev mimxrt1170_evk@$rev/mimxrt1176/cm7${args:+ $args}"
+        # "-" is the default configuration.
+        for variant in - $(variant_names "$app"); do
+            size=flash
+            more=
+            if [ "$variant" = - ]; then
+                variant=
+            else
+                find_variant "$app" "$variant"
+            fi
+            for rev in $revisions; do
+                # Split into words on purpose; no globbing. @APP@ is replaced
+                # afterwards, so a path with spaces stays one word.
+                set -f
+                set --
+                # shellcheck disable=SC2046,SC2086
+                for w in $(extra_args "$app") $more; do
+                    case $w in
+                        *@APP@*) w=${w%%@APP@*}$root/tests/board/$app${w#*@APP@} ;;
+                    esac
+                    set -- "$@" "$w"
+                done
+                set +f
+                "$call" "$@"
+            done
         done
     done
+}
+
+list_build() {
+    args=$*
+    echo "$app${variant:+ $variant} $rev mimxrt1170_evk@$rev/mimxrt1176/cm7${args:+ $args}"
+}
+
+if [ "$list" -eq 1 ]; then
+    for_each_build list_build
     exit 0
 fi
 
@@ -122,30 +186,29 @@ flash_bytes() {
     END { if (seen) printf "%.0f\n", n }' "$1"
 }
 
+run_build() {
+    build=$out/${app}_$rev${variant:+_$variant}
+    log=$build.log
+    name="$app${variant:+ $variant} $rev"
+    bytes=
+    if (cd -- "$ZEPHYR_WORKSPACE" &&
+        west build -p always -b "mimxrt1170_evk@$rev/mimxrt1176/cm7" \
+            -d "$build" "$root/tests/board/$app" "$@") >"$log" 2>&1 </dev/null; then
+        # In a RAM image the linker's "FLASH" region is internal RAM (ITCM).
+        bytes=$(flash_bytes "$log")
+        [ -n "$bytes" ] ||
+            echo "build-rt1170-apps: no FLASH line in $log" >>"$log"
+    fi
+    if [ -z "$bytes" ]; then
+        echo "fail $name $log"
+        status=1
+    elif [ "$size" = ram ]; then
+        echo "ok $name ram-image=$bytes"
+    else
+        echo "ok $name flash=$bytes"
+    fi
+}
+
 status=0
-for app in $apps; do
-    # Split into words on purpose; no globbing.
-    args=$(extra_args "$app")
-    for rev in $revisions; do
-        build=$out/${app}_$rev
-        log=$build.log
-        flash=
-        set -f
-        # shellcheck disable=SC2086
-        if (cd -- "$ZEPHYR_WORKSPACE" &&
-            west build -p always -b "mimxrt1170_evk@$rev/mimxrt1176/cm7" \
-                -d "$build" "$root/tests/board/$app" $args) >"$log" 2>&1 </dev/null; then
-            flash=$(flash_bytes "$log")
-            [ -n "$flash" ] ||
-                echo "build-rt1170-apps: no FLASH line in $log" >>"$log"
-        fi
-        set +f
-        if [ -n "$flash" ]; then
-            echo "ok $app $rev flash=$flash"
-        else
-            echo "fail $app $rev $log"
-            status=1
-        fi
-    done
-done
+for_each_build run_build
 exit $status
