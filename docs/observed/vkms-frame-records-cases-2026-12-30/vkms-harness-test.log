@@ -1,0 +1,1080 @@
+--- command: /bin/drm-harness --source kernel-lease --planes= --precompose --frame-records --trace /dev/console --frames 60 rotate
+CETRACE v=1 ev=hdr seq=0 src=linux clock=monotonic_ns freq_hz=1000000000 t0=2590189695 at_unit=ms build="0.1.0" board="linux-drm"
+harness version=0.1.0 scenario=rotate args="--source kernel-lease --planes= --precompose --frame-records --trace /dev/console --frames 60 rotate"
+lease route=kernel device=/dev/dri/card0 lessee=1 connector=62 connector_name=Virtual-1 crtc=61 primary=31 overlays=- objects=3
+session scenario=rotate source=kernel-lease device=/dev/dri/card0 driver=vkms profile=generic producers=local
+output index=0 id=61 connector=Virtual-1 width=1024 height=768 refresh_mhz=60003 mode=1024x768 vrefresh=60 clock_khz=65000 selected=yes
+plane id=31 kind=primary zpos=fixed:0 on_output=yes alpha=false blend_mask=2 scaling=false formats=AR24,XR24,XR48,AR48,RG16
+lease_check leased_planes=31 engine_planes=31 not_leased=- leased_not_seen=- outputs=1
+step label=rotate frames=60 buffers_per_plane=3 period_us=16665 expect="white bars sweep across the blue background and the red rectangle"
+CETRACE v=1 ev=check seq=1 t=2735173165 at=87 out=61 n=1 assign=0:31:0:0:0,0,1024,768:0,0,1024,768 result=ok
+CETRACE v=1 ev=validate seq=2 t=2735929925 at=87 out=61 layers=2 n=1 assign=0:31:0:0:0,0,1024,768:0,0,1024,768 result=ok
+assign step=rotate layer=0 buffer=1 plane=31 kind=primary zpos=0 alpha=0xffff blend=Opaque src=0,0,1024x768 dst=0,0,1024x768
+plan step=rotate layers=2 assigned=1 planes=31
+CETRACE v=1 ev=released seq=3 t=2752928315 at=87 buf=4 sub=-
+CETRACE v=1 ev=compose seq=4 t=2761329665 at=87 out=61 sub=1 dst=0 blended=1 pixels=196608 blend_dur=0
+CETRACE v=1 ev=latched seq=5 t=2761994605 at=87 out=61 sub=1
+CETRACE v=1 ev=commit seq=6 t=2762267855 at=87 out=61 result=ok sub=1
+compose submission=1 destination=0 destination_buffer=1 blended=1 pixels=196608 blend_us=10141 result=ok
+frame_times step=rotate submission=1 commit_start_ns=2737798695 commit_us=25456 flip_clock=monotonic flip_ns=2758308000 flip_sequence=17 latency_us=26768
+CETRACE v=1 ev=check seq=7 t=2774577465 at=131 out=61 n=1 assign=0:31:0:0:0,0,1024,768:0,0,1024,768 result=ok
+CETRACE v=1 ev=validate seq=8 t=2774949215 at=131 out=61 layers=2 n=1 assign=0:31:0:0:0,0,1024,768:0,0,1024,768 result=ok
+CETRACE v=1 ev=released seq=9 t=2784869065 at=131 buf=5 sub=-
+CETRACE v=1 ev=compose seq=10 t=2787345345 at=131 out=61 sub=2 dst=0 blended=1 pixels=196608 blend_dur=0
+CETRACE v=1 ev=commit seq=11 t=2787641135 at=131 out=61 result=ok sub=2
+compose submission=2 destination=0 destination_buffer=2 blended=1 pixels=196608 blend_us=9173 result=ok
+CETRACE v=1 ev=latched seq=12 t=2792643335 at=149 out=61 sub=2
+CETRACE v=1 ev=released seq=13 t=2793009765 at=149 buf=1 sub=1
+frame_times step=rotate submission=2 commit_start_ns=2775493935 commit_us=12510 flip_clock=monotonic flip_ns=2791639000 flip_sequence=19 latency_us=18117
+CETRACE v=1 ev=check seq=14 t=2806415745 at=162 out=61 n=1 assign=0:31:0:0:0,0,1024,768:0,0,1024,768 result=ok
+CETRACE v=1 ev=validate seq=15 t=2806885705 at=162 out=61 layers=2 n=1 assign=0:31:0:0:0,0,1024,768:0,0,1024,768 result=ok
+CETRACE v=1 ev=released seq=16 t=2819523385 at=162 buf=6 sub=-
+CETRACE v=1 ev=compose seq=17 t=2821782435 at=162 out=61 sub=3 dst=0 blended=1 pixels=196608 blend_dur=0
+CETRACE v=1 ev=commit seq=18 t=2822505335 at=162 out=61 result=ok sub=3
+compose submission=3 destination=0 destination_buffer=3 blended=1 pixels=196608 blend_us=12116 result=ok
+CETRACE v=1 ev=latched seq=19 t=2825441515 at=182 out=61 sub=3
+CETRACE v=1 ev=released seq=20 t=2825674125 at=182 buf=2 sub=2
+frame_times step=rotate submission=3 commit_start_ns=2807281255 commit_us=15968 flip_clock=monotonic flip_ns=2824970000 flip_sequence=21 latency_us=18603
+CETRACE v=1 ev=check seq=21 t=2839813105 at=196 out=61 n=1 assign=0:31:0:0:0,0,1024,768:0,0,1024,768 result=ok
+CETRACE v=1 ev=validate seq=22 t=2840368965 at=196 out=61 layers=2 n=1 assign=0:31:0:0:0,0,1024,768:0,0,1024,768 result=ok
+CETRACE v=1 ev=released seq=23 t=2853913715 at=196 buf=4 sub=-
+CETRACE v=1 ev=compose seq=24 t=2856550165 at=196 out=61 sub=4 dst=0 blended=1 pixels=196608 blend_dur=0
+CETRACE v=1 ev=commit seq=25 t=2856997885 at=196 out=61 result=ok sub=4
+compose submission=4 destination=0 destination_buffer=1 blended=1 pixels=196608 blend_us=13052 result=ok
+CETRACE v=1 ev=latched seq=26 t=2859286495 at=216 out=61 sub=4
+CETRACE v=1 ev=released seq=27 t=2859543805 at=216 buf=3 sub=3
+frame_times step=rotate submission=4 commit_start_ns=2840734455 commit_us=17165 flip_clock=monotonic flip_ns=2858301000 flip_sequence=23 latency_us=19049
+CETRACE v=1 ev=check seq=28 t=2871617785 at=228 out=61 n=1 assign=0:31:0:0:0,0,1024,768:0,0,1024,768 result=ok
+CETRACE v=1 ev=validate seq=29 t=2872368835 at=228 out=61 layers=2 n=1 assign=0:31:0:0:0,0,1024,768:0,0,1024,768 result=ok
+CETRACE v=1 ev=released seq=30 t=2885843845 at=228 buf=5 sub=-
+CETRACE v=1 ev=compose seq=31 t=2888199025 at=228 out=61 sub=5 dst=0 blended=1 pixels=196608 blend_dur=0
+CETRACE v=1 ev=commit seq=32 t=2888557075 at=228 out=61 result=ok sub=5
+compose submission=5 destination=0 destination_buffer=2 blended=1 pixels=196608 blend_us=12861 result=ok
+CETRACE v=1 ev=latched seq=33 t=2892110935 at=249 out=61 sub=5
+CETRACE v=1 ev=released seq=34 t=2892358765 at=249 buf=1 sub=4
+frame_times step=rotate submission=5 commit_start_ns=2872851125 commit_us=16300 flip_clock=monotonic flip_ns=2891633000 flip_sequence=25 latency_us=19726
+CETRACE v=1 ev=check seq=35 t=2905889375 at=262 out=61 n=1 assign=0:31:0:0:0,0,1024,768:0,0,1024,768 result=ok
+CETRACE v=1 ev=validate seq=36 t=2906586295 at=262 out=61 layers=2 n=1 assign=0:31:0:0:0,0,1024,768:0,0,1024,768 result=ok
+CETRACE v=1 ev=released seq=37 t=2919913555 at=262 buf=6 sub=-
+CETRACE v=1 ev=compose seq=38 t=2921919215 at=262 out=61 sub=6 dst=0 blended=1 pixels=196608 blend_dur=0
+CETRACE v=1 ev=commit seq=39 t=2922424895 at=262 out=61 result=ok sub=6
+compose submission=6 destination=0 destination_buffer=3 blended=1 pixels=196608 blend_us=12677 result=ok
+CETRACE v=1 ev=latched seq=40 t=2925455925 at=282 out=61 sub=6
+CETRACE v=1 ev=released seq=41 t=2925672725 at=282 buf=2 sub=5
+frame_times step=rotate submission=6 commit_start_ns=2906993925 commit_us=16904 flip_clock=monotonic flip_ns=2924964000 flip_sequence=27 latency_us=18846
+CETRACE v=1 ev=check seq=42 t=2938619005 at=295 out=61 n=1 assign=0:31:0:0:0,0,1024,768:0,0,1024,768 result=ok
+CETRACE v=1 ev=validate seq=43 t=2939461195 at=295 out=61 layers=2 n=1 assign=0:31:0:0:0,0,1024,768:0,0,1024,768 result=ok
+CETRACE v=1 ev=released seq=44 t=2951790735 at=295 buf=4 sub=-
+CETRACE v=1 ev=compose seq=45 t=2953618495 at=295 out=61 sub=7 dst=0 blended=1 pixels=196608 blend_dur=0
+CETRACE v=1 ev=commit seq=46 t=2953867495 at=295 out=61 result=ok sub=7
+compose submission=7 destination=0 destination_buffer=1 blended=1 pixels=196608 blend_us=11790 result=ok
+CETRACE v=1 ev=latched seq=47 t=2958634225 at=315 out=61 sub=7
+CETRACE v=1 ev=released seq=48 t=2958877405 at=315 buf=3 sub=6
+frame_times step=rotate submission=7 commit_start_ns=2939868715 commit_us=15319 flip_clock=monotonic flip_ns=2958295000 flip_sequence=29 latency_us=19231
+CETRACE v=1 ev=check seq=49 t=2970382645 at=326 out=61 n=1 assign=0:31:0:0:0,0,1024,768:0,0,1024,768 result=ok
+CETRACE v=1 ev=validate seq=50 t=2970790955 at=326 out=61 layers=2 n=1 assign=0:31:0:0:0,0,1024,768:0,0,1024,768 result=ok
+CETRACE v=1 ev=released seq=51 t=2979955945 at=326 buf=5 sub=-
+CETRACE v=1 ev=compose seq=52 t=2981900285 at=326 out=61 sub=8 dst=0 blended=1 pixels=196608 blend_dur=0
+CETRACE v=1 ev=commit seq=53 t=2982259455 at=326 out=61 result=ok sub=8
+compose submission=8 destination=0 destination_buffer=2 blended=1 pixels=196608 blend_us=8629 result=ok
+CETRACE v=1 ev=latched seq=54 t=2992282235 at=349 out=61 sub=8
+CETRACE v=1 ev=released seq=55 t=2992610535 at=349 buf=1 sub=7
+frame_times step=rotate submission=8 commit_start_ns=2971015715 commit_us=12446 flip_clock=monotonic flip_ns=2991626000 flip_sequence=31 latency_us=21824
+CETRACE v=1 ev=check seq=56 t=3006757005 at=363 out=61 n=1 assign=0:31:0:0:0,0,1024,768:0,0,1024,768 result=ok
+CETRACE v=1 ev=validate seq=57 t=3007421645 at=363 out=61 layers=2 n=1 assign=0:31:0:0:0,0,1024,768:0,0,1024,768 result=ok
+CETRACE v=1 ev=released seq=58 t=3021381445 at=363 buf=6 sub=-
+CETRACE v=1 ev=compose seq=59 t=3023445915 at=363 out=61 sub=9 dst=0 blended=1 pixels=196608 blend_dur=0
+CETRACE v=1 ev=commit seq=60 t=3023830925 at=363 out=61 result=ok sub=9
+compose submission=9 destination=0 destination_buffer=3 blended=1 pixels=196608 blend_us=13439 result=ok
+CETRACE v=1 ev=latched seq=61 t=3025408125 at=382 out=61 sub=9
+CETRACE v=1 ev=released seq=62 t=3025645955 at=382 buf=2 sub=8
+frame_times step=rotate submission=9 commit_start_ns=3007815075 commit_us=16799 flip_clock=monotonic flip_ns=3024957000 flip_sequence=33 latency_us=18021
+CETRACE v=1 ev=check seq=63 t=3039308535 at=395 out=61 n=1 assign=0:31:0:0:0,0,1024,768:0,0,1024,768 result=ok
+CETRACE v=1 ev=validate seq=64 t=3039797105 at=395 out=61 layers=2 n=1 assign=0:31:0:0:0,0,1024,768:0,0,1024,768 result=ok
+CETRACE v=1 ev=released seq=65 t=3053001565 at=395 buf=4 sub=-
+CETRACE v=1 ev=compose seq=66 t=3055453665 at=395 out=61 sub=10 dst=0 blended=1 pixels=196608 blend_dur=0
+CETRACE v=1 ev=commit seq=67 t=3055830675 at=395 out=61 result=ok sub=10
+compose submission=10 destination=0 destination_buffer=1 blended=1 pixels=196608 blend_us=12697 result=ok
+CETRACE v=1 ev=latched seq=68 t=3058795355 at=415 out=61 sub=10
+CETRACE v=1 ev=released seq=69 t=3059241375 at=415 buf=3 sub=9
+frame_times step=rotate submission=10 commit_start_ns=3040167475 commit_us=16416 flip_clock=monotonic flip_ns=3058289000 flip_sequence=35 latency_us=19313
+CETRACE v=1 ev=check seq=70 t=3073455425 at=429 out=61 n=1 assign=0:31:0:0:0,0,1024,768:0,0,1024,768 result=ok
+CETRACE v=1 ev=validate seq=71 t=3073937515 at=429 out=61 layers=2 n=1 assign=0:31:0:0:0,0,1024,768:0,0,1024,768 result=ok
+CETRACE v=1 ev=released seq=72 t=3087387495 at=429 buf=5 sub=-
+CETRACE v=1 ev=compose seq=73 t=3089641445 at=429 out=61 sub=11 dst=0 blended=1 pixels=196608 blend_dur=0
+CETRACE v=1 ev=commit seq=74 t=3090252815 at=429 out=61 result=ok sub=11
+compose submission=11 destination=0 destination_buffer=2 blended=1 pixels=196608 blend_us=12785 result=ok
+CETRACE v=1 ev=latched seq=75 t=3092006615 at=449 out=61 sub=11
+CETRACE v=1 ev=released seq=76 t=3092411185 at=449 buf=1 sub=10
+frame_times step=rotate submission=11 commit_start_ns=3074482095 commit_us=16460 flip_clock=monotonic flip_ns=3091620000 flip_sequence=37 latency_us=18134
+CETRACE v=1 ev=check seq=77 t=3105607825 at=462 out=61 n=1 assign=0:31:0:0:0,0,1024,768:0,0,1024,768 result=ok
+CETRACE v=1 ev=validate seq=78 t=3106273455 at=462 out=61 layers=2 n=1 assign=0:31:0:0:0,0,1024,768:0,0,1024,768 result=ok
+CETRACE v=1 ev=released seq=79 t=3122501675 at=462 buf=6 sub=-
+CETRACE v=1 ev=compose seq=80 t=3124608945 at=462 out=61 sub=12 dst=0 blended=1 pixels=196608 blend_dur=0
+CETRACE v=1 ev=commit seq=81 t=3125216755 at=462 out=61 result=ok sub=12
+compose submission=12 destination=0 destination_buffer=3 blended=1 pixels=196608 blend_us=15689 result=ok
+CETRACE v=1 ev=latched seq=82 t=3126265195 at=483 out=61 sub=12
+CETRACE v=1 ev=released seq=83 t=3126501875 at=483 buf=2 sub=11
+frame_times step=rotate submission=12 commit_start_ns=3106673105 commit_us=19257 flip_clock=monotonic flip_ns=3124951000 flip_sequence=39 latency_us=20063
+CETRACE v=1 ev=check seq=84 t=3140797875 at=497 out=61 n=1 assign=0:31:0:0:0,0,1024,768:0,0,1024,768 result=ok
+CETRACE v=1 ev=validate seq=85 t=3141410815 at=497 out=61 layers=2 n=1 assign=0:31:0:0:0,0,1024,768:0,0,1024,768 result=ok
+CETRACE v=1 ev=released seq=86 t=3154814305 at=497 buf=4 sub=-
+CETRACE v=1 ev=compose seq=87 t=3157020095 at=497 out=61 sub=13 dst=0 blended=1 pixels=196608 blend_dur=0
+CETRACE v=1 ev=commit seq=88 t=3157579965 at=497 out=61 result=ok sub=13
+compose submission=13 destination=0 destination_buffer=1 blended=1 pixels=196608 blend_us=12807 result=ok
+CETRACE v=1 ev=latched seq=89 t=3158649285 at=515 out=61 sub=13
+CETRACE v=1 ev=released seq=90 t=3158848185 at=515 buf=3 sub=12
+frame_times step=rotate submission=13 commit_start_ns=3141880605 commit_us=16614 flip_clock=monotonic flip_ns=3158282000 flip_sequence=41 latency_us=17257
+CETRACE v=1 ev=check seq=91 t=3172396225 at=528 out=61 n=1 assign=0:31:0:0:0,0,1024,768:0,0,1024,768 result=ok
+CETRACE v=1 ev=validate seq=92 t=3172898175 at=528 out=61 layers=2 n=1 assign=0:31:0:0:0,0,1024,768:0,0,1024,768 result=ok
+CETRACE v=1 ev=released seq=93 t=3186685215 at=528 buf=5 sub=-
+CETRACE v=1 ev=compose seq=94 t=3188811335 at=528 out=61 sub=14 dst=0 blended=1 pixels=196608 blend_dur=0
+CETRACE v=1 ev=commit seq=95 t=3189513385 at=528 out=61 result=ok sub=14
+compose submission=14 destination=0 destination_buffer=2 blended=1 pixels=196608 blend_us=12952 result=ok
+CETRACE v=1 ev=latched seq=96 t=3192020855 at=549 out=61 sub=14
+CETRACE v=1 ev=released seq=97 t=3192498345 at=549 buf=1 sub=13
+frame_times step=rotate submission=14 commit_start_ns=3173606665 commit_us=16624 flip_clock=monotonic flip_ns=3191613000 flip_sequence=43 latency_us=19118
+CETRACE v=1 ev=check seq=98 t=3203031195 at=559 out=61 n=1 assign=0:31:0:0:0,0,1024,768:0,0,1024,768 result=ok
+CETRACE v=1 ev=validate seq=99 t=3203537515 at=559 out=61 layers=2 n=1 assign=0:31:0:0:0,0,1024,768:0,0,1024,768 result=ok
+CETRACE v=1 ev=released seq=100 t=3212599275 at=559 buf=6 sub=-
+CETRACE v=1 ev=compose seq=101 t=3214388815 at=559 out=61 sub=15 dst=0 blended=1 pixels=196608 blend_dur=0
+CETRACE v=1 ev=commit seq=102 t=3214685245 at=559 out=61 result=ok sub=15
+compose submission=15 destination=0 destination_buffer=3 blended=1 pixels=196608 blend_us=8757 result=ok
+CETRACE v=1 ev=latched seq=103 t=3225786295 at=582 out=61 sub=15
+CETRACE v=1 ev=released seq=104 t=3226539495 at=582 buf=2 sub=14
+frame_times step=rotate submission=15 commit_start_ns=3203731605 commit_us=11387 flip_clock=monotonic flip_ns=3224945000 flip_sequence=45 latency_us=23125
+CETRACE v=1 ev=check seq=105 t=3241553585 at=598 out=61 n=1 assign=0:31:0:0:0,0,1024,768:0,0,1024,768 result=ok
+CETRACE v=1 ev=validate seq=106 t=3242283615 at=598 out=61 layers=2 n=1 assign=0:31:0:0:0,0,1024,768:0,0,1024,768 result=ok
+CETRACE v=1 ev=released seq=107 t=3255966095 at=598 buf=4 sub=-
+CETRACE v=1 ev=compose seq=108 t=3258967245 at=598 out=61 sub=16 dst=0 blended=1 pixels=196608 blend_dur=0
+CETRACE v=1 ev=commit seq=109 t=3261851545 at=598 out=61 result=ok sub=16
+compose submission=16 destination=0 destination_buffer=1 blended=1 pixels=196608 blend_us=13144 result=ok
+CETRACE v=1 ev=latched seq=110 t=3275812915 at=632 out=61 sub=16
+CETRACE v=1 ev=released seq=111 t=3276512525 at=632 buf=3 sub=15
+frame_times step=rotate submission=16 commit_start_ns=3242690845 commit_us=21184 flip_clock=monotonic flip_ns=3274941000 flip_sequence=48 latency_us=34097
+CETRACE v=1 ev=check seq=112 t=3291556075 at=648 out=61 n=1 assign=0:31:0:0:0,0,1024,768:0,0,1024,768 result=ok
+CETRACE v=1 ev=validate seq=113 t=3292285155 at=648 out=61 layers=2 n=1 assign=0:31:0:0:0,0,1024,768:0,0,1024,768 result=ok
+CETRACE v=1 ev=released seq=114 t=3305623905 at=648 buf=5 sub=-
+CETRACE v=1 ev=compose seq=115 t=3308424515 at=648 out=61 sub=17 dst=0 blended=1 pixels=196608 blend_dur=0
+CETRACE v=1 ev=commit seq=116 t=3308897615 at=648 out=61 result=ok sub=17
+compose submission=17 destination=0 destination_buffer=2 blended=1 pixels=196608 blend_us=12818 result=ok
+CETRACE v=1 ev=latched seq=117 t=3310815175 at=667 out=61 sub=17
+CETRACE v=1 ev=released seq=118 t=3311291325 at=667 buf=1 sub=16
+frame_times step=rotate submission=17 commit_start_ns=3292661145 commit_us=17344 flip_clock=monotonic flip_ns=3308273000 flip_sequence=50 latency_us=18858
+CETRACE v=1 ev=check seq=119 t=3325659605 at=681 out=61 n=1 assign=0:31:0:0:0,0,1024,768:0,0,1024,768 result=ok
+CETRACE v=1 ev=validate seq=120 t=3326241685 at=681 out=61 layers=2 n=1 assign=0:31:0:0:0,0,1024,768:0,0,1024,768 result=ok
+CETRACE v=1 ev=released seq=121 t=3337882045 at=681 buf=6 sub=-
+CETRACE v=1 ev=compose seq=122 t=3340465195 at=681 out=61 sub=18 dst=0 blended=1 pixels=196608 blend_dur=0
+CETRACE v=1 ev=commit seq=123 t=3340781105 at=681 out=61 result=ok sub=18
+compose submission=18 destination=0 destination_buffer=3 blended=1 pixels=196608 blend_us=11174 result=ok
+CETRACE v=1 ev=latched seq=124 t=3341917865 at=699 out=61 sub=18
+CETRACE v=1 ev=released seq=125 t=3342273695 at=699 buf=2 sub=17
+frame_times step=rotate submission=18 commit_start_ns=3326588925 commit_us=14886 flip_clock=monotonic flip_ns=3341604000 flip_sequence=52 latency_us=15825
+CETRACE v=1 ev=check seq=126 t=3353331905 at=709 out=61 n=1 assign=0:31:0:0:0,0,1024,768:0,0,1024,768 result=ok
+CETRACE v=1 ev=validate seq=127 t=3353727705 at=709 out=61 layers=2 n=1 assign=0:31:0:0:0,0,1024,768:0,0,1024,768 result=ok
+CETRACE v=1 ev=released seq=128 t=3364766865 at=709 buf=4 sub=-
+CETRACE v=1 ev=compose seq=129 t=3366992085 at=709 out=61 sub=19 dst=0 blended=1 pixels=196608 blend_dur=0
+CETRACE v=1 ev=commit seq=130 t=3367567655 at=709 out=61 result=ok sub=19
+compose submission=19 destination=0 destination_buffer=1 blended=1 pixels=196608 blend_us=10509 result=ok
+CETRACE v=1 ev=latched seq=131 t=3375793575 at=732 out=61 sub=19
+CETRACE v=1 ev=released seq=132 t=3376446945 at=732 buf=3 sub=18
+frame_times step=rotate submission=19 commit_start_ns=3353956295 commit_us=14280 flip_clock=monotonic flip_ns=3374935000 flip_sequence=54 latency_us=22897
+CETRACE v=1 ev=check seq=133 t=3389859875 at=746 out=61 n=1 assign=0:31:0:0:0,0,1024,768:0,0,1024,768 result=ok
+CETRACE v=1 ev=validate seq=134 t=3390424675 at=746 out=61 layers=2 n=1 assign=0:31:0:0:0,0,1024,768:0,0,1024,768 result=ok
+CETRACE v=1 ev=released seq=135 t=3404585215 at=746 buf=5 sub=-
+CETRACE v=1 ev=compose seq=136 t=3407002825 at=746 out=61 sub=20 dst=0 blended=1 pixels=196608 blend_dur=0
+CETRACE v=1 ev=commit seq=137 t=3407489045 at=746 out=61 result=ok sub=20
+compose submission=20 destination=0 destination_buffer=2 blended=1 pixels=196608 blend_us=13797 result=ok
+CETRACE v=1 ev=latched seq=138 t=3409055585 at=766 out=61 sub=20
+CETRACE v=1 ev=released seq=139 t=3409866125 at=766 buf=1 sub=19
+frame_times step=rotate submission=20 commit_start_ns=3390670775 commit_us=17541 flip_clock=monotonic flip_ns=3408266000 flip_sequence=56 latency_us=20288
+CETRACE v=1 ev=check seq=140 t=3424920915 at=781 out=61 n=1 assign=0:31:0:0:0,0,1024,768:0,0,1024,768 result=ok
+CETRACE v=1 ev=validate seq=141 t=3425743685 at=781 out=61 layers=2 n=1 assign=0:31:0:0:0,0,1024,768:0,0,1024,768 result=ok
+CETRACE v=1 ev=released seq=142 t=3439324805 at=781 buf=6 sub=-
+CETRACE v=1 ev=compose seq=143 t=3441468565 at=781 out=61 sub=21 dst=0 blended=1 pixels=196608 blend_dur=0
+CETRACE v=1 ev=commit seq=144 t=3442032885 at=781 out=61 result=ok sub=21
+compose submission=21 destination=0 destination_buffer=3 blended=1 pixels=196608 blend_us=12644 result=ok
+CETRACE v=1 ev=latched seq=145 t=3443560725 at=800 out=61 sub=21
+CETRACE v=1 ev=released seq=146 t=3443773245 at=800 buf=2 sub=20
+frame_times step=rotate submission=21 commit_start_ns=3426309715 commit_us=17083 flip_clock=monotonic flip_ns=3441597000 flip_sequence=58 latency_us=17686
+CETRACE v=1 ev=check seq=147 t=3458523775 at=814 out=61 n=1 assign=0:31:0:0:0,0,1024,768:0,0,1024,768 result=ok
+CETRACE v=1 ev=validate seq=148 t=3459255455 at=814 out=61 layers=2 n=1 assign=0:31:0:0:0,0,1024,768:0,0,1024,768 result=ok
+CETRACE v=1 ev=released seq=149 t=3473321575 at=814 buf=4 sub=-
+CETRACE v=1 ev=compose seq=150 t=3475553575 at=814 out=61 sub=22 dst=0 blended=1 pixels=196608 blend_dur=0
+CETRACE v=1 ev=commit seq=151 t=3475935865 at=814 out=61 result=ok sub=22
+compose submission=22 destination=0 destination_buffer=1 blended=1 pixels=196608 blend_us=13498 result=ok
+CETRACE v=1 ev=latched seq=152 t=3492373445 at=849 out=61 sub=22
+CETRACE v=1 ev=released seq=153 t=3492705415 at=849 buf=3 sub=21
+frame_times step=rotate submission=22 commit_start_ns=3459689205 commit_us=17005 flip_clock=monotonic flip_ns=3491594000 flip_sequence=61 latency_us=33163
+CETRACE v=1 ev=check seq=154 t=3504640285 at=861 out=61 n=1 assign=0:31:0:0:0,0,1024,768:0,0,1024,768 result=ok
+CETRACE v=1 ev=validate seq=155 t=3505672405 at=861 out=61 layers=2 n=1 assign=0:31:0:0:0,0,1024,768:0,0,1024,768 result=ok
+CETRACE v=1 ev=released seq=156 t=3517635765 at=861 buf=5 sub=-
+CETRACE v=1 ev=compose seq=157 t=3519674755 at=861 out=61 sub=23 dst=0 blended=1 pixels=196608 blend_dur=0
+CETRACE v=1 ev=commit seq=158 t=3519966235 at=861 out=61 result=ok sub=23
+compose submission=23 destination=0 destination_buffer=2 blended=1 pixels=196608 blend_us=11057 result=ok
+CETRACE v=1 ev=latched seq=159 t=3525462855 at=882 out=61 sub=23
+CETRACE v=1 ev=released seq=160 t=3525816995 at=882 buf=1 sub=22
+frame_times step=rotate submission=23 commit_start_ns=3506359975 commit_us=14348 flip_clock=monotonic flip_ns=3524925000 flip_sequence=63 latency_us=19961
+CETRACE v=1 ev=check seq=161 t=3540998165 at=897 out=61 n=1 assign=0:31:0:0:0,0,1024,768:0,0,1024,768 result=ok
+CETRACE v=1 ev=validate seq=162 t=3541928885 at=897 out=61 layers=2 n=1 assign=0:31:0:0:0,0,1024,768:0,0,1024,768 result=ok
+CETRACE v=1 ev=released seq=163 t=3556024365 at=897 buf=6 sub=-
+CETRACE v=1 ev=compose seq=164 t=3558573665 at=897 out=61 sub=24 dst=0 blended=1 pixels=196608 blend_dur=0
+CETRACE v=1 ev=latched seq=165 t=3558996775 at=897 out=61 sub=24
+CETRACE v=1 ev=released seq=166 t=3559371915 at=897 buf=2 sub=23
+CETRACE v=1 ev=commit seq=167 t=3559565015 at=897 out=61 result=ok sub=24
+compose submission=24 destination=0 destination_buffer=3 blended=1 pixels=196608 blend_us=13289 result=ok
+frame_times step=rotate submission=24 commit_start_ns=3542556265 commit_us=17882 flip_clock=monotonic flip_ns=3558257000 flip_sequence=65 latency_us=17986
+CETRACE v=1 ev=check seq=168 t=3571671305 at=928 out=61 n=1 assign=0:31:0:0:0,0,1024,768:0,0,1024,768 result=ok
+CETRACE v=1 ev=validate seq=169 t=3572242525 at=928 out=61 layers=2 n=1 assign=0:31:0:0:0,0,1024,768:0,0,1024,768 result=ok
+CETRACE v=1 ev=released seq=170 t=3582802815 at=928 buf=4 sub=-
+CETRACE v=1 ev=compose seq=171 t=3585470865 at=928 out=61 sub=25 dst=0 blended=1 pixels=196608 blend_dur=0
+CETRACE v=1 ev=commit seq=172 t=3585894725 at=928 out=61 result=ok sub=25
+compose submission=25 destination=0 destination_buffer=1 blended=1 pixels=196608 blend_us=10198 result=ok
+CETRACE v=1 ev=latched seq=173 t=3592304875 at=949 out=61 sub=25
+CETRACE v=1 ev=released seq=174 t=3592619045 at=949 buf=3 sub=24
+frame_times step=rotate submission=25 commit_start_ns=3572481175 commit_us=14460 flip_clock=monotonic flip_ns=3591588000 flip_sequence=67 latency_us=20411
+CETRACE v=1 ev=check seq=175 t=3607696585 at=963 out=61 n=1 assign=0:31:0:0:0,0,1024,768:0,0,1024,768 result=ok
+CETRACE v=1 ev=validate seq=176 t=3608629445 at=963 out=61 layers=2 n=1 assign=0:31:0:0:0,0,1024,768:0,0,1024,768 result=ok
+CETRACE v=1 ev=released seq=177 t=3621978585 at=963 buf=5 sub=-
+CETRACE v=1 ev=compose seq=178 t=3624630495 at=963 out=61 sub=26 dst=0 blended=1 pixels=196608 blend_dur=0
+CETRACE v=1 ev=commit seq=179 t=3625372845 at=963 out=61 result=ok sub=26
+compose submission=26 destination=0 destination_buffer=2 blended=1 pixels=196608 blend_us=12554 result=ok
+CETRACE v=1 ev=latched seq=180 t=3626438105 at=983 out=61 sub=26
+CETRACE v=1 ev=released seq=181 t=3626664225 at=983 buf=1 sub=25
+frame_times step=rotate submission=26 commit_start_ns=3609249455 commit_us=16932 flip_clock=monotonic flip_ns=3624919000 flip_sequence=69 latency_us=17632
+CETRACE v=1 ev=check seq=182 t=3640584795 at=996 out=61 n=1 assign=0:31:0:0:0,0,1024,768:0,0,1024,768 result=ok
+CETRACE v=1 ev=validate seq=183 t=3641338925 at=996 out=61 layers=2 n=1 assign=0:31:0:0:0,0,1024,768:0,0,1024,768 result=ok
+CETRACE v=1 ev=released seq=184 t=3654997235 at=996 buf=6 sub=-
+CETRACE v=1 ev=compose seq=185 t=3657366035 at=996 out=61 sub=27 dst=0 blended=1 pixels=196608 blend_dur=0
+CETRACE v=1 ev=commit seq=186 t=3657772195 at=996 out=61 result=ok sub=27
+compose submission=27 destination=0 destination_buffer=3 blended=1 pixels=196608 blend_us=13014 result=ok
+CETRACE v=1 ev=latched seq=187 t=3658944795 at=1016 out=61 sub=27
+CETRACE v=1 ev=released seq=188 t=3659382245 at=1016 buf=2 sub=26
+frame_times step=rotate submission=27 commit_start_ns=3641840425 commit_us=16932 flip_clock=monotonic flip_ns=3658250000 flip_sequence=71 latency_us=17792
+CETRACE v=1 ev=check seq=189 t=3672681645 at=1029 out=61 n=1 assign=0:31:0:0:0,0,1024,768:0,0,1024,768 result=ok
+CETRACE v=1 ev=validate seq=190 t=3673206395 at=1029 out=61 layers=2 n=1 assign=0:31:0:0:0,0,1024,768:0,0,1024,768 result=ok
+CETRACE v=1 ev=released seq=191 t=3682377415 at=1029 buf=4 sub=-
+CETRACE v=1 ev=compose seq=192 t=3683951975 at=1029 out=61 sub=28 dst=0 blended=1 pixels=196608 blend_dur=0
+CETRACE v=1 ev=commit seq=193 t=3684488055 at=1029 out=61 result=ok sub=28
+compose submission=28 destination=0 destination_buffer=1 blended=1 pixels=196608 blend_us=8522 result=ok
+CETRACE v=1 ev=latched seq=194 t=3692537645 at=1049 out=61 sub=28
+CETRACE v=1 ev=released seq=195 t=3692831765 at=1049 buf=3 sub=27
+frame_times step=rotate submission=28 commit_start_ns=3673426865 commit_us=11526 flip_clock=monotonic flip_ns=3691581000 flip_sequence=73 latency_us=19544
+CETRACE v=1 ev=check seq=196 t=3704523475 at=1061 out=61 n=1 assign=0:31:0:0:0,0,1024,768:0,0,1024,768 result=ok
+CETRACE v=1 ev=validate seq=197 t=3704888235 at=1061 out=61 layers=2 n=1 assign=0:31:0:0:0,0,1024,768:0,0,1024,768 result=ok
+CETRACE v=1 ev=released seq=198 t=3714238265 at=1061 buf=5 sub=-
+CETRACE v=1 ev=compose seq=199 t=3716442465 at=1061 out=61 sub=29 dst=0 blended=1 pixels=196608 blend_dur=0
+CETRACE v=1 ev=commit seq=200 t=3716750755 at=1061 out=61 result=ok sub=29
+compose submission=29 destination=0 destination_buffer=2 blended=1 pixels=196608 blend_us=8831 result=ok
+CETRACE v=1 ev=latched seq=201 t=3725501515 at=1082 out=61 sub=29
+CETRACE v=1 ev=released seq=202 t=3725805465 at=1082 buf=1 sub=28
+frame_times step=rotate submission=29 commit_start_ns=3705297385 commit_us=12183 flip_clock=monotonic flip_ns=3724913000 flip_sequence=75 latency_us=20925
+CETRACE v=1 ev=check seq=203 t=3737392385 at=1093 out=61 n=1 assign=0:31:0:0:0,0,1024,768:0,0,1024,768 result=ok
+CETRACE v=1 ev=validate seq=204 t=3737763795 at=1093 out=61 layers=2 n=1 assign=0:31:0:0:0,0,1024,768:0,0,1024,768 result=ok
+CETRACE v=1 ev=released seq=205 t=3746640975 at=1093 buf=6 sub=-
+CETRACE v=1 ev=compose seq=206 t=3748455445 at=1093 out=61 sub=30 dst=0 blended=1 pixels=196608 blend_dur=0
+CETRACE v=1 ev=commit seq=207 t=3748705925 at=1093 out=61 result=ok sub=30
+compose submission=30 destination=0 destination_buffer=3 blended=1 pixels=196608 blend_us=8216 result=ok
+CETRACE v=1 ev=latched seq=208 t=3759046085 at=1116 out=61 sub=30
+CETRACE v=1 ev=released seq=209 t=3759356555 at=1116 buf=2 sub=29
+frame_times step=rotate submission=30 commit_start_ns=3738278595 commit_us=10897 flip_clock=monotonic flip_ns=3758244000 flip_sequence=77 latency_us=21458
+CETRACE v=1 ev=check seq=210 t=3768626185 at=1125 out=61 n=1 assign=0:31:0:0:0,0,1024,768:0,0,1024,768 result=ok
+CETRACE v=1 ev=validate seq=211 t=3768979315 at=1125 out=61 layers=2 n=1 assign=0:31:0:0:0,0,1024,768:0,0,1024,768 result=ok
+CETRACE v=1 ev=released seq=212 t=3777624625 at=1125 buf=4 sub=-
+CETRACE v=1 ev=compose seq=213 t=3779393425 at=1125 out=61 sub=31 dst=0 blended=1 pixels=196608 blend_dur=0
+CETRACE v=1 ev=commit seq=214 t=3779677475 at=1125 out=61 result=ok sub=31
+compose submission=31 destination=0 destination_buffer=1 blended=1 pixels=196608 blend_us=8207 result=ok
+CETRACE v=1 ev=latched seq=215 t=3792481725 at=1149 out=61 sub=31
+CETRACE v=1 ev=released seq=216 t=3792866035 at=1149 buf=3 sub=30
+frame_times step=rotate submission=31 commit_start_ns=3769298075 commit_us=10715 flip_clock=monotonic flip_ns=3791575000 flip_sequence=79 latency_us=24046
+CETRACE v=1 ev=check seq=217 t=3806423975 at=1162 out=61 n=1 assign=0:31:0:0:0,0,1024,768:0,0,1024,768 result=ok
+CETRACE v=1 ev=validate seq=218 t=3806893625 at=1162 out=61 layers=2 n=1 assign=0:31:0:0:0,0,1024,768:0,0,1024,768 result=ok
+CETRACE v=1 ev=released seq=219 t=3820456345 at=1162 buf=5 sub=-
+CETRACE v=1 ev=compose seq=220 t=3822703215 at=1162 out=61 sub=32 dst=0 blended=1 pixels=196608 blend_dur=0
+CETRACE v=1 ev=commit seq=221 t=3823517405 at=1162 out=61 result=ok sub=32
+compose submission=32 destination=0 destination_buffer=2 blended=1 pixels=196608 blend_us=12967 result=ok
+CETRACE v=1 ev=latched seq=222 t=3825460015 at=1182 out=61 sub=32
+CETRACE v=1 ev=released seq=223 t=3825687185 at=1182 buf=1 sub=31
+frame_times step=rotate submission=32 commit_start_ns=3807374115 commit_us=16811 flip_clock=monotonic flip_ns=3824906000 flip_sequence=81 latency_us=18502
+CETRACE v=1 ev=check seq=224 t=3839446275 at=1195 out=61 n=1 assign=0:31:0:0:0,0,1024,768:0,0,1024,768 result=ok
+CETRACE v=1 ev=validate seq=225 t=3839953955 at=1195 out=61 layers=2 n=1 assign=0:31:0:0:0,0,1024,768:0,0,1024,768 result=ok
+CETRACE v=1 ev=released seq=226 t=3853836035 at=1195 buf=6 sub=-
+CETRACE v=1 ev=compose seq=227 t=3855902235 at=1195 out=61 sub=33 dst=0 blended=1 pixels=196608 blend_dur=0
+CETRACE v=1 ev=commit seq=228 t=3856492915 at=1195 out=61 result=ok sub=33
+compose submission=33 destination=0 destination_buffer=3 blended=1 pixels=196608 blend_us=13045 result=ok
+CETRACE v=1 ev=latched seq=229 t=3859336955 at=1215 out=61 sub=33
+CETRACE v=1 ev=released seq=230 t=3859637645 at=1215 buf=2 sub=32
+frame_times step=rotate submission=33 commit_start_ns=3840661245 commit_us=16580 flip_clock=monotonic flip_ns=3858237000 flip_sequence=83 latency_us=19201
+CETRACE v=1 ev=check seq=231 t=3873342255 at=1229 out=61 n=1 assign=0:31:0:0:0,0,1024,768:0,0,1024,768 result=ok
+CETRACE v=1 ev=validate seq=232 t=3873864445 at=1229 out=61 layers=2 n=1 assign=0:31:0:0:0,0,1024,768:0,0,1024,768 result=ok
+CETRACE v=1 ev=released seq=233 t=3886910165 at=1229 buf=4 sub=-
+CETRACE v=1 ev=compose seq=234 t=3888981405 at=1229 out=61 sub=34 dst=0 blended=1 pixels=196608 blend_dur=0
+CETRACE v=1 ev=commit seq=235 t=3889478595 at=1229 out=61 result=ok sub=34
+compose submission=34 destination=0 destination_buffer=1 blended=1 pixels=196608 blend_us=12413 result=ok
+CETRACE v=1 ev=latched seq=236 t=3891996595 at=1249 out=61 sub=34
+CETRACE v=1 ev=released seq=237 t=3892430505 at=1249 buf=3 sub=33
+frame_times step=rotate submission=34 commit_start_ns=3874381865 commit_us=15623 flip_clock=monotonic flip_ns=3891569000 flip_sequence=85 latency_us=18235
+CETRACE v=1 ev=check seq=238 t=3905469475 at=1262 out=61 n=1 assign=0:31:0:0:0,0,1024,768:0,0,1024,768 result=ok
+CETRACE v=1 ev=validate seq=239 t=3905957835 at=1262 out=61 layers=2 n=1 assign=0:31:0:0:0,0,1024,768:0,0,1024,768 result=ok
+CETRACE v=1 ev=released seq=240 t=3918933575 at=1262 buf=5 sub=-
+CETRACE v=1 ev=compose seq=241 t=3921265615 at=1262 out=61 sub=35 dst=0 blended=1 pixels=196608 blend_dur=0
+CETRACE v=1 ev=commit seq=242 t=3921610625 at=1262 out=61 result=ok sub=35
+compose submission=35 destination=0 destination_buffer=2 blended=1 pixels=196608 blend_us=12176 result=ok
+CETRACE v=1 ev=latched seq=243 t=3925428315 at=1282 out=61 sub=35
+CETRACE v=1 ev=released seq=244 t=3925680745 at=1282 buf=1 sub=34
+frame_times step=rotate submission=35 commit_start_ns=3906636475 commit_us=15701 flip_clock=monotonic flip_ns=3924900000 flip_sequence=87 latency_us=19228
+CETRACE v=1 ev=check seq=245 t=3938504505 at=1295 out=61 n=1 assign=0:31:0:0:0,0,1024,768:0,0,1024,768 result=ok
+CETRACE v=1 ev=validate seq=246 t=3939018455 at=1295 out=61 layers=2 n=1 assign=0:31:0:0:0,0,1024,768:0,0,1024,768 result=ok
+CETRACE v=1 ev=released seq=247 t=3952481945 at=1295 buf=6 sub=-
+CETRACE v=1 ev=compose seq=248 t=3954652525 at=1295 out=61 sub=36 dst=0 blended=1 pixels=196608 blend_dur=0
+CETRACE v=1 ev=commit seq=249 t=3955193435 at=1295 out=61 result=ok sub=36
+compose submission=36 destination=0 destination_buffer=3 blended=1 pixels=196608 blend_us=12712 result=ok
+CETRACE v=1 ev=latched seq=250 t=3958817955 at=1315 out=61 sub=36
+CETRACE v=1 ev=released seq=251 t=3959357605 at=1315 buf=2 sub=35
+frame_times step=rotate submission=36 commit_start_ns=3939645895 commit_us=16154 flip_clock=monotonic flip_ns=3958231000 flip_sequence=89 latency_us=19933
+CETRACE v=1 ev=check seq=252 t=3972724555 at=1329 out=61 n=1 assign=0:31:0:0:0,0,1024,768:0,0,1024,768 result=ok
+CETRACE v=1 ev=validate seq=253 t=3973463125 at=1329 out=61 layers=2 n=1 assign=0:31:0:0:0,0,1024,768:0,0,1024,768 result=ok
+CETRACE v=1 ev=released seq=254 t=3986926475 at=1329 buf=4 sub=-
+CETRACE v=1 ev=compose seq=255 t=3989186165 at=1329 out=61 sub=37 dst=0 blended=1 pixels=196608 blend_dur=0
+CETRACE v=1 ev=commit seq=256 t=3989555585 at=1329 out=61 result=ok sub=37
+compose submission=37 destination=0 destination_buffer=1 blended=1 pixels=196608 blend_us=12972 result=ok
+CETRACE v=1 ev=latched seq=257 t=3991914405 at=1349 out=61 sub=37
+CETRACE v=1 ev=released seq=258 t=3992260135 at=1349 buf=3 sub=36
+frame_times step=rotate submission=37 commit_start_ns=3973824335 commit_us=16490 flip_clock=monotonic flip_ns=3991562000 flip_sequence=91 latency_us=18631
+CETRACE v=1 ev=check seq=259 t=4005328065 at=1361 out=61 n=1 assign=0:31:0:0:0,0,1024,768:0,0,1024,768 result=ok
+CETRACE v=1 ev=validate seq=260 t=4005867955 at=1361 out=61 layers=2 n=1 assign=0:31:0:0:0,0,1024,768:0,0,1024,768 result=ok
+CETRACE v=1 ev=released seq=261 t=4019650995 at=1361 buf=5 sub=-
+CETRACE v=1 ev=compose seq=262 t=4021750055 at=1361 out=61 sub=38 dst=0 blended=1 pixels=196608 blend_dur=0
+CETRACE v=1 ev=commit seq=263 t=4022324275 at=1361 out=61 result=ok sub=38
+compose submission=38 destination=0 destination_buffer=2 blended=1 pixels=196608 blend_us=12889 result=ok
+CETRACE v=1 ev=latched seq=264 t=4025329775 at=1382 out=61 sub=38
+CETRACE v=1 ev=released seq=265 t=4025659475 at=1382 buf=1 sub=37
+frame_times step=rotate submission=38 commit_start_ns=4006635505 commit_us=16286 flip_clock=monotonic flip_ns=4024893000 flip_sequence=93 latency_us=19329
+CETRACE v=1 ev=check seq=266 t=4039217415 at=1395 out=61 n=1 assign=0:31:0:0:0,0,1024,768:0,0,1024,768 result=ok
+CETRACE v=1 ev=validate seq=267 t=4039732915 at=1395 out=61 layers=2 n=1 assign=0:31:0:0:0,0,1024,768:0,0,1024,768 result=ok
+CETRACE v=1 ev=released seq=268 t=4052573575 at=1395 buf=6 sub=-
+CETRACE v=1 ev=compose seq=269 t=4054672005 at=1395 out=61 sub=39 dst=0 blended=1 pixels=196608 blend_dur=0
+CETRACE v=1 ev=commit seq=270 t=4055193905 at=1395 out=61 result=ok sub=39
+compose submission=39 destination=0 destination_buffer=3 blended=1 pixels=196608 blend_us=12196 result=ok
+CETRACE v=1 ev=latched seq=271 t=4058660175 at=1415 out=61 sub=39
+CETRACE v=1 ev=released seq=272 t=4058920305 at=1415 buf=2 sub=38
+frame_times step=rotate submission=39 commit_start_ns=4040253695 commit_us=15457 flip_clock=monotonic flip_ns=4058225000 flip_sequence=95 latency_us=19066
+CETRACE v=1 ev=check seq=273 t=4071874785 at=1428 out=61 n=1 assign=0:31:0:0:0,0,1024,768:0,0,1024,768 result=ok
+CETRACE v=1 ev=validate seq=274 t=4072691915 at=1428 out=61 layers=2 n=1 assign=0:31:0:0:0,0,1024,768:0,0,1024,768 result=ok
+CETRACE v=1 ev=released seq=275 t=4085543915 at=1428 buf=4 sub=-
+CETRACE v=1 ev=compose seq=276 t=4087461645 at=1428 out=61 sub=40 dst=0 blended=1 pixels=196608 blend_dur=0
+CETRACE v=1 ev=commit seq=277 t=4087802525 at=1428 out=61 result=ok sub=40
+compose submission=40 destination=0 destination_buffer=1 blended=1 pixels=196608 blend_us=12206 result=ok
+CETRACE v=1 ev=latched seq=278 t=4092148275 at=1449 out=61 sub=40
+CETRACE v=1 ev=released seq=279 t=4092422005 at=1449 buf=3 sub=39
+frame_times step=rotate submission=40 commit_start_ns=4073216785 commit_us=15306 flip_clock=monotonic flip_ns=4091556000 flip_sequence=97 latency_us=19374
+CETRACE v=1 ev=check seq=280 t=4104599845 at=1461 out=61 n=1 assign=0:31:0:0:0,0,1024,768:0,0,1024,768 result=ok
+CETRACE v=1 ev=validate seq=281 t=4105125655 at=1461 out=61 layers=2 n=1 assign=0:31:0:0:0,0,1024,768:0,0,1024,768 result=ok
+CETRACE v=1 ev=released seq=282 t=4117834635 at=1461 buf=5 sub=-
+CETRACE v=1 ev=compose seq=283 t=4119836865 at=1461 out=61 sub=41 dst=0 blended=1 pixels=196608 blend_dur=0
+CETRACE v=1 ev=commit seq=284 t=4120209665 at=1461 out=61 result=ok sub=41
+compose submission=41 destination=0 destination_buffer=2 blended=1 pixels=196608 blend_us=12274 result=ok
+CETRACE v=1 ev=latched seq=285 t=4125405615 at=1482 out=61 sub=41
+CETRACE v=1 ev=released seq=286 t=4125738295 at=1482 buf=1 sub=40
+frame_times step=rotate submission=41 commit_start_ns=4105431345 commit_us=15104 flip_clock=monotonic flip_ns=4124887000 flip_sequence=99 latency_us=20530
+CETRACE v=1 ev=check seq=287 t=4138847965 at=1495 out=61 n=1 assign=0:31:0:0:0,0,1024,768:0,0,1024,768 result=ok
+CETRACE v=1 ev=validate seq=288 t=4139427235 at=1495 out=61 layers=2 n=1 assign=0:31:0:0:0,0,1024,768:0,0,1024,768 result=ok
+CETRACE v=1 ev=released seq=289 t=4151974385 at=1495 buf=6 sub=-
+CETRACE v=1 ev=compose seq=290 t=4153896245 at=1495 out=61 sub=42 dst=0 blended=1 pixels=196608 blend_dur=0
+CETRACE v=1 ev=commit seq=291 t=4154449815 at=1495 out=61 result=ok sub=42
+compose submission=42 destination=0 destination_buffer=3 blended=1 pixels=196608 blend_us=12101 result=ok
+CETRACE v=1 ev=latched seq=292 t=4158649935 at=1515 out=61 sub=42
+CETRACE v=1 ev=released seq=293 t=4158959795 at=1515 buf=2 sub=41
+frame_times step=rotate submission=42 commit_start_ns=4139745525 commit_us=15065 flip_clock=monotonic flip_ns=4158218000 flip_sequence=101 latency_us=19606
+CETRACE v=1 ev=check seq=294 t=4173790805 at=1530 out=61 n=1 assign=0:31:0:0:0,0,1024,768:0,0,1024,768 result=ok
+CETRACE v=1 ev=validate seq=295 t=4174486055 at=1530 out=61 layers=2 n=1 assign=0:31:0:0:0,0,1024,768:0,0,1024,768 result=ok
+CETRACE v=1 ev=released seq=296 t=4188935735 at=1530 buf=4 sub=-
+CETRACE v=1 ev=compose seq=297 t=4191254485 at=1530 out=61 sub=43 dst=0 blended=1 pixels=196608 blend_dur=0
+CETRACE v=1 ev=commit seq=298 t=4191774445 at=1530 out=61 result=ok sub=43
+compose submission=43 destination=0 destination_buffer=1 blended=1 pixels=196608 blend_us=13606 result=ok
+CETRACE v=1 ev=latched seq=299 t=4192759785 at=1549 out=61 sub=43
+CETRACE v=1 ev=released seq=300 t=4192954805 at=1549 buf=3 sub=42
+frame_times step=rotate submission=43 commit_start_ns=4175187245 commit_us=17395 flip_clock=monotonic flip_ns=4191549000 flip_sequence=103 latency_us=18136
+CETRACE v=1 ev=check seq=301 t=4207023705 at=1563 out=61 n=1 assign=0:31:0:0:0,0,1024,768:0,0,1024,768 result=ok
+CETRACE v=1 ev=validate seq=302 t=4207750975 at=1563 out=61 layers=2 n=1 assign=0:31:0:0:0,0,1024,768:0,0,1024,768 result=ok
+CETRACE v=1 ev=released seq=303 t=4221893875 at=1563 buf=5 sub=-
+CETRACE v=1 ev=compose seq=304 t=4224216965 at=1563 out=61 sub=44 dst=0 blended=1 pixels=196608 blend_dur=0
+CETRACE v=1 ev=commit seq=305 t=4224623855 at=1563 out=61 result=ok sub=44
+compose submission=44 destination=0 destination_buffer=2 blended=1 pixels=196608 blend_us=13310 result=ok
+CETRACE v=1 ev=latched seq=306 t=4225838835 at=1582 out=61 sub=44
+CETRACE v=1 ev=released seq=307 t=4226233365 at=1582 buf=1 sub=43
+frame_times step=rotate submission=44 commit_start_ns=4208167365 commit_us=17240 flip_clock=monotonic flip_ns=4224881000 flip_sequence=105 latency_us=18033
+CETRACE v=1 ev=check seq=308 t=4240570665 at=1597 out=61 n=1 assign=0:31:0:0:0,0,1024,768:0,0,1024,768 result=ok
+CETRACE v=1 ev=validate seq=309 t=4241436285 at=1597 out=61 layers=2 n=1 assign=0:31:0:0:0,0,1024,768:0,0,1024,768 result=ok
+CETRACE v=1 ev=released seq=310 t=4255256215 at=1597 buf=6 sub=-
+CETRACE v=1 ev=compose seq=311 t=4257331635 at=1597 out=61 sub=45 dst=0 blended=1 pixels=196608 blend_dur=0
+CETRACE v=1 ev=commit seq=312 t=4257731835 at=1597 out=61 result=ok sub=45
+compose submission=45 destination=0 destination_buffer=3 blended=1 pixels=196608 blend_us=12995 result=ok
+CETRACE v=1 ev=latched seq=313 t=4258925455 at=1615 out=61 sub=45
+CETRACE v=1 ev=released seq=314 t=4259471485 at=1615 buf=2 sub=44
+frame_times step=rotate submission=45 commit_start_ns=4241932035 commit_us=16827 flip_clock=monotonic flip_ns=4258212000 flip_sequence=107 latency_us=17776
+CETRACE v=1 ev=check seq=315 t=4272807385 at=1629 out=61 n=1 assign=0:31:0:0:0,0,1024,768:0,0,1024,768 result=ok
+CETRACE v=1 ev=validate seq=316 t=4273621915 at=1629 out=61 layers=2 n=1 assign=0:31:0:0:0,0,1024,768:0,0,1024,768 result=ok
+CETRACE v=1 ev=released seq=317 t=4287359825 at=1629 buf=4 sub=-
+CETRACE v=1 ev=compose seq=318 t=4289435385 at=1629 out=61 sub=46 dst=0 blended=1 pixels=196608 blend_dur=0
+CETRACE v=1 ev=commit seq=319 t=4289819455 at=1629 out=61 result=ok sub=46
+compose submission=46 destination=0 destination_buffer=1 blended=1 pixels=196608 blend_us=13130 result=ok
+CETRACE v=1 ev=latched seq=320 t=4291952995 at=1649 out=61 sub=46
+CETRACE v=1 ev=released seq=321 t=4292305515 at=1649 buf=3 sub=45
+frame_times step=rotate submission=46 commit_start_ns=4274002225 commit_us=16604 flip_clock=monotonic flip_ns=4291543000 flip_sequence=109 latency_us=18579
+CETRACE v=1 ev=check seq=322 t=4307288255 at=1663 out=61 n=1 assign=0:31:0:0:0,0,1024,768:0,0,1024,768 result=ok
+CETRACE v=1 ev=validate seq=323 t=4307807525 at=1663 out=61 layers=2 n=1 assign=0:31:0:0:0,0,1024,768:0,0,1024,768 result=ok
+CETRACE v=1 ev=released seq=324 t=4322463325 at=1663 buf=5 sub=-
+CETRACE v=1 ev=compose seq=325 t=4324527665 at=1663 out=61 sub=47 dst=0 blended=1 pixels=196608 blend_dur=0
+CETRACE v=1 ev=commit seq=326 t=4324925345 at=1663 out=61 result=ok sub=47
+compose submission=47 destination=0 destination_buffer=2 blended=1 pixels=196608 blend_us=14066 result=ok
+CETRACE v=1 ev=latched seq=327 t=4326313735 at=1683 out=61 sub=47
+CETRACE v=1 ev=released seq=328 t=4326538695 at=1683 buf=1 sub=46
+frame_times step=rotate submission=47 commit_start_ns=4308216295 commit_us=17731 flip_clock=monotonic flip_ns=4324874000 flip_sequence=111 latency_us=18528
+CETRACE v=1 ev=check seq=329 t=4340995325 at=1697 out=61 n=1 assign=0:31:0:0:0,0,1024,768:0,0,1024,768 result=ok
+CETRACE v=1 ev=validate seq=330 t=4341840045 at=1697 out=61 layers=2 n=1 assign=0:31:0:0:0,0,1024,768:0,0,1024,768 result=ok
+CETRACE v=1 ev=released seq=331 t=4356824165 at=1697 buf=6 sub=-
+CETRACE v=1 ev=compose seq=332 t=4359684085 at=1697 out=61 sub=48 dst=0 blended=1 pixels=196608 blend_dur=0
+CETRACE v=1 ev=commit seq=333 t=4360257885 at=1697 out=61 result=ok sub=48
+compose submission=48 destination=0 destination_buffer=3 blended=1 pixels=196608 blend_us=14048 result=ok
+CETRACE v=1 ev=latched seq=334 t=4376434285 at=1733 out=61 sub=48
+CETRACE v=1 ev=released seq=335 t=4376976725 at=1733 buf=2 sub=47
+frame_times step=rotate submission=48 commit_start_ns=4342636405 commit_us=18280 flip_clock=monotonic flip_ns=4374871000 flip_sequence=114 latency_us=35177
+CETRACE v=1 ev=check seq=336 t=4395804265 at=1752 out=61 n=1 assign=0:31:0:0:0,0,1024,768:0,0,1024,768 result=ok
+CETRACE v=1 ev=validate seq=337 t=4396633495 at=1752 out=61 layers=2 n=1 assign=0:31:0:0:0,0,1024,768:0,0,1024,768 result=ok
+CETRACE v=1 ev=released seq=338 t=4411752925 at=1752 buf=4 sub=-
+CETRACE v=1 ev=compose seq=339 t=4414287235 at=1752 out=61 sub=49 dst=0 blended=1 pixels=196608 blend_dur=0
+CETRACE v=1 ev=commit seq=340 t=4414700035 at=1752 out=61 result=ok sub=49
+compose submission=49 destination=0 destination_buffer=1 blended=1 pixels=196608 blend_us=14283 result=ok
+CETRACE v=1 ev=latched seq=341 t=4426012245 at=1782 out=61 sub=49
+CETRACE v=1 ev=released seq=342 t=4426851165 at=1782 buf=3 sub=48
+frame_times step=rotate submission=49 commit_start_ns=4397232545 commit_us=18541 flip_clock=monotonic flip_ns=4424868000 flip_sequence=117 latency_us=30165
+CETRACE v=1 ev=check seq=343 t=4442831115 at=1799 out=61 n=1 assign=0:31:0:0:0,0,1024,768:0,0,1024,768 result=ok
+CETRACE v=1 ev=validate seq=344 t=4443598625 at=1799 out=61 layers=2 n=1 assign=0:31:0:0:0,0,1024,768:0,0,1024,768 result=ok
+CETRACE v=1 ev=released seq=345 t=4458535935 at=1799 buf=5 sub=-
+CETRACE v=1 ev=compose seq=346 t=4461111755 at=1799 out=61 sub=50 dst=0 blended=1 pixels=196608 blend_dur=0
+CETRACE v=1 ev=commit seq=347 t=4461545255 at=1799 out=61 result=ok sub=50
+compose submission=50 destination=0 destination_buffer=2 blended=1 pixels=196608 blend_us=14119 result=ok
+CETRACE v=1 ev=latched seq=348 t=4476490485 at=1833 out=61 sub=50
+CETRACE v=1 ev=released seq=349 t=4476945835 at=1833 buf=1 sub=49
+frame_times step=rotate submission=50 commit_start_ns=4444019525 commit_us=18339 flip_clock=monotonic flip_ns=4474865000 flip_sequence=120 latency_us=33514
+CETRACE v=1 ev=check seq=350 t=4505002455 at=1861 out=61 n=1 assign=0:31:0:0:0,0,1024,768:0,0,1024,768 result=ok
+CETRACE v=1 ev=validate seq=351 t=4505719835 at=1861 out=61 layers=2 n=1 assign=0:31:0:0:0,0,1024,768:0,0,1024,768 result=ok
+CETRACE v=1 ev=released seq=352 t=4516877685 at=1861 buf=6 sub=-
+CETRACE v=1 ev=compose seq=353 t=4518884465 at=1861 out=61 sub=51 dst=0 blended=1 pixels=196608 blend_dur=0
+CETRACE v=1 ev=commit seq=354 t=4519536135 at=1861 out=61 result=ok sub=51
+compose submission=51 destination=0 destination_buffer=3 blended=1 pixels=196608 blend_us=10508 result=ok
+CETRACE v=1 ev=latched seq=355 t=4525833655 at=1882 out=61 sub=51
+CETRACE v=1 ev=released seq=356 t=4526479975 at=1882 buf=2 sub=50
+frame_times step=rotate submission=51 commit_start_ns=4505999895 commit_us=14493 flip_clock=monotonic flip_ns=4524861000 flip_sequence=123 latency_us=20757
+CETRACE v=1 ev=check seq=357 t=4540654085 at=1897 out=61 n=1 assign=0:31:0:0:0,0,1024,768:0,0,1024,768 result=ok
+CETRACE v=1 ev=validate seq=358 t=4541380345 at=1897 out=61 layers=2 n=1 assign=0:31:0:0:0,0,1024,768:0,0,1024,768 result=ok
+CETRACE v=1 ev=released seq=359 t=4550827085 at=1897 buf=4 sub=-
+CETRACE v=1 ev=compose seq=360 t=4552829105 at=1897 out=61 sub=52 dst=0 blended=1 pixels=196608 blend_dur=0
+CETRACE v=1 ev=commit seq=361 t=4553364695 at=1897 out=61 result=ok sub=52
+compose submission=52 destination=0 destination_buffer=1 blended=1 pixels=196608 blend_us=8895 result=ok
+CETRACE v=1 ev=latched seq=362 t=4558934275 at=1915 out=61 sub=52
+CETRACE v=1 ev=released seq=363 t=4559409745 at=1915 buf=3 sub=51
+frame_times step=rotate submission=52 commit_start_ns=4541810125 commit_us=11991 flip_clock=monotonic flip_ns=4558193000 flip_sequence=125 latency_us=17760
+CETRACE v=1 ev=check seq=364 t=4569651205 at=1926 out=61 n=1 assign=0:31:0:0:0,0,1024,768:0,0,1024,768 result=ok
+CETRACE v=1 ev=validate seq=365 t=4570306165 at=1926 out=61 layers=2 n=1 assign=0:31:0:0:0,0,1024,768:0,0,1024,768 result=ok
+CETRACE v=1 ev=released seq=366 t=4581674905 at=1926 buf=5 sub=-
+CETRACE v=1 ev=compose seq=367 t=4583590165 at=1926 out=61 sub=53 dst=0 blended=1 pixels=196608 blend_dur=0
+CETRACE v=1 ev=commit seq=368 t=4583978025 at=1926 out=61 result=ok sub=53
+compose submission=53 destination=0 destination_buffer=2 blended=1 pixels=196608 blend_us=11017 result=ok
+CETRACE v=1 ev=latched seq=369 t=4592522645 at=1949 out=61 sub=53
+CETRACE v=1 ev=released seq=370 t=4593213765 at=1949 buf=1 sub=52
+frame_times step=rotate submission=53 commit_start_ns=4570545935 commit_us=14251 flip_clock=monotonic flip_ns=4591524000 flip_sequence=127 latency_us=22982
+CETRACE v=1 ev=check seq=371 t=4604344855 at=1960 out=61 n=1 assign=0:31:0:0:0,0,1024,768:0,0,1024,768 result=ok
+CETRACE v=1 ev=validate seq=372 t=4604731645 at=1960 out=61 layers=2 n=1 assign=0:31:0:0:0,0,1024,768:0,0,1024,768 result=ok
+CETRACE v=1 ev=released seq=373 t=4613442545 at=1960 buf=6 sub=-
+CETRACE v=1 ev=compose seq=374 t=4614886215 at=1960 out=61 sub=54 dst=0 blended=1 pixels=196608 blend_dur=0
+CETRACE v=1 ev=commit seq=375 t=4615357765 at=1960 out=61 result=ok sub=54
+compose submission=54 destination=0 destination_buffer=3 blended=1 pixels=196608 blend_us=8197 result=ok
+CETRACE v=1 ev=latched seq=376 t=4625391015 at=1982 out=61 sub=54
+CETRACE v=1 ev=released seq=377 t=4625670765 at=1982 buf=2 sub=53
+frame_times step=rotate submission=54 commit_start_ns=4604975235 commit_us=10775 flip_clock=monotonic flip_ns=4624855000 flip_sequence=129 latency_us=20824
+CETRACE v=1 ev=check seq=378 t=4636636095 at=1993 out=61 n=1 assign=0:31:0:0:0,0,1024,768:0,0,1024,768 result=ok
+CETRACE v=1 ev=validate seq=379 t=4637204255 at=1993 out=61 layers=2 n=1 assign=0:31:0:0:0,0,1024,768:0,0,1024,768 result=ok
+CETRACE v=1 ev=released seq=380 t=4647216545 at=1993 buf=4 sub=-
+CETRACE v=1 ev=compose seq=381 t=4649012925 at=1993 out=61 sub=55 dst=0 blended=1 pixels=196608 blend_dur=0
+CETRACE v=1 ev=commit seq=382 t=4649623855 at=1993 out=61 result=ok sub=55
+compose submission=55 destination=0 destination_buffer=1 blended=1 pixels=196608 blend_us=9391 result=ok
+CETRACE v=1 ev=latched seq=383 t=4659013765 at=2016 out=61 sub=55
+CETRACE v=1 ev=released seq=384 t=4659657055 at=2016 buf=3 sub=54
+frame_times step=rotate submission=55 commit_start_ns=4637511455 commit_us=12993 flip_clock=monotonic flip_ns=4658186000 flip_sequence=131 latency_us=22405
+CETRACE v=1 ev=check seq=385 t=4672412035 at=2028 out=61 n=1 assign=0:31:0:0:0,0,1024,768:0,0,1024,768 result=ok
+CETRACE v=1 ev=validate seq=386 t=4672871895 at=2028 out=61 layers=2 n=1 assign=0:31:0:0:0,0,1024,768:0,0,1024,768 result=ok
+CETRACE v=1 ev=released seq=387 t=4682878285 at=2028 buf=5 sub=-
+CETRACE v=1 ev=compose seq=388 t=4684862855 at=2028 out=61 sub=56 dst=0 blended=1 pixels=196608 blend_dur=0
+CETRACE v=1 ev=commit seq=389 t=4685550215 at=2028 out=61 result=ok sub=56
+compose submission=56 destination=0 destination_buffer=2 blended=1 pixels=196608 blend_us=9330 result=ok
+CETRACE v=1 ev=latched seq=390 t=4692184125 at=2049 out=61 sub=56
+CETRACE v=1 ev=released seq=391 t=4692530505 at=2049 buf=1 sub=55
+frame_times step=rotate submission=56 commit_start_ns=4673409685 commit_us=12798 flip_clock=monotonic flip_ns=4691517000 flip_sequence=133 latency_us=19338
+CETRACE v=1 ev=check seq=392 t=4706628375 at=2063 out=61 n=1 assign=0:31:0:0:0,0,1024,768:0,0,1024,768 result=ok
+CETRACE v=1 ev=validate seq=393 t=4707024295 at=2063 out=61 layers=2 n=1 assign=0:31:0:0:0,0,1024,768:0,0,1024,768 result=ok
+CETRACE v=1 ev=released seq=394 t=4717666925 at=2063 buf=6 sub=-
+CETRACE v=1 ev=compose seq=395 t=4720267255 at=2063 out=61 sub=57 dst=0 blended=1 pixels=196608 blend_dur=0
+CETRACE v=1 ev=commit seq=396 t=4720623355 at=2063 out=61 result=ok sub=57
+compose submission=57 destination=0 destination_buffer=3 blended=1 pixels=196608 blend_us=10084 result=ok
+CETRACE v=1 ev=latched seq=397 t=4725407265 at=2082 out=61 sub=57
+CETRACE v=1 ev=released seq=398 t=4725833355 at=2082 buf=2 sub=56
+frame_times step=rotate submission=57 commit_start_ns=4707443355 commit_us=14085 flip_clock=monotonic flip_ns=4724849000 flip_sequence=135 latency_us=18940
+CETRACE v=1 ev=check seq=399 t=4738471695 at=2094 out=61 n=1 assign=0:31:0:0:0,0,1024,768:0,0,1024,768 result=ok
+CETRACE v=1 ev=validate seq=400 t=4738869865 at=2094 out=61 layers=2 n=1 assign=0:31:0:0:0,0,1024,768:0,0,1024,768 result=ok
+CETRACE v=1 ev=released seq=401 t=4749709875 at=2094 buf=4 sub=-
+CETRACE v=1 ev=compose seq=402 t=4751905445 at=2094 out=61 sub=58 dst=0 blended=1 pixels=196608 blend_dur=0
+CETRACE v=1 ev=commit seq=403 t=4752358535 at=2094 out=61 result=ok sub=58
+compose submission=58 destination=0 destination_buffer=1 blended=1 pixels=196608 blend_us=10105 result=ok
+CETRACE v=1 ev=latched seq=404 t=4758743995 at=2115 out=61 sub=58
+CETRACE v=1 ev=released seq=405 t=4759203295 at=2115 buf=3 sub=57
+frame_times step=rotate submission=58 commit_start_ns=4739462585 commit_us=13283 flip_clock=monotonic flip_ns=4758180000 flip_sequence=137 latency_us=20062
+CETRACE v=1 ev=check seq=406 t=4770357845 at=2126 out=61 n=1 assign=0:31:0:0:0,0,1024,768:0,0,1024,768 result=ok
+CETRACE v=1 ev=validate seq=407 t=4770785835 at=2126 out=61 layers=2 n=1 assign=0:31:0:0:0,0,1024,768:0,0,1024,768 result=ok
+CETRACE v=1 ev=released seq=408 t=4782905035 at=2126 buf=5 sub=-
+CETRACE v=1 ev=compose seq=409 t=4785537825 at=2126 out=61 sub=59 dst=0 blended=1 pixels=196608 blend_dur=0
+CETRACE v=1 ev=commit seq=410 t=4785998025 at=2126 out=61 result=ok sub=59
+compose submission=59 destination=0 destination_buffer=2 blended=1 pixels=196608 blend_us=11585 result=ok
+CETRACE v=1 ev=latched seq=411 t=4792296405 at=2149 out=61 sub=59
+CETRACE v=1 ev=released seq=412 t=4792627875 at=2149 buf=1 sub=58
+frame_times step=rotate submission=59 commit_start_ns=4771007455 commit_us=16261 flip_clock=monotonic flip_ns=4791511000 flip_sequence=139 latency_us=21850
+CETRACE v=1 ev=check seq=413 t=4807448415 at=2164 out=61 n=1 assign=0:31:0:0:0,0,1024,768:0,0,1024,768 result=ok
+CETRACE v=1 ev=validate seq=414 t=4807956335 at=2164 out=61 layers=2 n=1 assign=0:31:0:0:0,0,1024,768:0,0,1024,768 result=ok
+CETRACE v=1 ev=released seq=415 t=4821858225 at=2164 buf=6 sub=-
+CETRACE v=1 ev=compose seq=416 t=4823836225 at=2164 out=61 sub=60 dst=0 blended=1 pixels=196608 blend_dur=0
+CETRACE v=1 ev=commit seq=417 t=4824478645 at=2164 out=61 result=ok sub=60
+compose submission=60 destination=0 destination_buffer=3 blended=1 pixels=196608 blend_us=13109 result=ok
+CETRACE v=1 ev=latched seq=418 t=4825353855 at=2182 out=61 sub=60
+CETRACE v=1 ev=released seq=419 t=4825552795 at=2182 buf=2 sub=59
+frame_times step=rotate submission=60 commit_start_ns=4808615415 commit_us=16583 flip_clock=monotonic flip_ns=4824842000 flip_sequence=141 latency_us=17121
+rotate_result frames=60 buffers_per_plane=3 presented=60 dropped=0 missed_vblanks=64 latch_timeouts=0 releases=119 order_violations=0 overwrite_avoided=0 assignment_changes=0 planes=31 refresh_mhz=60003 period_us=16665 warmup_frames=1 composed=60 blend_releases=60 latency_count=59 latency_min_us=15825 latency_median_us=19313 latency_p99_us=35177 latency_max_us=35177 latency_mean_us=20619 interval_count=58 interval_min_us=30894 interval_median_us=33369 interval_p99_us=51063 interval_max_us=51063 interval_mean_us=35036 validate_count=60 validate_min_us=1020 validate_median_us=1615 validate_p99_us=5795 validate_max_us=5795 validate_mean_us=1697 commit_count=60 commit_min_us=10715 commit_median_us=16286 commit_p99_us=25456 commit_max_us=25456 commit_mean_us=15731
+resources scenario=rotate wall_ms=2185 cpu_user_ms=590 cpu_sys_ms=1370 cpu_pct=89.7 rss_kib=2028 peak_rss_kib=2028
+VERDICT rotate PASS 60 frames, 3 buffers per plane, 119 releases in order, 0 dropped, 64 missed vblanks; composed 60 (layer 1 into layer 0, 11796480 pixels)
+trace lines=420 failed=0
+--- exit 0: /bin/drm-harness --source kernel-lease --planes= --precompose --frame-records --trace /dev/console --frames 60 rotate
+--- command: /bin/drm-harness --frame-records --frames 60 rotate
+harness version=0.1.0 scenario=rotate args="--frame-records --frames 60 rotate"
+session scenario=rotate source=master device=/dev/dri/card0 driver=vkms master=yes profile=generic producers=local
+output index=0 id=61 connector=Virtual-1 width=1024 height=768 refresh_mhz=60003 mode=1024x768 vrefresh=60 clock_khz=65000 selected=yes
+plane id=31 kind=primary zpos=fixed:0 on_output=yes alpha=false blend_mask=2 scaling=false formats=AR24,XR24,XR48,AR48,RG16
+plane id=34 kind=overlay zpos=fixed:1 on_output=yes alpha=false blend_mask=2 scaling=false formats=AR24,XR24,XR48,AR48,RG16
+plane id=37 kind=overlay zpos=fixed:2 on_output=yes alpha=false blend_mask=2 scaling=false formats=AR24,XR24,XR48,AR48,RG16
+plane id=40 kind=overlay zpos=fixed:3 on_output=yes alpha=false blend_mask=2 scaling=false formats=AR24,XR24,XR48,AR48,RG16
+plane id=43 kind=overlay zpos=fixed:4 on_output=yes alpha=false blend_mask=2 scaling=false formats=AR24,XR24,XR48,AR48,RG16
+plane id=46 kind=overlay zpos=fixed:5 on_output=yes alpha=false blend_mask=2 scaling=false formats=AR24,XR24,XR48,AR48,RG16
+plane id=49 kind=overlay zpos=fixed:6 on_output=yes alpha=false blend_mask=2 scaling=false formats=AR24,XR24,XR48,AR48,RG16
+plane id=52 kind=overlay zpos=fixed:7 on_output=yes alpha=false blend_mask=2 scaling=false formats=AR24,XR24,XR48,AR48,RG16
+plane id=55 kind=overlay zpos=fixed:8 on_output=yes alpha=false blend_mask=2 scaling=false formats=AR24,XR24,XR48,AR48,RG16
+plane id=58 kind=cursor zpos=fixed:2147483647 on_output=yes alpha=false blend_mask=2 scaling=false formats=AR24,XR24,XR48,AR48,RG16
+step label=rotate frames=60 buffers_per_plane=3 period_us=16665 expect="white bars sweep across the blue background and the red rectangle"
+assign step=rotate layer=0 buffer=1 plane=31 kind=primary zpos=0 alpha=0xffff blend=Opaque src=0,0,1024x768 dst=0,0,1024x768
+assign step=rotate layer=1 buffer=4 plane=34 kind=overlay zpos=1 alpha=0xffff blend=Opaque src=0,0,512x384 dst=256,192,512x384
+plan step=rotate layers=2 assigned=2 planes=31,34
+frame_times step=rotate submission=1 commit_start_ns=5008554375 commit_us=35719 flip_clock=monotonic flip_ns=5041495000 flip_sequence=154 latency_us=36612
+frame_times step=rotate submission=2 commit_start_ns=5056285295 commit_us=2620 flip_clock=monotonic flip_ns=5058161000 flip_sequence=155 latency_us=2683
+frame_times step=rotate submission=3 commit_start_ns=5070331225 commit_us=1583 flip_clock=monotonic flip_ns=5074826000 flip_sequence=156 latency_us=5080
+frame_times step=rotate submission=4 commit_start_ns=5086757505 commit_us=2026 flip_clock=monotonic flip_ns=5091492000 flip_sequence=157 latency_us=5407
+frame_times step=rotate submission=5 commit_start_ns=5101318575 commit_us=1279 flip_clock=monotonic flip_ns=5108157000 flip_sequence=158 latency_us=7235
+frame_times step=rotate submission=6 commit_start_ns=5117252735 commit_us=1105 flip_clock=monotonic flip_ns=5124823000 flip_sequence=159 latency_us=8238
+frame_times step=rotate submission=7 commit_start_ns=5133642475 commit_us=1048 flip_clock=monotonic flip_ns=5141489000 flip_sequence=160 latency_us=8330
+frame_times step=rotate submission=8 commit_start_ns=5150337355 commit_us=981 flip_clock=monotonic flip_ns=5158154000 flip_sequence=161 latency_us=9929
+frame_times step=rotate submission=9 commit_start_ns=5172376525 commit_us=1401 flip_clock=monotonic flip_ns=5174820000 flip_sequence=162 latency_us=3396
+frame_times step=rotate submission=10 commit_start_ns=5186348145 commit_us=1072 flip_clock=monotonic flip_ns=5191485000 flip_sequence=163 latency_us=5656
+frame_times step=rotate submission=11 commit_start_ns=5201342025 commit_us=1137 flip_clock=monotonic flip_ns=5208151000 flip_sequence=164 latency_us=7403
+frame_times step=rotate submission=12 commit_start_ns=5220548405 commit_us=1420 flip_clock=monotonic flip_ns=5224817000 flip_sequence=165 latency_us=4740
+frame_times step=rotate submission=13 commit_start_ns=5237713785 commit_us=1728 flip_clock=monotonic flip_ns=5241482000 flip_sequence=166 latency_us=4224
+frame_times step=rotate submission=14 commit_start_ns=5254660685 commit_us=1775 flip_clock=monotonic flip_ns=5258148000 flip_sequence=167 latency_us=3917
+frame_times step=rotate submission=15 commit_start_ns=5271631275 commit_us=1800 flip_clock=monotonic flip_ns=5274813000 flip_sequence=168 latency_us=3663
+frame_times step=rotate submission=16 commit_start_ns=5288966155 commit_us=1879 flip_clock=monotonic flip_ns=5291479000 flip_sequence=169 latency_us=2865
+frame_times step=rotate submission=17 commit_start_ns=5304553235 commit_us=1644 flip_clock=monotonic flip_ns=5308145000 flip_sequence=170 latency_us=3968
+frame_times step=rotate submission=18 commit_start_ns=5321531185 commit_us=1831 flip_clock=monotonic flip_ns=5324810000 flip_sequence=171 latency_us=3792
+frame_times step=rotate submission=19 commit_start_ns=5336936355 commit_us=1777 flip_clock=monotonic flip_ns=5341476000 flip_sequence=172 latency_us=5063
+frame_times step=rotate submission=20 commit_start_ns=5356491315 commit_us=1473 flip_clock=monotonic flip_ns=5358141000 flip_sequence=173 latency_us=2385
+frame_times step=rotate submission=21 commit_start_ns=5371646365 commit_us=2011 flip_clock=monotonic flip_ns=5374807000 flip_sequence=174 latency_us=3778
+frame_times step=rotate submission=22 commit_start_ns=5389630315 commit_us=1848 flip_clock=monotonic flip_ns=5391473000 flip_sequence=175 latency_us=2254
+frame_times step=rotate submission=23 commit_start_ns=5404315745 commit_us=1423 flip_clock=monotonic flip_ns=5408138000 flip_sequence=176 latency_us=9123
+frame_times step=rotate submission=24 commit_start_ns=5426560355 commit_us=1826 flip_clock=monotonic flip_ns=5441469000 flip_sequence=178 latency_us=16197
+frame_times step=rotate submission=25 commit_start_ns=5456833155 commit_us=2112 flip_clock=monotonic flip_ns=5474801000 flip_sequence=180 latency_us=19636
+frame_times step=rotate submission=26 commit_start_ns=5491425245 commit_us=2145 flip_clock=monotonic flip_ns=5508132000 flip_sequence=182 latency_us=18073
+frame_times step=rotate submission=27 commit_start_ns=5522468265 commit_us=1143 flip_clock=monotonic flip_ns=5524797000 flip_sequence=183 latency_us=2816
+frame_times step=rotate submission=28 commit_start_ns=5533371315 commit_us=1098 flip_clock=monotonic flip_ns=5541463000 flip_sequence=184 latency_us=8819
+frame_times step=rotate submission=29 commit_start_ns=5550846095 commit_us=1389 flip_clock=monotonic flip_ns=5558129000 flip_sequence=185 latency_us=7762
+frame_times step=rotate submission=30 commit_start_ns=5567875615 commit_us=1414 flip_clock=monotonic flip_ns=5574794000 flip_sequence=186 latency_us=7520
+frame_times step=rotate submission=31 commit_start_ns=5583766375 commit_us=1069 flip_clock=monotonic flip_ns=5591460000 flip_sequence=187 latency_us=8453
+frame_times step=rotate submission=32 commit_start_ns=5601129485 commit_us=1209 flip_clock=monotonic flip_ns=5608125000 flip_sequence=188 latency_us=7749
+frame_times step=rotate submission=33 commit_start_ns=5618315205 commit_us=1258 flip_clock=monotonic flip_ns=5624791000 flip_sequence=189 latency_us=8115
+frame_times step=rotate submission=34 commit_start_ns=5636329115 commit_us=1301 flip_clock=monotonic flip_ns=5641457000 flip_sequence=190 latency_us=5631
+frame_times step=rotate submission=35 commit_start_ns=5651759675 commit_us=1438 flip_clock=monotonic flip_ns=5658122000 flip_sequence=191 latency_us=7961
+frame_times step=rotate submission=36 commit_start_ns=5672679935 commit_us=1733 flip_clock=monotonic flip_ns=5674788000 flip_sequence=192 latency_us=2790
+frame_times step=rotate submission=37 commit_start_ns=5687509395 commit_us=1216 flip_clock=monotonic flip_ns=5691453000 flip_sequence=193 latency_us=4411
+frame_times step=rotate submission=38 commit_start_ns=5700522025 commit_us=1188 flip_clock=monotonic flip_ns=5708119000 flip_sequence=194 latency_us=8722
+frame_times step=rotate submission=39 commit_start_ns=5717512135 commit_us=1092 flip_clock=monotonic flip_ns=5724785000 flip_sequence=195 latency_us=8067
+frame_times step=rotate submission=40 commit_start_ns=5734795915 commit_us=1162 flip_clock=monotonic flip_ns=5741450000 flip_sequence=196 latency_us=7604
+frame_times step=rotate submission=41 commit_start_ns=5752651745 commit_us=1203 flip_clock=monotonic flip_ns=5758116000 flip_sequence=197 latency_us=6055
+frame_times step=rotate submission=42 commit_start_ns=5767796085 commit_us=1151 flip_clock=monotonic flip_ns=5774781000 flip_sequence=198 latency_us=7480
+frame_times step=rotate submission=43 commit_start_ns=5784890305 commit_us=1082 flip_clock=monotonic flip_ns=5791447000 flip_sequence=199 latency_us=7466
+frame_times step=rotate submission=44 commit_start_ns=5801459965 commit_us=1272 flip_clock=monotonic flip_ns=5808113000 flip_sequence=200 latency_us=7449
+frame_times step=rotate submission=45 commit_start_ns=5818718445 commit_us=1247 flip_clock=monotonic flip_ns=5824778000 flip_sequence=201 latency_us=6953
+frame_times step=rotate submission=46 commit_start_ns=5835670655 commit_us=1270 flip_clock=monotonic flip_ns=5841444000 flip_sequence=202 latency_us=6516
+frame_times step=rotate submission=47 commit_start_ns=5851910615 commit_us=1731 flip_clock=monotonic flip_ns=5858109000 flip_sequence=203 latency_us=6693
+frame_times step=rotate submission=48 commit_start_ns=5868882115 commit_us=1319 flip_clock=monotonic flip_ns=5874775000 flip_sequence=204 latency_us=6464
+frame_times step=rotate submission=49 commit_start_ns=5884600285 commit_us=1409 flip_clock=monotonic flip_ns=5891441000 flip_sequence=205 latency_us=7631
+frame_times step=rotate submission=50 commit_start_ns=5901473235 commit_us=1405 flip_clock=monotonic flip_ns=5908106000 flip_sequence=206 latency_us=7838
+frame_times step=rotate submission=51 commit_start_ns=5920361015 commit_us=1494 flip_clock=monotonic flip_ns=5924772000 flip_sequence=207 latency_us=5098
+frame_times step=rotate submission=52 commit_start_ns=5938653505 commit_us=1800 flip_clock=monotonic flip_ns=5941437000 flip_sequence=208 latency_us=3252
+frame_times step=rotate submission=53 commit_start_ns=5952921685 commit_us=1314 flip_clock=monotonic flip_ns=5958103000 flip_sequence=209 latency_us=5734
+frame_times step=rotate submission=54 commit_start_ns=5969728725 commit_us=1002 flip_clock=monotonic flip_ns=5974769000 flip_sequence=210 latency_us=5511
+frame_times step=rotate submission=55 commit_start_ns=5983527375 commit_us=969 flip_clock=monotonic flip_ns=5991434000 flip_sequence=211 latency_us=8668
+frame_times step=rotate submission=56 commit_start_ns=6003784805 commit_us=1108 flip_clock=monotonic flip_ns=6008100000 flip_sequence=212 latency_us=4765
+frame_times step=rotate submission=57 commit_start_ns=6020012375 commit_us=1580 flip_clock=monotonic flip_ns=6024765000 flip_sequence=213 latency_us=5213
+frame_times step=rotate submission=58 commit_start_ns=6035590415 commit_us=1676 flip_clock=monotonic flip_ns=6041431000 flip_sequence=214 latency_us=6653
+frame_times step=rotate submission=59 commit_start_ns=6054288545 commit_us=1458 flip_clock=monotonic flip_ns=6058097000 flip_sequence=215 latency_us=4169
+frame_times step=rotate submission=60 commit_start_ns=6066920885 commit_us=952 flip_clock=monotonic flip_ns=6074762000 flip_sequence=216 latency_us=8379
+rotate_result frames=60 buffers_per_plane=3 presented=60 dropped=0 missed_vblanks=3 latch_timeouts=0 releases=118 order_violations=0 overwrite_avoided=0 assignment_changes=0 planes=31,34 refresh_mhz=60003 period_us=16665 warmup_frames=1 latency_count=59 latency_min_us=2254 latency_median_us=6516 latency_p99_us=19636 latency_max_us=19636 latency_mean_us=6634 interval_count=58 interval_min_us=15509 interval_median_us=16676 interval_p99_us=33713 interval_max_us=33713 interval_mean_us=17522 validate_count=60 validate_min_us=348 validate_median_us=564 validate_p99_us=3247 validate_max_us=3247 validate_mean_us=607 commit_count=60 commit_min_us=952 commit_median_us=1401 commit_p99_us=35719 commit_max_us=35719 commit_mean_us=2013
+resources scenario=rotate wall_ms=1142 cpu_user_ms=150 cpu_sys_ms=710 cpu_pct=75.3 rss_kib=1992 peak_rss_kib=1992
+VERDICT rotate PASS 60 frames, 3 buffers per plane, 118 releases in order, 0 dropped, 3 missed vblanks
+--- exit 0: /bin/drm-harness --frame-records --frames 60 rotate
+--- command: /bin/drm-harness --frame-records --trace /dev/console --frames 60 rotate
+CETRACE v=1 ev=hdr seq=0 src=linux clock=monotonic_ns freq_hz=1000000000 t0=6163696245 at_unit=ms build="0.1.0" board="linux-drm"
+harness version=0.1.0 scenario=rotate args="--frame-records --trace /dev/console --frames 60 rotate"
+session scenario=rotate source=master device=/dev/dri/card0 driver=vkms master=yes profile=generic producers=local
+output index=0 id=61 connector=Virtual-1 width=1024 height=768 refresh_mhz=60003 mode=1024x768 vrefresh=60 clock_khz=65000 selected=yes
+plane id=31 kind=primary zpos=fixed:0 on_output=yes alpha=false blend_mask=2 scaling=false formats=AR24,XR24,XR48,AR48,RG16
+plane id=34 kind=overlay zpos=fixed:1 on_output=yes alpha=false blend_mask=2 scaling=false formats=AR24,XR24,XR48,AR48,RG16
+plane id=37 kind=overlay zpos=fixed:2 on_output=yes alpha=false blend_mask=2 scaling=false formats=AR24,XR24,XR48,AR48,RG16
+plane id=40 kind=overlay zpos=fixed:3 on_output=yes alpha=false blend_mask=2 scaling=false formats=AR24,XR24,XR48,AR48,RG16
+plane id=43 kind=overlay zpos=fixed:4 on_output=yes alpha=false blend_mask=2 scaling=false formats=AR24,XR24,XR48,AR48,RG16
+plane id=46 kind=overlay zpos=fixed:5 on_output=yes alpha=false blend_mask=2 scaling=false formats=AR24,XR24,XR48,AR48,RG16
+plane id=49 kind=overlay zpos=fixed:6 on_output=yes alpha=false blend_mask=2 scaling=false formats=AR24,XR24,XR48,AR48,RG16
+plane id=52 kind=overlay zpos=fixed:7 on_output=yes alpha=false blend_mask=2 scaling=false formats=AR24,XR24,XR48,AR48,RG16
+plane id=55 kind=overlay zpos=fixed:8 on_output=yes alpha=false blend_mask=2 scaling=false formats=AR24,XR24,XR48,AR48,RG16
+plane id=58 kind=cursor zpos=fixed:2147483647 on_output=yes alpha=false blend_mask=2 scaling=false formats=AR24,XR24,XR48,AR48,RG16
+step label=rotate frames=60 buffers_per_plane=3 period_us=16665 expect="white bars sweep across the blue background and the red rectangle"
+CETRACE v=1 ev=check seq=1 t=6294784885 at=81 out=61 n=2 assign=0:31:0:0:0,0,1024,768:0,0,1024,768;1:34:1:1:0,0,512,384:256,192,512,384 result=ok
+CETRACE v=1 ev=validate seq=2 t=6295629715 at=81 out=61 layers=2 n=2 assign=0:31:0:0:0,0,1024,768:0,0,1024,768;1:34:1:1:0,0,512,384:256,192,512,384 result=ok
+assign step=rotate layer=0 buffer=1 plane=31 kind=primary zpos=0 alpha=0xffff blend=Opaque src=0,0,1024x768 dst=0,0,1024x768
+assign step=rotate layer=1 buffer=4 plane=34 kind=overlay zpos=1 alpha=0xffff blend=Opaque src=0,0,512x384 dst=256,192,512x384
+plan step=rotate layers=2 assigned=2 planes=31,34
+CETRACE v=1 ev=latched seq=3 t=6312845565 at=81 out=61 sub=1
+CETRACE v=1 ev=commit seq=4 t=6313558555 at=81 out=61 result=ok sub=1
+frame_times step=rotate submission=1 commit_start_ns=6299116325 commit_us=14699 flip_clock=monotonic flip_ns=6308081000 flip_sequence=230 latency_us=15860
+CETRACE v=1 ev=check seq=5 t=6327416805 at=117 out=61 n=2 assign=0:31:0:0:0,0,1024,768:0,0,1024,768;1:34:1:1:0,0,512,384:256,192,512,384 result=ok
+CETRACE v=1 ev=validate seq=6 t=6327665845 at=117 out=61 layers=2 n=2 assign=0:31:0:0:0,0,1024,768:0,0,1024,768;1:34:1:1:0,0,512,384:256,192,512,384 result=ok
+CETRACE v=1 ev=commit seq=7 t=6331701335 at=117 out=61 result=ok sub=2
+CETRACE v=1 ev=latched seq=8 t=6343866065 at=133 out=61 sub=2
+CETRACE v=1 ev=released seq=9 t=6344361235 at=133 buf=1 sub=1
+CETRACE v=1 ev=released seq=10 t=6344567215 at=133 buf=4 sub=1
+frame_times step=rotate submission=2 commit_start_ns=6329563465 commit_us=2353 flip_clock=monotonic flip_ns=6341412000 flip_sequence=232 latency_us=15760
+CETRACE v=1 ev=check seq=11 t=6358527295 at=148 out=61 n=2 assign=0:31:0:0:0,0,1024,768:0,0,1024,768;1:34:1:1:0,0,512,384:256,192,512,384 result=ok
+CETRACE v=1 ev=validate seq=12 t=6358830605 at=148 out=61 layers=2 n=2 assign=0:31:0:0:0,0,1024,768:0,0,1024,768;1:34:1:1:0,0,512,384:256,192,512,384 result=ok
+CETRACE v=1 ev=commit seq=13 t=6361948225 at=148 out=61 result=ok sub=3
+CETRACE v=1 ev=latched seq=14 t=6375967485 at=166 out=61 sub=3
+CETRACE v=1 ev=released seq=15 t=6376474725 at=166 buf=2 sub=2
+CETRACE v=1 ev=released seq=16 t=6376918835 at=166 buf=5 sub=2
+frame_times step=rotate submission=3 commit_start_ns=6360044055 commit_us=2064 flip_clock=monotonic flip_ns=6374743000 flip_sequence=234 latency_us=16872
+CETRACE v=1 ev=check seq=17 t=6387761085 at=177 out=61 n=2 assign=0:31:0:0:0,0,1024,768:0,0,1024,768;1:34:1:1:0,0,512,384:256,192,512,384 result=ok
+CETRACE v=1 ev=validate seq=18 t=6388557945 at=177 out=61 layers=2 n=2 assign=0:31:0:0:0,0,1024,768:0,0,1024,768;1:34:1:1:0,0,512,384:256,192,512,384 result=ok
+CETRACE v=1 ev=commit seq=19 t=6390853715 at=177 out=61 result=ok sub=4
+CETRACE v=1 ev=latched seq=20 t=6391714585 at=182 out=61 sub=4
+CETRACE v=1 ev=released seq=21 t=6392009435 at=182 buf=3 sub=3
+CETRACE v=1 ev=released seq=22 t=6392365305 at=182 buf=6 sub=3
+frame_times step=rotate submission=4 commit_start_ns=6388922695 commit_us=2286 flip_clock=monotonic flip_ns=6391409000 flip_sequence=235 latency_us=3687
+CETRACE v=1 ev=check seq=23 t=6403877625 at=193 out=61 n=2 assign=0:31:0:0:0,0,1024,768:0,0,1024,768;1:34:1:1:0,0,512,384:256,192,512,384 result=ok
+CETRACE v=1 ev=validate seq=24 t=6404437255 at=193 out=61 layers=2 n=2 assign=0:31:0:0:0,0,1024,768:0,0,1024,768;1:34:1:1:0,0,512,384:256,192,512,384 result=ok
+CETRACE v=1 ev=commit seq=25 t=6407266585 at=193 out=61 result=ok sub=5
+CETRACE v=1 ev=latched seq=26 t=6408390855 at=198 out=61 sub=5
+CETRACE v=1 ev=released seq=27 t=6408640835 at=198 buf=1 sub=4
+CETRACE v=1 ev=released seq=28 t=6408793815 at=198 buf=4 sub=4
+frame_times step=rotate submission=5 commit_start_ns=6405453315 commit_us=2009 flip_clock=monotonic flip_ns=6408074000 flip_sequence=236 latency_us=3687
+CETRACE v=1 ev=check seq=29 t=6420730345 at=210 out=61 n=2 assign=0:31:0:0:0,0,1024,768:0,0,1024,768;1:34:1:1:0,0,512,384:256,192,512,384 result=ok
+CETRACE v=1 ev=validate seq=30 t=6421016925 at=210 out=61 layers=2 n=2 assign=0:31:0:0:0,0,1024,768:0,0,1024,768;1:34:1:1:0,0,512,384:256,192,512,384 result=ok
+CETRACE v=1 ev=commit seq=31 t=6423930105 at=210 out=61 result=ok sub=6
+CETRACE v=1 ev=latched seq=32 t=6425229225 at=215 out=61 sub=6
+CETRACE v=1 ev=released seq=33 t=6425423065 at=215 buf=2 sub=5
+CETRACE v=1 ev=released seq=34 t=6425542335 at=215 buf=5 sub=5
+frame_times step=rotate submission=6 commit_start_ns=6421548745 commit_us=2932 flip_clock=monotonic flip_ns=6424740000 flip_sequence=237 latency_us=4301
+CETRACE v=1 ev=check seq=35 t=6437021215 at=226 out=61 n=2 assign=0:31:0:0:0,0,1024,768:0,0,1024,768;1:34:1:1:0,0,512,384:256,192,512,384 result=ok
+CETRACE v=1 ev=validate seq=36 t=6437855025 at=226 out=61 layers=2 n=2 assign=0:31:0:0:0,0,1024,768:0,0,1024,768;1:34:1:1:0,0,512,384:256,192,512,384 result=ok
+CETRACE v=1 ev=commit seq=37 t=6440695475 at=226 out=61 result=ok sub=7
+CETRACE v=1 ev=latched seq=38 t=6441784545 at=232 out=61 sub=7
+CETRACE v=1 ev=released seq=39 t=6442257365 at=232 buf=3 sub=6
+CETRACE v=1 ev=released seq=40 t=6442312705 at=232 buf=6 sub=6
+frame_times step=rotate submission=7 commit_start_ns=6439310925 commit_us=1504 flip_clock=monotonic flip_ns=6441405000 flip_sequence=238 latency_us=3679
+CETRACE v=1 ev=check seq=41 t=6454676865 at=243 out=61 n=2 assign=0:31:0:0:0,0,1024,768:0,0,1024,768;1:34:1:1:0,0,512,384:256,192,512,384 result=ok
+CETRACE v=1 ev=validate seq=42 t=6455596575 at=243 out=61 layers=2 n=2 assign=0:31:0:0:0,0,1024,768:0,0,1024,768;1:34:1:1:0,0,512,384:256,192,512,384 result=ok
+CETRACE v=1 ev=commit seq=43 t=6457697675 at=243 out=61 result=ok sub=8
+CETRACE v=1 ev=latched seq=44 t=6458452435 at=248 out=61 sub=8
+CETRACE v=1 ev=released seq=45 t=6458752585 at=248 buf=1 sub=7
+CETRACE v=1 ev=released seq=46 t=6458790115 at=248 buf=4 sub=7
+frame_times step=rotate submission=8 commit_start_ns=6456078285 commit_us=1753 flip_clock=monotonic flip_ns=6458071000 flip_sequence=239 latency_us=2796
+CETRACE v=1 ev=check seq=47 t=6467662395 at=257 out=61 n=2 assign=0:31:0:0:0,0,1024,768:0,0,1024,768;1:34:1:1:0,0,512,384:256,192,512,384 result=ok
+CETRACE v=1 ev=validate seq=48 t=6467867685 at=257 out=61 layers=2 n=2 assign=0:31:0:0:0,0,1024,768:0,0,1024,768;1:34:1:1:0,0,512,384:256,192,512,384 result=ok
+CETRACE v=1 ev=commit seq=49 t=6470847285 at=257 out=61 result=ok sub=9
+CETRACE v=1 ev=latched seq=50 t=6475266135 at=265 out=61 sub=9
+CETRACE v=1 ev=released seq=51 t=6475524275 at=265 buf=2 sub=8
+CETRACE v=1 ev=released seq=52 t=6475571435 at=265 buf=5 sub=8
+frame_times step=rotate submission=9 commit_start_ns=6469301915 commit_us=1661 flip_clock=monotonic flip_ns=6474737000 flip_sequence=240 latency_us=6431
+CETRACE v=1 ev=check seq=53 t=6485476475 at=275 out=61 n=2 assign=0:31:0:0:0,0,1024,768:0,0,1024,768;1:34:1:1:0,0,512,384:256,192,512,384 result=ok
+CETRACE v=1 ev=validate seq=54 t=6485720245 at=275 out=61 layers=2 n=2 assign=0:31:0:0:0,0,1024,768:0,0,1024,768;1:34:1:1:0,0,512,384:256,192,512,384 result=ok
+CETRACE v=1 ev=commit seq=55 t=6487777525 at=275 out=61 result=ok sub=10
+CETRACE v=1 ev=latched seq=56 t=6491976865 at=282 out=61 sub=10
+CETRACE v=1 ev=released seq=57 t=6492650375 at=282 buf=3 sub=9
+CETRACE v=1 ev=released seq=58 t=6492843705 at=282 buf=6 sub=9
+frame_times step=rotate submission=10 commit_start_ns=6486435335 commit_us=1405 flip_clock=monotonic flip_ns=6491402000 flip_sequence=241 latency_us=7078
+CETRACE v=1 ev=check seq=59 t=6502710245 at=292 out=61 n=2 assign=0:31:0:0:0,0,1024,768:0,0,1024,768;1:34:1:1:0,0,512,384:256,192,512,384 result=ok
+CETRACE v=1 ev=validate seq=60 t=6502951795 at=292 out=61 layers=2 n=2 assign=0:31:0:0:0,0,1024,768:0,0,1024,768;1:34:1:1:0,0,512,384:256,192,512,384 result=ok
+CETRACE v=1 ev=commit seq=61 t=6505428095 at=292 out=61 result=ok sub=11
+CETRACE v=1 ev=latched seq=62 t=6508435905 at=298 out=61 sub=11
+CETRACE v=1 ev=released seq=63 t=6508536755 at=298 buf=1 sub=10
+CETRACE v=1 ev=released seq=64 t=6508715525 at=298 buf=4 sub=10
+frame_times step=rotate submission=11 commit_start_ns=6503824595 commit_us=1717 flip_clock=monotonic flip_ns=6508068000 flip_sequence=242 latency_us=5139
+CETRACE v=1 ev=check seq=65 t=6518615865 at=308 out=61 n=2 assign=0:31:0:0:0,0,1024,768:0,0,1024,768;1:34:1:1:0,0,512,384:256,192,512,384 result=ok
+CETRACE v=1 ev=validate seq=66 t=6518858805 at=308 out=61 layers=2 n=2 assign=0:31:0:0:0,0,1024,768:0,0,1024,768;1:34:1:1:0,0,512,384:256,192,512,384 result=ok
+CETRACE v=1 ev=commit seq=67 t=6521504765 at=308 out=61 result=ok sub=12
+CETRACE v=1 ev=latched seq=68 t=6525277285 at=315 out=61 sub=12
+CETRACE v=1 ev=released seq=69 t=6525610555 at=315 buf=2 sub=11
+CETRACE v=1 ev=released seq=70 t=6525742215 at=315 buf=5 sub=11
+frame_times step=rotate submission=12 commit_start_ns=6519673685 commit_us=1938 flip_clock=monotonic flip_ns=6524733000 flip_sequence=243 latency_us=6590
+CETRACE v=1 ev=check seq=71 t=6547556835 at=336 out=61 n=2 assign=0:31:0:0:0,0,1024,768:0,0,1024,768;1:34:1:1:0,0,512,384:256,192,512,384 result=ok
+CETRACE v=1 ev=validate seq=72 t=6548344045 at=336 out=61 layers=2 n=2 assign=0:31:0:0:0,0,1024,768:0,0,1024,768;1:34:1:1:0,0,512,384:256,192,512,384 result=ok
+CETRACE v=1 ev=commit seq=73 t=6552520555 at=336 out=61 result=ok sub=13
+CETRACE v=1 ev=latched seq=74 t=6558767025 at=349 out=61 sub=13
+CETRACE v=1 ev=released seq=75 t=6558996735 at=349 buf=3 sub=12
+CETRACE v=1 ev=released seq=76 t=6559251195 at=349 buf=6 sub=12
+frame_times step=rotate submission=13 commit_start_ns=6549503355 commit_us=3237 flip_clock=monotonic flip_ns=6558065000 flip_sequence=245 latency_us=9888
+CETRACE v=1 ev=check seq=77 t=6567733965 at=357 out=61 n=2 assign=0:31:0:0:0,0,1024,768:0,0,1024,768;1:34:1:1:0,0,512,384:256,192,512,384 result=ok
+CETRACE v=1 ev=validate seq=78 t=6567977345 at=357 out=61 layers=2 n=2 assign=0:31:0:0:0,0,1024,768:0,0,1024,768;1:34:1:1:0,0,512,384:256,192,512,384 result=ok
+CETRACE v=1 ev=commit seq=79 t=6569669635 at=357 out=61 result=ok sub=14
+CETRACE v=1 ev=latched seq=80 t=6575304475 at=365 out=61 sub=14
+CETRACE v=1 ev=released seq=81 t=6575650135 at=365 buf=1 sub=13
+CETRACE v=1 ev=released seq=82 t=6575810385 at=365 buf=4 sub=13
+frame_times step=rotate submission=14 commit_start_ns=6568459515 commit_us=1239 flip_clock=monotonic flip_ns=6574730000 flip_sequence=246 latency_us=7877
+CETRACE v=1 ev=check seq=83 t=6584516135 at=374 out=61 n=2 assign=0:31:0:0:0,0,1024,768:0,0,1024,768;1:34:1:1:0,0,512,384:256,192,512,384 result=ok
+CETRACE v=1 ev=validate seq=84 t=6584723995 at=374 out=61 layers=2 n=2 assign=0:31:0:0:0,0,1024,768:0,0,1024,768;1:34:1:1:0,0,512,384:256,192,512,384 result=ok
+CETRACE v=1 ev=commit seq=85 t=6586950435 at=374 out=61 result=ok sub=15
+CETRACE v=1 ev=latched seq=86 t=6591848815 at=382 out=61 sub=15
+CETRACE v=1 ev=released seq=87 t=6591996955 at=382 buf=2 sub=14
+CETRACE v=1 ev=released seq=88 t=6592370165 at=382 buf=5 sub=14
+frame_times step=rotate submission=15 commit_start_ns=6585302545 commit_us=2007 flip_clock=monotonic flip_ns=6591396000 flip_sequence=247 latency_us=7223
+CETRACE v=1 ev=check seq=89 t=6604958505 at=394 out=61 n=2 assign=0:31:0:0:0,0,1024,768:0,0,1024,768;1:34:1:1:0,0,512,384:256,192,512,384 result=ok
+CETRACE v=1 ev=validate seq=90 t=6605621615 at=394 out=61 layers=2 n=2 assign=0:31:0:0:0,0,1024,768:0,0,1024,768;1:34:1:1:0,0,512,384:256,192,512,384 result=ok
+CETRACE v=1 ev=commit seq=91 t=6608429275 at=394 out=61 result=ok sub=16
+CETRACE v=1 ev=latched seq=92 t=6625677335 at=416 out=61 sub=16
+CETRACE v=1 ev=released seq=93 t=6625884865 at=416 buf=3 sub=15
+CETRACE v=1 ev=released seq=94 t=6626325805 at=416 buf=6 sub=15
+frame_times step=rotate submission=16 commit_start_ns=6606736545 commit_us=1896 flip_clock=monotonic flip_ns=6624727000 flip_sequence=249 latency_us=19890
+CETRACE v=1 ev=check seq=95 t=6637585635 at=427 out=61 n=2 assign=0:31:0:0:0,0,1024,768:0,0,1024,768;1:34:1:1:0,0,512,384:256,192,512,384 result=ok
+CETRACE v=1 ev=validate seq=96 t=6637830975 at=427 out=61 layers=2 n=2 assign=0:31:0:0:0,0,1024,768:0,0,1024,768;1:34:1:1:0,0,512,384:256,192,512,384 result=ok
+CETRACE v=1 ev=commit seq=97 t=6640594875 at=427 out=61 result=ok sub=17
+CETRACE v=1 ev=latched seq=98 t=6641736295 at=432 out=61 sub=17
+CETRACE v=1 ev=released seq=99 t=6641943795 at=432 buf=1 sub=16
+CETRACE v=1 ev=released seq=100 t=6642308965 at=432 buf=4 sub=16
+frame_times step=rotate submission=17 commit_start_ns=6639265815 commit_us=1470 flip_clock=monotonic flip_ns=6641393000 flip_sequence=250 latency_us=3261
+CETRACE v=1 ev=check seq=101 t=6654611965 at=444 out=61 n=2 assign=0:31:0:0:0,0,1024,768:0,0,1024,768;1:34:1:1:0,0,512,384:256,192,512,384 result=ok
+CETRACE v=1 ev=validate seq=102 t=6654879185 at=444 out=61 layers=2 n=2 assign=0:31:0:0:0,0,1024,768:0,0,1024,768;1:34:1:1:0,0,512,384:256,192,512,384 result=ok
+CETRACE v=1 ev=commit seq=103 t=6657274775 at=444 out=61 result=ok sub=18
+CETRACE v=1 ev=latched seq=104 t=6658528785 at=448 out=61 sub=18
+CETRACE v=1 ev=released seq=105 t=6658698245 at=448 buf=2 sub=17
+CETRACE v=1 ev=released seq=106 t=6658949305 at=448 buf=5 sub=17
+frame_times step=rotate submission=18 commit_start_ns=6655868635 commit_us=1533 flip_clock=monotonic flip_ns=6658058000 flip_sequence=251 latency_us=3888
+CETRACE v=1 ev=check seq=107 t=6669672555 at=459 out=61 n=2 assign=0:31:0:0:0,0,1024,768:0,0,1024,768;1:34:1:1:0,0,512,384:256,192,512,384 result=ok
+CETRACE v=1 ev=validate seq=108 t=6669968395 at=459 out=61 layers=2 n=2 assign=0:31:0:0:0,0,1024,768:0,0,1024,768;1:34:1:1:0,0,512,384:256,192,512,384 result=ok
+CETRACE v=1 ev=commit seq=109 t=6672929415 at=459 out=61 result=ok sub=19
+CETRACE v=1 ev=latched seq=110 t=6675466245 at=465 out=61 sub=19
+CETRACE v=1 ev=released seq=111 t=6675600175 at=465 buf=3 sub=18
+CETRACE v=1 ev=released seq=112 t=6675906575 at=465 buf=6 sub=18
+frame_times step=rotate submission=19 commit_start_ns=6671307375 commit_us=2074 flip_clock=monotonic flip_ns=6674724000 flip_sequence=252 latency_us=4884
+CETRACE v=1 ev=check seq=113 t=6686778915 at=476 out=61 n=2 assign=0:31:0:0:0,0,1024,768:0,0,1024,768;1:34:1:1:0,0,512,384:256,192,512,384 result=ok
+CETRACE v=1 ev=validate seq=114 t=6687328695 at=476 out=61 layers=2 n=2 assign=0:31:0:0:0,0,1024,768:0,0,1024,768;1:34:1:1:0,0,512,384:256,192,512,384 result=ok
+CETRACE v=1 ev=commit seq=115 t=6688970345 at=476 out=61 result=ok sub=20
+CETRACE v=1 ev=latched seq=116 t=6692528515 at=482 out=61 sub=20
+CETRACE v=1 ev=released seq=117 t=6692695205 at=482 buf=1 sub=19
+CETRACE v=1 ev=released seq=118 t=6692724315 at=482 buf=4 sub=19
+frame_times step=rotate submission=20 commit_start_ns=6687695415 commit_us=1640 flip_clock=monotonic flip_ns=6691389000 flip_sequence=253 latency_us=5072
+CETRACE v=1 ev=check seq=119 t=6704781095 at=494 out=61 n=2 assign=0:31:0:0:0,0,1024,768:0,0,1024,768;1:34:1:1:0,0,512,384:256,192,512,384 result=ok
+CETRACE v=1 ev=validate seq=120 t=6705396845 at=494 out=61 layers=2 n=2 assign=0:31:0:0:0,0,1024,768:0,0,1024,768;1:34:1:1:0,0,512,384:256,192,512,384 result=ok
+CETRACE v=1 ev=commit seq=121 t=6706648495 at=494 out=61 result=ok sub=21
+CETRACE v=1 ev=latched seq=122 t=6708476125 at=498 out=61 sub=21
+CETRACE v=1 ev=released seq=123 t=6708612485 at=498 buf=2 sub=20
+CETRACE v=1 ev=released seq=124 t=6709318195 at=498 buf=5 sub=20
+frame_times step=rotate submission=21 commit_start_ns=6705507555 commit_us=1269 flip_clock=monotonic flip_ns=6708055000 flip_sequence=254 latency_us=3945
+CETRACE v=1 ev=check seq=125 t=6717695635 at=507 out=61 n=2 assign=0:31:0:0:0,0,1024,768:0,0,1024,768;1:34:1:1:0,0,512,384:256,192,512,384 result=ok
+CETRACE v=1 ev=validate seq=126 t=6717876075 at=507 out=61 layers=2 n=2 assign=0:31:0:0:0,0,1024,768:0,0,1024,768;1:34:1:1:0,0,512,384:256,192,512,384 result=ok
+CETRACE v=1 ev=commit seq=127 t=6720509965 at=507 out=61 result=ok sub=22
+CETRACE v=1 ev=latched seq=128 t=6725358865 at=515 out=61 sub=22
+CETRACE v=1 ev=released seq=129 t=6725481965 at=515 buf=3 sub=21
+CETRACE v=1 ev=released seq=130 t=6725649235 at=515 buf=6 sub=21
+frame_times step=rotate submission=22 commit_start_ns=6718819695 commit_us=1757 flip_clock=monotonic flip_ns=6724721000 flip_sequence=255 latency_us=6808
+CETRACE v=1 ev=check seq=131 t=6734417345 at=524 out=61 n=2 assign=0:31:0:0:0,0,1024,768:0,0,1024,768;1:34:1:1:0,0,512,384:256,192,512,384 result=ok
+CETRACE v=1 ev=validate seq=132 t=6734716845 at=524 out=61 layers=2 n=2 assign=0:31:0:0:0,0,1024,768:0,0,1024,768;1:34:1:1:0,0,512,384:256,192,512,384 result=ok
+CETRACE v=1 ev=commit seq=133 t=6736613955 at=524 out=61 result=ok sub=23
+CETRACE v=1 ev=latched seq=134 t=6741959515 at=532 out=61 sub=23
+CETRACE v=1 ev=released seq=135 t=6742195685 at=532 buf=1 sub=22
+CETRACE v=1 ev=released seq=136 t=6742299375 at=532 buf=4 sub=22
+frame_times step=rotate submission=23 commit_start_ns=6735351865 commit_us=1366 flip_clock=monotonic flip_ns=6741386000 flip_sequence=256 latency_us=7151
+CETRACE v=1 ev=check seq=137 t=6751379815 at=541 out=61 n=2 assign=0:31:0:0:0,0,1024,768:0,0,1024,768;1:34:1:1:0,0,512,384:256,192,512,384 result=ok
+CETRACE v=1 ev=validate seq=138 t=6751595835 at=541 out=61 layers=2 n=2 assign=0:31:0:0:0,0,1024,768:0,0,1024,768;1:34:1:1:0,0,512,384:256,192,512,384 result=ok
+CETRACE v=1 ev=commit seq=139 t=6753792145 at=541 out=61 result=ok sub=24
+CETRACE v=1 ev=latched seq=140 t=6758518865 at=548 out=61 sub=24
+CETRACE v=1 ev=released seq=141 t=6758628215 at=548 buf=2 sub=23
+CETRACE v=1 ev=released seq=142 t=6758853695 at=548 buf=5 sub=23
+frame_times step=rotate submission=24 commit_start_ns=6752412555 commit_us=1389 flip_clock=monotonic flip_ns=6758052000 flip_sequence=257 latency_us=6882
+CETRACE v=1 ev=check seq=143 t=6768488385 at=558 out=61 n=2 assign=0:31:0:0:0,0,1024,768:0,0,1024,768;1:34:1:1:0,0,512,384:256,192,512,384 result=ok
+CETRACE v=1 ev=validate seq=144 t=6768746085 at=558 out=61 layers=2 n=2 assign=0:31:0:0:0,0,1024,768:0,0,1024,768;1:34:1:1:0,0,512,384:256,192,512,384 result=ok
+CETRACE v=1 ev=commit seq=145 t=6770722165 at=558 out=61 result=ok sub=25
+CETRACE v=1 ev=latched seq=146 t=6775093805 at=565 out=61 sub=25
+CETRACE v=1 ev=released seq=147 t=6775322495 at=565 buf=3 sub=24
+CETRACE v=1 ev=released seq=148 t=6775405115 at=565 buf=6 sub=24
+frame_times step=rotate submission=25 commit_start_ns=6768981225 commit_us=1932 flip_clock=monotonic flip_ns=6774717000 flip_sequence=258 latency_us=6707
+CETRACE v=1 ev=check seq=149 t=6784238815 at=574 out=61 n=2 assign=0:31:0:0:0,0,1024,768:0,0,1024,768;1:34:1:1:0,0,512,384:256,192,512,384 result=ok
+CETRACE v=1 ev=validate seq=150 t=6784468395 at=574 out=61 layers=2 n=2 assign=0:31:0:0:0,0,1024,768:0,0,1024,768;1:34:1:1:0,0,512,384:256,192,512,384 result=ok
+CETRACE v=1 ev=commit seq=151 t=6786084665 at=574 out=61 result=ok sub=26
+CETRACE v=1 ev=latched seq=152 t=6792223195 at=582 out=61 sub=26
+CETRACE v=1 ev=released seq=153 t=6792368315 at=582 buf=1 sub=25
+CETRACE v=1 ev=released seq=154 t=6792626335 at=582 buf=4 sub=25
+frame_times step=rotate submission=26 commit_start_ns=6784774015 commit_us=1335 flip_clock=monotonic flip_ns=6791383000 flip_sequence=259 latency_us=8452
+CETRACE v=1 ev=check seq=155 t=6802776645 at=592 out=61 n=2 assign=0:31:0:0:0,0,1024,768:0,0,1024,768;1:34:1:1:0,0,512,384:256,192,512,384 result=ok
+CETRACE v=1 ev=validate seq=156 t=6802962475 at=592 out=61 layers=2 n=2 assign=0:31:0:0:0,0,1024,768:0,0,1024,768;1:34:1:1:0,0,512,384:256,192,512,384 result=ok
+CETRACE v=1 ev=commit seq=157 t=6804639915 at=592 out=61 result=ok sub=27
+CETRACE v=1 ev=latched seq=158 t=6808429095 at=598 out=61 sub=27
+CETRACE v=1 ev=released seq=159 t=6808555715 at=598 buf=2 sub=26
+CETRACE v=1 ev=released seq=160 t=6808650315 at=598 buf=5 sub=26
+frame_times step=rotate submission=27 commit_start_ns=6803412725 commit_us=1300 flip_clock=monotonic flip_ns=6808049000 flip_sequence=260 latency_us=5933
+CETRACE v=1 ev=check seq=161 t=6817808575 at=607 out=61 n=2 assign=0:31:0:0:0,0,1024,768:0,0,1024,768;1:34:1:1:0,0,512,384:256,192,512,384 result=ok
+CETRACE v=1 ev=validate seq=162 t=6818451865 at=607 out=61 layers=2 n=2 assign=0:31:0:0:0,0,1024,768:0,0,1024,768;1:34:1:1:0,0,512,384:256,192,512,384 result=ok
+CETRACE v=1 ev=commit seq=163 t=6820489735 at=607 out=61 result=ok sub=28
+CETRACE v=1 ev=latched seq=164 t=6825232645 at=615 out=61 sub=28
+CETRACE v=1 ev=released seq=165 t=6825385295 at=615 buf=3 sub=27
+CETRACE v=1 ev=released seq=166 t=6825756395 at=615 buf=6 sub=27
+frame_times step=rotate submission=28 commit_start_ns=6818851045 commit_us=1692 flip_clock=monotonic flip_ns=6824714000 flip_sequence=261 latency_us=7046
+CETRACE v=1 ev=check seq=167 t=6834899705 at=624 out=61 n=2 assign=0:31:0:0:0,0,1024,768:0,0,1024,768;1:34:1:1:0,0,512,384:256,192,512,384 result=ok
+CETRACE v=1 ev=validate seq=168 t=6835283345 at=624 out=61 layers=2 n=2 assign=0:31:0:0:0,0,1024,768:0,0,1024,768;1:34:1:1:0,0,512,384:256,192,512,384 result=ok
+CETRACE v=1 ev=commit seq=169 t=6836641515 at=624 out=61 result=ok sub=29
+CETRACE v=1 ev=latched seq=170 t=6841748025 at=632 out=61 sub=29
+CETRACE v=1 ev=released seq=171 t=6841973355 at=632 buf=1 sub=28
+CETRACE v=1 ev=released seq=172 t=6842423635 at=632 buf=4 sub=28
+frame_times step=rotate submission=29 commit_start_ns=6835495475 commit_us=1156 flip_clock=monotonic flip_ns=6841380000 flip_sequence=262 latency_us=6930
+CETRACE v=1 ev=check seq=173 t=6851451415 at=641 out=61 n=2 assign=0:31:0:0:0,0,1024,768:0,0,1024,768;1:34:1:1:0,0,512,384:256,192,512,384 result=ok
+CETRACE v=1 ev=validate seq=174 t=6851694035 at=641 out=61 layers=2 n=2 assign=0:31:0:0:0,0,1024,768:0,0,1024,768;1:34:1:1:0,0,512,384:256,192,512,384 result=ok
+CETRACE v=1 ev=commit seq=175 t=6853800175 at=641 out=61 result=ok sub=30
+CETRACE v=1 ev=latched seq=176 t=6858684525 at=649 out=61 sub=30
+CETRACE v=1 ev=released seq=177 t=6858944745 at=649 buf=2 sub=29
+CETRACE v=1 ev=released seq=178 t=6859006645 at=649 buf=5 sub=29
+frame_times step=rotate submission=30 commit_start_ns=6852631555 commit_us=1257 flip_clock=monotonic flip_ns=6858045000 flip_sequence=263 latency_us=6959
+CETRACE v=1 ev=check seq=179 t=6868023475 at=657 out=61 n=2 assign=0:31:0:0:0,0,1024,768:0,0,1024,768;1:34:1:1:0,0,512,384:256,192,512,384 result=ok
+CETRACE v=1 ev=validate seq=180 t=6868550445 at=657 out=61 layers=2 n=2 assign=0:31:0:0:0,0,1024,768:0,0,1024,768;1:34:1:1:0,0,512,384:256,192,512,384 result=ok
+CETRACE v=1 ev=commit seq=181 t=6870699225 at=657 out=61 result=ok sub=31
+CETRACE v=1 ev=latched seq=182 t=6875279895 at=665 out=61 sub=31
+CETRACE v=1 ev=released seq=183 t=6875710875 at=665 buf=3 sub=30
+CETRACE v=1 ev=released seq=184 t=6875881985 at=665 buf=6 sub=30
+frame_times step=rotate submission=31 commit_start_ns=6868874895 commit_us=1886 flip_clock=monotonic flip_ns=6874711000 flip_sequence=264 latency_us=7498
+CETRACE v=1 ev=check seq=185 t=6885798075 at=675 out=61 n=2 assign=0:31:0:0:0,0,1024,768:0,0,1024,768;1:34:1:1:0,0,512,384:256,192,512,384 result=ok
+CETRACE v=1 ev=validate seq=186 t=6886204725 at=675 out=61 layers=2 n=2 assign=0:31:0:0:0,0,1024,768:0,0,1024,768;1:34:1:1:0,0,512,384:256,192,512,384 result=ok
+CETRACE v=1 ev=commit seq=187 t=6887881165 at=675 out=61 result=ok sub=32
+CETRACE v=1 ev=latched seq=188 t=6892386905 at=682 out=61 sub=32
+CETRACE v=1 ev=released seq=189 t=6892750885 at=682 buf=1 sub=31
+CETRACE v=1 ev=released seq=190 t=6893004415 at=682 buf=4 sub=31
+frame_times step=rotate submission=32 commit_start_ns=6886457475 commit_us=1861 flip_clock=monotonic flip_ns=6891377000 flip_sequence=265 latency_us=7170
+CETRACE v=1 ev=check seq=191 t=6906216285 at=696 out=61 n=2 assign=0:31:0:0:0,0,1024,768:0,0,1024,768;1:34:1:1:0,0,512,384:256,192,512,384 result=ok
+CETRACE v=1 ev=validate seq=192 t=6906508405 at=696 out=61 layers=2 n=2 assign=0:31:0:0:0,0,1024,768:0,0,1024,768;1:34:1:1:0,0,512,384:256,192,512,384 result=ok
+CETRACE v=1 ev=commit seq=193 t=6908880855 at=696 out=61 result=ok sub=33
+CETRACE v=1 ev=latched seq=194 t=6926605005 at=716 out=61 sub=33
+CETRACE v=1 ev=released seq=195 t=6926799285 at=716 buf=2 sub=32
+CETRACE v=1 ev=released seq=196 t=6928203235 at=716 buf=5 sub=32
+frame_times step=rotate submission=33 commit_start_ns=6907023765 commit_us=2349 flip_clock=monotonic flip_ns=6924708000 flip_sequence=267 latency_us=21344
+CETRACE v=1 ev=check seq=197 t=6941236415 at=731 out=61 n=2 assign=0:31:0:0:0,0,1024,768:0,0,1024,768;1:34:1:1:0,0,512,384:256,192,512,384 result=ok
+CETRACE v=1 ev=validate seq=198 t=6941660025 at=731 out=61 layers=2 n=2 assign=0:31:0:0:0,0,1024,768:0,0,1024,768;1:34:1:1:0,0,512,384:256,192,512,384 result=ok
+CETRACE v=1 ev=commit seq=199 t=6944285095 at=731 out=61 result=ok sub=34
+CETRACE v=1 ev=latched seq=200 t=6959424145 at=749 out=61 sub=34
+CETRACE v=1 ev=released seq=201 t=6959649495 at=749 buf=3 sub=33
+CETRACE v=1 ev=released seq=202 t=6959842155 at=749 buf=6 sub=33
+frame_times step=rotate submission=34 commit_start_ns=6942755445 commit_us=1660 flip_clock=monotonic flip_ns=6958039000 flip_sequence=269 latency_us=17584
+CETRACE v=1 ev=check seq=203 t=6972610605 at=762 out=61 n=2 assign=0:31:0:0:0,0,1024,768:0,0,1024,768;1:34:1:1:0,0,512,384:256,192,512,384 result=ok
+CETRACE v=1 ev=validate seq=204 t=6972871135 at=762 out=61 layers=2 n=2 assign=0:31:0:0:0,0,1024,768:0,0,1024,768;1:34:1:1:0,0,512,384:256,192,512,384 result=ok
+CETRACE v=1 ev=commit seq=205 t=6975667885 at=762 out=61 result=ok sub=35
+CETRACE v=1 ev=latched seq=206 t=6992396565 at=782 out=61 sub=35
+CETRACE v=1 ev=released seq=207 t=6992671975 at=782 buf=1 sub=34
+CETRACE v=1 ev=released seq=208 t=6992785715 at=782 buf=4 sub=34
+frame_times step=rotate submission=35 commit_start_ns=6973809845 commit_us=2013 flip_clock=monotonic flip_ns=6991370000 flip_sequence=271 latency_us=19571
+CETRACE v=1 ev=check seq=209 t=7005468895 at=795 out=61 n=2 assign=0:31:0:0:0,0,1024,768:0,0,1024,768;1:34:1:1:0,0,512,384:256,192,512,384 result=ok
+CETRACE v=1 ev=validate seq=210 t=7005749805 at=795 out=61 layers=2 n=2 assign=0:31:0:0:0,0,1024,768:0,0,1024,768;1:34:1:1:0,0,512,384:256,192,512,384 result=ok
+CETRACE v=1 ev=commit seq=211 t=7008772145 at=795 out=61 result=ok sub=36
+CETRACE v=1 ev=latched seq=212 t=7025334545 at=815 out=61 sub=36
+CETRACE v=1 ev=released seq=213 t=7025617275 at=815 buf=2 sub=35
+CETRACE v=1 ev=released seq=214 t=7025926065 at=815 buf=5 sub=35
+frame_times step=rotate submission=36 commit_start_ns=7006956295 commit_us=1945 flip_clock=monotonic flip_ns=7024701000 flip_sequence=273 latency_us=19271
+CETRACE v=1 ev=check seq=215 t=7038236255 at=828 out=61 n=2 assign=0:31:0:0:0,0,1024,768:0,0,1024,768;1:34:1:1:0,0,512,384:256,192,512,384 result=ok
+CETRACE v=1 ev=validate seq=216 t=7038508135 at=828 out=61 layers=2 n=2 assign=0:31:0:0:0,0,1024,768:0,0,1024,768;1:34:1:1:0,0,512,384:256,192,512,384 result=ok
+CETRACE v=1 ev=commit seq=217 t=7040971275 at=828 out=61 result=ok sub=37
+CETRACE v=1 ev=latched seq=218 t=7042299225 at=832 out=61 sub=37
+CETRACE v=1 ev=released seq=219 t=7042433795 at=832 buf=3 sub=36
+CETRACE v=1 ev=released seq=220 t=7042683925 at=832 buf=6 sub=36
+frame_times step=rotate submission=37 commit_start_ns=7039346825 commit_us=1882 flip_clock=monotonic flip_ns=7041367000 flip_sequence=274 latency_us=3845
+CETRACE v=1 ev=check seq=221 t=7055609595 at=845 out=61 n=2 assign=0:31:0:0:0,0,1024,768:0,0,1024,768;1:34:1:1:0,0,512,384:256,192,512,384 result=ok
+CETRACE v=1 ev=validate seq=222 t=7055886205 at=845 out=61 layers=2 n=2 assign=0:31:0:0:0,0,1024,768:0,0,1024,768;1:34:1:1:0,0,512,384:256,192,512,384 result=ok
+CETRACE v=1 ev=commit seq=223 t=7058944115 at=845 out=61 result=ok sub=38
+CETRACE v=1 ev=latched seq=224 t=7075924145 at=866 out=61 sub=38
+CETRACE v=1 ev=released seq=225 t=7076175145 at=866 buf=1 sub=37
+CETRACE v=1 ev=released seq=226 t=7076770355 at=866 buf=4 sub=37
+frame_times step=rotate submission=38 commit_start_ns=7057021315 commit_us=2352 flip_clock=monotonic flip_ns=7074698000 flip_sequence=276 latency_us=19978
+CETRACE v=1 ev=check seq=227 t=7090787025 at=880 out=61 n=2 assign=0:31:0:0:0,0,1024,768:0,0,1024,768;1:34:1:1:0,0,512,384:256,192,512,384 result=ok
+CETRACE v=1 ev=validate seq=228 t=7091204905 at=880 out=61 layers=2 n=2 assign=0:31:0:0:0,0,1024,768:0,0,1024,768;1:34:1:1:0,0,512,384:256,192,512,384 result=ok
+CETRACE v=1 ev=commit seq=229 t=7093278475 at=880 out=61 result=ok sub=39
+CETRACE v=1 ev=latched seq=230 t=7109551215 at=899 out=61 sub=39
+CETRACE v=1 ev=released seq=231 t=7109933485 at=899 buf=2 sub=38
+CETRACE v=1 ev=released seq=232 t=7110393195 at=899 buf=5 sub=38
+frame_times step=rotate submission=39 commit_start_ns=7091387365 commit_us=2058 flip_clock=monotonic flip_ns=7108029000 flip_sequence=278 latency_us=19143
+CETRACE v=1 ev=check seq=233 t=7121926595 at=911 out=61 n=2 assign=0:31:0:0:0,0,1024,768:0,0,1024,768;1:34:1:1:0,0,512,384:256,192,512,384 result=ok
+CETRACE v=1 ev=validate seq=234 t=7122428135 at=911 out=61 layers=2 n=2 assign=0:31:0:0:0,0,1024,768:0,0,1024,768;1:34:1:1:0,0,512,384:256,192,512,384 result=ok
+CETRACE v=1 ev=commit seq=235 t=7124639615 at=911 out=61 result=ok sub=40
+CETRACE v=1 ev=latched seq=236 t=7125410875 at=915 out=61 sub=40
+CETRACE v=1 ev=released seq=237 t=7125526125 at=915 buf=3 sub=39
+CETRACE v=1 ev=released seq=238 t=7125659405 at=915 buf=6 sub=39
+frame_times step=rotate submission=40 commit_start_ns=7122855775 commit_us=1927 flip_clock=monotonic flip_ns=7124695000 flip_sequence=279 latency_us=2987
+CETRACE v=1 ev=check seq=239 t=7135829035 at=925 out=61 n=2 assign=0:31:0:0:0,0,1024,768:0,0,1024,768;1:34:1:1:0,0,512,384:256,192,512,384 result=ok
+CETRACE v=1 ev=validate seq=240 t=7136237345 at=925 out=61 layers=2 n=2 assign=0:31:0:0:0,0,1024,768:0,0,1024,768;1:34:1:1:0,0,512,384:256,192,512,384 result=ok
+CETRACE v=1 ev=commit seq=241 t=7137663205 at=925 out=61 result=ok sub=41
+CETRACE v=1 ev=latched seq=242 t=7141875205 at=932 out=61 sub=41
+CETRACE v=1 ev=released seq=243 t=7142427775 at=932 buf=1 sub=40
+CETRACE v=1 ev=released seq=244 t=7142815245 at=932 buf=4 sub=40
+frame_times step=rotate submission=41 commit_start_ns=7136420315 commit_us=1346 flip_clock=monotonic flip_ns=7141361000 flip_sequence=280 latency_us=6540
+CETRACE v=1 ev=check seq=245 t=7156662885 at=946 out=61 n=2 assign=0:31:0:0:0,0,1024,768:0,0,1024,768;1:34:1:1:0,0,512,384:256,192,512,384 result=ok
+CETRACE v=1 ev=validate seq=246 t=7156959165 at=946 out=61 layers=2 n=2 assign=0:31:0:0:0,0,1024,768:0,0,1024,768;1:34:1:1:0,0,512,384:256,192,512,384 result=ok
+CETRACE v=1 ev=commit seq=247 t=7159717345 at=946 out=61 result=ok sub=42
+CETRACE v=1 ev=latched seq=248 t=7175698115 at=966 out=61 sub=42
+CETRACE v=1 ev=released seq=249 t=7175920205 at=966 buf=2 sub=41
+CETRACE v=1 ev=released seq=250 t=7176305725 at=966 buf=5 sub=41
+frame_times step=rotate submission=42 commit_start_ns=7157528975 commit_us=2378 flip_clock=monotonic flip_ns=7174692000 flip_sequence=282 latency_us=19069
+CETRACE v=1 ev=check seq=251 t=7188418945 at=978 out=61 n=2 assign=0:31:0:0:0,0,1024,768:0,0,1024,768;1:34:1:1:0,0,512,384:256,192,512,384 result=ok
+CETRACE v=1 ev=validate seq=252 t=7188651625 at=978 out=61 layers=2 n=2 assign=0:31:0:0:0,0,1024,768:0,0,1024,768;1:34:1:1:0,0,512,384:256,192,512,384 result=ok
+CETRACE v=1 ev=commit seq=253 t=7191244775 at=978 out=61 result=ok sub=43
+CETRACE v=1 ev=latched seq=254 t=7191826835 at=982 out=61 sub=43
+CETRACE v=1 ev=released seq=255 t=7192257265 at=982 buf=3 sub=42
+CETRACE v=1 ev=released seq=256 t=7192560725 at=982 buf=6 sub=42
+frame_times step=rotate submission=43 commit_start_ns=7189527295 commit_us=1830 flip_clock=monotonic flip_ns=7191357000 flip_sequence=283 latency_us=3343
+CETRACE v=1 ev=check seq=257 t=7205415435 at=995 out=61 n=2 assign=0:31:0:0:0,0,1024,768:0,0,1024,768;1:34:1:1:0,0,512,384:256,192,512,384 result=ok
+CETRACE v=1 ev=validate seq=258 t=7205742245 at=995 out=61 layers=2 n=2 assign=0:31:0:0:0,0,1024,768:0,0,1024,768;1:34:1:1:0,0,512,384:256,192,512,384 result=ok
+CETRACE v=1 ev=commit seq=259 t=7207909425 at=995 out=61 result=ok sub=44
+CETRACE v=1 ev=latched seq=260 t=7208550655 at=999 out=61 sub=44
+CETRACE v=1 ev=released seq=261 t=7208642025 at=999 buf=1 sub=43
+CETRACE v=1 ev=released seq=262 t=7209240885 at=999 buf=4 sub=43
+frame_times step=rotate submission=44 commit_start_ns=7206313855 commit_us=1890 flip_clock=monotonic flip_ns=7208023000 flip_sequence=284 latency_us=3071
+CETRACE v=1 ev=check seq=263 t=7221011085 at=1011 out=61 n=2 assign=0:31:0:0:0,0,1024,768:0,0,1024,768;1:34:1:1:0,0,512,384:256,192,512,384 result=ok
+CETRACE v=1 ev=validate seq=264 t=7221485695 at=1011 out=61 layers=2 n=2 assign=0:31:0:0:0,0,1024,768:0,0,1024,768;1:34:1:1:0,0,512,384:256,192,512,384 result=ok
+CETRACE v=1 ev=commit seq=265 t=7223673245 at=1011 out=61 result=ok sub=45
+CETRACE v=1 ev=latched seq=266 t=7225153995 at=1015 out=61 sub=45
+CETRACE v=1 ev=released seq=267 t=7225317785 at=1015 buf=2 sub=44
+CETRACE v=1 ev=released seq=268 t=7225458875 at=1015 buf=5 sub=44
+frame_times step=rotate submission=45 commit_start_ns=7221758015 commit_us=1946 flip_clock=monotonic flip_ns=7224689000 flip_sequence=285 latency_us=4123
+CETRACE v=1 ev=check seq=269 t=7237425955 at=1027 out=61 n=2 assign=0:31:0:0:0,0,1024,768:0,0,1024,768;1:34:1:1:0,0,512,384:256,192,512,384 result=ok
+CETRACE v=1 ev=validate seq=270 t=7237671525 at=1027 out=61 layers=2 n=2 assign=0:31:0:0:0,0,1024,768:0,0,1024,768;1:34:1:1:0,0,512,384:256,192,512,384 result=ok
+CETRACE v=1 ev=commit seq=271 t=7240340575 at=1027 out=61 result=ok sub=46
+CETRACE v=1 ev=latched seq=272 t=7241699185 at=1032 out=61 sub=46
+CETRACE v=1 ev=released seq=273 t=7242144685 at=1032 buf=3 sub=45
+CETRACE v=1 ev=released seq=274 t=7242473075 at=1032 buf=6 sub=45
+frame_times step=rotate submission=46 commit_start_ns=7238552945 commit_us=1867 flip_clock=monotonic flip_ns=7241354000 flip_sequence=286 latency_us=3946
+CETRACE v=1 ev=check seq=275 t=7252561485 at=1042 out=61 n=2 assign=0:31:0:0:0,0,1024,768:0,0,1024,768;1:34:1:1:0,0,512,384:256,192,512,384 result=ok
+CETRACE v=1 ev=validate seq=276 t=7252968265 at=1042 out=61 layers=2 n=2 assign=0:31:0:0:0,0,1024,768:0,0,1024,768;1:34:1:1:0,0,512,384:256,192,512,384 result=ok
+CETRACE v=1 ev=commit seq=277 t=7255428435 at=1042 out=61 result=ok sub=47
+CETRACE v=1 ev=latched seq=278 t=7258639425 at=1049 out=61 sub=47
+CETRACE v=1 ev=released seq=279 t=7258939885 at=1049 buf=1 sub=46
+CETRACE v=1 ev=released seq=280 t=7259027695 at=1049 buf=4 sub=46
+frame_times step=rotate submission=47 commit_start_ns=7253604785 commit_us=1941 flip_clock=monotonic flip_ns=7258020000 flip_sequence=287 latency_us=5725
+CETRACE v=1 ev=check seq=281 t=7273560335 at=1063 out=61 n=2 assign=0:31:0:0:0,0,1024,768:0,0,1024,768;1:34:1:1:0,0,512,384:256,192,512,384 result=ok
+CETRACE v=1 ev=validate seq=282 t=7273877775 at=1063 out=61 layers=2 n=2 assign=0:31:0:0:0,0,1024,768:0,0,1024,768;1:34:1:1:0,0,512,384:256,192,512,384 result=ok
+CETRACE v=1 ev=commit seq=283 t=7277112315 at=1063 out=61 result=ok sub=48
+CETRACE v=1 ev=latched seq=284 t=7293008445 at=1083 out=61 sub=48
+CETRACE v=1 ev=released seq=285 t=7293489645 at=1083 buf=2 sub=47
+CETRACE v=1 ev=released seq=286 t=7294456575 at=1083 buf=5 sub=47
+frame_times step=rotate submission=48 commit_start_ns=7275278975 commit_us=1970 flip_clock=monotonic flip_ns=7291351000 flip_sequence=289 latency_us=19958
+CETRACE v=1 ev=check seq=287 t=7308000445 at=1098 out=61 n=2 assign=0:31:0:0:0,0,1024,768:0,0,1024,768;1:34:1:1:0,0,512,384:256,192,512,384 result=ok
+CETRACE v=1 ev=validate seq=288 t=7308479505 at=1098 out=61 layers=2 n=2 assign=0:31:0:0:0,0,1024,768:0,0,1024,768;1:34:1:1:0,0,512,384:256,192,512,384 result=ok
+CETRACE v=1 ev=commit seq=289 t=7311850355 at=1098 out=61 result=ok sub=49
+CETRACE v=1 ev=latched seq=290 t=7325813525 at=1116 out=61 sub=49
+CETRACE v=1 ev=released seq=291 t=7326385015 at=1116 buf=3 sub=48
+CETRACE v=1 ev=released seq=292 t=7326724785 at=1116 buf=6 sub=48
+frame_times step=rotate submission=49 commit_start_ns=7309723355 commit_us=2295 flip_clock=monotonic flip_ns=7324682000 flip_sequence=291 latency_us=17142
+CETRACE v=1 ev=check seq=293 t=7340593935 at=1130 out=61 n=2 assign=0:31:0:0:0,0,1024,768:0,0,1024,768;1:34:1:1:0,0,512,384:256,192,512,384 result=ok
+CETRACE v=1 ev=validate seq=294 t=7340874875 at=1130 out=61 layers=2 n=2 assign=0:31:0:0:0,0,1024,768:0,0,1024,768;1:34:1:1:0,0,512,384:256,192,512,384 result=ok
+CETRACE v=1 ev=commit seq=295 t=7344537625 at=1130 out=61 result=ok sub=50
+CETRACE v=1 ev=latched seq=296 t=7359387365 at=1149 out=61 sub=50
+CETRACE v=1 ev=released seq=297 t=7359560475 at=1149 buf=1 sub=49
+CETRACE v=1 ev=released seq=298 t=7359960345 at=1149 buf=4 sub=49
+frame_times step=rotate submission=50 commit_start_ns=7342125655 commit_us=2595 flip_clock=monotonic flip_ns=7358013000 flip_sequence=293 latency_us=18226
+CETRACE v=1 ev=check seq=299 t=7374413485 at=1164 out=61 n=2 assign=0:31:0:0:0,0,1024,768:0,0,1024,768;1:34:1:1:0,0,512,384:256,192,512,384 result=ok
+CETRACE v=1 ev=validate seq=300 t=7374714755 at=1164 out=61 layers=2 n=2 assign=0:31:0:0:0,0,1024,768:0,0,1024,768;1:34:1:1:0,0,512,384:256,192,512,384 result=ok
+CETRACE v=1 ev=commit seq=301 t=7378302935 at=1164 out=61 result=ok sub=51
+CETRACE v=1 ev=latched seq=302 t=7392797475 at=1183 out=61 sub=51
+CETRACE v=1 ev=released seq=303 t=7393006405 at=1183 buf=2 sub=50
+CETRACE v=1 ev=released seq=304 t=7393686695 at=1183 buf=5 sub=50
+frame_times step=rotate submission=51 commit_start_ns=7375659755 commit_us=2783 flip_clock=monotonic flip_ns=7391345000 flip_sequence=295 latency_us=18163
+CETRACE v=1 ev=check seq=305 t=7411788315 at=1201 out=61 n=2 assign=0:31:0:0:0,0,1024,768:0,0,1024,768;1:34:1:1:0,0,512,384:256,192,512,384 result=ok
+CETRACE v=1 ev=validate seq=306 t=7412535315 at=1201 out=61 layers=2 n=2 assign=0:31:0:0:0,0,1024,768:0,0,1024,768;1:34:1:1:0,0,512,384:256,192,512,384 result=ok
+CETRACE v=1 ev=commit seq=307 t=7414920885 at=1201 out=61 result=ok sub=52
+CETRACE v=1 ev=latched seq=308 t=7425781125 at=1216 out=61 sub=52
+CETRACE v=1 ev=released seq=309 t=7426546985 at=1216 buf=3 sub=51
+CETRACE v=1 ev=released seq=310 t=7426765675 at=1216 buf=6 sub=51
+frame_times step=rotate submission=52 commit_start_ns=7413280995 commit_us=1997 flip_clock=monotonic flip_ns=7424676000 flip_sequence=297 latency_us=14667
+CETRACE v=1 ev=check seq=311 t=7439886995 at=1229 out=61 n=2 assign=0:31:0:0:0,0,1024,768:0,0,1024,768;1:34:1:1:0,0,512,384:256,192,512,384 result=ok
+CETRACE v=1 ev=validate seq=312 t=7440278515 at=1229 out=61 layers=2 n=2 assign=0:31:0:0:0,0,1024,768:0,0,1024,768;1:34:1:1:0,0,512,384:256,192,512,384 result=ok
+CETRACE v=1 ev=commit seq=313 t=7442012995 at=1229 out=61 result=ok sub=53
+CETRACE v=1 ev=latched seq=314 t=7459688355 at=1250 out=61 sub=53
+CETRACE v=1 ev=released seq=315 t=7459959025 at=1250 buf=1 sub=52
+CETRACE v=1 ev=released seq=316 t=7460691115 at=1250 buf=4 sub=52
+frame_times step=rotate submission=53 commit_start_ns=7440497935 commit_us=1819 flip_clock=monotonic flip_ns=7458007000 flip_sequence=299 latency_us=20377
+CETRACE v=1 ev=check seq=317 t=7475276465 at=1265 out=61 n=2 assign=0:31:0:0:0,0,1024,768:0,0,1024,768;1:34:1:1:0,0,512,384:256,192,512,384 result=ok
+CETRACE v=1 ev=validate seq=318 t=7475603475 at=1265 out=61 layers=2 n=2 assign=0:31:0:0:0,0,1024,768:0,0,1024,768;1:34:1:1:0,0,512,384:256,192,512,384 result=ok
+CETRACE v=1 ev=commit seq=319 t=7478599095 at=1265 out=61 result=ok sub=54
+CETRACE v=1 ev=latched seq=320 t=7492554465 at=1282 out=61 sub=54
+CETRACE v=1 ev=released seq=321 t=7492873085 at=1282 buf=2 sub=53
+CETRACE v=1 ev=released seq=322 t=7492934795 at=1282 buf=5 sub=53
+frame_times step=rotate submission=54 commit_start_ns=7476370775 commit_us=2408 flip_clock=monotonic flip_ns=7491338000 flip_sequence=301 latency_us=16626
+CETRACE v=1 ev=check seq=323 t=7505910815 at=1295 out=61 n=2 assign=0:31:0:0:0,0,1024,768:0,0,1024,768;1:34:1:1:0,0,512,384:256,192,512,384 result=ok
+CETRACE v=1 ev=validate seq=324 t=7506629085 at=1295 out=61 layers=2 n=2 assign=0:31:0:0:0,0,1024,768:0,0,1024,768;1:34:1:1:0,0,512,384:256,192,512,384 result=ok
+CETRACE v=1 ev=commit seq=325 t=7508359905 at=1295 out=61 result=ok sub=55
+CETRACE v=1 ev=latched seq=326 t=7526720985 at=1316 out=61 sub=55
+CETRACE v=1 ev=released seq=327 t=7526927915 at=1316 buf=3 sub=54
+CETRACE v=1 ev=released seq=328 t=7528839765 at=1316 buf=6 sub=54
+frame_times step=rotate submission=55 commit_start_ns=7506773595 commit_us=2254 flip_clock=monotonic flip_ns=7524669000 flip_sequence=303 latency_us=22932
+CETRACE v=1 ev=check seq=329 t=7543469355 at=1333 out=61 n=2 assign=0:31:0:0:0,0,1024,768:0,0,1024,768;1:34:1:1:0,0,512,384:256,192,512,384 result=ok
+CETRACE v=1 ev=validate seq=330 t=7543734905 at=1333 out=61 layers=2 n=2 assign=0:31:0:0:0,0,1024,768:0,0,1024,768;1:34:1:1:0,0,512,384:256,192,512,384 result=ok
+CETRACE v=1 ev=commit seq=331 t=7546250665 at=1333 out=61 result=ok sub=56
+CETRACE v=1 ev=latched seq=332 t=7558660485 at=1349 out=61 sub=56
+CETRACE v=1 ev=released seq=333 t=7558863795 at=1349 buf=1 sub=55
+CETRACE v=1 ev=released seq=334 t=7559483635 at=1349 buf=4 sub=55
+frame_times step=rotate submission=56 commit_start_ns=7544609805 commit_us=1737 flip_clock=monotonic flip_ns=7558001000 flip_sequence=305 latency_us=15066
+CETRACE v=1 ev=check seq=335 t=7572555725 at=1362 out=61 n=2 assign=0:31:0:0:0,0,1024,768:0,0,1024,768;1:34:1:1:0,0,512,384:256,192,512,384 result=ok
+CETRACE v=1 ev=validate seq=336 t=7572831485 at=1362 out=61 layers=2 n=2 assign=0:31:0:0:0,0,1024,768:0,0,1024,768;1:34:1:1:0,0,512,384:256,192,512,384 result=ok
+CETRACE v=1 ev=commit seq=337 t=7575247095 at=1362 out=61 result=ok sub=57
+CETRACE v=1 ev=latched seq=338 t=7592431825 at=1382 out=61 sub=57
+CETRACE v=1 ev=released seq=339 t=7592621215 at=1382 buf=2 sub=56
+CETRACE v=1 ev=released seq=340 t=7592737485 at=1382 buf=5 sub=56
+frame_times step=rotate submission=57 commit_start_ns=7573639205 commit_us=1761 flip_clock=monotonic flip_ns=7591332000 flip_sequence=307 latency_us=19250
+CETRACE v=1 ev=check seq=341 t=7604787645 at=1394 out=61 n=2 assign=0:31:0:0:0,0,1024,768:0,0,1024,768;1:34:1:1:0,0,512,384:256,192,512,384 result=ok
+CETRACE v=1 ev=validate seq=342 t=7605189485 at=1394 out=61 layers=2 n=2 assign=0:31:0:0:0,0,1024,768:0,0,1024,768;1:34:1:1:0,0,512,384:256,192,512,384 result=ok
+CETRACE v=1 ev=commit seq=343 t=7607453515 at=1394 out=61 result=ok sub=58
+CETRACE v=1 ev=latched seq=344 t=7608519725 at=1398 out=61 sub=58
+CETRACE v=1 ev=released seq=345 t=7608914125 at=1398 buf=3 sub=57
+CETRACE v=1 ev=released seq=346 t=7609291515 at=1398 buf=6 sub=57
+frame_times step=rotate submission=58 commit_start_ns=7605433205 commit_us=2222 flip_clock=monotonic flip_ns=7607997000 flip_sequence=308 latency_us=4182
+CETRACE v=1 ev=check seq=347 t=7618416575 at=1408 out=61 n=2 assign=0:31:0:0:0,0,1024,768:0,0,1024,768;1:34:1:1:0,0,512,384:256,192,512,384 result=ok
+CETRACE v=1 ev=validate seq=348 t=7618669845 at=1408 out=61 layers=2 n=2 assign=0:31:0:0:0,0,1024,768:0,0,1024,768;1:34:1:1:0,0,512,384:256,192,512,384 result=ok
+CETRACE v=1 ev=commit seq=349 t=7620939995 at=1408 out=61 result=ok sub=59
+CETRACE v=1 ev=latched seq=350 t=7625306525 at=1415 out=61 sub=59
+CETRACE v=1 ev=released seq=351 t=7625595065 at=1415 buf=1 sub=58
+CETRACE v=1 ev=released seq=352 t=7625694565 at=1415 buf=4 sub=58
+frame_times step=rotate submission=59 commit_start_ns=7618881155 commit_us=2474 flip_clock=monotonic flip_ns=7624663000 flip_sequence=309 latency_us=7015
+CETRACE v=1 ev=check seq=353 t=7637840915 at=1427 out=61 n=2 assign=0:31:0:0:0,0,1024,768:0,0,1024,768;1:34:1:1:0,0,512,384:256,192,512,384 result=ok
+CETRACE v=1 ev=validate seq=354 t=7638840475 at=1427 out=61 layers=2 n=2 assign=0:31:0:0:0,0,1024,768:0,0,1024,768;1:34:1:1:0,0,512,384:256,192,512,384 result=ok
+CETRACE v=1 ev=commit seq=355 t=7641280335 at=1427 out=61 result=ok sub=60
+CETRACE v=1 ev=latched seq=356 t=7641629075 at=1432 out=61 sub=60
+CETRACE v=1 ev=released seq=357 t=7641847475 at=1432 buf=2 sub=59
+CETRACE v=1 ev=released seq=358 t=7642407215 at=1432 buf=5 sub=59
+frame_times step=rotate submission=60 commit_start_ns=7639564755 commit_us=1826 flip_clock=monotonic flip_ns=7641329000 flip_sequence=310 latency_us=3144
+rotate_result frames=60 buffers_per_plane=3 presented=60 dropped=0 missed_vblanks=20 latch_timeouts=0 releases=118 order_violations=0 overwrite_avoided=0 assignment_changes=0 planes=31,34 refresh_mhz=60003 period_us=16665 warmup_frames=1 latency_count=59 latency_min_us=2796 latency_median_us=7015 latency_p99_us=22932 latency_max_us=22932 latency_mean_us=9928 interval_count=58 interval_min_us=15290 interval_median_us=16968 interval_p99_us=36707 interval_max_us=36707 interval_mean_us=22368 validate_count=60 validate_min_us=848 validate_median_us=1622 validate_p99_us=5592 validate_max_us=5592 validate_mean_us=1733 commit_count=60 commit_min_us=1156 commit_median_us=1890 commit_p99_us=14699 commit_max_us=14699 commit_mean_us=2119
+resources scenario=rotate wall_ms=1434 cpu_user_ms=160 cpu_sys_ms=900 cpu_pct=73.9 rss_kib=1948 peak_rss_kib=1948
+VERDICT rotate PASS 60 frames, 3 buffers per plane, 118 releases in order, 0 dropped, 20 missed vblanks
+trace lines=359 failed=0
+--- exit 0: /bin/drm-harness --frame-records --trace /dev/console --frames 60 rotate
+VM_TEST_RESULT=0
