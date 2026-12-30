@@ -1,0 +1,18 @@
+# written 2026-12-30T14:09:23Z before any run of this session
+# opacity of the NV12 layer each candidate predicts (inferred); all three 'seen' values are from the merged page
+# m2scene alpha: smallest A with floor(A*8191/65535) = value
+value 4096 = 0x1000 flag=1 low=0x000 m2scene --plane-alpha 0x8004
+value 5119 = 0x13ff flag=1 low=0x3ff m2scene --plane-alpha 0x9ffd
+value 7167 = 0x1bff flag=1 low=0xbff m2scene --plane-alpha 0xdfff
+value 1023 = 0x03ff flag=0 low=0x3ff m2scene --plane-alpha 0x1ff9
+value 8191 = 0x1fff flag=1 low=0xfff m2scene --plane-alpha 0xffff
+value 4095 = 0x0fff flag=0 low=0xfff m2scene --plane-alpha 0x7ffc
+candidate                                            4096   5119   7167   1023   8191   4095  | seen:   6143   2047   4095
+L linear, v / 8191                                   0.50   0.62   0.87   0.12   1.00   0.50  |         0.75   0.25   0.50
+F flag clear = opaque; flag set = low/4095           0.00   0.25   0.75   1.00   1.00   1.00  |         0.50   1.00   1.00
+B low 12 bits / 4095, flag ignored                   0.00   0.25   0.75   0.25   1.00   1.00  |         0.50   0.50   1.00
+T two levels: bit 11 set = opaque, clear = half      0.50   0.50   1.00   0.50   1.00   1.00  |         0.50   0.50   1.00
+S saturating, min(v,4095)/4095                       1.00   1.00   1.00   0.25   1.00   1.00  |         1.00   0.50   1.00
+Z low 8 bits / 255                                   0.00   1.00   1.00   1.00   1.00   1.00  |         1.00   1.00   1.00
+K flag clear = write ignored, previous low bits stay: 1023 run after 7167 would look like 7167 (0.75); others as B
+observed on the merged page for the seen values: 0.5, 0.5, opaque
