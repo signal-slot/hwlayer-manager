@@ -93,6 +93,30 @@ for near in 's/path=shadow-frame /path=shadow-frames /' 's/path=shadow-frame-ref
     fi
 done
 
+# The opt-in one-frame path with the overlay copied to heap first: shadow-frame-copysrc's five lines.
+py "$tool" "$fx/good-copysrc.log" > "$root/out" 2> "$root/err"; rc=$?
+[ $rc -eq 0 ] && ok "copysrc input exits 0" || bad "copysrc input rc $rc"
+for row in "-refresh 1966080 1900000-2500000 120.00" "-source 1802240 1800000-2400000 110.00" \
+    "-blend 163840 150000-300000 10.00" "-copy 2621440 2500000-3000000 160.00" \
+    "total 6553600 6400000-8100000 400.00"; do
+    set -- $row
+    p=shadow-frame-copysrc$1; [ "$1" = total ] && p=shadow-frame-copysrc
+    grep -qF "| 256x256-premul25-$p | 256x256 | 256x256 | 16384 | $p | $2 | $3 | $4 |" "$root/out" \
+        && ok "$p row" || bad "$p row"
+done
+grep -q '^Verdict: OK, 5 cases' "$root/out" && ok "copysrc verdict line" || bad "copysrc verdict line"
+for near in 's/path=shadow-frame-copysrc /path=shadow-frame-copysource /' \
+    's/path=shadow-frame-copysrc-source /path=shadow-frame-source /' \
+    's/path=shadow-frame-copysrc-source /path=shadow-frame-copysrc-src /'; do
+    sed "$near" "$fx/good-copysrc.log" > "$root/near.log"
+    py "$tool" "$root/near.log" > "$root/out" 2> "$root/err"; rc=$?
+    if [ $rc -eq 1 ] && grep -q "malformed BENCH line" "$root/err" && [ ! -s "$root/out" ]; then
+        ok "near miss refused: $near"
+    else
+        bad "near miss $near (rc $rc)"
+    fi
+done
+
 # The opt-in mapping and direct paths: map's three lines, direct and direct-heapsrc (opaque only).
 py "$tool" "$fx/good-map-direct.log" > "$root/out" 2> "$root/err"; rc=$?
 [ $rc -eq 0 ] && ok "map and direct input exits 0" || bad "map and direct input rc $rc"

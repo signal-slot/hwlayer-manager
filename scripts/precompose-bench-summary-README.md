@@ -20,7 +20,7 @@ is refused.
 
 ```
 PRECOMPOSE-BENCH v1 date=<UTC ISO> soc=<str> output=<WxH> format=<fourcc> iterations=<n>[ gap_us=<n>]
-BENCH case=<name> dst=<WxH> src=<WxH> covered=<pixels> path=<blend|blend+sync|heap|shadow-blend|shadow-copy|shadow|shadow-heapsrc-blend|shadow-heapsrc-copy|shadow-heapsrc|shadow-refresh|shadow-frame-refresh|shadow-frame-blend|shadow-frame-copy|shadow-frame|shadow-frame-heapsrc-refresh|shadow-frame-heapsrc-blend|shadow-frame-heapsrc-copy|shadow-frame-heapsrc|map-unmap|map-touch|map|direct|direct-heapsrc> ns_min=<n> ns_median=<n> ns_max=<n>
+BENCH case=<name> dst=<WxH> src=<WxH> covered=<pixels> path=<blend|blend+sync|heap|shadow-blend|shadow-copy|shadow|shadow-heapsrc-blend|shadow-heapsrc-copy|shadow-heapsrc|shadow-refresh|shadow-frame-refresh|shadow-frame-blend|shadow-frame-copy|shadow-frame|shadow-frame-heapsrc-refresh|shadow-frame-heapsrc-blend|shadow-frame-heapsrc-copy|shadow-frame-heapsrc|shadow-frame-copysrc-refresh|shadow-frame-copysrc-source|shadow-frame-copysrc-blend|shadow-frame-copysrc-copy|shadow-frame-copysrc|map-unmap|map-touch|map|direct|direct-heapsrc> ns_min=<n> ns_median=<n> ns_max=<n>
 BENCH-END cases=<n>
 ```
 
@@ -40,7 +40,7 @@ BENCH-END cases=<n>
 - `covered`: pixels the blend writes (for `path=shadow-refresh`, the pixels
   copied; for the three `map` lines, the pixels of the `dst` rectangle), at
   least 1.
-- `path`: one of twenty-three values, six of the default run and seventeen opt-in
+- `path`: one of twenty-eight values, six of the default run and twenty-two opt-in
   ones.
   - `path=blend`: the blend alone, over the dumb-buffer mapping.
   - `path=blend+sync`: the same blend plus the cache maintenance / DMA-BUF
@@ -97,6 +97,21 @@ BENCH-END cases=<n>
     same with the overlay read from a heap copy, filled the same way outside
     the timing. Its parts are `path=shadow-frame-heapsrc-refresh`,
     `path=shadow-frame-heapsrc-blend` and `path=shadow-frame-heapsrc-copy`.
+  - `path=shadow-frame-copysrc` (opt-in, `--paths shadow-frame-copysrc`):
+    `path=shadow-frame` with the overlay first copied out of its mapping, the
+    source option S3 of `docs/drm-blender-shadow-options.md` §7. Its four
+    parts, from the same iterations (five clock reads per iteration), are in
+    this order: `path=shadow-frame-copysrc-refresh`;
+    `path=shadow-frame-copysrc-source`, the overlay copied row by row from the
+    mapped overlay dumb buffer into a heap buffer;
+    `path=shadow-frame-copysrc-blend`, from that heap buffer into the shadow;
+    `path=shadow-frame-copysrc-copy`, from the shadow into the base dumb
+    buffer. The total is timed from the first clock read to the last in each
+    iteration, so its median is not the sum of the part medians. `covered` is
+    the blend's pixel count on all five lines; the overlay copy moves the whole
+    overlay. The heap buffer is allocated once per case, outside the timing,
+    and filled with a value that no overlay holds; after the timing the case
+    also fails unless it equals the mapped overlay.
 
   - `path=map` (opt-in, `--paths map`): what `DrmBlender` adds to every blend
     of one operation by mapping its dumb buffers again; the other paths map
@@ -152,7 +167,8 @@ BENCH-END cases=<n>
   prints the six default lines and then `shadow-heapsrc-blend`,
   `shadow-heapsrc-copy`, `shadow-heapsrc`, `shadow-refresh`; with
   `,shadow-frame,shadow-frame-heapsrc` added, then the four lines of each:
-  refresh, blend, copy, total; with `,map,direct,direct-heapsrc` added, then
+  refresh, blend, copy, total; with `,shadow-frame-copysrc` added, then its
+  five: refresh, source, blend, copy, total; with `,map,direct,direct-heapsrc` added, then
   `map-unmap`, `map-touch`, `map` and, for `opaque`, `direct` and
   `direct-heapsrc`. The header stays
   `PRECOMPOSE-BENCH v1`: the opt-in paths only add `path=` values.
@@ -207,6 +223,17 @@ BENCH case=256x256-premul25-shadow-frame-heapsrc-copy dst=256x256 src=256x256 co
 BENCH case=256x256-premul25-shadow-frame-heapsrc dst=256x256 src=256x256 covered=16384 path=shadow-frame-heapsrc ns_min=4600000 ns_median=4751360 ns_max=5700000
 ```
 
+With the opt-in `shadow-frame-copysrc` (format of
+`precompose-bench-summary-fixtures/good-copysrc.log`, also illustrative):
+
+```
+BENCH case=256x256-premul25-shadow-frame-copysrc-refresh dst=256x256 src=256x256 covered=16384 path=shadow-frame-copysrc-refresh ns_min=1900000 ns_median=1966080 ns_max=2500000
+BENCH case=256x256-premul25-shadow-frame-copysrc-source dst=256x256 src=256x256 covered=16384 path=shadow-frame-copysrc-source ns_min=1800000 ns_median=1802240 ns_max=2400000
+BENCH case=256x256-premul25-shadow-frame-copysrc-blend dst=256x256 src=256x256 covered=16384 path=shadow-frame-copysrc-blend ns_min=150000 ns_median=163840 ns_max=300000
+BENCH case=256x256-premul25-shadow-frame-copysrc-copy dst=256x256 src=256x256 covered=16384 path=shadow-frame-copysrc-copy ns_min=2500000 ns_median=2621440 ns_max=3000000
+BENCH case=256x256-premul25-shadow-frame-copysrc dst=256x256 src=256x256 covered=16384 path=shadow-frame-copysrc ns_min=6400000 ns_median=6553600 ns_max=8100000
+```
+
 With the opt-in mapping and direct paths (format of
 `precompose-bench-summary-fixtures/good-map-direct.log`, also illustrative):
 
@@ -230,4 +257,4 @@ back-to-back log names no gap. Last line: `Verdict: OK, <n> cases ...`.
 Missing header or `BENCH-END`; malformed header (`gap_us=0` included); second header; `BENCH` before the header or
 after the end; duplicate case; zero covered; non-numeric or missing fields;
 `ns_min <= ns_median <= ns_max` violated; `cases=` not matching; no cases; a
-`path=` other than the twenty-three above.
+`path=` other than the twenty-eight above.

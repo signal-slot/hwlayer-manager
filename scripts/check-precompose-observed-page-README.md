@@ -31,8 +31,9 @@ A file named `precompose-bench-<board>-YYYY-MM-DD.md` (`<board>` is
 `bench-rows`: either a table line (starting `|`) naming `shadow` and
 `blend+sync` (or `blend`), or, for a board where the bench could not run, a
 line naming the bench or shadow that says `not measured`. A table that uses the
-one-frame path names passes, as `shadow-frame-blend` names both `shadow` and
-`blend`. Any other name
+one-frame path names passes, as `shadow-frame-blend` (or
+`shadow-frame-heapsrc-blend`, `shadow-frame-copysrc-blend`) names both `shadow`
+and `blend`. Any other name
 that does not end `-precompose-fill-multi-YYYY-MM-DD.md` fails `name-date`.
 
 The bench pages dated 2026-12-24 to 2026-12-26 predate this shape and are not

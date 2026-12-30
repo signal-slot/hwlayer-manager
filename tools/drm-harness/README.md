@@ -466,6 +466,33 @@ computed apart in heap memory, or the run fails. With the default sizes the
 command above prints 44 `BENCH` lines (between the header and `BENCH-END`): 5
 per opaque case, 3 per premultiplied one.
 
+## precompose-bench: one frame with the overlay copied to heap first
+
+The one-frame paths time refresh, blend and copy back in one iteration:
+`shadow-frame` blends from the mapped overlay, `shadow-frame-heapsrc` from a heap
+copy made before the timing. `shadow-frame-copysrc` makes that heap copy inside
+the timing, in every iteration. It is source option S3 of
+`docs/drm-blender-shadow-options.md` §7, where the client supplies nothing new:
+
+```
+drm-harness precompose-bench --paths shadow-frame,shadow-frame-heapsrc,shadow-frame-copysrc
+```
+
+| Line, in order | Time of |
+|----------------|---------|
+| `shadow-frame-copysrc-refresh` | the overlay's rectangle read from the mapped, unblended base into the heap shadow |
+| `shadow-frame-copysrc-source` | the overlay copied row by row from its mapping into a heap buffer |
+| `shadow-frame-copysrc-blend` | the blend from that heap buffer into the shadow |
+| `shadow-frame-copysrc-copy` | the rectangle copied from the shadow into the mapped target |
+| `shadow-frame-copysrc` | all of it, from the first clock read of the iteration to the last, not a sum |
+
+All three kinds have the five lines; `covered=` is the pixels the blend wrote.
+The heap buffer is allocated once per case, outside the timing, and filled with
+a value that no overlay holds. After the timing the run fails unless the target
+holds exactly one blend over the base colour, the refresh source is unchanged (as
+for `shadow-frame`) and the heap buffer equals the mapped overlay.
+`scripts/precompose-frame-fit.py` compares the three totals with the frame period.
+
 ## precompose-bench: an idle gap before each iteration
 
 By default the timed iterations of a case run back to back, so the core stays

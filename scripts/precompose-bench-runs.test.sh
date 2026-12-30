@@ -51,6 +51,22 @@ for row in "refresh 3.060 3.000-3.120 1.48" "blend 2.040 2.000-2.080 0.98" "copy
 done
 grep -q '^Verdict: OK, 2 runs, 1 cases$' "$root/out" && ok "one-frame verdict" || bad "one-frame verdict"
 
+# The opt-in one-frame path with the overlay copied to heap first: shadow-frame-copysrc's five lines.
+py "$tool" "$fx/good-copysrc-1.log" "$fx/good-copysrc-2.log" > "$root/out" 2> "$root/err"; rc=$?
+[ $rc -eq 0 ] && ok "copysrc set exits 0" || bad "copysrc set rc $rc"
+for row in "-refresh 3.060 3.000-3.120 1.48" "-source 5.100 5.000-5.200 2.46" "-blend 1.020 1.000-1.040 0.49" \
+    "-copy 4.080 4.000-4.160 1.97" "total 14.280 14.000-14.560 6.89"; do
+    set -- $row
+    p=shadow-frame-copysrc$1; [ "$1" = total ] && p=shadow-frame-copysrc
+    grep -qF "| full | $p | 2073600 | 2 | $2 | $3 | 3.92 | $4 | n/a | n/a |" "$root/out" \
+        && ok "$p row" || bad "$p row"
+done
+grep -q '^Verdict: OK, 2 runs, 1 cases$' "$root/out" && ok "copysrc verdict" || bad "copysrc verdict"
+sed 's/path=shadow-frame-copysrc-source /path=shadow-frame-source /' "$fx/good-copysrc-2.log" > "$root/near.log"
+py "$tool" "$fx/good-copysrc-1.log" "$root/near.log" > "$root/out" 2> "$root/err"; rc=$?
+[ $rc -eq 1 ] && [ ! -s "$root/out" ] && grep -q 'unknown path shadow-frame-source' "$root/err" \
+    && ok "copysrc near miss refused" || bad "copysrc near miss (rc $rc)"
+
 # The opt-in mapping and direct paths: map's three lines, direct and direct-heapsrc.
 py "$tool" "$fx/good-map-direct-1.log" "$fx/good-map-direct-2.log" > "$root/out" 2> "$root/err"; rc=$?
 [ $rc -eq 0 ] && ok "map and direct set exits 0" || bad "map and direct set rc $rc"

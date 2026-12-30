@@ -67,7 +67,7 @@
 //! `shadow-blend`, `shadow-copy`, `shadow`. The header and the line shape
 //! stay `PRECOMPOSE-BENCH v1`: the shadow paths only add `path=` values.
 //!
-//! Seven more paths are opt-in: only `--paths` selects them, so the default
+//! Eight more paths are opt-in: only `--paths` selects them, so the default
 //! run's lines, their order and their count stay as above.
 //!
 //! - `--paths shadow-heapsrc`: `path=shadow` with the overlay source in
@@ -106,6 +106,25 @@
 //!   `shadow-heapsrc`). Lines `path=shadow-frame-heapsrc-refresh`,
 //!   `path=shadow-frame-heapsrc-blend`, `path=shadow-frame-heapsrc-copy`,
 //!   `path=shadow-frame-heapsrc`.
+//! - `--paths shadow-frame-copysrc`: `path=shadow-frame` with the overlay
+//!   first copied out of its mapping (source option S3 of
+//!   `docs/drm-blender-shadow-options.md` §7). Five clock reads: t0; the
+//!   refresh, as for `shadow-frame`; t1; the overlay's pixels copied row by
+//!   row from the mapped overlay into a heap buffer of the overlay's size; t2;
+//!   the coverage map and `blend_once` of that heap buffer into the shadow;
+//!   t3; the rectangle copied from the shadow into the target mapping; t4. No
+//!   `DMA_BUF_IOCTL_SYNC` brackets. Five lines from the same iterations, in
+//!   this order: `path=shadow-frame-copysrc-refresh` (t1-t0),
+//!   `path=shadow-frame-copysrc-source` (t2-t1, the overlay copy),
+//!   `path=shadow-frame-copysrc-blend` (t3-t2),
+//!   `path=shadow-frame-copysrc-copy` (t4-t3) and
+//!   `path=shadow-frame-copysrc` (t4-t0, per iteration, not the sum of the
+//!   four summaries). `covered` is the pixels the blend wrote on all five; the
+//!   overlay copy moves the whole overlay, as the refresh and the copy move
+//!   the whole `dst` rectangle. The heap buffer is allocated once, outside the
+//!   timing, and every word of it is then set to a value that no overlay
+//!   holds, which touches its pages and drops any earlier content; after the
+//!   timing it must equal the mapped overlay, or the case fails.
 //! - `--paths map`: what [`DrmBlender`] pays in every blend of one operation
 //!   to reach its dumb buffers, which the other paths leave out because they
 //!   map once outside the timing. Each iteration maps the base, then the
@@ -153,6 +172,7 @@
 //! a case prints the six default lines and then `shadow-heapsrc-blend`,
 //! `shadow-heapsrc-copy`, `shadow-heapsrc`, `shadow-refresh`, the four
 //! `shadow-frame` lines and the four `shadow-frame-heapsrc` lines. With
+//! `,shadow-frame-copysrc` added its five lines follow. With
 //! `,map,direct,direct-heapsrc` added, `map-unmap`, `map-touch` and `map`
 //! follow, and for `opaque` then `direct` and `direct-heapsrc`.
 //!
@@ -450,8 +470,9 @@ const OPAQUE: u32 = 0xFFFF_0000;
 /// The base's colour (blue).
 const BASE: u32 = 0xFF00_2080;
 /// What the one-frame paths fill the target rectangle and the shadow with
-/// before the timing, and the direct paths the target rectangle: neither
-/// [`BASE`] nor a result of any [`Kind`]'s blend.
+/// before the timing, `shadow-frame-copysrc` its heap overlay too, and the
+/// direct paths the target rectangle: neither [`BASE`] nor a result of any
+/// [`Kind`]'s blend nor a pixel of any [`Kind`]'s overlay.
 const UNWRITTEN: u32 = 0x5A5A_5A5A;
 
 /// What a case's overlay holds and how it is blended.
@@ -555,6 +576,19 @@ pub enum Path {
     ShadowFrameHeapsrcCopy,
     /// Opt-in: [`Path::ShadowFrame`] with the overlay source in a heap copy.
     ShadowFrameHeapsrc,
+    /// Opt-in: the refresh part of [`Path::ShadowFrameCopysrc`].
+    ShadowFrameCopysrcRefresh,
+    /// Opt-in: the overlay copy of [`Path::ShadowFrameCopysrc`], from the
+    /// mapped overlay into a heap buffer.
+    ShadowFrameCopysrcSource,
+    /// Opt-in: the blend part of [`Path::ShadowFrameCopysrc`].
+    ShadowFrameCopysrcBlend,
+    /// Opt-in: the copy part of [`Path::ShadowFrameCopysrc`], from the shadow
+    /// into the target mapping.
+    ShadowFrameCopysrcCopy,
+    /// Opt-in: [`Path::ShadowFrame`] with the mapped overlay copied into a
+    /// heap buffer in each iteration, and blended from there.
+    ShadowFrameCopysrc,
     /// Opt-in: the maps and unmaps of [`Path::Map`], without the touch.
     MapUnmap,
     /// Opt-in: the touch part of [`Path::Map`], one word per page.
@@ -602,6 +636,15 @@ impl Path {
         Path::ShadowFrameHeapsrcCopy,
         Path::ShadowFrameHeapsrc,
     ];
+    /// The five lines of one `shadow-frame-copysrc` measurement, in their
+    /// order.
+    pub const SHADOW_FRAME_COPYSRC: [Path; 5] = [
+        Path::ShadowFrameCopysrcRefresh,
+        Path::ShadowFrameCopysrcSource,
+        Path::ShadowFrameCopysrcBlend,
+        Path::ShadowFrameCopysrcCopy,
+        Path::ShadowFrameCopysrc,
+    ];
     /// The three lines of one `map` measurement, in their order.
     pub const MAP: [Path; 3] = [Path::MapUnmap, Path::MapTouch, Path::Map];
 
@@ -625,6 +668,11 @@ impl Path {
             Path::ShadowFrameHeapsrcBlend => "shadow-frame-heapsrc-blend",
             Path::ShadowFrameHeapsrcCopy => "shadow-frame-heapsrc-copy",
             Path::ShadowFrameHeapsrc => "shadow-frame-heapsrc",
+            Path::ShadowFrameCopysrcRefresh => "shadow-frame-copysrc-refresh",
+            Path::ShadowFrameCopysrcSource => "shadow-frame-copysrc-source",
+            Path::ShadowFrameCopysrcBlend => "shadow-frame-copysrc-blend",
+            Path::ShadowFrameCopysrcCopy => "shadow-frame-copysrc-copy",
+            Path::ShadowFrameCopysrc => "shadow-frame-copysrc",
             Path::MapUnmap => "map-unmap",
             Path::MapTouch => "map-touch",
             Path::Map => "map",
@@ -642,13 +690,15 @@ impl Path {
     /// Whether the path refreshes from the unblended base, the extra buffer
     /// only the one-frame paths need.
     fn needs_unblended_base(self) -> bool {
-        Path::SHADOW_FRAME.contains(&self) || Path::SHADOW_FRAME_HEAPSRC.contains(&self)
+        Path::SHADOW_FRAME.contains(&self)
+            || Path::SHADOW_FRAME_HEAPSRC.contains(&self)
+            || Path::SHADOW_FRAME_COPYSRC.contains(&self)
     }
 
     /// The paths a `--paths` item selects: `shadow` and `shadow-heapsrc`
     /// select their three lines, `shadow-frame` and `shadow-frame-heapsrc`
-    /// their four, `map` its three (they come from the same iterations); the
-    /// parts (`shadow-blend`, `shadow-copy`, `shadow-heapsrc-blend`,
+    /// their four, `shadow-frame-copysrc` its five, `map` its three (they come
+    /// from the same iterations); the parts (`shadow-blend`, `shadow-copy`, `shadow-heapsrc-blend`,
     /// `shadow-frame-refresh`, `map-touch` and so on) are not selectable
     /// alone.
     fn parse_selection(text: &str) -> Option<&'static [Path]> {
@@ -661,6 +711,7 @@ impl Path {
             "shadow-refresh" => Some(&[Path::ShadowRefresh]),
             "shadow-frame" => Some(&Path::SHADOW_FRAME),
             "shadow-frame-heapsrc" => Some(&Path::SHADOW_FRAME_HEAPSRC),
+            "shadow-frame-copysrc" => Some(&Path::SHADOW_FRAME_COPYSRC),
             "map" => Some(&Path::MAP),
             "direct" => Some(&[Path::Direct]),
             "direct-heapsrc" => Some(&[Path::DirectHeapsrc]),
@@ -756,7 +807,8 @@ pub fn bench_usage() -> String {
         "Usage: drm-harness precompose-bench [--device <PATH>] [--connector <NAME>]\n\
          \x20      [--output <WxH>] [--iterations <N>] [--soc <NAME>] [--sizes <WxH,...>]\n\
          \x20      [--paths <blend,blend+sync,heap,shadow,shadow-heapsrc,shadow-refresh,\n\
-         \x20               shadow-frame,shadow-frame-heapsrc,map,direct,direct-heapsrc>]\n\
+         \x20               shadow-frame,shadow-frame-heapsrc,shadow-frame-copysrc,\n\
+         \x20               map,direct,direct-heapsrc>]\n\
          \x20      [--gap-us <N>]\n\
          \n\
          Times the CPU pre-composition blend (docs/precomposition-design.md section 9):\n\
@@ -785,9 +837,15 @@ pub fn bench_usage() -> String {
          path=shadow-frame-copy and path=shadow-frame (all three) from the same iterations.\n\
          shadow-frame-heapsrc is the same with the overlay in a heap copy; its lines are\n\
          path=shadow-frame-heapsrc-refresh, -blend, -copy and path=shadow-frame-heapsrc.\n\
-         On these eight lines covered= is the pixels the blend wrote; refresh and copy move\n\
+         shadow-frame-copysrc is shadow-frame with the mapped overlay first copied row by row\n\
+         into a heap buffer, inside the timing, and blended from there: refresh, overlay\n\
+         copy, blend, copy. It prints five lines from the same iterations:\n\
+         path=shadow-frame-copysrc-refresh, -source (the overlay copy), -blend, -copy and\n\
+         path=shadow-frame-copysrc (all four parts). The heap buffer is allocated and\n\
+         cleared once, outside the timing.\n\
+         On these thirteen lines covered= is the pixels the blend wrote; refresh and copy move\n\
          the whole rectangle. The unblended base is one more dumb buffer at the output size,\n\
-         allocated only for these two paths, filled once and then only read, so no iteration\n\
+         allocated only for these three paths, filled once and then only read, so no iteration\n\
          blends over an earlier result; the pixels are checked after the timing.\n\
          map times what DrmBlender adds to every blend by mapping its dumb buffers again:\n\
          per iteration it maps the base, then the overlay, touches both, then unmaps the\n\
@@ -817,9 +875,10 @@ pub fn bench_usage() -> String {
          \x20 --sizes <WxH,...>    overlay sizes [default: 64x64,256x256,1920x120,1920x1080]\n\
          \x20 --paths <LIST>       blend, blend+sync, heap, shadow (its three lines),\n\
          \x20                      shadow-heapsrc (its three lines), shadow-refresh, shadow-frame\n\
-         \x20                      (its four lines), shadow-frame-heapsrc (its four lines), map\n\
-         \x20                      (its three lines), direct, direct-heapsrc, or\n\
-         \x20                      a comma list [default: blend,blend+sync,heap,shadow]\n\
+         \x20                      (its four lines), shadow-frame-heapsrc (its four lines),\n\
+         \x20                      shadow-frame-copysrc (its five lines), map (its three lines),\n\
+         \x20                      direct, direct-heapsrc, or a comma list\n\
+         \x20                      [default: blend,blend+sync,heap,shadow]\n\
          \x20 --gap-us <N>         opt-in: sleep N microseconds before each timed iteration, outside\n\
          \x20                      the timed interval, on every selected path, so that no\n\
          \x20                      iteration starts right after the one before; the header then\n\
@@ -1519,6 +1578,145 @@ pub fn frame_case(
         .map_err(|_| "four one-frame results".to_string())
 }
 
+/// `path=shadow-frame-copysrc` of one case: [`frame_case`] with one more timed
+/// step, the copy of the overlay out of its mapping. Per iteration the
+/// overlay's rectangle is read from `source`, the mapping of the unblended
+/// base, into a heap shadow of the whole `output`; the overlay is read row by
+/// row from `overlay`, its mapping, into a heap buffer of its (clipped) size;
+/// that heap buffer is blended into the shadow; the rectangle is copied into
+/// `target`, the base's mapping. The rows of the three mappings are
+/// `source_pitch`, `overlay_pitch` and `target_pitch` bytes apart.
+///
+/// The shadow, the target's rectangle and the heap overlay hold [`UNWRITTEN`]
+/// before the timing. Afterwards the heap overlay must equal the mapped one,
+/// which shows that the overlay copy ran, and the checks of `shadow-frame`
+/// ([`check_frame`]) follow.
+///
+/// Returns the results of [`Path::SHADOW_FRAME_COPYSRC`], in that order, all
+/// from the same iterations. `covered` is the pixels the blend wrote.
+#[allow(clippy::too_many_arguments)]
+pub fn frame_copysrc_case(
+    output: (u32, u32),
+    size: (u32, u32),
+    kind: Kind,
+    rounds: Rounds,
+    overlay: &[u8],
+    overlay_pitch: usize,
+    source: &[u8],
+    source_pitch: usize,
+    target: &mut [u8],
+    target_pitch: usize,
+) -> Result<[CaseResult; 5], String> {
+    let ((w, h), pos) = placement(size, output);
+    let width = output.0 as usize;
+    let holds = |len: usize, pitch: usize, (w, h): (u32, u32)| {
+        let row = w as usize * 4;
+        pitch >= row && len >= pitch * (h as usize).saturating_sub(1) + row
+    };
+    if !holds(source.len(), source_pitch, output) || !holds(target.len(), target_pitch, output) {
+        return Err("a base mapping is smaller than the output".into());
+    }
+    if !holds(overlay.len(), overlay_pitch, (w, h)) {
+        return Err("the overlay mapping is smaller than the overlay".into());
+    }
+    let mut shadow = vec![UNWRITTEN; width * output.1 as usize];
+    copy_rect(&shadow, width, target, target_pitch, pos, (w, h));
+    // Written, not only allocated: its pages are there before the timing.
+    let mut heap_overlay = vec![UNWRITTEN; w as usize * h as usize];
+    let params = bench_params(kind);
+    let mut words = Vec::new();
+    let mut covered = 0u64;
+    let mut samples: [Vec<u64>; 5] = std::array::from_fn(|_| rounds.samples());
+    for i in rounds.paced() {
+        let t0 = now_ns();
+        read_rect(source, source_pitch, &mut shadow, width, pos, (w, h));
+        let t1 = now_ns();
+        read_rect(
+            overlay,
+            overlay_pitch,
+            &mut heap_overlay,
+            w as usize,
+            (0, 0),
+            (w, h),
+        );
+        let t2 = now_ns();
+        let pixels = {
+            let src = Surface {
+                pixels: &heap_overlay,
+                width: w,
+                height: h,
+                stride: w,
+            };
+            let mut dst = SurfaceMut {
+                pixels: &mut shadow,
+                width: output.0,
+                height: output.1,
+                stride: output.0,
+            };
+            blend_once(&mut dst, pos, &src, &params, &mut words)
+                .map_err(|e| format!("blend: {e:?}"))?
+        };
+        let t3 = now_ns();
+        copy_rect(&shadow, width, target, target_pitch, pos, (w, h));
+        let t4 = now_ns();
+        samples[0].push(t1.saturating_sub(t0));
+        samples[1].push(t2.saturating_sub(t1));
+        samples[2].push(t3.saturating_sub(t2));
+        samples[3].push(t4.saturating_sub(t3));
+        samples[4].push(t4.saturating_sub(t0));
+        if i == 0 {
+            covered = u64::from(pixels);
+        }
+    }
+    let name = case_name(size, kind, Path::ShadowFrameCopysrc);
+    if covered == 0 {
+        return Err(format!("{name}: the blend wrote no pixel"));
+    }
+    if !rect_matches(
+        &heap_overlay,
+        w as usize,
+        overlay,
+        overlay_pitch,
+        (0, 0),
+        (w, h),
+    ) {
+        return Err(format!("{name}: the heap overlay differs from the mapped"));
+    }
+    check_frame(
+        output,
+        size,
+        kind,
+        &Surface {
+            pixels: &heap_overlay,
+            width: w,
+            height: h,
+            stride: w,
+        },
+        source,
+        source_pitch,
+        target,
+        target_pitch,
+    )
+    .map_err(|e| format!("{name}: {e}"))?;
+    let mut results = Vec::with_capacity(5);
+    for (path, samples) in Path::SHADOW_FRAME_COPYSRC
+        .into_iter()
+        .zip(samples.iter_mut())
+    {
+        results.push(CaseResult {
+            name: case_name(size, kind, path),
+            dst: (w, h),
+            src: (w, h),
+            covered,
+            path,
+            ns: summary(samples).ok_or("no samples")?,
+        });
+    }
+    results
+        .try_into()
+        .map_err(|_| "five one-frame results".to_string())
+}
+
 /// Writes `src | 0xFF000000` over the rectangle of `src`'s size at `pos` in
 /// `dst` (rows of `stride` words), row by row: an opaque XRGB8888 overlay
 /// copied without loading the destination. The caller guarantees the
@@ -1950,7 +2148,11 @@ fn bench_device(o: &BenchOptions) -> Result<Vec<String>, String> {
                     | Path::ShadowFrame
                     | Path::ShadowFrameHeapsrcBlend
                     | Path::ShadowFrameHeapsrcCopy
-                    | Path::ShadowFrameHeapsrc => continue,
+                    | Path::ShadowFrameHeapsrc
+                    | Path::ShadowFrameCopysrcSource
+                    | Path::ShadowFrameCopysrcBlend
+                    | Path::ShadowFrameCopysrcCopy
+                    | Path::ShadowFrameCopysrc => continue,
                     Path::ShadowFrameRefresh | Path::ShadowFrameHeapsrcRefresh => {
                         let source = unblended_map.as_ref().ok_or("no unblended base")?;
                         let mut dmap = card
@@ -1991,6 +2193,32 @@ fn bench_device(o: &BenchOptions) -> Result<Vec<String>, String> {
                             dmap.as_mut(),
                             base_pitch as usize,
                             frame_lines,
+                        )?;
+                        for result in &results {
+                            lines.push(case_line(result));
+                            cases += 1;
+                        }
+                        continue;
+                    }
+                    Path::ShadowFrameCopysrcRefresh => {
+                        let source = unblended_map.as_ref().ok_or("no unblended base")?;
+                        let mut dmap = card
+                            .map_dumb_buffer(base.get())
+                            .map_err(|e| os("map the base", e))?;
+                        let smap = card
+                            .map_dumb_buffer(overlay.get())
+                            .map_err(|e| os("map an overlay", e))?;
+                        let results = frame_copysrc_case(
+                            output,
+                            size,
+                            kind,
+                            rounds,
+                            smap.as_ref(),
+                            pitch as usize,
+                            source.as_ref(),
+                            unblended_pitch,
+                            dmap.as_mut(),
+                            base_pitch as usize,
                         )?;
                         for result in &results {
                             lines.push(case_line(result));
@@ -2871,6 +3099,7 @@ mod tests {
         .into_iter()
         .chain(Path::SHADOW_FRAME)
         .chain(Path::SHADOW_FRAME_HEAPSRC)
+        .chain(Path::SHADOW_FRAME_COPYSRC)
         .chain(Path::MAP)
         .chain([Path::Direct, Path::DirectHeapsrc])
         {
@@ -3177,7 +3406,9 @@ mod tests {
         assert!(opt_in.contains("shadow-frame times one whole frame"));
         assert!(opt_in.contains("shadow-frame-heapsrc is the same"));
         // Before the opt-in text only the option's list names them.
-        assert_eq!(before.matches("shadow-frame").count(), 2);
+        assert_eq!(before.matches("shadow-frame").count(), 3);
+        assert!(opt_in.contains("shadow-frame-copysrc is shadow-frame with the mapped overlay"));
+        assert!(opt_in.contains("path=shadow-frame-copysrc-refresh, -source (the overlay copy)"));
         // So do the map and direct paths, with what each line contains.
         for text in [
             "path=map-unmap is the two maps plus the two unmaps",
@@ -3348,6 +3579,217 @@ mod tests {
         assert!(stdout.contains("Verdict: OK, 216 cases"), "{stdout}");
         // covered is the blend's on every line, the refresh and copy included.
         for path in &paths[10..] {
+            assert!(
+                stdout.contains(&format!(
+                    "| 64x64-premul25-{path} | 64x64 | 64x64 | 1024 | {path} |"
+                )),
+                "{stdout}"
+            );
+        }
+    }
+
+    /// `kind`'s overlay of the clipped `size` as a stand-in for its mapping:
+    /// rows `pitch` bytes apart, the padding 0xEE.
+    fn mapped_overlay(output: (u32, u32), size: (u32, u32), kind: Kind, pitch: usize) -> Vec<u8> {
+        let (clipped, _) = placement(size, output);
+        let mut bytes = pitched(clipped, pitch, UNWRITTEN);
+        let words = overlay_words(output, size, kind);
+        copy_rect(
+            &words,
+            clipped.0 as usize,
+            &mut bytes,
+            pitch,
+            (0, 0),
+            clipped,
+        );
+        bytes
+    }
+
+    /// [`frame_copysrc_case`] on host memory, the overlay and the refresh
+    /// source as bytes and pitch, the target as for [`host_frame_case`] with
+    /// 32 bytes of padding per row. Returns the results and the target.
+    fn host_copysrc_case(
+        output: (u32, u32),
+        size: (u32, u32),
+        kind: Kind,
+        rounds: Rounds,
+        overlay: (&[u8], usize),
+        source: (&[u8], usize),
+    ) -> Result<([CaseResult; 5], Vec<u8>), String> {
+        let target_pitch = output.0 as usize * 4 + 32;
+        let mut target = pitched(output, target_pitch, OUTSIDE);
+        let results = frame_copysrc_case(
+            output,
+            size,
+            kind,
+            rounds,
+            overlay.0,
+            overlay.1,
+            source.0,
+            source.1,
+            &mut target,
+            target_pitch,
+        )?;
+        Ok((results, target))
+    }
+
+    #[test]
+    fn the_copysrc_selection_parses_and_its_parts_do_not() {
+        let args = |t: &str| t.split_whitespace().map(String::from).collect::<Vec<_>>();
+        let paths = |t: &str| parse_bench(&args(t)).unwrap().unwrap().paths;
+        let names: Vec<&str> = paths("--paths shadow-frame-copysrc")
+            .into_iter()
+            .map(Path::name)
+            .collect();
+        assert_eq!(
+            names,
+            [
+                "shadow-frame-copysrc-refresh",
+                "shadow-frame-copysrc-source",
+                "shadow-frame-copysrc-blend",
+                "shadow-frame-copysrc-copy",
+                "shadow-frame-copysrc"
+            ]
+        );
+        for part in &names[..4] {
+            assert!(parse_bench(&args(&format!("--paths {part}"))).is_err());
+        }
+        assert!(parse_bench(&args("--paths copysrc")).is_err());
+        // In the order of --paths, each once.
+        let mut both = Path::SHADOW_FRAME_COPYSRC.to_vec();
+        both.extend(Path::SHADOW_FRAME);
+        assert_eq!(
+            paths("--paths shadow-frame-copysrc,shadow-frame,shadow-frame-copysrc"),
+            both
+        );
+        assert!(both.iter().all(|p| p.needs_unblended_base()));
+        for kind in Kind::ALL {
+            assert!(both.iter().all(|p| p.runs(kind)));
+        }
+    }
+
+    #[test]
+    fn the_copysrc_path_writes_what_the_one_frame_path_writes() {
+        // 16x8 output, an 8x4 overlay centred at (4, 2), every mapping with a
+        // pitch of its own that is larger than its row.
+        let (output, size) = ((16, 8), (8, 4));
+        let (overlay_pitch, source_pitch) = (32 + 16, 64 + 16);
+        let source = pitched(output, source_pitch, BASE);
+        let before = source.clone();
+        for kind in Kind::ALL {
+            let overlay = mapped_overlay(output, size, kind, overlay_pitch);
+            let (results, target) = host_copysrc_case(
+                output,
+                size,
+                kind,
+                back_to_back(5),
+                (&overlay, overlay_pitch),
+                (&source, source_pitch),
+            )
+            .unwrap();
+            let (frame, want) = host_frame_case(
+                output,
+                size,
+                kind,
+                back_to_back(5),
+                (&source, source_pitch),
+                64 + 32,
+                Path::SHADOW_FRAME,
+            )
+            .unwrap();
+            // The rectangle, the pixels around it and the padding.
+            assert_eq!(target, want, "{kind:?}");
+            assert_eq!(source, before, "{kind:?}");
+            assert_eq!(
+                results.each_ref().map(|r| r.path),
+                Path::SHADOW_FRAME_COPYSRC
+            );
+            for r in &results {
+                assert_eq!(r.name, format!("8x4-{}-{}", kind.name(), r.path.name()));
+                assert_eq!((r.dst, r.src, r.covered), (size, size, frame[3].covered));
+                assert!(r.ns.0 <= r.ns.1 && r.ns.1 <= r.ns.2 && r.ns.1 >= 1);
+            }
+            // The total spans all four parts of an iteration.
+            assert!(results[..4].iter().all(|r| r.ns.2 <= results[4].ns.2));
+            // What the heap overlay is cleared to is in no overlay, so the
+            // check after the timing sees every pixel that was not copied.
+            assert!(!overlay_words(output, size, kind).contains(&UNWRITTEN));
+        }
+        // An overlay larger than the output is clipped to it.
+        let row = mapped_overlay(output, (40, 2), Kind::Opaque, 64);
+        let clipped = host_copysrc_case(
+            output,
+            (40, 2),
+            Kind::Opaque,
+            back_to_back(2),
+            (&row, 64),
+            (&source, source_pitch),
+        )
+        .unwrap()
+        .0;
+        assert_eq!((clipped[4].dst, clipped[4].covered), ((16, 2), 32));
+    }
+
+    #[test]
+    fn the_copysrc_path_refuses_wrong_pixels_and_small_mappings() {
+        let (output, size) = ((16, 8), (8, 4));
+        let clean = pitched(output, 64, BASE);
+        for kind in Kind::ALL {
+            let overlay = mapped_overlay(output, size, kind, 32);
+            let run = |overlay: (&[u8], usize), source: (&[u8], usize)| {
+                host_copysrc_case(output, size, kind, back_to_back(2), overlay, source)
+            };
+            // Refreshed from anything but the base colour.
+            let refused = run((&overlay, 32), (&pitched(output, 64, OUTSIDE), 64)).unwrap_err();
+            let name = format!("8x4-{}-shadow-frame-copysrc: ", kind.name());
+            assert!(refused.starts_with(&name), "{refused}");
+            assert!(refused.contains("refresh source"), "{refused}");
+            // Mappings that do not hold their pixels.
+            for (overlay, source, why) in [
+                ((&overlay[..], 28), (&clean[..], 64), "than the overlay"),
+                ((&overlay[..127], 32), (&clean[..], 64), "than the overlay"),
+                ((&overlay[..], 32), (&clean[..], 60), "than the output"),
+                ((&overlay[..], 32), (&clean[..511], 64), "than the output"),
+            ] {
+                let refused = run(overlay, source).unwrap_err();
+                assert!(refused.contains(why), "{refused}");
+            }
+        }
+    }
+
+    #[test]
+    fn a_log_with_the_copysrc_path_is_accepted_by_the_summary_script() {
+        let output = (640, 360);
+        let source = pitched(output, 640 * 4, BASE);
+        let mut lines = vec![header_line(
+            &utc_iso(1_798_106_400),
+            "host-test",
+            output,
+            PixelFormat::XRGB8888,
+            back_to_back(3),
+        )];
+        for size in BENCH_SIZES {
+            for kind in Kind::ALL {
+                let overlay = mapped_overlay(output, size, kind, 640 * 4);
+                let (results, _) = host_copysrc_case(
+                    output,
+                    size,
+                    kind,
+                    back_to_back(3),
+                    (&overlay, 640 * 4),
+                    (&source, 640 * 4),
+                )
+                .unwrap();
+                lines.extend(results.iter().map(case_line));
+            }
+        }
+        lines.push(end_line(lines.len() - 1));
+        let Some(stdout) = summarise_with_script(&(lines.join("\n") + "\n"), "copysrc") else {
+            return;
+        };
+        // 4 sizes x 3 kinds x 5 lines, covered= the blend's on every one.
+        assert!(stdout.contains("Verdict: OK, 60 cases"), "{stdout}");
+        for path in Path::SHADOW_FRAME_COPYSRC.map(Path::name) {
             assert!(
                 stdout.contains(&format!(
                     "| 64x64-premul25-{path} | 64x64 | 64x64 | 1024 | {path} |"
@@ -3745,6 +4187,11 @@ mod tests {
                 run.unwrap().0.to_vec()
             });
         }
+        paced("shadow-frame-copysrc", &|| {
+            let overlay = mapped_overlay(output, size, kind, 48);
+            let run = host_copysrc_case(output, size, kind, rounds, (&overlay, 48), (&base, 64));
+            run.unwrap().0.to_vec()
+        });
         paced("map", &|| {
             host_map_case(output, size, kind, rounds).0.to_vec()
         });

@@ -53,8 +53,9 @@ For a file named `precompose-bench-<board>-<YYYY-MM-DD>.md` the checks are:
 - A line naming the dumb-buffer `mapping attribute` with a value (`write-combine`,
   `uncached`, `cached`, `cacheable`, or a `` `quoted` `` value) or `not measured`.
 
-A page that names `shadow-frame` anywhere (the one-frame paths `shadow-frame`
-and `shadow-frame-heapsrc`) must also have:
+A page that names `shadow-frame` anywhere (the one-frame paths `shadow-frame`,
+`shadow-frame-heapsrc` and `shadow-frame-copysrc`, or a part of one) must also
+have:
 
 - a table line (starting `|`) naming `shadow-frame`;
 - a line with the words `frame period` and a number in `ms`;
@@ -64,7 +65,8 @@ and `shadow-frame-heapsrc`) must also have:
 
 Each is looked for on one line. The fit line of `precompose-frame-fit.py`
 satisfies the last two. Pages that do not name `shadow-frame` are judged without
-these three checks.
+these three checks. The checks do not tell the three paths apart: a page about
+one of them passes with that one in its table.
 
 A page that has `gap_us=<n>` anywhere (the header field of a log made with
 `--gap-us`) must have, for each such value, a line starting with `Table` that
