@@ -58,12 +58,13 @@ Not covered: `replace_pending`, `ce_validate_multi`, more than one output, and
 
 No check failed. Two places where the documentation does not fit the code:
 
-- **Device loss with a frame on screen and nothing pending.** The header says
+- **Device loss with a frame on screen and nothing pending.** The header said
   at `CE_EVENT_DEVICE_LOST`: "With nothing pending, only this event is
-  reported." The engine first reports `CE_EVENT_RELEASED` for each buffer on
-  screen. Seen in a changed copy of this app (2026-12-30): releases of `D0`
-  and `T0`, then `DEVICE_LOST`. `Presentation::reset` in `composition-core`
-  does it on purpose. The app has no check for this case.
+  reported." It now states the behaviour. The engine first reports
+  `CE_EVENT_RELEASED` for each buffer on screen. Seen in a changed copy of this
+  app (2026-12-30): releases of `D0` and `T0`, then `DEVICE_LOST`.
+  `Presentation::reset` in `composition-core` does it on purpose. The app has no
+  check for this case.
 - **A fill of an ARGB8888 spare is not an exact copy.** The header says that
   `ce_fill_buffer` fills the spare "with the whole of background" and that
   `ce_blend` copies an opaque source "exactly". With `ce_blend` as the blender

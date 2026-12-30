@@ -120,6 +120,13 @@ non-opaque), `.LBB0_10` 48, `.LBB0_3` 4, `.LBB0_4` 5. Skip: 21+2+5. The
 `mul`/`mla`. The `ldr` count is of load instructions; `ldrd` loads two
 words. The same 80-instruction body serves all three modes.
 
+Note: the image linked by the bench has **78** instructions per pixel, according
+to [`rt1170-blend-expectation.md`](rt1170-blend-expectation.md) (section 2). That
+is the opaque path, or premultiplied with source alpha not 0, over Xrgb8888, in
+the `zephyr.elf` of `tests/board/rt1170_blend_bench` (board revision B, commit
+`28efcea556ca`, host-only, 2026-12-30). The figures on this page are those of the
+standalone build.
+
 Findings for the questions asked:
 
 - **Opaque is not a copy loop.** It goes pixel by pixel through the full
