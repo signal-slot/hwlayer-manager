@@ -21,7 +21,10 @@ CASE = re.compile(
     r"ns_min=(\d+) ns_median=(\d+) ns_max=(\d+)$")
 END = re.compile(r"BENCH-END cases=(\d+)$")
 PATHS = ("blend", "blend+sync", "heap", "shadow-blend", "shadow-copy", "shadow",
-         "shadow-heapsrc-blend", "shadow-heapsrc-copy", "shadow-heapsrc", "shadow-refresh")
+         "shadow-heapsrc-blend", "shadow-heapsrc-copy", "shadow-heapsrc", "shadow-refresh",
+         "shadow-frame-refresh", "shadow-frame-blend", "shadow-frame-copy", "shadow-frame",
+         "shadow-frame-heapsrc-refresh", "shadow-frame-heapsrc-blend",
+         "shadow-frame-heapsrc-copy", "shadow-frame-heapsrc")
 
 
 class Bad(Exception):

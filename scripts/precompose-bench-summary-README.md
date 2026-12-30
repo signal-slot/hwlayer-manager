@@ -20,7 +20,7 @@ is refused.
 
 ```
 PRECOMPOSE-BENCH v1 date=<UTC ISO> soc=<str> output=<WxH> format=<fourcc> iterations=<n>
-BENCH case=<name> dst=<WxH> src=<WxH> covered=<pixels> path=<blend|blend+sync|heap|shadow-blend|shadow-copy|shadow|shadow-heapsrc-blend|shadow-heapsrc-copy|shadow-heapsrc|shadow-refresh> ns_min=<n> ns_median=<n> ns_max=<n>
+BENCH case=<name> dst=<WxH> src=<WxH> covered=<pixels> path=<blend|blend+sync|heap|shadow-blend|shadow-copy|shadow|shadow-heapsrc-blend|shadow-heapsrc-copy|shadow-heapsrc|shadow-refresh|shadow-frame-refresh|shadow-frame-blend|shadow-frame-copy|shadow-frame|shadow-frame-heapsrc-refresh|shadow-frame-heapsrc-blend|shadow-frame-heapsrc-copy|shadow-frame-heapsrc> ns_min=<n> ns_median=<n> ns_max=<n>
 BENCH-END cases=<n>
 ```
 
@@ -31,7 +31,7 @@ BENCH-END cases=<n>
 - `case`: `[A-Za-z0-9_.+-]+`, unique in the log.
 - `covered`: pixels the blend writes (for `path=shadow-refresh`, the pixels
   copied), at least 1.
-- `path`: one of ten values, six of the default run and four opt-in ones.
+- `path`: one of eighteen values, six of the default run and twelve opt-in ones.
   - `path=blend`: the blend alone, over the dumb-buffer mapping.
   - `path=blend+sync`: the same blend plus the cache maintenance / DMA-BUF
     sync around it.
@@ -70,6 +70,36 @@ BENCH-END cases=<n>
     the timing. `covered` is the pixels copied: the whole `dst` rectangle,
     the same for every kind (`premul25` included). After the timing the
     bench checks that the shadow equals the mapping over the rectangle.
+  - `path=shadow-frame` (opt-in, `--paths shadow-frame`): one whole
+    pre-composed frame per iteration. The overlay's destination rectangle
+    (`dst`) is read from a mapped, unblended base into a heap shadow of the
+    whole output (refresh); the coverage map and the blend of the mapped
+    overlay go into the shadow; the rectangle is copied from the shadow into
+    the base dumb buffer. No DMA-BUF sync brackets, as on the other shadow
+    paths. `path=shadow-frame-refresh`, `path=shadow-frame-blend` and
+    `path=shadow-frame-copy` are its three parts, from the same iterations
+    (four clock reads per iteration). Each of the four lines has its own
+    min/median/max, so the `shadow-frame` median is not the sum of the three
+    part medians. `covered` is the blend's pixel count on all four lines; the
+    refresh and the copy move the whole `dst` rectangle, which for a partly
+    transparent overlay is more than `covered`.
+  - `path=shadow-frame-heapsrc` (opt-in, `--paths shadow-frame-heapsrc`): the
+    same with the overlay read from a heap copy, filled the same way outside
+    the timing. Its parts are `path=shadow-frame-heapsrc-refresh`,
+    `path=shadow-frame-heapsrc-blend` and `path=shadow-frame-heapsrc-copy`.
+
+  The refresh of the one-frame paths never reads an earlier result. The base
+  dumb buffer is written by the other paths of the same run, so a run that
+  selects a one-frame path (and only such a run) allocates one more dumb
+  buffer at the output size, fills it with the base colour, maps it once and
+  then only reads it: it is the refresh source, and the base dumb buffer is the
+  target of the copy. This is like a double-buffered client whose producer's
+  frame stays intact; no restore step sits between the timed iterations. Before
+  the timing the shadow and the target's rectangle are filled with a value that
+  is neither the base colour nor a blend result. After it the case fails unless
+  the target's rectangle equals exactly one blend of the overlay over the base
+  colour, computed apart in heap memory, and the refresh source still holds the
+  base colour there. The parts of a one-frame path cannot be selected alone.
 
   `drm-harness precompose-bench` prints, per case, the lines in the order
   `blend`, `blend+sync`, `heap`, `shadow-blend`, `shadow-copy`, `shadow`;
@@ -80,7 +110,9 @@ BENCH-END cases=<n>
   existed. Lines come in the order of `--paths`; with
   `--paths blend,blend+sync,heap,shadow,shadow-heapsrc,shadow-refresh` a case
   prints the six default lines and then `shadow-heapsrc-blend`,
-  `shadow-heapsrc-copy`, `shadow-heapsrc`, `shadow-refresh`. The header stays
+  `shadow-heapsrc-copy`, `shadow-heapsrc`, `shadow-refresh`; with
+  `,shadow-frame,shadow-frame-heapsrc` added, then the four lines of each:
+  refresh, blend, copy, total. The header stays
   `PRECOMPOSE-BENCH v1`: the opt-in paths only add `path=` values.
 - `ns_*`: whole nanoseconds per frame, `ns_min <= ns_median <= ns_max`,
   median at least 1.
@@ -119,6 +151,20 @@ BENCH case=256x256-opaque-shadow-heapsrc dst=256x256 src=256x256 covered=65536 p
 BENCH case=256x256-opaque-shadow-refresh dst=256x256 src=256x256 covered=65536 path=shadow-refresh ns_min=1900000 ns_median=1966080 ns_max=2500000
 ```
 
+With the opt-in one-frame paths (format of
+`precompose-bench-summary-fixtures/good-frame.log`, also illustrative):
+
+```
+BENCH case=256x256-premul25-shadow-frame-refresh dst=256x256 src=256x256 covered=16384 path=shadow-frame-refresh ns_min=1900000 ns_median=1966080 ns_max=2500000
+BENCH case=256x256-premul25-shadow-frame-blend dst=256x256 src=256x256 covered=16384 path=shadow-frame-blend ns_min=300000 ns_median=327680 ns_max=500000
+BENCH case=256x256-premul25-shadow-frame-copy dst=256x256 src=256x256 covered=16384 path=shadow-frame-copy ns_min=2500000 ns_median=2621440 ns_max=3000000
+BENCH case=256x256-premul25-shadow-frame dst=256x256 src=256x256 covered=16384 path=shadow-frame ns_min=4800000 ns_median=4915200 ns_max=5900000
+BENCH case=256x256-premul25-shadow-frame-heapsrc-refresh dst=256x256 src=256x256 covered=16384 path=shadow-frame-heapsrc-refresh ns_min=1900000 ns_median=1966080 ns_max=2500000
+BENCH case=256x256-premul25-shadow-frame-heapsrc-blend dst=256x256 src=256x256 covered=16384 path=shadow-frame-heapsrc-blend ns_min=150000 ns_median=163840 ns_max=300000
+BENCH case=256x256-premul25-shadow-frame-heapsrc-copy dst=256x256 src=256x256 covered=16384 path=shadow-frame-heapsrc-copy ns_min=2500000 ns_median=2621440 ns_max=3000000
+BENCH case=256x256-premul25-shadow-frame-heapsrc dst=256x256 src=256x256 covered=16384 path=shadow-frame-heapsrc ns_min=4600000 ns_median=4751360 ns_max=5700000
+```
+
 ## Output
 
 Per case: ns per frame (median, and min-max) and ns per covered pixel
@@ -129,4 +175,4 @@ Per case: ns per frame (median, and min-max) and ns per covered pixel
 Missing header or `BENCH-END`; second header; `BENCH` before the header or
 after the end; duplicate case; zero covered; non-numeric or missing fields;
 `ns_min <= ns_median <= ns_max` violated; `cases=` not matching; no cases; a
-`path=` other than the ten above.
+`path=` other than the eighteen above.

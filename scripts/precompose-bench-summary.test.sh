@@ -67,10 +67,36 @@ for near in 's/path=shadow-heapsrc /path=shadow-heap /' 's/path=shadow-refresh /
     fi
 done
 
+# The opt-in one-frame paths: shadow-frame's and shadow-frame-heapsrc's four lines each.
+py "$tool" "$fx/good-frame.log" > "$root/out" 2> "$root/err"; rc=$?
+[ $rc -eq 0 ] && ok "one-frame input exits 0" || bad "one-frame input rc $rc"
+for row in "refresh 1966080 1900000-2500000 120.00" "blend 327680 300000-500000 20.00" \
+    "copy 2621440 2500000-3000000 160.00" "total 4915200 4800000-5900000 300.00" \
+    "heapsrc-refresh 1966080 1900000-2500000 120.00" "heapsrc-blend 163840 150000-300000 10.00" \
+    "heapsrc-copy 2621440 2500000-3000000 160.00" "heapsrc 4751360 4600000-5700000 290.00"; do
+    set -- $row
+    p=shadow-frame-$1; [ "$1" = total ] && p=shadow-frame
+    grep -qF "| 256x256-premul25-$p | 256x256 | 256x256 | 16384 | $p | $2 | $3 | $4 |" "$root/out" \
+        && ok "$p row" || bad "$p row"
+done
+grep -q '^Verdict: OK, 8 cases' "$root/out" && ok "one-frame verdict line" || bad "one-frame verdict line"
+# Each of the eight names is matched whole: a longer or shorter one is refused.
+for near in 's/path=shadow-frame /path=shadow-frames /' 's/path=shadow-frame-refresh /path=frame-refresh /' \
+    's/path=shadow-frame-heapsrc /path=shadow-frame-heap /' \
+    's/path=shadow-frame-heapsrc-copy /path=shadow-frame-copy-heapsrc /'; do
+    sed "$near" "$fx/good-frame.log" > "$root/near.log"
+    py "$tool" "$root/near.log" > "$root/out" 2> "$root/err"; rc=$?
+    if [ $rc -eq 1 ] && grep -q "malformed BENCH line" "$root/err" && [ ! -s "$root/out" ]; then
+        ok "near miss refused: $near"
+    else
+        bad "near miss $near (rc $rc)"
+    fi
+done
+
 for pair in no-header:"missing PRECOMPOSE-BENCH header" no-end:"missing BENCH-END" \
     duplicate:"duplicate case" zero-covered:"zero covered" non-numeric:"malformed BENCH line" \
     count:"BENCH-END cases=3" order:"ns_min <= ns_median" path:"malformed BENCH line" \
-    opt-in-path:"line 3: malformed BENCH line"; do
+    opt-in-path:"line 3: malformed BENCH line" frame-path:"line 3: malformed BENCH line"; do
     n=${pair%%:*}; why=${pair#*:}
     py "$tool" "$fx/bad-$n.log" > "$root/out" 2> "$root/err"; rc=$?
     if [ $rc -eq 1 ] && grep -q "$why" "$root/err" && [ ! -s "$root/out" ]; then

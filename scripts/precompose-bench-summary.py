@@ -17,7 +17,10 @@ HEADER = re.compile(
 CASE = re.compile(
     r"BENCH case=([A-Za-z0-9_.+-]+) dst=(" + DIM + r") src=(" + DIM + r") "
     r"covered=(\d+) path=(blend\+sync|blend|heap|shadow-blend|shadow-copy|shadow|"
-    r"shadow-heapsrc-blend|shadow-heapsrc-copy|shadow-heapsrc|shadow-refresh) "
+    r"shadow-heapsrc-blend|shadow-heapsrc-copy|shadow-heapsrc|shadow-refresh|"
+    r"shadow-frame-refresh|shadow-frame-blend|shadow-frame-copy|shadow-frame|"
+    r"shadow-frame-heapsrc-refresh|shadow-frame-heapsrc-blend|"
+    r"shadow-frame-heapsrc-copy|shadow-frame-heapsrc) "
     r"ns_min=(\d+) ns_median=(\d+) ns_max=(\d+)$")
 END = re.compile(r"BENCH-END cases=(\d+)$")
 

@@ -37,8 +37,22 @@ grep -q '| full | shadow-refresh | 2073600 | 2 | 3.060 | 3.000-3.120 | 3.92 | 1.
     && ok "shadow-refresh row" || bad "shadow-refresh row"
 grep -q '^Verdict: OK, 2 runs, 1 cases$' "$root/out" && ok "opt-in verdict" || bad "opt-in verdict"
 
+# The opt-in one-frame paths: shadow-frame's and shadow-frame-heapsrc's four lines each.
+py "$tool" "$fx/good-frame-1.log" "$fx/good-frame-2.log" > "$root/out" 2> "$root/err"; rc=$?
+[ $rc -eq 0 ] && ok "one-frame set exits 0" || bad "one-frame set rc $rc"
+for row in "refresh 3.060 3.000-3.120 1.48" "blend 2.040 2.000-2.080 0.98" "copy 4.080 4.000-4.160 1.97" \
+    "total 9.282 9.100-9.464 4.48" "heapsrc-refresh 3.060 3.000-3.120 1.48" \
+    "heapsrc-blend 1.020 1.000-1.040 0.49" "heapsrc-copy 4.080 4.000-4.160 1.97" \
+    "heapsrc 8.262 8.100-8.424 3.98"; do
+    set -- $row
+    p=shadow-frame-$1; [ "$1" = total ] && p=shadow-frame
+    grep -qF "| full | $p | 2073600 | 2 | $2 | $3 | 3.92 | $4 | n/a | n/a |" "$root/out" \
+        && ok "$p row" || bad "$p row"
+done
+grep -q '^Verdict: OK, 2 runs, 1 cases$' "$root/out" && ok "one-frame verdict" || bad "one-frame verdict"
+
 for pair in mismatch:"differs from" missing:"appears in only one" path:"unknown path" malformed:"malformed BENCH line" \
-    opt-in-path:"unknown path shadow-refresh-read"; do
+    opt-in-path:"unknown path shadow-refresh-read" frame-path:"unknown path shadow-frame-heap"; do
     n=${pair%%:*}; why=${pair#*:}
     py "$tool" "$fx/bad-$n-a.log" "$fx/bad-$n-b.log" > "$root/out" 2> "$root/err"; rc=$?
     if [ $rc -eq 1 ] && grep -q "$why" "$root/err" && [ ! -s "$root/out" ]; then
