@@ -1,0 +1,50 @@
+/*
+ * ../rt1170_tcm_bench/src/main.c needs zephyr,itcm, zephyr,dtcm and about
+ * 13 MB of zephyr,sram. mps2/an500 has 4 MiB at 0x00000000 (Zephyr's flash0),
+ * 4 MiB at 0x20000000 and, not in Zephyr's device tree, 16 MiB of PSRAM at
+ * 0x60000000. The PSRAM stands in for the RT1170's SDRAM. DTCM is cut out of
+ * the RAM at 0x20000000, at the RT1170's address and size. ITCM is at
+ * 0x00000000 on the RT1170; here the vector table and the image are there, so
+ * flash0 is halved and ITCM is cut out above it, with the RT1170's size only.
+ * All of it is ordinary RAM of the emulator: nothing is tightly coupled.
+ */
+
+#include <mem.h>
+
+/* dtcm below has the same node path, so this comes first. */
+/delete-node/ &sram0;
+
+&flash0 {
+	reg = <0x00000000 DT_SIZE_M(2)>;
+};
+
+/ {
+	chosen {
+		zephyr,sram = &psram;
+		zephyr,itcm = &itcm;
+		zephyr,dtcm = &dtcm;
+	};
+
+	cpus {
+		cpu@0 {
+			d-cache-line-size = <32>;
+		};
+	};
+
+	psram: memory@60000000 {
+		compatible = "mmio-sram";
+		reg = <0x60000000 DT_SIZE_M(16)>;
+	};
+
+	itcm: memory@200000 {
+		compatible = "zephyr,memory-region", "arm,itcm";
+		reg = <0x00200000 DT_SIZE_K(256)>;
+		zephyr,memory-region = "ITCM";
+	};
+
+	dtcm: memory@20000000 {
+		compatible = "zephyr,memory-region", "arm,dtcm";
+		reg = <0x20000000 DT_SIZE_K(256)>;
+		zephyr,memory-region = "DTCM";
+	};
+};
