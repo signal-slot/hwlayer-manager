@@ -1,0 +1,26 @@
+# Options of ../rt1170_sync_bench, and the emulation shims of this directory.
+
+config MPS2_AN500_CORE_FEATURES
+	def_bool y
+	select CPU_HAS_DCACHE
+	select CPU_HAS_ICACHE
+	select CPU_HAS_FPU
+	help
+	  Zephyr's mps2/an500 does not declare these parts of the Cortex-M7, so
+	  the options that depend on them are dropped. Declared here so that the
+	  same Zephyr code as on the RT1170 is compiled and called.
+
+config EMU_SHIM_CYCLE_COUNTER
+	bool "Fake DWT cycle counter (QEMU has none)"
+	default y
+	help
+	  See shim/emu_core_shim.h. Without it the app stops: CYCCNT stays 0.
+
+config EMU_SHIM_DCACHE
+	bool "Pretend that the caches are on (QEMU has none)"
+	default y
+	help
+	  See shim/emu_core_shim.h and shim/emu_dcache_model.h.
+	  Without it the app reports the D-cache as off and refuses what needs it.
+
+rsource "../rt1170_sync_bench/Kconfig"

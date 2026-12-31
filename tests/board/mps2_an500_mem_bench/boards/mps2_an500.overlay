@@ -1,0 +1,43 @@
+/*
+ * ../rt1170_mem_bench/src/main.c places buffers in DTCM, OCRAM1, OCRAM2 and in
+ * the default RAM (SDRAM on the RT1170), where it needs a little over 4 MiB.
+ *
+ * The default RAM becomes the 16 MiB that QEMU's mps2-an500 has at 0x60000000
+ * (the PSRAM of the MPS2 board; Zephyr's board file does not name it). The
+ * three on-chip regions are carved out of the 4 MiB at 0x20000000. All of it is
+ * ordinary RAM of the emulator; only the names and the sizes match the RT1170.
+ */
+
+#include <mem.h>
+
+/delete-node/ &sram0;
+
+/ {
+	chosen {
+		zephyr,sram = &psram;
+		zephyr,dtcm = &dtcm;
+	};
+
+	psram: memory@60000000 {
+		compatible = "mmio-sram";
+		reg = <0x60000000 DT_SIZE_M(16)>;
+	};
+
+	dtcm: memory@20000000 {
+		compatible = "zephyr,memory-region", "arm,dtcm";
+		reg = <0x20000000 DT_SIZE_K(256)>;
+		zephyr,memory-region = "DTCM";
+	};
+
+	ocram1: memory@20080000 {
+		compatible = "zephyr,memory-region", "mmio-sram";
+		reg = <0x20080000 DT_SIZE_K(512)>;
+		zephyr,memory-region = "OCRAM1";
+	};
+
+	ocram2: memory@20100000 {
+		compatible = "zephyr,memory-region", "mmio-sram";
+		reg = <0x20100000 DT_SIZE_K(512)>;
+		zephyr,memory-region = "OCRAM2";
+	};
+};
