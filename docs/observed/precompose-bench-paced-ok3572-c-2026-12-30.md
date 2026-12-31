@@ -31,7 +31,7 @@ The frame period is 16.667 ms (HDMI-A-1 1920x1080 at 60 Hz: pixel clock 148500 k
   spread. On the A73 it is up to 1.22 times (mapped, 256x256) and 1.59 times (heap, 256x256), and
   every heap-source case differs beyond the spread (+0.47 to +4.0 ms).
 - **Long iterations are unaffected:** where the back-to-back total is about 29 ms or more on the A53, or 32 ms or more
-  on the A73, the paced median is within 0.996 to 1.008 times it under either governor.
+  on the A73, the paced median is within 0.995 to 1.008 times it under either governor.
 - **Fits.** On the A53 no size changes. On the A73 two cases change from fitting to not fitting, both at 960x540 with a
   heap source and only under the default governor:
   - `opaque`, by the largest iteration: 16.185 ms to 18.476 ms (the median still fits: 16.464 ms);
@@ -253,10 +253,10 @@ files):
 
 - **The slowdown is mostly in the blend.** Heap source, 256x256: 1.68 to 1.72 times on the A53, 1.77 to 1.80 on the
   A73. Heap source, 640x360, A73: 1.74 to 1.76. Mapped source, 256x256: 1.16 to 1.22 on both cores. The refresh, which
-  reads the mapping, grows less (1.13 to 1.16 at 256x256).
-- **A73 960x540 `premul25`, heap source:** the blend is 1.74 times, against 1.08 to 1.09 for `opaque` and `premul100`.
+  reads the mapping, grows less (1.13 to 1.15 at 256x256).
+- **A73 960x540 `premul25`, heap source:** the blend is 1.74 times, against 1.08 for `opaque` and `premul100`.
   Its total goes from 8.632 to 11.802 ms and still fits.
-- **Under `performance`** the blend parts are 0.996 to 1.029 times, the refresh parts 0.95 to 1.05 and the copy parts
+- **Under `performance`** the blend parts are 0.996 to 1.029 times, the refresh parts 0.95 to 1.04 and the copy parts
   0.97 to 1.22 (the 1.1 to 1.2 ones are at 256x256, where a copy is well under 1 ms).
 
 Explanations:

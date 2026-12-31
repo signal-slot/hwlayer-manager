@@ -31,8 +31,8 @@ The ranges of the 5 per-run medians do not overlap in any of them, and the large
 - **A76: yes, in every such case**, by median and by largest iteration, under both governors. The cases are 1920x120
   opaque and premul100, and 960x540 of all three kinds.
 - **A55: not in every case.** By median the cases are 1920x120 of all three kinds. copysrc fits opaque (16.297 ms, 0.370 ms
-  under the period) and premul25 (12.66 ms) but **not premul100** (16.737 and 16.733 ms, about 0.07 ms over), where
-  heapsrc takes 11.54 ms.
+  under the period) and premul25 (12.66 ms under the as-found governor) but **not premul100** (16.737 and 16.733 ms,
+  about 0.07 ms over), where heapsrc takes 11.54 ms.
 - **A55 by largest iteration:** as found, heapsrc fits all three 1920x120 kinds and copysrc only premul25; one opaque
   iteration took 25.565 ms and premul100 reached 26.093 ms. Under `performance`, premul25 fits and premul100 does not
   (16.997 ms); the opaque copysrc maximum (16.501 ms) fits while the heapsrc one does not (20.521 ms, one set of 500

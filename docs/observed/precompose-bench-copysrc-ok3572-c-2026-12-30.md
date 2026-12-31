@@ -74,7 +74,7 @@ paths as timed.
 | Driver | [`raw/drive.sh`](precompose-bench-copysrc-ok3572-c-2026-12-30/raw/drive.sh), started detached (`nohup setsid`) from a `mktemp -d` directory on the board's root file system. The runner and its sampler were on cpu4, outside both benchmarked cpufreq policies | observed 2026-12-30/31 |
 | Results | 20 of 20 runs `status=ok`, `runs_ok=1`, exit 0, every `.err` file empty. The bench exits non-zero when its pixel check fails (read from source), so every case passed it (inferred) | observed 2026-12-30/31 |
 | Display client | the factory Weston was running before and after every run and was not stopped. It gained 113 (A53 default), 97 (A53 performance), 48 (A73 default) and 47 (A73 performance) ticks (`utime`+`stime`) over the five runs of the set | observed 2026-12-30/31 |
-| Load | 1-minute load average before a run: 0.00 to 1.28 (the previous run still counts in it) | observed 2026-12-30/31 |
+| Load | 1-minute load average before a run: 0.00 to 1.26 (the previous run still counts in it) | observed 2026-12-30/31 |
 | Mapping attribute | **mapping attribute: not measured** | not measured |
 
 ## Conditions

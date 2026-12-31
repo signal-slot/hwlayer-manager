@@ -26,7 +26,7 @@ timing evidence and never counts toward M1, M2 or M3.
 All points are computed from Tables 1 to 4 (inferred). "Ratio" is paced median over back-to-back median.
 
 - **`performance`:** an idle gap changes little. A55 ratios are 1.00 to 1.02 at every size. A76 ratios are 0.93 to 1.21;
-  those furthest from 1 are at 64x64 and 256x256, where the back-to-back spread is itself 21 to 57 %. From 960x540 up,
+  those furthest from 1 are at 64x64 and 256x256, where the back-to-back spread is itself 22 to 57 %. From 960x540 up,
   both cores are within 0.97 to 1.03.
 - **`ondemand`, small overlays:** the gap costs time. A76 at 64x64: heap source 3.00 to 4.15 times (at most +0.2 ms),
   premul25 mapped 1.63; 256x256 premul25 1.24 to 1.26 (at most +0.67 ms). A few A76 cases came out faster paced (64x64
