@@ -164,6 +164,11 @@ static const struct bench_case cases[] = {
 
 static uint32_t samples[ITERATIONS];
 static uint32_t core_hz;
+/* The vendor prefix of soc= in the header line. Only an RT11xx build has one:
+ * its line reads nxp,mimxrt1176, and another SoC (the emulated board that
+ * builds this source) is not called NXP's. */
+#define SOC_VENDOR (IS_ENABLED(CONFIG_SOC_SERIES_IMXRT11XX) ? "nxp," : "")
+
 static unsigned int errors;
 static unsigned int bench_lines;
 
@@ -646,9 +651,9 @@ int main(void)
 	 * lines check the clock (README, "Clock and cycles"). */
 	printk("BENCH-INFO at=header uptime_ms=%" PRId64 "\n", k_uptime_get());
 	/* Header: the format token as drm-harness prints it (XRGB8888 -> XR24). */
-	printk("PRECOMPOSE-BENCH v1 date=@DATE@ soc=nxp,mimxrt1176 output=%ux%u format=XR24 "
+	printk("PRECOMPOSE-BENCH v1 date=@DATE@ soc=%s%s output=%ux%u format=XR24 "
 	       "iterations=%d\n",
-	       OUT_W, OUT_H, ITERATIONS);
+	       SOC_VENDOR, CONFIG_SOC, OUT_W, OUT_H, ITERATIONS);
 	for (size_t c = 0; c < ARRAY_SIZE(cases); c++) {
 		for (int k = KIND_OPAQUE; k <= KIND_PREMUL25; k++) {
 			run_case(&cases[c], (enum kind)k, false);

@@ -2,8 +2,9 @@
 # Self-test for rt1170-engine-producer-report.py.
 # Run: sh scripts/rt1170-engine-producer-report.test.sh
 # SYNTHETIC: every console log below is made up (invented numbers, written by
-# hand in the apps' formats) and says so in its first line. None is a board run
-# and no figure in them is a measurement.
+# hand in the apps' formats) and says so in its first line. The committed logs
+# of the emulated apps (tests/board/mps2_an500_*/qemu-run-*.txt) are read too.
+# None is a board run and no figure in them is a measurement.
 here=$(cd "$(dirname "$0")" && pwd)
 report=$here/rt1170-engine-producer-report.py
 work=$(mktemp -d "${TMPDIR:-/tmp}/rt1170-ep-report-test.XXXXXX") || exit 2
@@ -132,6 +133,48 @@ refused producer '/PRODUCER-CHECK case=fill/s/ ok / fail /' 'failed PRODUCER-CHE
 refused producer '/PRODUCER-CHECK case=fill/d' 'no PRODUCER-CHECK' "missing check"
 refused producer '/PRODUCER-RESULT case=fill/d; s/cases=2/cases=1/' \
     'no PRODUCER-RESULT' "case without result"
+
+# Titles. An RT1170 log keeps them; another board is named and not called
+# RT1170; a log without the app line has no board to name.
+# titles NAME SUBJECT: every "Table:" line starts with "Table: SUBJECT ".
+titles() {
+    if [ $rc -eq 0 ] && grep -q '^Table: ' "$work/out" \
+        && ! grep '^Table: ' "$work/out" | awk -v s="Table: $2 " 'index($0, s) != 1' | grep -q .; then
+        ok "$1"
+    else
+        bad "$1: rc $rc, titles: $(grep '^Table: ' "$work/out")"
+    fi
+}
+run "$work/engine.txt" "$work/engine2.txt"
+titles "RT1170 engine titles" 'RT1170 engine-bench'
+has 'Table: RT1170 engine-bench run facts, run of 2026-12-30 (date given by the caller; the logs carry none).' \
+    "RT1170 engine facts title, whole line"
+has 'Table: RT1170 engine-bench time per case, 2026-12-30, log engine.txt. span - is the whole call or redraw.' \
+    "RT1170 engine case title, whole line"
+run "$work/producer.txt" "$work/producer2.txt"
+titles "RT1170 producer titles" 'RT1170 producer-bench'
+has 'Table: RT1170 producer-bench time per case, 2026-12-30, log producer.txt. ns/px = median ns per pixel, as the app printed it.' \
+    "RT1170 producer case title, whole line"
+
+for app in engine producer; do
+    emulated=$(ls "$here/../tests/board/mps2_an500_${app}_bench/"qemu-run-*.txt)
+    run "$emulated"
+    titles "committed emulated $app log" "$app-bench (not an RT1170 run: board mps2/an500)"
+    sed 's/board=mimxrt1170_evk[^ ]*/board=mps2\/an500/; s/soc=nxp,mimxrt1176/soc=an500/' \
+        "$work/$app.txt" > "$work/emu.txt"
+    run "$work/emu.txt"
+    titles "synthetic emulated $app log" "$app-bench (not an RT1170 run: board mps2/an500)"
+    run "$work/$app.txt" "$work/emu.txt"
+    good "$app: RT1170 and emulated logs together"
+    has "Table: $app-bench (not every log is an RT1170 run: board mps2/an500) run facts, run of 2026-12-30 (date given by the caller; the logs carry none)." \
+        "$app: mixed logs, title over all"
+    grep -q "^Table: RT1170 $app-bench time per case, 2026-12-30, log $app.txt\." "$work/out" \
+        && grep -q "^Table: $app-bench (not an RT1170 run: board mps2/an500) time per case, 2026-12-30, log emu.txt\." "$work/out" \
+        && ok "$app: mixed logs, title per log" || bad "$app: mixed logs, title per log"
+done
+sed '/ENGINE-INFO app=/d' "$work/engine.txt" > "$work/noboard.txt"
+run "$work/noboard.txt"
+titles "engine log without a board" 'engine-bench (board not in the log)'
 
 # A bad second log: nothing on stdout. Both apps in one call: refused.
 head -n 8 "$work/engine.txt" > "$work/cut.txt"

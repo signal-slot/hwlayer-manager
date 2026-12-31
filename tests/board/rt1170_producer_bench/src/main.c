@@ -224,6 +224,7 @@ static bool dwt_init(void)
 	}
 	if (DWT->CTRL & DWT_CTRL_NOCYCCNT_Msk) {
 		printk("PRODUCER-ERROR DWT has no cycle counter (CTRL=0x%08x)\n", DWT->CTRL);
+		errors++;
 		return false;
 	}
 	DWT->CYCCNT = 0;
@@ -243,6 +244,7 @@ static bool dwt_init(void)
 	       lsr, unlocked ? 1 : 0, DWT->CTRL, b - a, c1 - c0);
 	if (b == a) {
 		printk("PRODUCER-ERROR DWT CYCCNT does not count\n");
+		errors++;
 		return false;
 	}
 	return true;
@@ -473,7 +475,8 @@ int main(void)
 	print_cache();
 	if (core_hz == 0 || !dwt_init()) {
 		printk("PRODUCER-ERROR start-up failed (hz=%u)\n", core_hz);
-		printk("PRODUCER-DONE status=fail cases=0 errors=1\n");
+		errors++;
+		printk("PRODUCER-DONE status=fail cases=0 errors=%u\n", errors);
 		return 0;
 	}
 

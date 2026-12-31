@@ -179,6 +179,24 @@ def validate(run):
     return app
 
 
+# Titles name the RT1170 only for a board of this name.
+RT1170_BOARD = "mimxrt1170_evk"
+
+
+def title_of(bench, boards):
+    """The bench's name for the titles of tables that cover logs of these
+    boards (None: the log does not name one)."""
+    other = [b for b in dict.fromkeys(boards)
+             if b is not None and not b.startswith(RT1170_BOARD)]
+    if other:
+        return "%s (%s an RT1170 run: board %s)" % (
+            bench, "not" if all(b in other for b in boards) else "not every log is",
+            ", ".join(other))
+    if None in boards:
+        return "%s (board not in the log)" % bench
+    return "RT1170 %s" % bench
+
+
 def table(head, rows):
     out = ["| " + " | ".join(head) + " |", "|" + "---|" * len(head)]
     out.extend("| " + " | ".join(str(v) for v in row) + " |" for row in rows)
@@ -203,9 +221,18 @@ def engine_rows(run):
 STAT_HEAD = ["min ns", "median ns", "max ns"]
 
 
+def board_of(app, run):
+    """The board the log names, or None."""
+    facts = run["facts"]
+    src = facts["header"] if app == "producer" else facts.get("app", {})
+    return src.get("board")
+
+
 def report(app, logs, date):
     """logs is a list of (label, run)."""
-    title = "RT1170 %s-bench" % app
+    bench = "%s-bench" % app
+    boards = [board_of(app, run) for _, run in logs]
+    title = title_of(bench, boards)
     several = len(logs) > 1
 
     out = ["Table: %s run facts, run of %s (date given by the caller; the logs "
@@ -213,10 +240,9 @@ def report(app, logs, date):
     facts_rows = []
     for label, run in logs:
         facts = run["facts"]
-        src = facts["header"] if app == "producer" else facts.get("app", {})
         clock = facts.get("clock")
         facts_rows.append((
-            label, src.get("board", "not in the log"), facts["header"]["iterations"],
+            label, board_of(app, run) or "not in the log", facts["header"]["iterations"],
             "%s Hz, from %s" % (clock["hz"], clock["source"]) if clock else "not in the log",
             facts["done"]["cases"]))
     out += table(["log", "board", "iterations", "core clock used for ns", "cases"], facts_rows)
@@ -228,11 +254,12 @@ def report(app, logs, date):
                       for label, run in logs])
 
     for label, run in logs:
+        title_one = title_of(bench, [board_of(app, run)])
         out += ["", "Table: %s time per case, %s, log %s. span - is the whole call "
-                "or redraw." % (title, date, label)
+                "or redraw." % (title_one, date, label)
                 if app == "engine" else
                 "Table: %s time per case, %s, log %s. ns/px = median ns per pixel, as the "
-                "app printed it." % (title, date, label), ""]
+                "app printed it." % (title_one, date, label), ""]
         if app == "engine":
             out += table(
                 ["case", "span"] + STAT_HEAD + ["min cycles", "median cycles", "max cycles"],
