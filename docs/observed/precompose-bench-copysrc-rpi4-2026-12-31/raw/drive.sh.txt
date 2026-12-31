@@ -1,0 +1,25 @@
+#!/bin/sh
+# drive.sh: one set of 5 runs of the three one-frame paths, with the board state
+# recorded before and after.
+cd "$(dirname "$0")" || exit 2
+pol=/sys/devices/system/cpu/cpufreq/policy0
+clients='weston|labwc|wayfire|Xorg|Xwayland|sway|cage|kwin_wayland|gnome-shell|lightdm|drm-harness'
+state() {
+    echo "[$1 $(date -u +%Y-%m-%dT%H:%M:%SZ)]"
+    echo "governor=$(cat $pol/scaling_governor)"
+    echo "$(vcgencmd get_throttled)"
+    echo "temp=$(vcgencmd measure_temp | cut -d= -f2)"
+    echo "clock_khz=$(cat $pol/scaling_cur_freq)"
+    echo "loadavg=$(cat /proc/loadavg)"
+    echo "display_clients=$(pgrep -x "$clients" | wc -l)"
+    echo "time_in_state=$(tr ' \n' ':,' <$pol/stats/time_in_state)"
+}
+state before >state.txt
+taskset -c 0 sh ./precompose-bench-board-run.sh --harness ./drm-harness --out out \
+    --label copysrc --runs 5 --cpu 2 --interval 0.2 -- \
+    --device /dev/dri/card1 --soc raspberrypi,4-model-b --output 1920x1080 \
+    --sizes 64x64,256x256,1920x120,960x540,1920x1080 \
+    --paths shadow-frame,shadow-frame-heapsrc,shadow-frame-copysrc
+rc=$?
+state after >>state.txt
+echo "$rc" >END
