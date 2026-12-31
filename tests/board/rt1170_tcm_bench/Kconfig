@@ -1,0 +1,30 @@
+# Options of the RT1170 TCM bench (tests/board/rt1170_tcm_bench).
+
+mainmenu "RT1170 ce_blend in tightly coupled memory"
+
+config TCM_BENCH_CODE_ITCM
+	bool "Place the ce_blend code of libcomposition_engine.a in ITCM"
+	help
+	  Off: the linker's default, external flash through the I-cache. On:
+	  the archive's composition_ffi and composition_blend code is in ITCM
+	  (itcm-code.ld); Zephyr copies it there at boot. memcpy, memset and
+	  the app itself stay in flash.
+
+config TCM_BENCH_ITERATIONS
+	int "Timed iterations per case (after one untimed warm-up)"
+	default 20
+	range 1 1000
+	help
+	  The same number for every case, because the PRECOMPOSE-BENCH v1 header
+	  carries one iterations value.
+
+config TCM_BENCH_BAND_ROWS
+	int "Overlay rows copied to DTCM per ce_blend call"
+	default 16
+	range 1 128
+	help
+	  Rows of the DTCM buffer in the src-dtcm-copy cases, 1440 bytes each.
+	  1 copies row by row, with one ce_blend call per row. The number is
+	  part of the case names.
+
+source "Kconfig.zephyr"
