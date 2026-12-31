@@ -1,0 +1,15 @@
+#!/bin/sh
+# Driver for the three sets; runs on the board in its temporary directory.
+cd "$1" || exit 2
+B="--device /dev/dri/card0 --soc st,stm32mp257f-dk --sizes 64x64,256x256,1920x120,960x540,1920x1080 --iterations 30"
+R="sh ./precompose-bench-board-run.sh --harness ./drm-harness --out out --cpu 0 --pin-governor"
+$R --label g0 --runs 5 -- $B --paths shadow,shadow-heapsrc,shadow-refresh,shadow-frame,shadow-frame-heapsrc,shadow-frame-copysrc,map,direct,direct-heapsrc
+echo "g0 exit=$?" >>progress.txt
+$R --label g16667 --runs 5 -- $B --paths shadow-frame,shadow-frame-heapsrc,shadow-frame-copysrc --gap-us 16667
+echo "g16667 exit=$?" >>progress.txt
+$R --label ref --runs 1 -- $B --paths blend+sync,heap
+echo "ref exit=$?" >>progress.txt
+sh weston-units-snapshot.sh snapshot units-after.txt
+sh weston-units-snapshot.sh compare units-before.txt units-after.txt >units-compare.txt 2>&1
+echo "compare exit=$?" >>progress.txt
+: >ALL.DONE
