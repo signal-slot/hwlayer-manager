@@ -1,0 +1,22 @@
+#!/bin/sh
+# wrapper: set A (governor as found), then set B (performance pinned), with a DRM client scan around each
+cd "$(dirname "$0")" || exit 2
+while [ "$(date -u +%s)" -lt 1798675205 ]; do sleep 5; done
+scan() {
+    for p in /proc/[0-9]*; do
+        ls -l $p/fd 2>/dev/null | grep -q '/dev/dri/' && cat $p/comm
+    done >"$1"
+}
+args="--device /dev/dri/card1 --soc fsl,imx8mp --sizes 64x64,256x256,1920x120,960x540,1920x1080 --paths shadow-frame,shadow-frame-heapsrc,shadow-frame-copysrc"
+scan out/a-clients-before.txt
+sh ./precompose-bench-board-run.sh --harness ./drm-harness --out out --label a --cpu 0 -- $args
+echo "a exit=$?"
+scan out/a-clients-after.txt
+scan out/b-clients-before.txt
+sh ./precompose-bench-board-run.sh --harness ./drm-harness --out out --label b --cpu 0 --pin-governor -- $args
+echo "b exit=$?"
+scan out/b-clients-after.txt
+./probe /dev/dri/card1 >out/probe.txt 2>&1
+cat /sys/devices/system/cpu/cpufreq/policy0/scaling_governor >out/governor-after.txt
+date -u +%Y-%m-%dT%H:%M:%SZ >out/after-date.txt
+: >out/ALL.DONE
