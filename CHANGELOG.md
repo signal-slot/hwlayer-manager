@@ -125,6 +125,7 @@ release, rename **Unreleased** to the version and date and open a new empty one.
 - composition-drm: `m2scene --top-format NV12|YUYV`, an opt-in variant with a YUV top layer, and dumb buffers for both formats; the default scene is unchanged (`docs/m2scene-options.md`).
 - composition-blend: test that a shadow buffer plus copy gives the pixels of an in-place blend (`crates/composition-blend/tests/shadow_copy.rs`, host only).
 - composition-drm: test of the `Generic` profile on the recorded Luna SL1680 plane topology (`crates/composition-drm/tests/generic_sl1680.rs`, host results on recorded data, not hardware evidence).
+- drm-harness, scripts: opt-in `precompose-bench --gap-us N` sleeps before every timed iteration and adds `gap_us=N` to the header; the bench scripts name the gap and do not combine logs with different gaps (`tools/drm-harness/README.md`, `scripts/precompose-bench-summary-README.md`).
 
 ### Changed
 
@@ -144,6 +145,12 @@ release, rename **Unreleased** to the version and date and open a new empty one.
 - composition-drm: `mode_test` placeholders no longer match the secrets pattern (2026-11-28).
 - scripts: the metrics scripts treat an `m2scene --top-format` run as a variant and do not report it as the fixed scene (`scripts/trace-to-metrics-README.md`, `scripts/m2scene-run-summary-README.md`, `scripts/board-compare-table-README.md`).
 - scripts: `board-metrics-run.sh` and `m2scene-sampler.sh` find the `m2scene` child on kernels without `CONFIG_PROC_CHILDREN` (host tests; `scripts/board-metrics-run-README.md`, `scripts/m2scene-sampler-README.md`).
+- scripts: `compose-latch-metrics.py` names `frame_times` records in the reasons of `COUNT latched=n/a` and `not_composed=n/a` (no value or exit code changes), and its self-test reads an excerpt of a live `vkms` log, a virtual device and not a timing result (`scripts/compose-latch-metrics-README.md`).
+- scripts: `check-all.sh --lint` also runs the `compose-latch-metrics` and precompose self-tests, `--help` prints the whole header comment, and scripts that name `bash` on their first line, `check-ffi-header.sh` included, are run with `bash` (`scripts/check-all-README.md`).
+- scripts: `check-zephyr-apps.sh` accepts an app without `src/` that compiles or names a sibling app's sources (`scripts/check-zephyr-apps-README.md`).
+- scripts: `check-no-board-secrets.sh` scans `.gz` and `.tgz` files, fails on one it cannot scan, and names the binary files it did not scan (`scripts/check-no-board-secrets-README.md`).
+- scripts: `vkms-harness-test.sh --fences` fails when the VM printed no `VM_TEST_RESULT=` line; its header and README no longer say that F1 is expected to fail on `vkms`, and the two `vkms` script READMEs give the VM timeout, command list and exit codes of the scripts (`scripts/vkms-harness-test-README.md`, `scripts/vkms-vm-test-README.md`).
+- composition-drm, drm-harness, liftoff-crosscheck: a README for the recorded SL1680 test data and comments on where the fixtures in three Rust files come from; no behaviour change (`crates/composition-drm/tests/data/sl1680/README.md`, `tools/drm-harness/src/fence_source.rs`).
 
 ### Removed
 
@@ -203,3 +210,11 @@ release, rename **Unreleased** to the version and date and open a new empty one.
 - docs: `docs/precomposition-latch-budget.md` section 4 uses the directly timed one-frame figures, and the page cites the measured mapping cost (2026-12-30).
 - docs: options and decision rules for an optional shadow buffer in `DrmBlender`, nothing decided or implemented (`docs/drm-blender-shadow-options.md`).
 - docs: how the SL1680 vendor driver handles a YUV layer on plane 32, read from **source** and corrected from the observed plane alpha values (`docs/sl1680-yuv-overlay-source.md`).
+- docs: live `vkms` runs of `--frame-records` with `--trace` and without `--precompose` (2026-12-30): a virtual device, not a hardware result (`docs/observed/vkms-frame-records-cases-2026-12-30.md`).
+- docs: section 9.4 of `docs/precomposition-design.md` gains the measured in-place 960x540 opaque `blend+sync` of three boards, **observed** 2026-12-30: Raspberry Pi 4 107.272 ms (`ondemand`), Verdin AM62P 196.226 ms (`performance`), Luna SL1680 116.032 ms (`schedutil`); CPU timing, not a displayed frame.
+- docs: `docs/drm-blender-shadow-options.md` gains the observed figures of seven boards, the fit bounds of the Raspberry Pi 4, Verdin AM62P and SL1680 among them, and a reading of each decision rule; CPU timing, nothing decided.
+- docs: one-frame path after a 16667 us sleep before each iteration against back to back on seven boards, **observed** 2026-12-30, under `performance` where it could be pinned and the governor as found; CPU timing, not a display-locked schedule or a displayed frame (`docs/observed/precompose-bench-paced-rpi5-2026-12-30.md`, `precompose-bench-paced-ok3572-c-2026-12-30.md`, `precompose-bench-paced-rpi4-2026-12-30.md`, `precompose-bench-paced-verdin-am62p-2026-12-30.md`, `precompose-bench-paced-armadillo-x2-2026-12-30.md`, `precompose-bench-paced-nanopc-t6-2026-12-30.md`, `precompose-bench-paced-sl1680-2026-12-30.md`).
+- docs: one-frame path with sleeps of 2000, 4000, 8000 and 16667 us, **observed** 2026-12-30, CPU timing under the governor as found: Raspberry Pi 5 (`ondemand`) and OK3572-C (`schedutil`) (`docs/observed/precompose-bench-gap-sweep-rpi5-2026-12-30.md`, `precompose-bench-gap-sweep-ok3572-c-2026-12-30.md`).
+- docs: `docs/precomposition-design.md` section 9.4 and `docs/precomposition-latch-budget.md` section 4 summarise the idle-gap runs; section 9.4 gives the `opaque` paced median at 960x540 and 1920x1080 as 0.970 to 1.022 times back to back under `performance` and 0.982 to 1.380 times under the governor as found (**inferred** from runs observed 2026-12-30); CPU timing, not a displayed frame.
+- docs: derived figures that differed from the raw logs are corrected in the precompose bench pages under `docs/observed/`, `docs/precomposition-design.md`, `docs/precomposition-latch-budget.md` and `docs/drm-blender-shadow-options.md`.
+- docs: the rows of `docs/board-regression-armadillo-x2-precompose-2026-12-24.md` are tagged and its timing rows relabelled so that the page checker accepts them.
