@@ -118,6 +118,8 @@ HZ = 996000000
 STEP = 996
 ITER = 20
 BOARD = "mimxrt1170_evk@B/mimxrt1176/cm7"
+# soc= of the header lines: SOC_VENDOR and CONFIG_SOC of that board.
+SOC = ("nxp,", "mimxrt1176")
 OUT_W, OUT_H = 1920, 1080
 # Line noise of a reset: a line of its own, then bytes (not UTF-8) in front of
 # the first line.
@@ -164,7 +166,7 @@ def blend_log(offset=0, noisy=(), stop=None):
              app.line("CACHE ", "on", "on", 0x70200),
              app.line("DWT lsr=", 0, 0, 0x40000001, 4012, 1),
              app.line("BENCH-INFO at=header", 45012),
-             app.line("PRECOMPOSE-BENCH", OUT_W, OUT_H, ITER)]
+             app.line("PRECOMPOSE-BENCH", *SOC, OUT_W, OUT_H, ITER)]
     cases = blend_cases(app)
     emitted = {"blend": 0, "blend+sync": 0}
     errors = 0
@@ -363,7 +365,7 @@ def engine_log(noisy=(), stop=None):
         app.line("CACHE ", "on", "on", 0x70200),
         app.line("DWT lsr=", 0, 0, 0x40000001, 4012, 1),
         app.line("ENGINE-INFO at=header", 45012),
-        app.line("ENGINE-BENCH v1", 720, 1280, 360, 640, ITER)]
+        app.line("ENGINE-BENCH v1", *SOC, 720, 1280, 360, 640, ITER)]
     k = count = errors = 0
     for scene, cases in scenes:
         lines.append(app.line("ENGINE-SCENE ", *scene))
@@ -514,7 +516,7 @@ def frame_log(noisy=(), stop=None):
         app.line("CACHE ", "on", "on", 0x70200),
         app.line("DWT lsr=", 0, 0, 0x40000001, 4012, 1),
         app.line("FRAME-INFO at=header", 45012),
-        app.line("FRAME-BENCH v1", out_w, out_h, iterations)]
+        app.line("FRAME-BENCH v1", *SOC, out_w, out_h, iterations)]
     count = errors = 0
     for k, (name, w, h, blend, spans) in enumerate(frame_cases(app), 1):
         lines.append(app.line(
@@ -977,6 +979,60 @@ for label, why, args in (
     rc, text = tool(*args)
     check(rc == 1 and text == "" and why in tool.err,
           "stopped-counter log refused: " + label)
+
+# --- the header of another SoC -----------------------------------------------
+
+# What the emulated apps print from the same sources: no vendor prefix, the
+# emulator's CONFIG_SOC and board. The reports read it and do not say RT1170.
+SOC, BOARD = ("", "an500"), "mps2/an500"
+for name, (data, _), done, args in (
+        ("blend", blend_log(), "BENCH-DONE", (REPORT,)),
+        ("engine", engine_log(), "ENGINE-DONE", (EP,) + DATED),
+        ("frame", frame_log(), "FRAME-DONE", (FRAME,) + DATED)):
+    rc, path, _ = capture("emulated-" + name, data, done)
+    text_rc, text = tool(*args + (path,))
+    titles = [t for t in text.splitlines() if t.startswith("Table: ")]
+    named = name == "blend" or all(
+        "not an RT1170 run: board mps2/an500" in t for t in titles) and titles
+    check(rc == 0 and b"soc=an500 " in data and text_rc == 0 and named,
+          "emulated %s header: read, board named" % name)
+SOC, BOARD = ("nxp,", "mimxrt1176"), "mimxrt1170_evk@B/mimxrt1176/cm7"
+
+# --- failed checks: every ERROR line is counted ------------------------------
+
+# The counts below are written by hand, so the sources are checked too: each
+# ERROR print of these two apps is followed by errors++.
+for name, key in (("rt1170_engine_bench", "ENGINE"),
+                  ("rt1170_producer_bench", "PRODUCER")):
+    app = App(name)
+    prints = re.findall(r'printk\("%s-ERROR.*?;\n(.*?)\n' % key, app.src, re.S)
+    check(prints and all(s.strip() == "errors++;" for s in prints),
+          "%s: each ERROR line is counted" % name)
+    args = (0, HZ) if key == "ENGINE" else (HZ,)
+    lines = app.boot() + [
+        app.line(key + "-ERROR DWT CYCCNT does not count"),
+        app.line(key + "-ERROR start-up failed", *args),
+        app.line(key + "-DONE status=fail cases=0", 2)]
+    check(lines[-1].endswith("errors=2"), "%s: start-up failure count" % name)
+    rc, path, _ = capture("startup-" + key, console(lines), key + "-DONE")
+    text_rc, text = tool(EP, *DATED + (path,))
+    check(rc == 1 and text_rc == 1 and text == "" and all(
+        line in tool.err for line in lines[-3:-1]),
+        "%s: start-up failure refused, both lines quoted" % name)
+
+app = App("rt1170_frame_bench")
+for label, line in (
+        ("zero sample", app.line("FRAME-ERROR case=%s span=%s has a sample",
+                                 "64x64-opaque", "blend", 0x01000000,
+                                 0x40000001)),
+        ("disabled", app.line("FRAME-ERROR case=%s span=%s cycle counter",
+                              "64x64-opaque", "-", 0, 0x40000000, 5))):
+    lines = app.boot() + [line, app.line("FRAME-DONE status=%s", "fail", 0, 1)]
+    rc, path, _ = capture("counter-" + label.split()[0], console(lines),
+                          "FRAME-DONE")
+    text_rc, text = tool(FRAME, *DATED + (path,))
+    check(rc == 1 and text_rc == 1 and text == "" and line in tool.err,
+          "frame counter check, %s: refused, line quoted" % label)
 
 # --- truncated logs: no done line --------------------------------------------
 

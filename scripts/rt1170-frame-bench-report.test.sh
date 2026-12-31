@@ -2,8 +2,9 @@
 # Self-test for rt1170-frame-bench-report.py.
 # Run: sh scripts/rt1170-frame-bench-report.test.sh
 # SYNTHETIC: every console log below is made up (invented numbers, written by
-# hand in the app's formats) and says so in its first line. None is a board run
-# and no figure in them is a measurement.
+# hand in the app's formats) and says so in its first line. The committed log of
+# the emulated app (tests/board/mps2_an500_frame_bench/qemu-run-*.txt) is read
+# too. None is a board run and no figure in them is a measurement.
 here=$(cd "$(dirname "$0")" && pwd)
 report=$here/rt1170-frame-bench-report.py
 work=$(mktemp -d "${TMPDIR:-/tmp}/rt1170-frame-report-test.XXXXXX") || exit 2
@@ -108,6 +109,51 @@ refused '/^FRAME-CASE case=64x64/d; s/cases=2/cases=1/' 'has no FRAME-CASE' "spa
 refused '/SPAN case=no-overlay/d' 'no FRAME-SPAN line' "case without spans"
 refused 's/ns_max=30$/ns_max=30x/' 'malformed line' "garbled line"
 refused 's/ns_median=20 /ns_median=40 /' 'min <= median <= max' "median above max"
+
+# The lines of a failed counter check: refused, and quoted.
+for line in 'span=blend has a sample of 0 cycles, counter enabled: DEMCR=0x01000000 CTRL=0x40000001' \
+    'span=- cycle counter disabled: DEMCR=0x00000000 CTRL=0x40000000 min=5'; do
+    refused "s|^FRAME-DONE|FRAME-ERROR case=64x64-opaque $line\n&|" \
+        "FRAME-ERROR case=64x64-opaque $line" "counter check line (${line%% *})"
+done
+
+# Titles. An RT1170 log keeps them; another board is named and not called
+# RT1170; a log without the app line has no board to name.
+# titles NAME SUBJECT: every "Table:" line starts with "Table: SUBJECT ".
+titles() {
+    if [ $rc -eq 0 ] && grep -q '^Table: ' "$work/out" \
+        && ! grep '^Table: ' "$work/out" | awk -v s="Table: $2 " 'index($0, s) != 1' | grep -q .; then
+        ok "$1"
+    else
+        bad "$1: rc $rc, titles: $(grep '^Table: ' "$work/out")"
+    fi
+}
+run "$work/frame.txt" "$work/frame2.txt"
+titles "RT1170 titles" 'RT1170 frame-bench'
+has 'Table: RT1170 frame-bench run facts, run of 2026-12-30 (date given by the caller; the logs carry none).' \
+    "RT1170 facts title, whole line"
+has "Table: RT1170 frame-bench time per case, 2026-12-30, log frame.txt. span - is the whole frame. share = the span's median in percent of the case's median frame." \
+    "RT1170 case title, whole line"
+has 'Table: RT1170 frame-bench spread of the medians over 2 logs, 2026-12-30. span - is the whole frame. spread = highest - lowest median; % is of the lowest.' \
+    "RT1170 spread title, whole line"
+
+run "$(ls "$here/../tests/board/mps2_an500_frame_bench/"qemu-run-*.txt)"
+titles "committed emulated log" 'frame-bench (not an RT1170 run: board mps2/an500)'
+sed 's/board=mimxrt1170_evk[^ ]*/board=mps2\/an500/; s/soc=nxp,mimxrt1176/soc=an500/' \
+    "$work/frame.txt" > "$work/emu.txt"
+run "$work/emu.txt"
+titles "synthetic emulated log" 'frame-bench (not an RT1170 run: board mps2/an500)'
+run "$work/frame.txt" "$work/emu.txt"
+good "RT1170 and emulated logs together"
+has 'Table: frame-bench (not every log is an RT1170 run: board mps2/an500) run facts, run of 2026-12-30 (date given by the caller; the logs carry none).' \
+    "mixed logs, title over all"
+has "Table: RT1170 frame-bench time per case, 2026-12-30, log frame.txt. span - is the whole frame. share = the span's median in percent of the case's median frame." \
+    "mixed logs, RT1170 log keeps its title"
+has "Table: frame-bench (not an RT1170 run: board mps2/an500) time per case, 2026-12-30, log emu.txt. span - is the whole frame. share = the span's median in percent of the case's median frame." \
+    "mixed logs, emulated log's title"
+grep -v '^FRAME-INFO app=' "$work/frame.txt" > "$work/noboard.txt"
+run "$work/noboard.txt"
+titles "log without a board" 'frame-bench (board not in the log)'
 
 # A bad second log: nothing on stdout.
 head -n 16 "$work/frame.txt" > "$work/cut.txt"

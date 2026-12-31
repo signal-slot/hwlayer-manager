@@ -157,6 +157,11 @@ static bool span_used(const struct frame_case *fc, int s)
 static uint32_t samples[ITERATIONS];
 static uint32_t span_samples[SPANS][ITERATIONS];
 static uint32_t core_hz;
+/* The vendor prefix of soc= in the header line. Only an RT11xx build has one:
+ * its line reads nxp,mimxrt1176, and another SoC (the emulated board that
+ * builds this source) is not called NXP's. */
+#define SOC_VENDOR (IS_ENABLED(CONFIG_SOC_SERIES_IMXRT11XX) ? "nxp," : "")
+
 static unsigned int errors;
 static unsigned int case_lines;
 
@@ -491,8 +496,9 @@ static bool sample_ok(const char *name, int i, uint32_t cycles, uint32_t ms)
 }
 
 /* After a case's loop: the counter is still enabled and no sample is 0. A
- * debugger that disconnects can clear DEMCR.TRCENA at any time. */
-static bool counter_ok(const char *name, const uint32_t *v)
+ * debugger that disconnects can clear DEMCR.TRCENA at any time. span names the
+ * samples, "-" for the whole frame. */
+static bool counter_ok(const char *name, const char *span, const uint32_t *v)
 {
 	uint32_t demcr = DEMCR_REG;
 	uint32_t ctrl = DWT->CTRL;
@@ -504,8 +510,15 @@ static bool counter_ok(const char *name, const uint32_t *v)
 	if ((demcr & DEMCR_TRCENA) && (ctrl & DWT_CTRL_CYCCNTENA_Msk) && least != 0) {
 		return true;
 	}
-	printk("FRAME-ERROR case=%s cycle counter stopped: DEMCR=0x%08x CTRL=0x%08x min=%u\n",
-	       name, demcr, ctrl, least);
+	if ((demcr & DEMCR_TRCENA) && (ctrl & DWT_CTRL_CYCCNTENA_Msk)) {
+		printk("FRAME-ERROR case=%s span=%s has a sample of 0 cycles, counter enabled: "
+		       "DEMCR=0x%08x CTRL=0x%08x\n",
+		       name, span, demcr, ctrl);
+	} else {
+		printk("FRAME-ERROR case=%s span=%s cycle counter disabled: DEMCR=0x%08x "
+		       "CTRL=0x%08x min=%u\n",
+		       name, span, demcr, ctrl, least);
+	}
 	errors++;
 	return false;
 }
@@ -878,11 +891,12 @@ static void run_case(const struct frame_case *fc)
 
 	const int last = WARMUP + ITERATIONS - 1;
 
-	if (!counter_ok(fc->name, samples)) {
+	if (!counter_ok(fc->name, "-", samples)) {
 		return;
 	}
 	for (int s = 0; s < SPANS; s++) {
-		if (span_used(fc, s) && !counter_ok(fc->name, span_samples[s])) {
+		if (span_used(fc, s) &&
+		    !counter_ok(fc->name, span_name[s], span_samples[s])) {
 			return;
 		}
 	}
@@ -944,8 +958,8 @@ int main(void)
 	/* This uptime and the one at the end let a host that timestamps the
 	 * lines check the clock (rt1170_blend_bench README, "Clock and cycles"). */
 	printk("FRAME-INFO at=header uptime_ms=%" PRId64 "\n", k_uptime_get());
-	printk("FRAME-BENCH v1 soc=nxp,mimxrt1176 output=%ux%u iterations=%d\n", OUT_W, OUT_H,
-	       ITERATIONS);
+	printk("FRAME-BENCH v1 soc=%s%s output=%ux%u iterations=%d\n", SOC_VENDOR,
+	       CONFIG_SOC, OUT_W, OUT_H, ITERATIONS);
 	for (size_t c = 0; c < ARRAY_SIZE(cases); c++) {
 		run_case(&cases[c]);
 	}

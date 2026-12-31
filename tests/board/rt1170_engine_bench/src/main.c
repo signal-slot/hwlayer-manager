@@ -98,6 +98,11 @@ static const char *const span_name[SPANS] = {"before_blend", "blender", "blend_t
 static uint32_t samples[CALLS][ITERATIONS];
 static uint32_t span_samples[SPANS][ITERATIONS];
 static uint32_t core_hz;
+/* The vendor prefix of soc= in the header line. Only an RT11xx build has one:
+ * its line reads nxp,mimxrt1176, and another SoC (the emulated board that
+ * builds this source) is not called NXP's. */
+#define SOC_VENDOR (IS_ENABLED(CONFIG_SOC_SERIES_IMXRT11XX) ? "nxp," : "")
+
 static unsigned int errors;
 static unsigned int case_lines;
 
@@ -210,6 +215,7 @@ static bool dwt_init(void)
 	}
 	if (DWT->CTRL & DWT_CTRL_NOCYCCNT_Msk) {
 		printk("ENGINE-ERROR DWT has no cycle counter (CTRL=0x%08x)\n", DWT->CTRL);
+		errors++;
 		return false;
 	}
 	DWT->CYCCNT = 0;
@@ -229,6 +235,7 @@ static bool dwt_init(void)
 	       lsr, unlocked ? 1 : 0, DWT->CTRL, b - a, c1 - c0);
 	if (b == a) {
 		printk("ENGINE-ERROR DWT CYCCNT does not count\n");
+		errors++;
 		return false;
 	}
 	return true;
@@ -720,15 +727,16 @@ int main(void)
 	print_cache();
 	if (!abi || core_hz == 0 || !dwt_init()) {
 		printk("ENGINE-ERROR start-up failed (abi=%d hz=%u)\n", abi ? 1 : 0, core_hz);
-		printk("ENGINE-DONE status=fail cases=0 errors=1\n");
+		errors++;
+		printk("ENGINE-DONE status=fail cases=0 errors=%u\n", errors);
 		return 0;
 	}
 
 	/* This uptime and the one at the end let a host that timestamps the
 	 * lines check the clock (README, "Clock and cycles"). */
 	printk("ENGINE-INFO at=header uptime_ms=%" PRId64 "\n", k_uptime_get());
-	printk("ENGINE-BENCH v1 soc=nxp,mimxrt1176 output=%ux%u overlay=%ux%u iterations=%d\n",
-	       OUT_W, OUT_H, OVER_W, OVER_H, ITERATIONS);
+	printk("ENGINE-BENCH v1 soc=%s%s output=%ux%u overlay=%ux%u iterations=%d\n",
+	       SOC_VENDOR, CONFIG_SOC, OUT_W, OUT_H, OVER_W, OVER_H, ITERATIONS);
 	for (size_t s = 0; s < ARRAY_SIZE(scenes); s++) {
 		run_scene(&scenes[s]);
 	}
