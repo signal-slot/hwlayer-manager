@@ -16,6 +16,9 @@ such as a stopped counter or a cache that is off. For each case the page gives:
 - **Question above**: a deliberately pessimistic estimate. A result above it
   needs an explanation first. It is not a proven maximum.
 
+Section 11 does the same for the placements of
+[`tests/board/rt1170_tcm_bench`](../tests/board/rt1170_tcm_bench/README.md).
+
 ## 1. Check table
 
 Per covered pixel, at 996 MHz. Ranges run over the sizes and both output builds;
@@ -494,3 +497,223 @@ condition is false.
   matched exactly.
 - The per-pixel loop count was also done by hand from the listing (section 2).
 - The emulator has no timing. It says nothing about cycles.
+
+## 11. What tightly coupled memory should change (`rt1170_tcm_bench`)
+
+Written 2026-12-31, **before any board run** of
+[`tests/board/rt1170_tcm_bench`](../tests/board/rt1170_tcm_bench/README.md).
+Nothing here is measured. **It is never M1 to M3 evidence and not the choice of
+the M3-06 third target**, which stays with the owner. Sections 1 to 10 are
+unchanged and are about `rt1170_blend_bench` only.
+
+Tags: **[S]** read from source, that is from the app, the linked image, the Arm
+manual of section 4 or a cited page. **[I]** inferred: counted, calculated or
+assumed. Every time in this section is **[I]**.
+
+### 11.1 The expectations
+
+One frame is one pass over the 360x640 overlay. A bound is a difference of two
+`ns_median` values, in ms per frame.
+
+| comparison (README, "What each comparison answers") | kind | expected direction | bounds |
+|---|---|---|---|
+| **Stack:** `stack-sdram` minus `stack-dtcm` | both | zero or above: DTCM is not slower | refill part only: at most 0.54 (`opaque`) or 0.77 (`premul100`) with `src-sdram`, 1.32 or 1.53 with `src-dtcm-copy16`. Load latency: no bound |
+| **Overlay:** `src-dtcm-copy16` minus `src-sdram` | `opaque` | above zero: the copy does not pay | 0.13 to 2.25, without the SDRAM row effect (11.4) |
+| **Overlay:** the same | `premul100` | probably below zero: the copy pays. The bounds do not prove it | -2.10 to 1.97, without the row effect |
+| **Code:** `code-flash` minus `code-itcm` | both | about zero, either sign | none (11.5) |
+| **All three:** `code-flash.stack-sdram.src-sdram` minus `code-itcm.stack-dtcm.src-dtcm-copy16` | `opaque` | none can be given: a gain of unknown size (stack) against a loss (copy) | none |
+| **All three:** the same | `premul100` | probably above zero: all three together are faster | none |
+
+One more prediction is firmer than the two overlay rows, because the parts
+common to both kinds cancel: **the copy looks better for `premul100` than for
+`opaque`**. Its difference is lower by 0.28 to 2.23 ms (11.4).
+
+**Floors**, by the formula of section 4 with the counts of 11.2. The placement
+of stack and code does not change them.
+
+| `ce_blend` reads | `opaque`, ms | `premul100`, ms |
+|---|---|---|
+| `src-sdram` | 7.766 | 8.038 |
+| `src-dtcm-copy16` | 7.899 | 8.173 |
+
+A case below its floor is wrong, whatever its placement.
+
+### 11.2 Counts behind the bounds
+
+One timed pass, `code-flash`, both stacks alike. **[I]**: counted in an
+emulator from the linked image, as in section 10. The emulator has no timing.
+
+| kind | reads | I | B | T | L | M |
+|---|---|---|---|---|---|---|
+| `opaque` | `src-sdram` | 18009407 | 1615404 | 922259 | 3236567 | 2535684 |
+| `opaque` | `src-dtcm-copy16` | 18340587 | 1679766 | 925562 | 3303130 | 2537160 |
+| `premul100` | `src-sdram` | 18718094 | 1767273 | 938911 | 3301884 | 2537607 |
+| `premul100` | `src-dtcm-copy16` | 19057547 | 1832846 | 942682 | 3369890 | 2539200 |
+
+The in-place rows are those of `360x640-*-blend` in section 3 plus about 70
+instructions of the app. The ITCM image adds 1 to 80 instructions per pass (the
+veneers); its pixel loop has the same instructions.
+
+SDRAM lines of 32 bytes per pass, each counted once **[I]**:
+
+| lines | `src-sdram` | `src-dtcm-copy16` | derivation |
+|---|---|---|---|
+| overlay, for the blend or the copy | 28800 | 28800 | 360 x 640 x 4 / 32 |
+| overlay, for the map scan (`premul100` only) | 14720 | 0 | 23 runs x 640 rows |
+| destination, read | 29440 | 29440 | 46 lines x 640 rows; a row starts 16 bytes into a line |
+| destination, written back | up to 29440 | up to 29440 | the same lines, dirty |
+
+- **The second read is half a read.** The map scan stops at the first pixel of
+  a run whose alpha is not 0 **[S]** (`scan_run` in
+  `crates/composition-blend/src/lib.rs`). In `premul100` that is always pixel 0,
+  so the scan touches one of the two lines of each 16-pixel run. Section 5
+  charges it with every line, which only makes that figure more pessimistic.
+- **The scanned lines do not survive until the blend.** `ce_blend` finishes the
+  map before it blends, and the overlay is 921600 bytes against a D-cache of
+  32 KiB (assumed, as in
+  [`rt1170-blend-cache-clean-source.md`](rt1170-blend-cache-clean-source.md)).
+- **The destination is the same in all eight cases.** It stays in SDRAM, is
+  write-allocated and is read before it is written, for `opaque` too. Its
+  2 x 29440 line transfers take 2.38 ms at the peak rate and 8.92 ms at the
+  assumed 151.5 ns per line. No placement removes them. They cancel in every
+  difference, but they make every gain look smaller as a percentage.
+
+### 11.3 Stack in SDRAM or DTCM
+
+**Direction.** The pixel loop loads from the stack or structures on it 12 times
+per pixel (section 2). An SDRAM stack is cached, so these are nearly always
+D-cache hits. The core has the same "dual 32-bit load channels to TCM, data
+cache" for both **[S]** (DDI 0489D 1.2.3). DTCM differs in one way that can be
+counted: a line there cannot be evicted by the pixel stream.
+
+**Bound of the refill part.** A stack line is refilled only after another fill
+in its cache set evicted it, whatever the replacement policy. With 256 sets of 4
+ways (assumed), the pixel lines cause at most 228 fills per set (`opaque`, and
+`premul100` with the copy) or 288 (`premul100` in place). A pass touches 20
+(`opaque`) or 23 stack lines. Summing the smaller of accesses and fills + 1
+over them gives the most refills:
+
+| kind | reads | refills, at most | with as many write-backs, 151.5 ns each | refills if the cache were LRU |
+|---|---|---|---|---|
+| `opaque` | `src-sdram` | 1781 | 0.54 ms | 27 |
+| `opaque` | `src-dtcm-copy16` | 4348 | 1.32 ms | 241 |
+| `premul100` | `src-sdram` | 2529 | 0.77 ms | 38 |
+| `premul100` | `src-dtcm-copy16` | 5032 | 1.53 ms | 293 |
+
+This assumes that each pixel line is filled once per use. With LRU the cost is
+below 0.09 ms, about 1 % of the floor. The manual does not name the policy.
+
+**No bound for the latency part.** The manual does not give the latency of a
+D-cache hit or of a DTCM load. It also splits DTCM by word into D0TCM and D1TCM,
+so two loads can compete for one half; how often is not known.
+
+**What would contradict this:**
+
+| result | what it would mean | check first |
+|---|---|---|
+| `stack-dtcm` slower by more than the spread of the samples | DTCM loads cost more than cache hits, or DTCM has wait states | the `CASE-CHECK` address `stack_at`; then the `dtcm` read of [`rt1170_mem_bench`](../tests/board/rt1170_mem_bench/README.md) |
+| a gain above the refill bound | hits are slower than DTCM loads. The excess divided by 3.0 million stack loads per pass is the latency difference | the `CACHE` line: with the D-cache off, 12 loads x 20.2 ns (section 9) x 230400 = 56 ms |
+
+### 11.4 Overlay read from SDRAM or copied to DTCM first
+
+**The copy never saves an overlay read for `opaque`.** `ce_blend` reads each
+overlay line once, and so does `memcpy`. For `premul100` it saves the 14720
+lines of the map scan.
+
+| term, per frame | least, ms | most, ms | derivation |
+|---|---|---|---|
+| copy and 39 more calls, `opaque` | +0.132 | +1.227 | differences of the counts in 11.2. Least: (331180 - 64362 - 3303) / 2 cycles. Most: 530144 cycles by the pessimistic formula, plus 691200 because `memcpy` moves 4 words per `ldmia` and `stmia` |
+| the same, `premul100` | +0.135 | +1.239 | 135054 cycles; 542631 + 691200 cycles |
+| waiting for whole lines | 0 | +1.019 | the blend works for at least 33.5 cycles per pixel while the rest of a line arrives; `memcpy` cannot. At most 7 more SDRAM clocks (35.4 ns) x 28800 lines |
+| scan reads saved, `premul100` only | -2.231 | -0.297 | 14720 lines x 30 SDRAM clocks (151.5 ns, section 5) or x 4 clocks (20.2 ns, section 9), both assumptions |
+
+- The 691200 cycles: per 16 bytes, 3 more loads at 3 cycles each and 3 more
+  stores at 1 cycle, so 12 cycles x 57600.
+- **The 39 extra calls are a small part.** `memcpy` accounts for 305280 of the
+  331180 extra instructions of `opaque`; the calls and the row loop for 25900.
+- **`premul100` against `opaque`:** the copy and the line wait cancel up to
+  0.013 ms, which leaves the saved scan reads: 0.28 to 2.23 ms.
+- **Break-even for `premul100`:** the copy pays when a scan miss stalls the core
+  for longer than the copy cost divided by 14720 lines: 9.2 ns at the least
+  cost, 154 ns at the most. "Probably" in 11.1 rests on the 151.5 ns assumed in
+  section 5, near the top of that range.
+
+**Not bounded: SDRAM row changes.** In place, overlay reads alternate with
+destination reads and write-backs; the copy reads 16 overlay rows in one run,
+which may open fewer SDRAM rows. The bank mapping and the reordering in the SDRAM
+controller are not in the sources read here, so no figure is given. The effect
+favours the copy in both kinds.
+
+**What would contradict this:**
+
+| result | what it would mean | check first |
+|---|---|---|
+| `opaque` faster with the copy, by more than the spread | reading the overlay in place costs more than reading it in a run: the row effect | the same case with other `CONFIG_TCM_BENCH_BAND_ROWS`; then the `sdram` read and copy of `rt1170_mem_bench` |
+| `opaque` slower by more than 2.25 ms | `memcpy` or the line wait is dearer than assumed | the `placement` line: which memory `memcpy` runs from; then the I-cache in the `CACHE` line |
+| `premul100` slower with the copy | the break-even stall is not reached. This contradicts the assumed 151.5 ns, not the counts | the SDRAM read cost per line in `rt1170_mem_bench`, against the break-even |
+| the copy no better for `premul100` than for `opaque` | the scan reads cost nothing, or do not happen | `CASE-MEM`: `blend_reads` and `ce_blend_calls`; then the scan loop in the image |
+
+### 11.5 Code in flash or ITCM
+
+**Direction.** The untimed warm-up pass fills the I-cache. A pass touches 62 to
+105 code lines (at most 3360 bytes). In the default image they lie between
+0x300023b8 and 0x300094f4, and no two of them share a set if the I-cache is
+32 KiB with 2 ways (assumed). The timed passes should then not read flash at
+all. ITCM and the instruction fetch are both 64 bits wide **[S]** (DDI 0489D
+1.2.2, 1.3.6), so ITCM offers nothing that a warm cache lacks.
+
+**No bound can be justified**, for two reasons:
+
+- **Alignment.** The pixel loop starts at 0x30008ea2 in the flash image and at
+  0x4b0 in the ITCM image, 2 and 0 bytes into a 64-bit fetch. The loop takes two
+  branches per pixel. What a differently aligned target costs is not in
+  the manual. It could favour either image.
+- **`memcpy` and `memset` stay in flash** in both images, but at other
+  addresses. This touches the copy cases and the map clear.
+
+For scale only: reading 3360 bytes once per pass at 66.5 MB/s (section 9) would
+take 51 us before any latency, under 0.7 % of the floor. A cold cache at each
+pass would therefore hardly show in this app either.
+
+**What would contradict this:**
+
+| result | what it would mean | check first |
+|---|---|---|
+| `code-itcm` clearly faster, by a similar time per pixel in all eight cases | fetch alignment, or an I-cache that is off or misses | `icache=` in the `CACHE` line. With it off, section 9 expects about 3.4 us per pixel, which cannot be overlooked. Then compare the loop addresses |
+| `code-itcm` faster in some cases only | code lines evicting each other | the addresses in the `placement` line and the I-cache geometry in `CCSIDR`, which the app does not print |
+| `code-itcm` clearly slower | alignment, or ITCM wait states | the loop addresses, then the ITCM setup of the chip |
+
+### 11.6 All three together
+
+- **The figure is the sum of three single steps**, exactly: stack
+  (`code-flash`, `src-sdram`), then overlay (`code-flash`, `stack-dtcm`), then
+  code (`stack-dtcm`, `src-dtcm-copy16`). It adds no evidence of its own.
+- `opaque`: the stack step is a gain without an upper bound and the overlay step
+  a loss, so the sign is open. If the total is a gain, the best `opaque` case
+  should still be a `src-sdram` one.
+- `premul100`: no step is expected to lose, so the total should be a gain. The
+  overlay step is only "probably" a gain, and so is this.
+- **What would contradict this:** `src-dtcm-copy16` being the fastest `opaque`
+  case, or `premul100` losing in total. Look at the step that has the
+  unexpected sign and use its table above. If the total is not the sum of the
+  steps, figures from different logs or builds were mixed.
+
+### 11.7 Before comparing
+
+- **Use differences larger than the spread.** Compare `ns_min`, `ns_median` and
+  `ns_max` of both cases first. A difference inside their range decides nothing.
+- **A link to the plain bench:** `360x640-opaque-blend.code-flash.stack-sdram.src-sdram`
+  has the placement of `360x640-opaque-blend` in the 720x1280 build of
+  `rt1170_blend_bench`, and nearly the same instruction count. The same holds for
+  `premul100`. If these figures differ by more than the spread, find out why
+  before reading any comparison. The code and stack addresses differ between
+  the two images.
+
+**Method:** repository commit `e427ef16d3db`, board revision B, the toolchain of
+section 10. Both images (`code-flash`, `code-itcm`) were built with the commands
+of the app's README. `run_job` was run once per case in the emulator with the
+app's buffers and pixels; every run covered 230400 pixels. The LRU column of
+11.3 comes from replaying the SDRAM accesses through a model of 256 sets and 4
+ways. The stack pointer started near the top of the app's stack; a real thread
+starts a few words away, which can shift the stack counts slightly. The scripts
+are not committed.
