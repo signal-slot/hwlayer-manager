@@ -269,3 +269,116 @@ backend, which does not exist; anything about the panel's own refresh or the
 glass; or anything for LCDIFv2. Bus load from a concurrent blend may move the
 result, so a first run on an idle core says nothing about a loaded one
 (inferred).
+
+## 6. Can an underflow leave a stale count behind? (2026-12-31)
+
+**Not determinable from source. The driver does not exclude it.** The path is in
+the code. It runs if (a) `CUR_FRAME_DONE_IRQ` can set while its enable bit is
+clear and (b) a TX FIFO underflow occurs after `display_write` has returned. The
+source read here states neither. Nothing was built or run, and how often either
+happens is **not measured**. This section is evidence only, never M1 to M3, and
+the M3-06 choice stays with the owner.
+
+Zephyr v4.5.0 (`41d10b59730`), hal_nxp `a8b437ef`, path prefixes as above.
+**R** = H:`devices/RT/RT1170/periph/PERI_LCDIF.h`.
+
+### 6.1 Interrupts and the semaphore
+
+| Source | Enabled by | What the handler does when its flag is set | Tag |
+|---|---|---|---|
+| `CurFrameDone` | each `display_write` (D:242-244) | if `CUR_BUF == active_fb`: disables this interrupt and gives (D:420-426); otherwise nothing, it stays enabled | read from source |
+| `TxFifoUnderflow` | the same call | disables this interrupt (D:428-430); no give of its own | read from source |
+| `VsyncEdge` | the same call | disables this interrupt (D:431-433); no give of its own | read from source |
+| Bus master error, TX FIFO overflow | not enabled by the driver; init writes `CTRL1` with the byte-packing value only (H:`drivers/elcdif/fsl_elcdif.c:125`, `:41-67`) | nothing | read from source |
+
+| Fact | Where | Tag |
+|---|---|---|
+| The handler reads every pending flag and clears what it read. The read is masked by flag bits, not by enable bits | D:418-419; H:`drivers/elcdif/fsl_elcdif.h:35-37`, `:591-615` | read from source |
+| The `CurFrameDone` test looks at the flag and `CUR_BUF` only, not at whether that interrupt is enabled or raised this entry | D:420-421 | read from source |
+| The semaphore starts at 0 with limit 1; a give with no waiter stores one count | D:480; Z:`kernel/sem.c:124-127` | read from source |
+| The only give is D:426 and the only take is D:246, with no timeout. Nothing resets or drains it | D (whole file) | read from source (absence) |
+| Flag and enable are separate bits of `CTRL1`. The register header names the flag values "Interrupt Request Pending" and does not say whether a flag sets while disabled | R:719-747; H:`drivers/elcdif/fsl_elcdif.h:585-601` | read from source (wording and absence) |
+
+### 6.2 The call path
+
+All steps assume (a), and that the interrupt line is raised only by a flag whose
+enable is set (both inferred, not measured).
+
+| Step | What happens | Where | Tag |
+|---|---|---|---|
+| 1 | Write N-1 returns: the handler saw `CurFrameDone` with `CUR_BUF` at its buffer, gave, and disabled frame-done. No underflow has occurred, so the underflow interrupt stays enabled | D:246, D:420-430 | inferred |
+| 2 | A later blanking sets `CurFrameDone` again, without an interrupt | - | inferred, not measured |
+| 3 | An underflow raises the interrupt. The handler reads both flags. `CUR_BUF` still equals `active_fb`, so it **gives**. Nobody is waiting: count 1 | D:418-430 | inferred, not measured |
+| 4 | Write N stores the new address in `active_fb` and `NEXT_BUF`, enables the interrupts, and its take **returns at once** on the old count | D:104-148, D:227, D:241-246 | inferred |
+| 5 | Write N's frame-done interrupt is still enabled. When `CUR_BUF` reaches N's buffer the handler gives. Nobody is waiting: count 1 again | D:420-426 | inferred |
+
+A flag left pending from step 2 makes the handler run as soon as D:242-244
+enables the interrupts. `CUR_BUF` is then still the old buffer, so that entry
+gives nothing and does not prevent step 4 (inferred). The same holds for an
+underflow between D:104 and D:227 when the address changes (inferred).
+
+**What the next write does** (inferred):
+
+- **It starts after write N's give** (step 5): it too returns at once, and its
+  own give is left for the one after. One underflow can therefore put a caller
+  that leaves more than the latch time between writes out of step for many
+  calls, with no further underflow.
+- **It starts before that give:** the count is 0, so it waits. `active_fb` has
+  changed, so write N's give never happens, and the two are in step again. The
+  exception is a write that queues the address `CUR_BUF` already holds; §2.3
+  covers an unchanged address.
+
+An early return means the buffer the caller or driver writes next may still be
+on screen. With two driver buffers, a partial write made before the latch copies
+into the one being scanned (D:124-148, D:231). The semaphore does not report
+this: `display_write` returns 0 (D:96, D:247).
+
+**Other ways to a spurious give** (inferred, not measured):
+
+- A VSYNC interrupt left enabled after a return fires at the next VSYNC. It
+  gives only if its handler entry also finds `CurFrameDone` set, which in the
+  usual frame order means the entry was delayed past a following blanking
+  (D:420-433).
+- An underflow while `display_write` is waiting does not by itself release it:
+  the give still needs `CUR_BUF == active_fb` (D:420-421). It can move the
+  give to an entry other than the frame-done one.
+- Application code that enables these interrupts through the HAL, as the latch
+  probe's callback does, causes further gives (§5.1).
+
+If (a) is false, the underflow entry finds no `CurFrameDone` flag after the
+give, and the path above does not exist (inferred).
+
+[`rt1170-lcdifv2-source.md`](rt1170-lcdifv2-source.md) §4.1 names this case in
+one row of its eLCDIF comparison; its own driver enables a single source, so it
+has no underflow path (read from source, Z:`drivers/display/display_mcux_lcdifv2.c:125`,
+`:232-242`).
+
+### 6.3 What a board run would show
+
+**`tests/board/rt1170_latch_probe` as written would not notice it** (inferred
+from its source, not measured):
+
+- Its only `display_write` calls are three back-to-back ones at set-up
+  (`tests/board/rt1170_latch_probe/src/main.c:397-415`). They are not timed, and
+  an early return gives the same return value, 0. The trials store `NEXT_BUF`
+  through the HAL (`main.c:664`, `:692`) and never take the semaphore.
+- `underflow_events` is counted in the callback (`main.c:285-286`), registered
+  after those calls (`main.c:440-444`). A count of zero says nothing about
+  underflows before that, and a count above zero does not show a stale give.
+- Its latency step polls the flag with IRQ 54 disabled in the NVIC
+  (`main.c:599-620`), not with the peripheral enable bit cleared on purpose, so
+  it is not a test of (a).
+
+Only a board run can show the following (all **not measured**):
+
+- whether (a) holds: after a write returns, wait several frames and read
+  `CTRL1`; the frame-done flag set with its enable clear would settle it;
+- whether underflows occur with this panel, format and bus load, and when;
+- whether step 4 happens: time a `display_write` to a new buffer after such a
+  wait with an underflow in it. A return in microseconds when the next blanking
+  is far off is the early return.
+
+As a design only (inferred): rather than wait for a real underflow, an app might
+set the flag through the `CTRL1` SET alias (R:821) to run the handler. The
+header defines the bit; whether the hardware raises the interrupt for a flag set
+by software is not stated.
