@@ -192,7 +192,7 @@ blend. With the `source` part and the two blend parts of these logs that holds i
 (inferred; 640x360 `premul25` as found: 9.673 ms against 37.796 ms).
 
 The per-run spread of a total, (max - min) / median of the per-run medians, is at most 6.0 % as found and 8.6 % under
-`performance`, both at 64x64 (inferred). The medians of the two governors differ by about 1 % or less (inferred): the
+`performance`, both at 64x64 (inferred). The medians of the two governors differ by at most 1.4 % (inferred): the
 clock was at its maximum in every sample of both sets.
 
 ## Session
