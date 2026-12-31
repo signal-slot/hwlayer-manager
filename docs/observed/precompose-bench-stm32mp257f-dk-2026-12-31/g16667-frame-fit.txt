@@ -1,0 +1,53 @@
+Table: precompose-bench one-frame path (refresh, source, blend, copy) over 5 runs, observed 2026-12-30T11:27:17Z to 2026-12-30T11:38:01Z, paced: gap_us=16667 (idle sleep before each iteration)
+
+| size asked | dst | kind | source | shadow-frame refresh ms | shadow-frame source ms | shadow-frame blend ms | shadow-frame copy ms | shadow-frame total ms | total spread % | total ns_max ms | frame period ms | median fits | max fits | separate sum ms | total vs sum % |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| 64x64 | 64x64 | opaque | mapped | 0.142 | n/a | 0.721 | 0.007 | 0.874 | 1.48 | 1.070 | 16.667 | yes | yes | n/a | n/a |
+| 64x64 | 64x64 | opaque | heap | 0.142 | n/a | 0.182 | 0.008 | 0.333 | 1.51 | 0.603 | 16.667 | yes | yes | n/a | n/a |
+| 64x64 | 64x64 | opaque | copysrc | 0.143 | 0.146 | 0.182 | 0.007 | 0.479 | 1.53 | 0.601 | 16.667 | yes | yes | n/a | n/a |
+| 64x64 | 64x64 | premul100 | mapped | 0.143 | n/a | 0.768 | 0.007 | 0.923 | 0.72 | 1.150 | 16.667 | yes | yes | n/a | n/a |
+| 64x64 | 64x64 | premul100 | heap | 0.143 | n/a | 0.193 | 0.007 | 0.342 | 4.03 | 0.500 | 16.667 | yes | yes | n/a | n/a |
+| 64x64 | 64x64 | premul100 | copysrc | 0.142 | 0.145 | 0.193 | 0.007 | 0.490 | 3.01 | 0.716 | 16.667 | yes | yes | n/a | n/a |
+| 64x64 | 64x64 | premul25 | mapped | 0.143 | n/a | 0.610 | 0.007 | 0.760 | 0.64 | 0.891 | 16.667 | yes | yes | n/a | n/a |
+| 64x64 | 64x64 | premul25 | heap | 0.142 | n/a | 0.072 | 0.007 | 0.222 | 4.13 | 0.356 | 16.667 | yes | yes | n/a | n/a |
+| 64x64 | 64x64 | premul25 | copysrc | 0.143 | 0.146 | 0.071 | 0.007 | 0.367 | 1.20 | 0.477 | 16.667 | yes | yes | n/a | n/a |
+| 256x256 | 256x256 | opaque | mapped | 2.245 | n/a | 11.489 | 0.178 | 13.949 | 0.65 | 14.950 | 16.667 | yes | yes | n/a | n/a |
+| 256x256 | 256x256 | opaque | heap | 2.243 | n/a | 3.027 | 0.162 | 5.446 | 0.78 | 6.025 | 16.667 | yes | yes | n/a | n/a |
+| 256x256 | 256x256 | opaque | copysrc | 2.256 | 2.291 | 3.014 | 0.220 | 7.790 | 1.49 | 9.040 | 16.667 | yes | yes | n/a | n/a |
+| 256x256 | 256x256 | premul100 | mapped | 2.239 | n/a | 12.141 | 0.193 | 14.595 | 1.44 | 19.862 | 16.667 | yes | no | n/a | n/a |
+| 256x256 | 256x256 | premul100 | heap | 2.248 | n/a | 3.213 | 0.213 | 5.682 | 1.68 | 6.702 | 16.667 | yes | yes | n/a | n/a |
+| 256x256 | 256x256 | premul100 | copysrc | 2.272 | 2.292 | 3.144 | 0.260 | 7.982 | 1.13 | 11.167 | 16.667 | yes | yes | n/a | n/a |
+| 256x256 | 256x256 | premul25 | mapped | 2.235 | n/a | 9.667 | 0.182 | 12.108 | 0.69 | 14.822 | 16.667 | yes | yes | n/a | n/a |
+| 256x256 | 256x256 | premul25 | heap | 2.234 | n/a | 1.124 | 0.196 | 3.567 | 1.54 | 3.919 | 16.667 | yes | yes | n/a | n/a |
+| 256x256 | 256x256 | premul25 | copysrc | 2.262 | 2.293 | 1.120 | 0.246 | 5.927 | 0.65 | 6.468 | 16.667 | yes | yes | n/a | n/a |
+| 1920x120 | 1920x120 | opaque | mapped | 7.919 | n/a | 40.429 | 0.695 | 49.109 | 0.23 | 55.482 | 16.667 | no | no | n/a | n/a |
+| 1920x120 | 1920x120 | opaque | heap | 7.936 | n/a | 10.277 | 0.624 | 18.852 | 1.29 | 20.620 | 16.667 | no | no | n/a | n/a |
+| 1920x120 | 1920x120 | opaque | copysrc | 7.943 | 8.127 | 10.271 | 0.633 | 26.994 | 0.60 | 31.878 | 16.667 | no | no | n/a | n/a |
+| 1920x120 | 1920x120 | premul100 | mapped | 7.943 | n/a | 42.737 | 0.694 | 51.331 | 0.19 | 66.979 | 16.667 | no | no | n/a | n/a |
+| 1920x120 | 1920x120 | premul100 | heap | 7.934 | n/a | 11.081 | 0.629 | 19.650 | 0.65 | 20.399 | 16.667 | no | no | n/a | n/a |
+| 1920x120 | 1920x120 | premul100 | copysrc | 7.951 | 8.132 | 11.029 | 0.636 | 27.796 | 1.17 | 32.359 | 16.667 | no | no | n/a | n/a |
+| 1920x120 | 1920x120 | premul25 | mapped | 7.965 | n/a | 34.025 | 0.554 | 42.588 | 0.47 | 47.694 | 16.667 | no | no | n/a | n/a |
+| 1920x120 | 1920x120 | premul25 | heap | 7.921 | n/a | 4.050 | 0.481 | 12.478 | 1.45 | 17.131 | 16.667 | yes | no | n/a | n/a |
+| 1920x120 | 1920x120 | premul25 | copysrc | 7.939 | 8.117 | 4.019 | 0.541 | 20.698 | 0.88 | 22.779 | 16.667 | no | no | n/a | n/a |
+| 960x540 | 960x540 | opaque | mapped | 18.050 | n/a | 91.144 | 1.634 | 111.130 | 0.54 | 130.722 | 16.667 | no | no | n/a | n/a |
+| 960x540 | 960x540 | opaque | heap | 18.127 | n/a | 23.522 | 1.577 | 43.388 | 0.92 | 44.669 | 16.667 | no | no | n/a | n/a |
+| 960x540 | 960x540 | opaque | copysrc | 18.076 | 18.312 | 23.538 | 1.519 | 61.566 | 0.77 | 67.068 | 16.667 | no | no | n/a | n/a |
+| 960x540 | 960x540 | premul100 | mapped | 18.213 | n/a | 96.279 | 1.615 | 116.244 | 0.38 | 127.808 | 16.667 | no | no | n/a | n/a |
+| 960x540 | 960x540 | premul100 | heap | 18.142 | n/a | 25.056 | 1.531 | 44.943 | 0.83 | 49.310 | 16.667 | no | no | n/a | n/a |
+| 960x540 | 960x540 | premul100 | copysrc | 18.155 | 18.350 | 25.134 | 1.542 | 63.351 | 0.75 | 69.010 | 16.667 | no | no | n/a | n/a |
+| 960x540 | 960x540 | premul25 | mapped | 18.117 | n/a | 76.578 | 1.608 | 96.452 | 0.30 | 121.100 | 16.667 | no | no | n/a | n/a |
+| 960x540 | 960x540 | premul25 | heap | 18.097 | n/a | 9.129 | 1.494 | 28.742 | 1.75 | 32.968 | 16.667 | no | no | n/a | n/a |
+| 960x540 | 960x540 | premul25 | copysrc | 18.096 | 18.308 | 9.133 | 1.513 | 47.149 | 0.99 | 51.980 | 16.667 | no | no | n/a | n/a |
+| 1920x1080 | 1920x1080 | opaque | mapped | 73.825 | n/a | 364.274 | 5.263 | 443.988 | 0.73 | 473.499 | 16.667 | no | no | n/a | n/a |
+| 1920x1080 | 1920x1080 | opaque | heap | 72.987 | n/a | 92.746 | 5.140 | 170.947 | 0.30 | 193.154 | 16.667 | no | no | n/a | n/a |
+| 1920x1080 | 1920x1080 | opaque | copysrc | 73.792 | 73.930 | 92.734 | 4.929 | 244.764 | 1.18 | 264.474 | 16.667 | no | no | n/a | n/a |
+| 1920x1080 | 1920x1080 | premul100 | mapped | 73.811 | n/a | 384.782 | 5.013 | 463.748 | 0.69 | 475.755 | 16.667 | no | no | n/a | n/a |
+| 1920x1080 | 1920x1080 | premul100 | heap | 72.664 | n/a | 98.090 | 4.886 | 175.679 | 0.29 | 181.219 | 16.667 | no | no | n/a | n/a |
+| 1920x1080 | 1920x1080 | premul100 | copysrc | 73.777 | 73.854 | 98.037 | 5.030 | 250.392 | 0.94 | 258.167 | 16.667 | no | no | n/a | n/a |
+| 1920x1080 | 1920x1080 | premul25 | mapped | 73.658 | n/a | 306.024 | 5.062 | 385.045 | 0.51 | 404.021 | 16.667 | no | no | n/a | n/a |
+| 1920x1080 | 1920x1080 | premul25 | heap | 72.876 | n/a | 35.575 | 5.154 | 113.612 | 0.23 | 121.759 | 16.667 | no | no | n/a | n/a |
+| 1920x1080 | 1920x1080 | premul25 | copysrc | 73.753 | 74.013 | 35.551 | 4.895 | 187.779 | 1.56 | 192.917 | 16.667 | no | no | n/a | n/a |
+
+Sizes whose median total fits the frame period 16.667 ms (60 Hz), by size asked for, gap_us=16667: opaque mapped: 64x64, 256x256; opaque heap: 64x64, 256x256; opaque copysrc: 64x64, 256x256; premul100 mapped: 64x64, 256x256; premul100 heap: 64x64, 256x256; premul100 copysrc: 64x64, 256x256; premul25 mapped: 64x64, 256x256; premul25 heap: 64x64, 256x256, 1920x120; premul25 copysrc: 64x64, 256x256.
+
+Sums, differences and fits are inferred (computed) from observed medians. A CPU blend timing is not a display result and never counts toward M1, M2 or M3.
