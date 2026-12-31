@@ -132,6 +132,87 @@ refused '/^DWT /d' 'missing DWT line' "missing DWT line"
 refused 's/ns_median=10240/ns_median=1x/' 'malformed line' "garbled BENCH line"
 refused '/^PRECOMPOSE-BENCH/p' 'second header' "two runs in one log"
 
+# tcm-bench logs. MADE UP: the lines are the printk formats of the app's
+# src/main.c, read from it here and filled with invented values. Not a board
+# run, not an emulated run.
+python3 -I - "$here/../tests/board/rt1170_tcm_bench/src/main.c" "$work" <<'PY' || bad "tcm log generation"
+import re
+import sys
+
+source, work = sys.argv[1:]
+# "%" PRId64 "..." is one format: join it, also across a line end.
+text = re.sub(r'"\s*PRI[du]64\s*"', "d", open(source).read())
+formats = [
+    "".join(re.findall(r'"((?:[^"\\]|\\.)*)"', m)).replace("\\n", "").replace("%p", "0x%08x")
+    for m in re.findall(r'printk\(\s*((?:"(?:[^"\\]|\\.)*"\s*)+)', text)
+]
+
+
+def line(start, *values):
+    found = [f for f in formats if f.startswith(start)]
+    assert len(found) == 1, (start, found)
+    return found[0] % values
+
+
+for code, region, hz in (("flash", "FLASH", 996000000), ("itcm", "ITCM", 996000000)):
+    out = [
+        "SYNTHETIC console log: invented numbers, not a board run",
+        line("BENCH-INFO app=", "mimxrt1170_evk@B/mimxrt1176/cm7", 720, 1280, 20, 16, code),
+        line("CLOCK m7_root_hz=", hz, hz, 528000000),
+        line("CLOCK ns_from=m7_root", hz),
+        line("CACHE ", "on", "on", 0x70200),
+        line("DWT lsr=", 0, 0, 0x40000001, 4012, 1),
+        line("PRECOMPOSE-BENCH v1 ", 720, 1280, 20),
+    ]
+    count = 0
+    for kind in ("opaque", "premul100"):
+        for stack in ("SDRAM", "DTCM"):
+            for src, reads, calls in (("sdram", "SDRAM", 1), ("dtcm-copy16", "DTCM", 40)):
+                name = "360x640-%s-blend.code-%s.stack-%s.src-%s" % (
+                    kind, code, stack.lower(), src)
+                count += 1
+                median = 230400 * (count + 1)
+                out += [
+                    line("CASE-MEM ", name, region, stack, "SDRAM", "SDRAM", reads,
+                         "none" if kind == "opaque" else "SDRAM", calls, 720, 1280, 180, 320),
+                    line("CASE-CHECK case=%s ok", name, 0x20000f00),
+                    line("CASE-CYCLES ", name, 230400, median, median, median),
+                    line("BENCH case=", name, 360, 640, 360, 640, 230400,
+                         median, median, median),
+                ]
+    out += [line("BENCH-END ", count), line("BENCH-DONE status=%s", "ok", 0)]
+    with open("%s/tcm-%s.txt" % (work, code), "w", newline="") as f:
+        f.write("\r\n".join(out) + "\r\n")
+PY
+
+head='| case | overlay | code | stack | dst mem | src mem | blend_reads | map mem | covered px | path | median ns/frame | ns/covered px | cycles/covered px | spread |'
+for code in flash itcm; do
+    region=$(echo $code | tr a-z A-Z)
+    run --frame-ms 16.667 "$work/tcm-$code.txt"
+    [ $rc -eq 0 ] && ok "tcm $code log exits 0" || bad "tcm $code rc $rc: $(cat "$work/err")"
+    has 'Table: RT1170 tcm-bench run facts, from the console log.' "tcm $code title"
+    has '| core clock used for ns | 996000000 Hz, from m7_root |' "tcm $code clock"
+    has '| cache | D-cache on, I-cache on, CCR 0x00070200 |' "tcm $code cache"
+    has '| DWT check | counts: 4012 cycles over the check loop, read overhead 1 cycles, CTRL 0x40000001, LSR 0x00000000, unlocked 0 |' "tcm $code DWT"
+    has "$head" "tcm $code columns"
+    has "| 360x640-opaque-blend.code-$code.stack-sdram.src-sdram | 360x640 | $region | SDRAM | SDRAM | SDRAM | SDRAM | none | 230400 | blend | 460800 | 2.00 | 2.00 | 0.0 % |" "tcm $code direct row"
+    has "| 360x640-premul100-blend.code-$code.stack-dtcm.src-dtcm-copy16 | 360x640 | $region | DTCM | SDRAM | SDRAM | DTCM | SDRAM | 230400 | blend | 2073600 | 9.00 | 9.00 | 0.0 % |" "tcm $code copy row"
+    [ "$(grep -c '^| 360x640-.*| 230400 |' "$work/out")" -eq 8 ] && ok "tcm $code 8 case rows" || bad "tcm $code case rows"
+    has 'No blend / blend+sync pair in this log.' "tcm $code no pair"
+done
+
+# Each app's CASE-MEM form only, and importers of the script still refuse tcm.
+sed 's/ blend_reads=[A-Z]*//' "$work/tcm-flash.txt" > "$work/bad.txt"
+run "$work/bad.txt"
+[ $rc -eq 1 ] && [ ! -s "$work/out" ] && grep -q 'malformed line' "$work/err" \
+    && ok "tcm CASE-MEM without blend_reads refused" || bad "tcm without blend_reads: rc $rc"
+refused 's/^CASE-MEM case=64x64-opaque-blend dst=/CASE-MEM case=64x64-opaque-blend code=FLASH stack=SDRAM dst=/' \
+    'malformed line' "tcm fields in a blend-bench log"
+python3 -I "$here/rt1170-blend-vs-memory.py" "$work/tcm-flash.txt" "$work/good.txt" \
+    > "$work/out" 2> "$work/err"
+[ $? -eq 1 ] && [ ! -s "$work/out" ] && grep -q 'BENCH-INFO app=rt1170_tcm_bench' "$work/err" \
+    && ok "blend-vs-memory still refuses a tcm log" || bad "blend-vs-memory tcm: $(cat "$work/err")"
+
 # Usage and read errors.
 exits2() { name=$1; shift; run "$@"; [ $rc -eq 2 ] && [ ! -s "$work/out" ] && ok "$name exits 2" || bad "$name rc $rc"; }
 exits2 "no argument"

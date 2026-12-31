@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
-"""Report tables from a console log of tests/board/rt1170_blend_bench.
+"""Report tables from a console log of tests/board/rt1170_blend_bench or
+rt1170_tcm_bench.
 
 Usage: rt1170-blend-bench-report.py [--frame-ms MS]... CONSOLE_LOG
 
 Prints Markdown: the run facts, one row per case, the D-cache sync cost of
 each blend / blend+sync pair and, with --frame-ms, whether each median is below
-that period. See rt1170-blend-bench-report-README.md for the input lines, the
+that period. A tcm-bench log adds the code, stack and blend_reads columns. See rt1170-blend-bench-report-README.md for the input lines, the
 columns and the pairing rule. Exit 0: tables printed; 1: the log is refused
 (the reason goes to stderr, nothing to stdout); 2: usage or read error.
 """
@@ -28,7 +29,11 @@ DIM = r"[1-9][0-9]*x[1-9][0-9]*"
 WORD = r"[^\s|`]+"
 MEM = r"SDRAM|OCRAM|DTCM"
 
-APP = re.compile(r"BENCH-INFO app=rt1170_blend_bench board=(?P<board>" + WORD + r") ")
+APP = re.compile(
+    r"BENCH-INFO app=(?P<app>rt1170_blend_bench) board=(?P<board>" + WORD + r") ")
+TCM = "rt1170_tcm_bench"
+APP_OR_TCM = re.compile(
+    r"BENCH-INFO app=(?P<app>rt1170_blend_bench|" + TCM + r") board=(?P<board>" + WORD + r") ")
 HEADER = re.compile(
     r"PRECOMPOSE-BENCH v1 date=" + WORD + r" soc=(?P<soc>" + WORD + r") "
     r"output=(?P<output>" + DIM + r") format=(?P<format>" + WORD + r") "
@@ -48,6 +53,10 @@ DWT = re.compile(
 CASE_MEM = re.compile(
     r"CASE-MEM case=" + NAME + r" dst=(?P<dst>" + MEM + r") src=(?P<src>" + MEM + r") "
     r"map=(?P<map>" + MEM + r"|none) ")
+TCM_CASE_MEM = re.compile(
+    r"CASE-MEM case=" + NAME + r" code=(?P<code>FLASH|ITCM) stack=(?P<stack>" + MEM + r") "
+    r"dst=(?P<dst>" + MEM + r") src=(?P<src>" + MEM + r") "
+    r"blend_reads=(?P<reads>" + MEM + r") map=(?P<map>" + MEM + r"|none) ")
 CASE_CHECK = re.compile(r"CASE-CHECK case=" + NAME + r" (?P<result>ok|fail)(?: .*)?$")
 CASE_CYCLES = re.compile(
     r"CASE-CYCLES case=" + NAME + r" covered=(?P<covered>[0-9]+) min=(?P<min>[0-9]+) "
@@ -77,7 +86,9 @@ def once(store, key, value, what, where):
     store[key] = value
 
 
-def parse(text):
+def parse(text, tcm=False):
+    """tcm: also accept a tcm-bench log. Off for importers of this file, which
+    do not know that its CASE-MEM src= is not where the blend reads from."""
     run = {}  # the once-per-run lines
     mem, checks, cycles, benches = {}, {}, {}, {}
     done, errors = [], []
@@ -91,7 +102,8 @@ def parse(text):
         key = found.group(0)
         if key == "BENCH-INFO ":
             if line.startswith("BENCH-INFO app="):
-                once(run, "app", match(APP, line, where), "BENCH-INFO app line", where)
+                once(run, "app", match(APP_OR_TCM if tcm else APP, line, where),
+                     "BENCH-INFO app line", where)
         elif key == "BENCH-ERROR ":
             errors.append(line)
         elif key == "PRECOMPOSE-BENCH v1 ":
@@ -116,6 +128,8 @@ def parse(text):
                 "CASE-CYCLES ": (CASE_CYCLES, cycles, "CASE-CYCLES"),
                 "BENCH case=": (BENCH, benches, "BENCH"),
             }[key]
+            if key == "CASE-MEM " and run.get("app", {}).get("app") == TCM:
+                regex = TCM_CASE_MEM
             fields = match(regex, line, where)
             name = fields["name"]
             once(store, name, fields, "%s line for case %s" % (what, name), where)
@@ -163,6 +177,8 @@ def validate(run, mem, checks, cycles, benches, done, errors):
             "cycles": int(cycles[name]["median"]),
             "mem": (mem[name]["dst"], mem[name]["src"], mem[name]["map"]),
         })
+        if run["app"]["app"] == TCM:
+            cases[-1].update({k: mem[name][k] for k in ("code", "stack", "reads")})
     return cases
 
 
@@ -201,7 +217,9 @@ def table(head, rows):
 def report(run, cases, periods):
     head, clock, roots = run["header"], run["clock"], run["roots"]
     cache, dwt = run["cache"], run["dwt"]
-    out = ["Table: RT1170 blend-bench run facts, from the console log.", ""]
+    tcm = run["app"]["app"] == TCM
+    out = ["Table: RT1170 %s run facts, from the console log."
+           % ("tcm-bench" if tcm else "blend-bench"), ""]
     out += table(["fact", "value"], [
         ("board target", "`%s`" % run["app"]["board"]),
         ("soc", head["soc"]),
@@ -219,14 +237,18 @@ def report(run, cases, periods):
 
     out += ["", "Table: blend time per case. ns/covered px = median ns / covered; "
             "cycles/covered px = median cycles / covered; spread = (max - min) / median.", ""]
+    place = ["code", "stack"] if tcm else []
+    reads = ["blend_reads"] if tcm else []
     out += table(
-        ["case", "overlay", "dst mem", "src mem", "map mem", "covered px", "path",
+        ["case", "overlay"] + place + ["dst mem", "src mem"] + reads +
+        ["map mem", "covered px", "path",
          "median ns/frame", "ns/covered px", "cycles/covered px", "spread"],
-        [(c["name"], c["dst"]) + c["mem"] +
-         (c["covered"], c["path"], c["median"],
+        [[c["name"], c["dst"]] + [c[k] for k in place] + list(c["mem"][:2]) +
+         ([c["reads"]] if tcm else []) +
+         [c["mem"][2], c["covered"], c["path"], c["median"],
           "%.2f" % (c["median"] / c["covered"]),
           "%.2f" % (c["cycles"] / c["covered"]),
-          "%.1f %%" % (100 * (c["max"] - c["min"]) / c["median"]))
+          "%.1f %%" % (100 * (c["max"] - c["min"]) / c["median"])]
          for c in cases])
 
     found, alone = pairs(cases)
@@ -269,7 +291,8 @@ def period(text):
 
 def main(argv):
     ap = argparse.ArgumentParser(prog=PROG + ".py", allow_abbrev=False,
-                                 description="Report tables from an RT1170 blend-bench log.")
+                                 description="Report tables from an RT1170 blend-bench or "
+                                 "tcm-bench log.")
     ap.add_argument("--frame-ms", action="append", default=[], type=period, metavar="MS",
                     help="frame period to compare each median with (repeatable)")
     ap.add_argument("log", metavar="CONSOLE_LOG")
@@ -281,7 +304,7 @@ def main(argv):
         print("%s: %s" % (PROG, e), file=sys.stderr)
         return 2
     try:
-        run, *rest = parse(text)
+        run, *rest = parse(text, tcm=True)
         cases = validate(run, *rest)
     except Bad as e:
         print("%s: %s: %s" % (PROG, args.log, e), file=sys.stderr)
