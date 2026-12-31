@@ -916,6 +916,29 @@ check(rc == 0
       in text and "the frame-done event |" not in text,
       "latch report: status=ok with 'none reason=' accepted, no figure")
 
+# --- dates in 2027 -----------------------------------------------------------
+
+# The board sessions may run in 2027: the same captures through every tool that
+# takes or prints a date.
+new_year, later = "2027-01-05", []
+for run in range(len(benches)):
+    rc, text = tool(EXTRACT, os.path.join(work, "blend%d.log" % run),
+                    "%sT10:0%d:00Z" % (new_year, run))
+    later.append(save("bench-2027-%d.log" % run, text))
+rc, text = tool(SUMMARY, later[0])
+check(rc == 0 and "observed %sT10:00:00Z" % new_year in text,
+      "2027: extract.sh -> precompose-bench-summary.py")
+rc, text = tool(RUNS, *later)
+check(rc == 0 and "observed %sT10:00:00Z to %sT10:04:00Z" % (new_year, new_year)
+      in text, "2027: extract.sh x 5 -> precompose-bench-runs.py")
+for label, args in (("engine", (EP, engine_path)),
+                    ("producer", (EP, producer_path)),
+                    ("frame", (FRAME, frame_path)),
+                    ("latch", (LATCH, latch_path))):
+    rc, text = tool(args[0], "--date", new_year, args[1])
+    check(rc == 0 and new_year in text and "2026-" not in text,
+          "2027: %s report dated %s" % (label, new_year))
+
 # --- stopped cycle counter: the apps' guards ---------------------------------
 
 stopped = {}
