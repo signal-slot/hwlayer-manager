@@ -14,7 +14,8 @@ Tags used (as in `docs/drm-refresh-period-source.md`): **read from source** is w
 - Read through a web fetch on 2026-11-29 (a direct download was not possible in this session). The raw files carry no line numbers in that form, so functions are cited by name only.
 - Functions read in `drm_vblank.c`: `send_vblank_event`, `drm_crtc_send_vblank_event`, `drm_crtc_arm_vblank_event`, `drm_vblank_count_and_time`, `drm_crtc_vblank_count_and_time`, `drm_crtc_get_last_vbltimestamp`, `drm_get_last_vbltimestamp`, the timestamp part of `drm_update_vblank_count` and of `drm_crtc_vblank_helper_get_vblank_timestamp_internal`, and the module parameters. In `drm.h`: `struct drm_event`, `struct drm_event_vblank`, `DRM_EVENT_FLIP_COMPLETE`, `DRM_CAP_TIMESTAMP_MONOTONIC`.
 - In this repository: `crates/composition-drm/examples/m2scene.rs` and the `LatchInfo` part of `crates/composition-drm/src/lib.rs`, at commit `6aa1222` of this branch's base. Nothing was changed.
-- Boards run other kernels (6.6.x, 6.12.x, 6.18.x vendor trees). That these core functions are the same there was not checked (not settled).
+- Boards run other kernels (6.6.x, 6.12.x, 6.18.x vendor trees). That these core functions are the same there was not checked when this page was written. Narrowed 2026-12-31: see the open questions.
+- Updated 2026-12-31 (plan #505, `flip-pages-align`): the open questions below were closed or narrowed with [`presented-frame-flip-time-source.md`](presented-frame-flip-time-source.md), and §6 was corrected for vc4 and LTDC. For this, `drm_vblank.c` at `v6.6` was downloaded; the line numbers cited as `v6.6 drm_vblank.c:N` are from that file.
 
 ## 1. The event and its fields
 
@@ -44,14 +45,14 @@ Tags used (as in `docs/drm-refresh-period-source.md`): **read from source** is w
 
 When the driver uses the core helper `drm_crtc_vblank_helper_get_vblank_timestamp`, the time is computed from the scanout position: it reads `vpos`/`hpos` with a raw time `etime`, converts the position to `delta_ns = (vpos * crtc_htotal + hpos) * 1000000 / crtc_clock`, and returns `etime - delta_ns`, which its comment calls the "final vblank_time timestamp for **end of vblank**" (read from source (Linux v6.6, drm_vblank.c:drm_crtc_vblank_helper_get_vblank_timestamp_internal)). So the precise timestamp is the start of scanout of the first active line (end of vblank), **not** the start of vblank. It can be later than the interrupt that computed it, because `delta_ns` "can be negative if start of scanout hasn't happened yet" (read from source, same function).
 
-Edge case: `drm_update_vblank_count` stores `t_vblank = 0` when no precise timestamp was obtained and the call was not from the vblank interrupt (read from source (Linux v6.6, drm_vblank.c:drm_update_vblank_count)). Whether a flip event can then carry time 0 is **not settled**.
+Edge case: `drm_update_vblank_count` stores `t_vblank = 0` when no precise timestamp was obtained and the call was not from the vblank interrupt (read from source (Linux v6.6, drm_vblank.c:drm_update_vblank_count)). Narrowed 2026-12-31. In this function a count that changes without a precise time outside an interrupt needs a hardware frame counter: without one the change is 0 and the function returns before storing (inferred from v6.6 drm_vblank.c:327-330, :353-356, :364-367). `drm_reset_vblank_timestamp`, run when vblank is switched on, also stores 0 when there is no precise time, counter or not (read from source (v6.6 drm_vblank.c:254-261, :1502)). A later vblank interrupt replaces it. Whether an event sent directly, before that interrupt, can carry the 0 is **not settled**.
 
 ### The two send paths
 
 - `drm_crtc_send_vblank_event`: the driver sends the event itself (usually from its interrupt handler), with the stored vblank time as above (read from source (Linux v6.6, drm_vblank.c:drm_crtc_send_vblank_event)).
-- `drm_crtc_arm_vblank_event`: queues the event on `vblank_event_list` for vblank count `drm_crtc_accurate_vblank_count(crtc) + 1`, the next vblank (read from source (Linux v6.6, drm_vblank.c:drm_crtc_arm_vblank_event)). Its doc comment warns that a vblank racing the commit makes the event go out one vblank late, and says drivers without a "go" bit should send from their interrupt handler instead (read from source, same function). The function that later sends queued events (`drm_handle_vblank_events`) was **not read**, so the timestamp on this path is **not settled** (inferred: it uses the same stored vblank time).
+- `drm_crtc_arm_vblank_event`: queues the event on `vblank_event_list` for vblank count `drm_crtc_accurate_vblank_count(crtc) + 1`, the next vblank (read from source (Linux v6.6, drm_vblank.c:drm_crtc_arm_vblank_event)). Its doc comment warns that a vblank racing the commit makes the event go out one vblank late, and says drivers without a "go" bit should send from their interrupt handler instead (read from source, same function). Queued events are sent by `drm_handle_vblank_events`, called from `drm_handle_vblank` after the count is updated; it takes the time from `drm_vblank_count_and_time` and passes it to `send_vblank_event` (read from source (v6.6 drm_vblank.c:1942-1955, :2016)). So this path carries the same stored vblank time as the direct one (read 2026-12-31; earlier not settled).
 
-Which path a driver takes, whether it supplies `get_vblank_timestamp`, and so which of the moments above the event carries, **differs per driver**. That is for the driver pages, not this one.
+Which path a driver takes, whether it supplies `get_vblank_timestamp`, and so which of the moments above the event carries, **differs per driver**. For the six presented-frame boards see [`presented-frame-flip-time-source.md`](presented-frame-flip-time-source.md) §3.
 
 ## 4. Resolution: microseconds, truncated
 
@@ -70,22 +71,22 @@ Which path a driver takes, whether it supplies `get_vblank_timestamp`, and so wh
 
 (inferred from sections 3 to 5)
 
-- Commit-to-latched is `commit t` (m2scene's clock when the commit was recorded, after the call returned) to `latched tev` (the kernel's vblank time). It does **not** include the time from the interrupt to m2scene reading the event (wake-up, `read`, parsing). That part is `latched t - latched tev` and is in the log, but no metric uses it today.
-- With a driver that supplies precise timestamps, `tev` is the computed end of vblank and can be a little after the interrupt. With the `ktime_get()` fallback, `tev` is when the vblank was processed, which adds interrupt latency to commit-to-latched and spreads it by that latency's jitter.
+- Commit-to-latched is `commit t` (m2scene's clock when the commit was recorded, after the call returned) to `latched tev` (the kernel's vblank time). It does **not** include the time from the interrupt to m2scene reading the event (wake-up, `read`, parsing). `latched t - latched tev` is in the log, but no metric uses it today. Corrected 2026-12-31: that difference equals this delay only where the event is sent at or after `tev`. On vc4 and LTDC the event can leave up to about one vblank before the time it carries, so the difference can be negative and is not the delay by itself (inferred; [`presented-frame-flip-time-source.md`](presented-frame-flip-time-source.md) §5, §8, §9, read at 6.12.47, 6.18.50 and 6.6.129, not this page's `v6.6`).
+- With a driver that supplies precise timestamps, `tev` is the computed end of vblank and can be after the interrupt, on vc4 and LTDC by up to about one vblank (inferred; [`presented-frame-flip-time-source.md`](presented-frame-flip-time-source.md) §3). With the `ktime_get()` fallback, `tev` is when the vblank was processed, which adds interrupt latency to commit-to-latched and spreads it by that latency's jitter.
 - `tev` has 1 µs steps (read from source). Figures in nanoseconds that come from `tev` end in `000` (expected from section 4; not checked on a log here).
 - A missed vblank on the `drm_crtc_arm_vblank_event` path shows up as one extra refresh period in commit-to-latched, not as an error (inferred from its doc comment).
 - If `tev` were ever 0 (section 3 edge case), commit-to-latched would come out negative. A script should reject such lines (not settled whether it happens).
 
 ## Open questions
 
-- Not settled: the timestamp on the `drm_crtc_arm_vblank_event` path (`drm_handle_vblank_events` not read).
-- Not settled: whether a flip event can carry time 0 when `drm_update_vblank_count` stored 0.
-- Not settled: whether 6.12.x and 6.18.x vendor kernels have the same core code.
+- Closed 2026-12-31: the timestamp on the `drm_crtc_arm_vblank_event` path is the stored vblank time, as on the direct path (read from source (v6.6 drm_vblank.c:1942-1955); section 3).
+- Narrowed 2026-12-31: time 0 from `drm_update_vblank_count` needs a hardware frame counter, and the drivers of the six presented-frame boards set none (inferred; [`presented-frame-flip-time-source.md`](presented-frame-flip-time-source.md) §4). Not settled: whether a directly sent event can carry the 0 that `drm_reset_vblank_timestamp` stores (section 3).
+- Narrowed 2026-12-31: the timestamp subtraction, the `ktime_get()` fallback and the use of the stored time on both send paths read the same in the 6.6.129, 6.12.x and 6.18.x trees that [`presented-frame-flip-time-source.md`](presented-frame-flip-time-source.md) §2 and §4 name (read from source there). Those are not all the boards' exact sources, and the rest of the core was not compared (not settled).
 - Not read: the `drm` crate's conversion of `tv_sec`/`tv_usec` to `Duration`, and the metrics scripts' choice of `tev` over `t`.
-- Per-driver: whether vc4 and LTDC supply `get_vblank_timestamp` and which send path they use. That belongs to the driver pages.
+- Closed 2026-12-31: vc4 and LTDC both supply `get_vblank_timestamp`. vc4 sends with `drm_crtc_send_vblank_event` from its interrupt handler (read from source, `raspberrypi/linux` `359f37f0faefb712add32a39f98751aea67d5c1f`, `drivers/gpu/drm/vc4/vc4_crtc.c:1192`, `:853`). LTDC arms the event, with a direct send only if `drm_crtc_vblank_get` fails (read from source, `STMicroelectronics/linux` `548f960c059bc4b9165cb69895fd67551f6061ca`, `drivers/gpu/drm/stm/ltdc.c:1544`, `:1364-1367`). Details: [`presented-frame-flip-time-source.md`](presented-frame-flip-time-source.md) §5 and §8.
 
 ## What this page does not hold
 
 - No board measurement and no run of `m2scene` or any script.
 - Nothing about M1, M2 or M3.
-- No vc4 or LTDC driver specifics.
+- No vc4 or LTDC driver specifics beyond the pointers above.
