@@ -691,7 +691,7 @@ SL1680 under `schedutil` (the linked pages).
 | board / core | mapped blend, 518400 px | fits 16.7 ms? | heap blend | fits? | shadow plus copy | fits? |
 | --- | --- | --- | --- | --- | --- | --- |
 | Raspberry Pi 5, A76 | 98.113 ms ([observed 2026-12-30](observed/precompose-bench-fit-bounds-rpi5-2026-12-30.md)) | no | 4.3 ms | yes | 33.084 ms ([observed 2026-12-30](observed/precompose-bench-rpi5-2026-12-30.md)) | no |
-| Armadillo-X2, A53 | 122.012 ms ([observed 2026-12-30](observed/precompose-bench-fit-bounds-armadillo-x2-2026-12-30.md); observed 2026-12-24 on the row itself: 123.7 to 124.3 ms) | no | 14.9 ms | yes, 1.8 ms to spare | 70.252 ms ([observed 2026-12-30](observed/precompose-bench-armadillo-x2-2026-12-30.md)) | no |
+| Armadillo-X2, A53 | 122.012 ms ([observed 2026-12-30](observed/precompose-bench-fit-bounds-armadillo-x2-2026-12-30.md); observed 2026-12-24 on the row itself: 123.7 to 124.3 ms) | no | 14.9 ms | yes, 1.7 ms to spare | 70.252 ms ([observed 2026-12-30](observed/precompose-bench-armadillo-x2-2026-12-30.md)) | no |
 | NanoPC-T6, A76 | 138.705 ms ([observed 2026-12-30](observed/precompose-bench-fit-bounds-nanopc-t6-2026-12-30.md)) | no | 4.7 ms | yes | 40.342 ms ([observed 2026-12-30](observed/precompose-bench-nanopc-t6-2026-12-30.md)) | no |
 | NanoPC-T6, A55 | 108.595 ms ([observed 2026-12-30](observed/precompose-bench-fit-bounds-nanopc-t6-2026-12-30.md)) | no | 12.8 ms | yes | 58.929 ms ([observed 2026-12-30](observed/precompose-bench-nanopc-t6-2026-12-30.md)) | no |
 | STM32MP257F-DK, A35 | 186.2 ms | no | 23.2 ms | no | 92.2 ms | no |
