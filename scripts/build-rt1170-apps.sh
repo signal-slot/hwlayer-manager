@@ -22,6 +22,7 @@ extra_args() {
 variants='
 rt1170_blend_bench 720x1280 flash -- -DCONFIG_BLEND_BENCH_OUTPUT_720X1280=y
 rt1170_blend_check ram ram -- -DEXTRA_DTC_OVERLAY_FILE=@APP@/ram.overlay -DEXTRA_CONF_FILE=@APP@/ram.conf
+rt1170_tcm_bench itcm flash -- -DCONFIG_TCM_BENCH_CODE_ITCM=y
 '
 
 # variant_names APP: the names of its variants, in table order.

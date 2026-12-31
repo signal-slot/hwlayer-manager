@@ -37,6 +37,7 @@ revisions, after the app's default build and with the app's extra arguments.
 |---|---|---|---|---|
 | `rt1170_blend_bench` | `720x1280` | Output of the size of the RK055 portrait panel | `-- -DCONFIG_BLEND_BENCH_OUTPUT_720X1280=y` | [Its README](../tests/board/rt1170_blend_bench/README.md#build) |
 | `rt1170_blend_check` | `ram` | Image in internal RAM, for loading with a debug probe | `-- -DEXTRA_DTC_OVERLAY_FILE=<app>/ram.overlay -DEXTRA_CONF_FILE=<app>/ram.conf`, both by full path | [Its README](../tests/board/rt1170_blend_check/README.md#ram-image-writes-no-flash) |
+| `rt1170_tcm_bench` | `itcm` | The code of `ce_blend` in ITCM | `-- -DCONFIG_TCM_BENCH_CODE_ITCM=y` | [Its README](../tests/board/rt1170_tcm_bench/README.md#build) |
 
 **Never run `west flash` on a `_ram` build directory**: it would write the
 boot flash. The app's README has the load sequence.
