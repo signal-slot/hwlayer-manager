@@ -18,7 +18,7 @@ decision). It is not part of CI.
 ## Result, 2026-12-31
 
 **The app finds a deadline that is known in advance, to about a fifth of a line,
-but its pass 2 window does not always contain it.** In 7 of 10 deadlines it did;
+but its pass 2 window does not always contain it.** In 7 of the 10 runs below it did;
 in 3 the known value lay 0.4 to 2.1 us outside (a line is 12.2 us), always on
 the side of `first_no_next_w_ns`. The cause is known, see below. The reader's
 `g` was never shorter than the known deadline.
