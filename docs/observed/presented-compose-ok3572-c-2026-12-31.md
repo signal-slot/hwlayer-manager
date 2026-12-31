@@ -15,10 +15,10 @@ Tags: **observed 2026-12-31** (seen in this session), **inferred** (computed or 
 | | A73 (cpu6) | A53 (cpu0) | Tag |
 | --- | --- | --- | --- |
 | Composed runs | 5 of 5 PASS, 300 of 300 frames composed in each | 5 of 5 PASS, 300 of 300 frames composed in each | observed 2026-12-31 |
-| Blend in a presented frame | 141.699 ms | 147.800 ms | observed 2026-12-31, median of run medians |
+| Blend in a presented frame | 141.699 ms | 147.800 ms | inferred, median of run medians |
 | Commit call without the blend | 0.199 ms | 0.257 ms | inferred, a subtraction |
 | Commit start to flip | 145.436 ms | 162.930 ms | inferred, a subtraction of two observed times |
-| Refresh periods from flip to flip | 9 (1494 of 1495 frames), 10 (1 frame) | 10 (all 1495 frames) | observed 2026-12-31 |
+| Refresh periods from flip to flip | 9 (1494 of 1495 frames), 10 (1 frame) | 10 (all 1495 frames) | inferred, differences of observed sequence numbers |
 | Dropped frames | 0 | 0 | observed 2026-12-31 |
 | Presented blend / bench `blend`, 960x540 opaque | 1.022 | 1.024 | inferred |
 
@@ -114,7 +114,8 @@ periods). They include submission 1, which sets the mode and is the `max` of `co
 ## Steady state, without submission 1
 
 Per-run medians over submissions 2 to 300, then the median, minimum and maximum of these medians, in us
-(`flip_seq_diff` in periods). `blend_us` and `commit_us` are observed 2026-12-31, the rest is inferred. `after_us` is
+(`flip_seq_diff` in periods). The values of each frame in the logs are observed 2026-12-31; the medians, minima, maxima
+and subtractions here are inferred. `after_us` is
 `commit_to_flip_us - commit_us`, the wait from the return of the commit call to the flip. `draw_us` is the time from the
 previous flip to the start of this commit call: the wake-up and drawing of the client.
 
@@ -169,7 +170,7 @@ return of the call (inferred). `blend_us` and `commit_us` are observed 2026-12-3
 ## Refresh periods and late frames
 
 Submissions 2 to 300. `presented`, `dropped`, `latch_timeouts` and `missed_vblanks` are from `rotate_result`, over the
-whole run. Sequence differences and these counts are observed 2026-12-31, the `ceil` column is inferred.
+whole run. These four counts are observed 2026-12-31; the sequence differences and the `ceil` column are inferred.
 
 | log | flip_seq_diff: frames | ceil(commit_to_flip_us / R): frames | presented | dropped | latch_timeouts | missed_vblanks |
 |---|---|---|---|---|---|---|
@@ -186,19 +187,20 @@ whole run. Sequence differences and these counts are observed 2026-12-31, the `c
 | control-run1 | 1: 299 | 1: 299 | 300 | 0 | 0 | 0 |
 | control-run2 | 1: 299 | 1: 299 | 300 | 0 | 0 | 0 |
 
-`missed_vblanks` counts refresh periods without a new frame, not dropped frames (read from source): 298 intervals with 8
-or 9 repeats give 2384 or 2682 (inferred). Every composed frame is late against one period per frame; none was dropped.
+`missed_vblanks` counts refresh periods without a new frame, not dropped frames, and leaves out the interval after the
+first frame (read from source): 298 intervals with 8 or 9 repeats give 2384 or 2682, and one 10-period interval gives
+2385 (inferred). Every composed frame is late against one period per frame; none was dropped.
 
 ## Control: the same scene on two planes
 
 Over `--source master`, without `--precompose`, the planner put both layers on planes 59 and 149 (observed 2026-12-31).
 Nothing was blended; the figures are in the tables above. The median commit call was 91 us, and all 598 frames after the
-first followed the previous one by one refresh period (observed 2026-12-31).
+first of their run followed the previous one by one refresh period (inferred).
 
 ## Presented blend against the bench
 
 `960x540-opaque` lines of the bench in the same session, same core, Weston stopped, 100 iterations per run
-(observed 2026-12-31; the medians over runs are inferred):
+(`performance` governor, as in the presented runs; observed 2026-12-31, the medians over runs are inferred):
 
 | set | path | ns_median per run | median ms | ns_min over runs | ns_max over runs |
 |---|---|---|---|---|---|
@@ -249,7 +251,7 @@ Everything is in [`conditions.txt`](presented-compose-ok3572-c-2026-12-31/condit
 
 ## End state
 
-- Before: `weston`, `weston-keyboard` and `weston-desktop-shell` ran, started by `/etc/init.d/S49weston`.
+- Display clients before: `weston`, `weston-keyboard` and `weston-desktop-shell`, started by `/etc/init.d/S49weston`.
   `display-guard.sh` stopped Weston through that script for the smoke test and again for the session, and started it
   again after each: `DISPLAY-GUARD restored init.d/S49weston active` (observed 2026-12-31).
 - At 03:00:13 UTC all three processes ran again, and `HDMI-A-1` and `DSI-1` were enabled as before (observed 2026-12-31).
@@ -286,4 +288,6 @@ control-run2: VERDICT rotate PASS 300 frames, 3 buffers per plane, 598 releases 
 ## Raw files
 
 In [`presented-compose-ok3572-c-2026-12-31/`](presented-compose-ok3572-c-2026-12-31/): `<set>-run<N>.log` and `<set>-run<N>-metrics.txt` (composed), `control-run<N>.log`,
-`bench-<set>-run<N>.log` and `conditions.txt`.
+`bench-<set>-run<N>.log`,
+`summary-<set>.md` and `summary-control.md` (output of `presented-compose-summary.py --refresh-us 16666`, with `--control`
+for the control) and `conditions.txt`.

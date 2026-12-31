@@ -27,8 +27,9 @@ Steady state: submission 1 (the modeset) is left out, medians of the 5 run media
 - The blend is almost the whole cost. It misses the 16.667 ms frame period by a factor of about 8 (A76) and 7 (A55)
   (inferred).
 - The presented blend agrees with the bench's blend for the same pixels: 1.03 to 1.07 times the bench's median (inferred).
-- The A55 core is faster than the A76 core here, in the presented runs and in the bench. The A76 blend time also varies
-  much more. The cause is not measured.
+- The 960x540 opaque in-place blend takes less time on the A55 core than on the A76 core, presented and in the bench
+  (inferred). The bench's `shadow-frame` paths are faster on the A76 core. The A76 blend time also varies much more. The
+  cause is not measured.
 
 ## Session
 
@@ -58,6 +59,8 @@ drm-harness precompose-bench --device /dev/dri/card0 --soc friendlyarm,nanopc-t6
 
 Raw files: [`presented-compose-nanopc-t6-2026-12-31/`](presented-compose-nanopc-t6-2026-12-31/). `<set>-run<N>.log` is the
 harness's complete output, `<set>-run<N>-metrics.txt` the output of `compose-latch-metrics.py --refresh-us 16666` on it.
+`summary-<set>.md` and `summary-control.md` are the output of `presented-compose-summary.py --refresh-us 16666` (with
+`--control` for the control).
 `control-run<N>.log`, `bench-<set>-run<N>.log`, `lease-primary-only.log` and `conditions.txt` (run times, exit codes,
 snapshots, governor lines, sampler counts, end state) are as named.
 
@@ -221,8 +224,9 @@ Number of steady frames with each `flip_seq_diff` value (299 per run), and two f
 
 ## Presented blend against the bench
 
-Bench: 960x540 opaque, 518400 covered pixels, 100 iterations per run, same session and core (medians observed 2026-12-31).
-The presented value is the steady-state median above. Ratios are inferred.
+Bench: 960x540 opaque, 518400 covered pixels, 100 iterations per run, same session and core, `performance` governor in both.
+The bench's per-run medians are observed 2026-12-31; the medians over its runs and the ratios are inferred. The presented
+value is the steady-state median above.
 
 | core | bench path | run medians ms | median ms | presented blend ms | presented / bench |
 | --- | --- | --- | --- | --- | --- |
