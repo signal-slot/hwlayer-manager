@@ -1,0 +1,35 @@
+# Options of ../rt1170_vsync_probe, and the simulation of this directory.
+
+config EMU_VSYNC_TIMING
+	def_bool y
+	select BOARD_HAS_TIMING_FUNCTIONS
+	help
+	  QEMU's Cortex-M7 has no DWT cycle counter. Zephyr's timing functions
+	  then come from sim/sim_timing.c.
+
+choice EMU_VSYNC_FAULT
+	prompt "Fault to simulate"
+	default EMU_VSYNC_FAULT_NONE
+
+config EMU_VSYNC_FAULT_NONE
+	bool "None"
+
+config EMU_VSYNC_FAULT_EVENTS_STOP
+	bool "The display events stop after 100 frame-done events"
+
+config EMU_VSYNC_FAULT_LCDIF_ROOT_ZERO
+	bool "The LCDIF clock root reads 0 Hz"
+
+config EMU_VSYNC_FAULT_M7_ROOT_ZERO
+	bool "The M7 clock root reads 0 Hz"
+
+config EMU_VSYNC_FAULT_WRITE_ERROR
+	bool "display_write returns -EIO after 100 frame-done events"
+
+config EMU_VSYNC_FAULT_NOT_READY
+	bool "The display device fails its init"
+
+endchoice
+
+# Sources Kconfig.zephyr.
+rsource "../rt1170_vsync_probe/Kconfig"
