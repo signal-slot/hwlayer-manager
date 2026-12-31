@@ -1,0 +1,49 @@
+#!/bin/sh
+# usage: wrap.sh  (in the temporary directory on the board, started on cpu1-3)
+# Set 1 under the governor as found; set 2 with the performance governor pinned
+# with sudo and restored on every exit. The runner runs as the session user.
+cd "$(dirname "$0")" || exit 1
+C=./precompose-board-conditions.sh
+G=/sys/devices/system/cpu/cpufreq/policy0/scaling_governor
+S=/sys/devices/system/cpu/cpufreq/policy0/stats/time_in_state
+mkdir -p out
+sampler=
+pinned=0
+finish() {
+    [ -z "$sampler" ] || kill "$sampler" 2>/dev/null
+    if [ "$pinned" = 1 ]; then
+        sudo -n sh $C restore out/state.txt >out/restore.txt 2>&1
+        echo "rc $?" >>out/restore.txt
+        pinned=0
+    fi
+}
+trap finish EXIT
+trap 'exit 1' HUP INT TERM
+# display client load: epoch, pid, utime+stime ticks, last cpu
+( P=$(pgrep -x shader-effects | head -n 1); while :; do
+    awk -v t="$(date +%s)" -v p="$P" '{sub(/^.*\) /,""); print t, p, $12+$13, $37}' "/proc/$P/stat"
+    sleep 10
+  done ) >out/demo-load.txt 2>&1 &
+sampler=$!
+set_run() { # <label>
+    sh ./precompose-bench-board-run.sh --harness ./drm-harness --out out --label "$1" --cpu 0 -- \
+        --device /dev/dri/card0 --soc ti,am62p5 --output 1920x1080 \
+        --sizes 64x64,256x256,640x360,960x540,1920x1080 \
+        --paths shadow-frame,shadow-frame-heapsrc,shadow-frame-copysrc
+    echo "$1 rc $?" >>out/runner-exit.txt
+}
+echo "governor=$(cat $G)" >out/governor-before.txt
+cat $S >out/time-in-state-before-found.txt 2>&1
+set_run found
+cat $S >out/time-in-state-after-found.txt 2>&1
+pinned=1
+sudo -n sh $C pin 0 out/state.txt >out/pin.txt 2>&1
+cat $S >out/time-in-state-before-performance.txt 2>&1
+sh $C snapshot >out/snap-pinned.txt
+set_run performance
+cat $S >out/time-in-state-after-performance.txt 2>&1
+sh $C snapshot >out/snap-after-pinned.txt
+finish
+sh $C snapshot >out/snap-after-restore.txt
+echo "governor=$(cat $G)" >out/governor-after.txt
+echo done >out/WRAP.DONE
