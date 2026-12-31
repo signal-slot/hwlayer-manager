@@ -27,15 +27,20 @@ File names are shown without their directory.
 
 1. **Run facts:** board, panel, output, `vtotal`, core clock, underflow events,
    longest store, and whether the counts were checked against the trials.
-2. **Frame period:** `t_ns_median`, with minimum, maximum, `off_by_a_line` and
+2. **Set-up**, only for logs with `LATCH-SETUP` lines (the app prints them since
+   2026-12-31): the time of each set-up `display_write`, the frame-done, VSYNC
+   and underflow flags with their enables in brackets, and whether the
+   frame-done flag set while its interrupt was off (`yes`, `no` or `not
+   settled`). The app's README, "The set-up lines", gives the reading.
+3. **Frame period:** `t_ns_median`, with minimum, maximum, `off_by_a_line` and
    `line_ns`.
-3. **Write offsets**, one table per log: nominal offset, real write times, and
+4. **Write offsets**, one table per log: nominal offset, real write times, and
    the counts `next boundary` (`next`), `one later` (`later`), `never`, `mixed`
    and `disagree`.
-4. **Result lines** of each pass. `none reason=...` gives no figure; the reason
+5. **Result lines** of each pass. `none reason=...` gives no figure; the reason
    is printed.
-5. **Latch window g**, one row per log.
-6. **Spread of g**, only with several logs: lowest, highest and difference.
+6. **Latch window g**, one row per log.
+7. **Spread of g**, only with several logs: lowest, highest and difference.
    Figures from the event and figures relative to the callback are not mixed.
 
 ## The latch window
@@ -69,6 +74,7 @@ figures of pass 1 stay in the result lines.
 - 1: a log is refused; the reason goes to stderr and nothing to stdout:
   - no `LATCH-DONE` line, or not `status=ok`, or a `LATCH-ERROR` line;
   - no header, frame period, `irq_latency_ns` or pass 1 result line;
+  - some `LATCH-SETUP` lines but not all four (a log with none is accepted);
   - pass 2 missing after a pass 1 result, or present without one;
   - `LATCH-OFFSET` lines that do not match the header's `coarse=` or `fine=`;
   - a result line that does not follow from the `LATCH-OFFSET` lines;

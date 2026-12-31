@@ -125,6 +125,26 @@ drop("lostlatency.log", "LATCH-CAL irq_latency_ns")
 edit("result.log", "LATCH-RESULT pass=2", "w_ns=-3999", "w_ns=-399")
 edit("malformed.log", "LATCH-CAL frames", "t_ns_median=1", "t_ns_median=x")
 write("two.log", good + good)
+
+
+def setup(flags="1 0 1 0 0 1"):
+    names = ("frame_done", "frame_done_en", "vsync", "vsync_en", "underflow", "underflow_en")
+    new = ["LATCH-SETUP write=1 buf=A ns=9000000",
+           "LATCH-SETUP write=2 buf=B ns=16660000",
+           "LATCH-SETUP write=3 buf=A ns=16670000",
+           "LATCH-SETUP flags wait_ms=100 ctrl1=0x00074300 " +
+           " ".join("%s=%s" % p for p in zip(names, flags.split()))]
+    return good[:3] + new + good[3:]
+
+
+write("setup.log", setup())
+write("setupno.log", setup("0 0 1 0 0 1"))
+write("setupunder.log", setup("0 0 0 0 0 0"))
+write("setupon.log", setup("1 1 1 0 0 1"))
+write("setuplost.log", [s for s in setup() if "write=2" not in s])
+write("setupnoflags.log", [s for s in setup() if "SETUP flags" not in s])
+write("setupbad.log", setup("x 0 1 0 0 1"))
+write("setuptwice.log", setup()[:4] + setup()[3:])
 EOF
 python3 -I "$dir/gen.py" "$dir" || exit 1
 
@@ -187,6 +207,23 @@ ok 'LF ends' lf.log
 sed 's/lf\.log/found.log/' "$dir/out" | cmp -s - "$dir/found.out" || fail 'LF ends change the report'
 ok 'noise' noise.log
 sed 's/noise\.log/found.log/' "$dir/out" | cmp -s - "$dir/found.out" || fail 'noise changes the report'
+
+# The set-up lines: shown when present, and nothing else changes.
+! grep -qF '## Set-up' "$dir/found.out" || fail 'a set-up section without the lines'
+ok 'set-up lines' setup.log
+has '| setup.log | 9000000 | 16660000 | 16670000 | 100 | 1 (0) | 1 (0) | 0 (1) | yes |'
+sed -e '/^## Set-up$/,/^## Frame period$/{/^## Frame period$/!d;}' \
+    -e 's/setup\.log/found.log/' "$dir/out" | cmp -s - "$dir/found.out" ||
+    fail 'the set-up lines change the rest of the report'
+ok 'set-up readings' setupno.log setupunder.log setupon.log found.log
+has '| 0 (0) | 1 (0) | 0 (1) | no |'
+has '| 0 (0) | 0 (0) | 0 (0) | not settled (an underflow was handled) |'
+has '| 1 (1) | 1 (0) | 0 (1) | not settled (interrupt on) |'
+lacks '| found.log | 9000000'
+refused 'lost set-up write' 'LATCH-SETUP lines are missing' setuplost.log
+refused 'lost set-up flags' 'LATCH-SETUP lines are missing' setupnoflags.log
+refused 'malformed set-up line' 'malformed line' setupbad.log
+refused 'second set-up write' 'second LATCH-SETUP write=1' setuptwice.log
 
 refused 'cut log' 'no LATCH-DONE' cut.log
 refused 'cut early' 'no LATCH-DONE' cutmid.log

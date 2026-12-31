@@ -4,9 +4,9 @@
 Usage: rt1170-latch-report.py --date YYYY-MM-DD CONSOLE_LOG...
 
 The logs are of tests/board/rt1170_latch_probe. Prints Markdown: the run facts,
-the frame period, the write offsets with their counts, the result lines and the
-latch window g, with several logs also its spread. See
-rt1170-latch-report-README.md. Exit 0: report printed; 1: a log is refused (the
+the set-up lines if the log has them, the frame period, the write offsets with
+their counts, the result lines and the latch window g, with several logs also
+its spread. See rt1170-latch-report-README.md. Exit 0: report printed; 1: a log is refused (the
 reason goes to stderr, nothing to stdout); 2: usage or read error.
 """
 import argparse
@@ -20,7 +20,7 @@ PROG = "rt1170-latch-report"
 # Anything before the first of these on a line (a Zephyr log prefix, serial
 # noise) is dropped. Other lines are ignored.
 KEYWORD = re.compile(
-    r"LATCH-(?:PROBE|CAL|TRIAL|OFFSET|RESULT|INFO|ERROR|DONE)\b")
+    r"LATCH-(?:PROBE|SETUP|CAL|TRIAL|OFFSET|RESULT|INFO|ERROR|DONE)\b")
 ANSI = re.compile(r"\x1b\[[0-9;]*[A-Za-z]")
 # Bytes after the end of a line that are not printable ASCII.
 TRAILING = re.compile(r"[^!-~]+$")
@@ -42,6 +42,13 @@ CORE = re.compile(
 UNDERFLOW = re.compile(
     r"LATCH-INFO underflow_events=(?P<underflow>" + NUM + r") store_ns_max=(?P<store>" +
     INT + r")$")
+SETUP_WRITE = re.compile(
+    r"LATCH-SETUP write=(?P<i>[1-3]) buf=(?P<buf>[AB]) ns=(?P<ns>" + NUM + r")$")
+SETUP_FLAGS = re.compile(
+    r"LATCH-SETUP flags wait_ms=(?P<wait>" + NUM + r") ctrl1=0x[0-9a-f]{8}" +
+    "".join(r" %s=(?P<%s>[01])" % (f, f) for f in
+            ("frame_done", "frame_done_en", "vsync", "vsync_en", "underflow",
+             "underflow_en")) + r"$")
 PERIOD = re.compile(
     r"LATCH-CAL frames=(?P<frames>" + NUM + r") t_ns_min=(?P<tmin>" + NUM +
     r") t_ns_median=(?P<tmed>" + NUM + r") t_ns_max=(?P<tmax>" + NUM +
@@ -86,6 +93,7 @@ def parse(data):
     """The lines of one run, as a dict."""
     text = data.replace(b"\0", b"").decode("utf-8", "replace")
     facts, offsets, results, trials, errors = {}, {}, {}, {}, []
+    writes = {}
     for no, raw in enumerate(re.split(r"\r\n?|\n", text), 1):
         line = ANSI.sub("", raw)
         found = KEYWORD.search(line)
@@ -106,6 +114,13 @@ def parse(data):
             elif line.startswith("LATCH-INFO underflow_events="):
                 once(facts, "underflow", match(UNDERFLOW, line, where), where,
                      "underflow_events line")
+        elif key == "LATCH-SETUP":
+            if line.startswith("LATCH-SETUP write="):
+                f = match(SETUP_WRITE, line, where)
+                once(writes, int(f["i"]), f, where, "LATCH-SETUP write=%s" % f["i"])
+            else:
+                once(facts, "flags", match(SETUP_FLAGS, line, where), where,
+                     "LATCH-SETUP flags line")
         elif key == "LATCH-CAL":
             if line.startswith("LATCH-CAL frames="):
                 once(facts, "period", match(PERIOD, line, where), where, "frame period line")
@@ -124,7 +139,7 @@ def parse(data):
             f = match(RESULT, line, where)
             once(results, int(f["p"]), f, where, "LATCH-RESULT pass=%s" % f["p"])
     return {"facts": facts, "offsets": offsets, "results": results,
-            "trials": trials, "errors": errors}
+            "trials": trials, "errors": errors, "writes": writes}
 
 
 def expected_result(rows):
@@ -191,6 +206,10 @@ def check(run):
                       ("latency", "LATCH-CAL irq_latency_ns=")):
         if key not in facts:
             raise Bad("no %s line" % what)
+    # Logs from before the set-up lines existed have none of them.
+    if (run["writes"] or "flags" in facts) and (
+            sorted(run["writes"]) != [1, 2, 3] or "flags" not in facts):
+        raise Bad("LATCH-SETUP lines are missing: not writes 1 to 3 and the flags")
     results = run["results"]
     if 1 not in results:
         raise Bad("no LATCH-RESULT pass=1 line")
@@ -230,6 +249,18 @@ def window(run):
     return -(int(r["last"]) + int(latency)), int(latency), p
 
 
+def flag_reading(f):
+    """Does the frame-done flag set while its interrupt is off? As the app's
+    README, "The set-up lines"."""
+    if f["frame_done_en"] == "1":
+        return "not settled (interrupt on)"
+    if f["frame_done"] == "1":
+        return "yes"
+    if f["underflow_en"] == "0":
+        return "not settled (an underflow was handled)"
+    return "no"
+
+
 def table(head, rows):
     out = ["| " + " | ".join(head) + " |", "|" + "---|" * len(head)]
     out += ["| " + " | ".join(str(c) for c in row) + " |" for row in rows]
@@ -252,6 +283,18 @@ def report(date, names, runs):
                      else "not checked (no trial lines)"])
     out += table(["log", "board", "panel", "output", "vtotal", "core Hz", "underflows",
                   "store max ns", "counts"], rows)
+    setup = [(n, r["writes"], r["facts"]["flags"]) for n, r in zip(names, runs) if r["writes"]]
+    if setup:
+        out += ["## Set-up", "",
+                "Time of each set-up display_write, then the interrupt flags (enables) some "
+                "frames after the last one. Write 1 starts at any point of a frame; write 2 or "
+                "3 much shorter than a frame period returned early.", ""]
+        out += table(["log", "write 1 ns", "write 2 ns", "write 3 ns", "wait ms",
+                      "frame done", "vsync", "underflow", "frame done sets while off"],
+                     [[n] + [w[i]["ns"] for i in (1, 2, 3)] + [f["wait"]] +
+                      ["%s (%s)" % (f[k], f[k + "_en"])
+                       for k in ("frame_done", "vsync", "underflow")] + [flag_reading(f)]
+                      for n, w, f in setup])
     out += ["## Frame period", "", "The period is the median.", ""]
     out += table(["log", "frames", "period ns", "min ns", "max ns", "off by a line", "line ns"],
                  [[n] + [r["facts"]["period"][k]
