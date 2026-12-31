@@ -2,7 +2,7 @@
 
 Written 2026-12-29. Host-only: from source and from figures already in this
 repository. No board was run and no new timing is claimed. Section 4 was updated
-with the one-frame figures of the 2026-12-30 bench pages it links.
+with the one-frame figures of the 2026-12-30 and 2026-12-31 bench pages it links.
 
 [`precomposition-design.md`](precomposition-design.md) §9.4 compares the blend
 with a whole 60 Hz frame and leaves out the latch window, the producer's frame
@@ -230,27 +230,39 @@ iteration (observed 2026-12-30); "left" is 16.667 ms minus each of them
 (Fits inferred from the rows above.)
 
 - **By median, the same five cores fit when paced as in the table above:** the
-  Pi 5, the T6 A76, the Pi 4, the OK3572-C A73 and the SL1680. The OK3572-C A73
-  keeps only 0.20 ms. Its later session under `schedutil` has 15.551 ms back to
-  back and 16.593 ms paced, which leaves 1.1 and 0.07 ms
+  Pi 5, the T6 A76 and the Pi 4 (all `ondemand`), and the OK3572-C A73 and the
+  SL1680 (both `schedutil`). The OK3572-C A73 keeps only 0.20 ms. Its later
+  session under `schedutil` has 15.551 ms back to back and 16.593 ms paced, which
+  leaves 1.1 and 0.07 ms
   ([observed 2026-12-30](observed/precompose-bench-gap-sweep-ok3572-c-2026-12-30.md)).
-- **By largest iteration, only the Pi 5 and the T6 A76 fit when paced.** The
-  OK3572-C A73 goes from fitting to missing. The Pi 4 and the SL1680 miss back to
-  back as well in these sessions.
+- **By largest iteration, only the Pi 5 and the T6 A76 (both `ondemand`) fit
+  when paced.** The OK3572-C A73 (`schedutil`) goes from fitting to missing. The
+  Pi 4 (`ondemand`) and the SL1680 (`schedutil`) miss back to back as well in
+  these sessions.
 - The Pi 5 rise of the first session did not recur in the later one, so it is not
   a fixed cost of the gap; both are `ondemand`.
-- Mapped overlay: paced, the blend alone still does not fit by median on any of
-  the nine cores (the same paced pages).
+- Mapped overlay: paced, under the governors as found, the blend alone still does
+  not fit by median on any of the nine cores (the same paced pages).
 
-With shorter gaps (the same size, kind, source and governors as found; gap sweeps,
-all observed 2026-12-30): the Pi 5 (`ondemand`) median stays at 6.093 to 6.111 ms
-up to 8000 us ([observed 2026-12-30](observed/precompose-bench-gap-sweep-rpi5-2026-12-30.md)); the OK3572-C A73 (`schedutil`) stays at 15.568 to
-15.611 ms up to 8000 us and rises only at 16667 us
-([observed 2026-12-30](observed/precompose-bench-gap-sweep-ok3572-c-2026-12-30.md)); the T6 A76 (`ondemand`) is at 7.571 to 7.673 ms from 1000 to
-16667 us against 7.678 ms back to back ([observed 2026-12-30](observed/precompose-bench-gap-sweep-nanopc-t6-2026-12-30.md)); the Pi 4 (`ondemand`) is at
-14.543 to 14.618 ms from 1000 to 16667 us against 14.504 ms
-([observed 2026-12-30](observed/precompose-bench-gap-sweep-rpi4-2026-12-30.md)). For the X2, the SL1680 and the AM62P this page has the 16667 us gap
-only.
+With shorter gaps (the same size, kind, source and governors as found; gap
+sweeps, observed 2026-12-30, the X2 one 2026-12-31): the Pi 5 (`ondemand`) median
+stays at 6.093 to 6.111 ms up to 8000 us
+([observed 2026-12-30](observed/precompose-bench-gap-sweep-rpi5-2026-12-30.md));
+the OK3572-C A73 (`schedutil`) stays at 15.568 to 15.611 ms up to 8000 us and
+rises only at 16667 us
+([observed 2026-12-30](observed/precompose-bench-gap-sweep-ok3572-c-2026-12-30.md));
+the T6 A76 (`ondemand`) is at 7.571 to 7.673 ms from 1000 to 16667 us against
+7.678 ms back to back
+([observed 2026-12-30](observed/precompose-bench-gap-sweep-nanopc-t6-2026-12-30.md));
+the Pi 4 (`ondemand`) is at 14.543 to 14.618 ms from 1000 to 16667 us against
+14.504 ms
+([observed 2026-12-30](observed/precompose-bench-gap-sweep-rpi4-2026-12-30.md));
+the X2 (`ondemand`, unpinned) is at 30.874 to 30.894 ms back to back and at 1000
+and 4000 us, then 31.827 ms at 8000 us, 31.397 ms at 12000 us and 31.219 ms at
+16667 us, so it does not rise steadily with the gap and misses the period at
+every one
+([observed 2026-12-31](observed/precompose-bench-gap-sweep-armadillo-x2-2026-12-31.md)).
+For the SL1680 and the AM62P this page has the 16667 us gap only.
 
 Before these runs, this page added `shadow-heapsrc` and `shadow-refresh`, each
 scaled from 1920x1080, for four cores. The measured heap totals differ from those
@@ -308,12 +320,13 @@ The order is a judgement (inferred). Item 2 has been measured as a CPU timing
    (observed 2026-12-30, §4): the blend alone fits on five of nine cores, with
    more than 2.3 ms left only on the Pi 5 and the T6 A76. Also timed after an
    idle gap of at least 16667 us, under the governor as found, on those seven
-   boards, and after shorter gaps on four of them (observed 2026-12-30, §4, which
-   links the pages): by median the same five cores fit, and by largest iteration
-   only the Pi 5 (`ondemand`) and the T6 A76 (`ondemand`). The gap is a minimum
-   sleep and not a display-locked schedule, and the bench does not prove that the
-   core was idle. Still **not measured**: the same frame presented, with its
-   commit and latch.
+   boards, and after shorter gaps on five of them (observed 2026-12-30 and
+   2026-12-31, §4, which links the pages): at 16667 us by median the same five
+   cores fit (`ondemand` or `schedutil`, named per core in §4), and by largest
+   iteration only the Pi 5 (`ondemand`) and the T6 A76 (`ondemand`). The gap is a
+   minimum sleep and not a display-locked schedule, and the bench does not prove
+   that the core was idle. Still **not measured**: the same frame presented, with
+   its commit and latch.
 3. **`p`: the producer's full redraw of *D*** (into the mapped buffer and into
    cacheable memory). It is the term that can be large on every board, and no
    page has it.
