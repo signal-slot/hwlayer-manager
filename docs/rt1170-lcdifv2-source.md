@@ -134,6 +134,99 @@ the planner would have to refuse them or route them through the PXP.
 | eLCDIF interrupts: frame done, VSYNC edge, TX FIFO underflow; surfaced as display events `FRAME_DONE`, `VSYNC`, `FIFO_UNDERFLOW` | H: `fsl_elcdif.h:121-124`; Z: `display_mcux_elcdif.c:346-348`, `:428-445` | read from source |
 | The LCDIFv2 driver registers no event callback and reports no supported events: its API struct has no `register_event_cb` | Z: `display_mcux_lcdifv2.c:294-301` | read from source |
 
+### 4.1 Can `display_write` return before the new frame is latched? (2026-12-31)
+
+**The code does not exclude it.** Nothing was built or run: how often it happens on an RT1176, or whether it does,
+is **not measured**. Line numbers in this subsection are Zephyr v4.5.0 (`41d10b59730`) and its hal_nxp (`a8b437ef`).
+**D** = `zephyr/drivers/display/display_mcux_lcdifv2.c`, **H** =
+`modules/hal/nxp/mcux/mcux-sdk-ng/drivers/lcdifv2/fsl_lcdifv2.h`, **C** = `fsl_lcdifv2.c` beside it, **P** =
+`modules/hal/nxp/mcux/mcux-sdk-ng/devices/RT/RT1170/periph/PERI_LCDIFV2.h`. "Latched" means the layer's shadow load
+has taken the new address. This is source reading in support of portability and timing evidence only.
+
+**Call order** in `display_write`:
+
+| Step | What happens | Where | Tag |
+|---|---|---|---|
+| 1 | Pick the buffer (the caller's full frame, or a driver buffer after copies), then clean the D-cache | D:73-113 | read from source |
+| 2 | Write the new address to the layer's shadow register `CTRLDESCL4`; advance `next_idx` | D:116-122; H:500-503 | read from source |
+| 3 | **Enable** the vertical-blanking interrupt, domain 0 (`INT_ENABLE \|= mask`). No status is cleared first | D:125; H:378-381 | read from source |
+| 4 | Turn the display on (`DISP_ON`) | D:128; H:352-362 | read from source |
+| 5 | **Trigger** the shadow load (`CTRLDESCL5 \|= SHADOW_LOAD_EN`). The HAL comment: applied "on VSYNC of next frame" | D:131; H:524-538 | read from source |
+| 6 | `k_sem_take(&sem, K_FOREVER)`, then return. Nothing is read back | D:134-136 | read from source |
+
+Steps 2 to 6 take no lock and do not mask interrupts (D:115-136; read from source).
+
+**Interrupt handler and semaphore:**
+
+| Fact | Where | Tag |
+|---|---|---|
+| The handler reads `INT_STATUS` and writes back what it read, which clears it | D:232-233; H:402-417 | read from source |
+| If the blanking bit is set, it disables the blanking interrupt and gives the semaphore. It does not look at `INT_ENABLE`, the address or `SHADOW_LOAD_EN` | D:235-242 | read from source |
+| The semaphore starts at 0 with limit 1 | D:265 | read from source |
+| The driver enables no other LCDIFv2 interrupt | D (whole file) | read from source (absence) |
+| Init's `LCDIFV2_Init` zeroes both domains' `INT_ENABLE` and writes all ones to both `INT_STATUS`; the IRQ is connected and enabled later | D:268, D:280, D:345-350; C:82-83, C:103-104 | read from source |
+| The status flag is described as "Vertical blanking period has started", the VSYNC flag as "The beginning of a frame". Neither the HAL nor this header says whether a flag sets while its interrupt is disabled | P:465-470, P:481-486; H:371-417 | read from source (wording); the absence covers these two headers only |
+
+**Interleavings.** All verdicts are for one thread calling `display_write`.
+
+| Case | Verdict | Reason | Tag |
+|---|---|---|---|
+| A. Blanking starts **between the enable (D:125) and the trigger (D:131)** | **possible** | The interrupt is enabled, so the handler can run at once, give the semaphore and disable the interrupt. The trigger comes afterwards, and `k_sem_take` returns without waiting for any boundary after it. No code prevents this. The window is two register updates long, but a higher-priority thread or interrupt can stretch it. It needs the display to be producing frames | inferred, not measured |
+| B. A blanking flag is **already pending** at the enable | **undecidable from source**; the code does not exclude it | No step clears the flag before D:125; between calls only the handler clears it. If the flag sets while the interrupt is disabled, any blanking start since the last handler run leaves it pending, the handler runs as soon as D:125 enables it, and the call returns without waiting. That would hit every call made long enough after the previous one, not a narrow race. Whether the handler runs before or after D:131 makes no difference: the event it reports is old. If the flag sets only while enabled, B cannot happen | inferred, not measured |
+| C. No race: the trigger is done, then blanking starts before the VSYNC edge | **undecidable from source** | The driver waits for the start of blanking, the HAL comment puts the load at "VSYNC of next frame". If that VSYNC follows the blanking start (the usual front porch then sync order), the call returns before the load by up to that interval, or longer if "next frame" means a later one. Whether the old buffer is still fetched in that interval is not stated | inferred, not measured |
+| D. A **stale give** from an earlier call releases this one | **excluded** in the driver as written | Each call takes once. The only source of a give is the handler, entered for the one source the driver enables, and it disables that source before giving (D:240-241). An early give (A or B) is consumed by the same call, so it does not carry over. A second handler entry finds the flag cleared, unless a whole new frame has passed. Code that enables other LCDIFv2 domain-0 interrupts through the HAL breaks this argument, because the handler tests the blanking bit whichever source raised it | inferred |
+
+**First call after init.** Init leaves the interrupt disabled with its status written clear (above), sets the layer
+address and enables the layer without triggering a shadow load (D:282-289), and does not itself call
+`LCDIFV2_EnableDisplay` (D:245-292; read from source). So unless `blanking_off` (D:139-146) came first, the display
+is first turned on at step 4, after the interrupt enable. If no blanking flag can arise while `DISP_ON` is clear, B is
+excluded for that call; A depends on whether a blanking can start right after step 4 (inferred, open).
+
+**What an early return costs** (inferred): the old buffer may still be on screen when the caller, or the driver,
+writes it again. That matters for a caller that alternates its own full-screen buffers, and for partial writes with
+`CONFIG_MCUX_LCDIFV2_FB_NUM=2` (the next call copies or writes into the old buffer, D:84-103). With the default of 1,
+a partial write that follows a driver-buffer frame already writes into the buffer being scanned (D:84, D:95-102), so
+the wait does not protect it in any case.
+
+**What a caller can do** (all inferred, not measured):
+
+- Do not reuse the old buffer as soon as the call returns. The trigger (D:131) has been issued by then in every case,
+  so under the HAL comment a wait after the return of at least one full frame period, two to allow for the wording
+  "next frame", covers A, B and C. This needs no change to the driver.
+- Clearing the status with `LCDIFV2_ClearInterruptStatus` before the call is not enough: it leaves A and C, and a
+  blanking between the clear and D:125 brings B back.
+- If the hardware clears `SHADOW_LOAD_EN` when it has loaded, reading `CTRLDESCL5` would be direct proof. The sources
+  read do not say that it does.
+
+**The same question for eLCDIF**, the controller Zephyr uses by default on this board. Its order, handler and open
+points are in [rt1170-elcdif-latch-source.md](rt1170-elcdif-latch-source.md) §2; only the comparison is given here.
+**E** = `zephyr/drivers/display/display_mcux_elcdif.c`.
+
+| Case | Verdict | Reason | Tag |
+|---|---|---|---|
+| Interrupt between the enable and the queueing of the address | **excluded** | The address is queued first (E:227), the interrupts are enabled after it (E:241-244) | read from source |
+| Flag already pending, new buffer address | **excluded** if `CUR_BUF` shows the buffer being scanned | The handler gives only when `CUR_BUF` equals the new buffer (E:420-421); otherwise the frame-done interrupt stays enabled. That `CUR_BUF` has this meaning is not measured. For an unchanged address see §2.3 of that page | inferred |
+| Stale give from an earlier call | **undecidable from source**; the code does not exclude it | The underflow interrupt stays enabled after a call unless an underflow has been handled (E:428-430), and the handler tests `CurFrameDone` whatever raised it (E:420). A later underflow, with that flag pending and `CUR_BUF` matching, gives a count that nothing takes until the next call, which then returns at once. It needs an underflow and a flag that sets while disabled. The semaphore is 0 with limit 1 (E:480) and no call drains it | inferred, not measured |
+
+**Which board app could show it:** none for LCDIFv2. The only apps under `tests/board/rt1170_*` that call
+`display_write` are [`rt1170_vsync_probe`](../tests/board/rt1170_vsync_probe/README.md) and
+[`rt1170_latch_probe`](../tests/board/rt1170_latch_probe/README.md), and both refuse to build unless `zephyr,display`
+is the **eLCDIF** (`src/main.c` of each; read from source). A test would have to (design, inferred):
+
+- build with the display moved to `lcdifv2`, with `CONFIG_MCUX_LCDIFV2_FB_NUM=0` and two full-screen buffers in turn;
+- record for each call the `CYCCNT` value at entry and return, and `INT_STATUS` of domain 0 just before entry, which
+  shows directly whether the flag sets while disabled;
+- space the calls by delays swept from zero to several frame periods: a correct wait lasts until the next blanking
+  start, a B return takes only microseconds even when that start is far off;
+- for A, sweep the entry time finely around the blanking start and count returns that are too short. A may be too rare
+  to catch this way, so a run without one would not exclude it;
+- record `CTRLDESCL5` just after return and again a frame later, to see whether `SHADOW_LOAD_EN` clears and when.
+
+**Open, needs the reference manual or the board:** whether `VS_BLANK` sets while its interrupt is disabled, or while
+`DISP_ON` is clear; where the shadow load happens relative to the blanking start; whether `SHADOW_LOAD_EN` clears
+itself; what a second address write and trigger do while a load is still pending; how long the controller keeps
+reading the old buffer.
+
 ## 5. (d) Framebuffer memory, alignment, cache, DMA visibility
 
 | Fact | Where | Tag |
