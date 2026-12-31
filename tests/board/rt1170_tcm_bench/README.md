@@ -180,19 +180,20 @@ The date is the host's UTC time at capture.
 ## Which readers accept the log
 
 **Tried on an invented log, not on a board run** (2026-12-31): one sample per
-image, written from the `printk` formats of `src/main.c` with invented values,
-not committed. Both samples gave the same results.
+image, written from the `printk` formats of `src/main.c` with invented values.
+The samples of the first two rows were not committed; the report script's
+self-test writes its own the same way. Both images gave the same results.
 
 | Command | Reads the log? | Reason |
 |---|---|---|
 | `sh tests/board/rt1170_blend_bench/host/extract.sh console.log <UTC date> > bench.log` | yes, exit 0 | It keeps the `PRECOMPOSE-BENCH v1`, `BENCH` and `BENCH-END` lines |
 | `python3 -I scripts/precompose-bench-summary.py bench.log` (the `extract.sh` output) | yes, exit 0, `Verdict: OK, 8 cases` | The lines are v1, `path=blend` |
-| `python3 -I scripts/rt1170-blend-bench-report.py console.log` | **no**, exit 1, `malformed line` at `BENCH-INFO app=` | It requires `app=rt1170_blend_bench`. It would also refuse `CASE-MEM`, where this app adds `code=` and `stack=` before `dst=` and `blend_reads=` before `map=` |
+| `python3 -I scripts/rt1170-blend-bench-report.py console.log` | yes, exit 0, 8 case rows | It reads this app's `CASE-MEM` and adds the `code`, `stack` and `blend_reads` columns |
 
-So for this app use `extract.sh` and the summary. There is no report-script
-table with the run facts and cycles per pixel: take them from the console log.
-In `CASE-MEM`, `src=` is where the overlay is stored (SDRAM in every case) and
-`blend_reads=` is what `ce_blend` reads (DTCM in the copy cases).
+[The report script](../../../scripts/rt1170-blend-bench-report-README.md) gives
+the run facts and cycles per pixel. In its table and in `CASE-MEM`, `src` is
+where the overlay is stored (SDRAM in every case) and `blend_reads` is what
+`ce_blend` reads (DTCM in the copy cases).
 
 ## Console output
 
