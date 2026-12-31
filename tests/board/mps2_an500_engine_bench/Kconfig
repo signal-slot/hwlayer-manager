@@ -1,0 +1,13 @@
+# Zephyr's mps2/an500 declares neither the FPU nor the caches of a Cortex-M7.
+# Without the FPU the hard-float thumbv7em-none-eabihf library does not link;
+# without the caches Zephyr's cache calls return -ENOTSUP and the bench's cold
+# cases fail. QEMU has the FPU, and accepts the cache operations without
+# modelling a cache.
+config MPS2_AN500_ENGINE_BENCH_CPU
+	def_bool y
+	select CPU_HAS_FPU
+	select CPU_HAS_DCACHE
+	select CPU_HAS_ICACHE
+
+# The bench's own options, and Kconfig.zephyr.
+rsource "../rt1170_engine_bench/Kconfig"
