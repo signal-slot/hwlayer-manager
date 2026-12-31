@@ -1,0 +1,70 @@
+NOTE: CPU blend, not hardware composition; never counts toward M1, M2 or M3.
+
+Composed runs: 3. Output mode: width=1920 height=1080 refresh_mhz=60000 mode=1920x1080 vrefresh=60 clock_khz=148500. Refresh period given: 16666 us.
+
+Table 1. Runs. Steady frames are those after submission 1.
+
+| run | log | frames requested | frame_times records | frames in the values | steady frames |
+|---|---|---|---|---|---|
+| 1 | unpinned-run1.log | 300 | 300 | 300 | 299 |
+| 2 | unpinned-run2.log | 300 | 300 | 300 | 299 |
+| 3 | unpinned-run3.log | 300 | 300 | 300 | 299 |
+
+Table 2. Submission 1 of each run (includes the modeset); left out of the figures of the steady frames.
+
+| run | blend_us | commit_us | commit_minus_blend_us | commit_to_flip_us | flip_seq_diff |
+|---|---|---|---|---|---|
+| 1 | 142434 | 160605 | 18171 | 160410 | n/a |
+| 2 | 142114 | 148523 | 6409 | 148351 | n/a |
+| 3 | 141476 | 150579 | 9103 | 150395 | n/a |
+
+Table 3. Steady frames of each run (p95 is nearest-rank).
+
+| run | metric | n | n/a | median | p95 | min | max |
+|---|---|---|---|---|---|---|---|
+| 1 | blend_us | 299 | 0 | 141705 | 141892 | 141532 | 146062 |
+| 1 | commit_us | 299 | 0 | 141914 | 142121 | 141707 | 146262 |
+| 1 | commit_minus_blend_us | 299 | 0 | 197 | 268 | 172 | 292 |
+| 1 | commit_to_flip_us | 299 | 0 | 145424 | 145506 | 145140 | 161772 |
+| 1 | flip_seq_diff | 299 | 0 | 9 | 9 | 9 | 10 |
+| 2 | blend_us | 299 | 0 | 141757 | 142023 | 141593 | 146608 |
+| 2 | commit_us | 299 | 0 | 141966 | 142233 | 141773 | 146803 |
+| 2 | commit_minus_blend_us | 299 | 0 | 198 | 275 | 173 | 295 |
+| 2 | commit_to_flip_us | 299 | 0 | 145423 | 145500 | 145209 | 161987 |
+| 2 | flip_seq_diff | 299 | 0 | 9 | 9 | 9 | 10 |
+| 3 | blend_us | 299 | 0 | 141742 | 141929 | 141584 | 146474 |
+| 3 | commit_us | 299 | 0 | 141955 | 142158 | 141771 | 146662 |
+| 3 | commit_minus_blend_us | 299 | 0 | 198 | 269 | 172 | 290 |
+| 3 | commit_to_flip_us | 299 | 0 | 145415 | 145488 | 145112 | 161993 |
+| 3 | flip_seq_diff | 299 | 0 | 9 | 9 | 9 | 10 |
+
+Table 4. Across runs, over the per-run medians; spread is (max - min) / median.
+
+| metric | runs | runs n/a | median of medians | min | max | spread % |
+|---|---|---|---|---|---|---|
+| blend_us | 3 | 0 | 141742 | 141705 | 141757 | 0.0 |
+| commit_us | 3 | 0 | 141955 | 141914 | 141966 | 0.0 |
+| commit_minus_blend_us | 3 | 0 | 198 | 197 | 198 | 0.5 |
+| commit_to_flip_us | 3 | 0 | 145423 | 145415 | 145424 | 0.0 |
+| flip_seq_diff | 3 | 0 | 9 | 9 | 9 | 0.0 |
+
+Table 5. Steady frames of all runs by flip_seq_diff (refresh periods between two flips).
+
+| flip_seq_diff | frames |
+|---|---|
+| 9 | 894 |
+| 10 | 3 |
+
+Table 6. Steady frames of all runs by ceil(commit_to_flip_us / 16666).
+
+| ceil | frames |
+|---|---|
+| 9 | 894 |
+| 10 | 3 |
+
+Table 7. Totals of the rotate_result records, as the harness counted them over each whole run.
+
+| field | total |
+|---|---|
+| dropped | 0 |
+| missed_vblanks | 7155 |
