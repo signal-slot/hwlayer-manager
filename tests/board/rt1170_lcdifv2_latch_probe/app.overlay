@@ -1,0 +1,47 @@
+/*
+ * Moves the display path of the shield rk055hdmipi4ma0 from the eLCDIF to the
+ * LCDIFv2. The shield writes to the label zephyr_lcdif, which the board puts
+ * on &lcdif, so its settings are repeated here for &lcdifv2. src/main.c
+ * asserts that the two sets are equal. README.md says where each one is from.
+ */
+#include <zephyr/dt-bindings/display/panel.h>
+
+/ {
+	chosen {
+		zephyr,display = &lcdifv2;
+	};
+};
+
+/* Off, or soc.c would route the DSI input to it. The shield's properties stay. */
+&lcdif {
+	status = "disabled";
+};
+
+/* The pinctrl properties come from the board file. */
+&lcdifv2 {
+	status = "okay";
+	width = <720>;
+	height = <1280>;
+	pixel-format = <PANEL_PIXEL_FORMAT_RGB_565>;
+	backlight-gpios = <&nxp_mipi_connector 0 GPIO_ACTIVE_HIGH>;
+
+	display-timings {
+		compatible = "zephyr,panel-timing";
+		hsync-len = <6>;
+		hfront-porch = <12>;
+		hback-porch = <24>;
+		vsync-len = <2>;
+		vfront-porch = <16>;
+		vback-porch = <14>;
+		hsync-active = <0>;
+		vsync-active = <0>;
+		de-active = <1>;
+		pixelclk-active = <0>;
+		clock-frequency = <62346240>;
+	};
+};
+
+/* The DSI driver takes the panel size, porches and polarities from this node. */
+&mipi_dsi {
+	nxp,lcdif = <&lcdifv2>;
+};
