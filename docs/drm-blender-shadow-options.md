@@ -1186,13 +1186,23 @@ and S2 not.
 - **The opaque convention decides five cases.** As the totals with the refresh,
   S3 does not fit, and S2 does, at 1920x120 `opaque` on the OK3572-C A53
   (19.939) and Armadillo-X2 (20.071), and at 960x540 `opaque` on the OK3572-C
-  A73 (19.985), Pi 4 (18.573) and SL1680 (20.219). On the OK3572-C A53 and
-  Armadillo-X2 at 960x540 and the AM62P at 640x360, S2 then does not fit either,
-  so rule 8 does not arise for those `opaque` cases.
+  A73 (19.985), Pi 4 (18.573) and SL1680 (20.219). On the OK3572-C A53,
+  Armadillo-X2 and NanoPC-T6 A55 at 960x540 and the AM62P at 640x360, S2 then
+  does not fit either, so rule 8 does not arise for those `opaque` cases.
+- **The Armadillo-X2 1920x120 `premul25` fit has almost no margin.** The S3
+  median is 16.129 ms (`performance`) and 16.279 ms (`ondemand`), 0.54 and
+  0.39 ms under `T`; the largest iteration is 16.662 ms, 0.005 ms under, and
+  16.721 ms, over
+  ([page](observed/precompose-bench-copysrc-armadillo-x2-2026-12-31.md);
+  margins inferred). With `M` it is over `T` (rule 10 below).
 - **Rule 1.** On the NanoPC-T6 A76 (`performance`) the S1 spread at 1920x120
   `opaque` (3.070 ms) exceeds its distance from `T`, so that size decides nothing
   there for S1. The A76 `opaque` entry at 1920x120 in the table assumes S1 does
-  not fit, so it is undecided too. On the
+  not fit, so it is undecided too. In the same set the S2 spread at 1920x1080
+  `premul25` (3.263 ms) also exceeds its distance from `T` (18.119 ms), so
+  whether rule 8 arises for that case is undecided; the table has no entry for
+  it. The `ondemand` set decides both: S1 (17.852 ms, `b + c`) and S2
+  (18.056 ms) do not fit (inferred). On the
   NanoPC-T6 A55 the `ondemand` set decides nothing for S3 at 1920x120
   `premul100` (spread 0.071 ms, 0.070 ms over `T`); the `performance` set, used
   above, does (inferred).
