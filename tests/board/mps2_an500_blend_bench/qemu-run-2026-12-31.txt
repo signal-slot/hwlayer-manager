@@ -1,0 +1,224 @@
+#### EMULATED RUN, QEMU 8.2.2 mps2-an500, NOT AN RT1170 AND NOT A BOARD. ####
+#### Every cycle, ns and ms value below is MEANINGLESS: the clock, the cycle ####
+#### counter and the cache state are stand-ins (README.md). Do not quote any. ####
+#### "soc=nxp,mimxrt1176" is a fixed text of the reused source, not a fact. ####
+#### Console output from here to the closing mark, CR removed. ####
+***** delaying boot 100ms (per build configuration) *****
+*** Booting Zephyr OS build v4.5.0 (delayed boot 100ms) ***
+BENCH-INFO app=rt1170_blend_bench board=mps2/an500 output=1920x1080 iterations=20
+BENCH-INFO buffers sdram_dst=0x607eea40 sdram_src=0x60005a40 sdram_map=0x600016c0
+BENCH-INFO buffers dtcm_dst=0x20004100 dtcm_src=0x20000100 dtcm_map=0x20000000
+BENCH-INFO buffers ocram_dst=0x20240000 ocram_src=0x202c0400 ocram_map=0x202c0000
+BENCH-INFO placement ce_blend=0x41fe main_stack=0x60fdab08
+BENCH-INFO abi_check_blend=1
+CLOCK m7_root_hz=25000000 sys_clock_hw_cycles_per_sec=25000000 SystemCoreClock=0 (unused)
+CLOCK ns_from=m7_root hz=25000000
+CACHE dcache=on icache=on ccr=0x00030210 (board default, not changed by the app)
+DWT lsr=0x00000000 unlocked=0 ctrl=0x00000001 count_check_cycles=1014 read_overhead_cycles=15
+BENCH-INFO at=header uptime_ms=100
+PRECOMPOSE-BENCH v1 date=@DATE@ soc=nxp,mimxrt1176 output=1920x1080 format=XR24 iterations=20
+CASE-MEM case=64x64-opaque-blend dst=SDRAM src=SDRAM map=none dst_surface=1920x1080 at=928,508
+CASE-CHECK case=64x64-opaque-blend ok opaque copy first=0xffff0000 last_row=0xffff0000
+CASE-CYCLES case=64x64-opaque-blend covered=4096 min=64744 median=64744 max=64893
+BENCH case=64x64-opaque-blend dst=64x64 src=64x64 covered=4096 path=blend ns_min=2589760 ns_median=2589760 ns_max=2595720
+CASE-MEM case=64x64-premul100-blend dst=SDRAM src=SDRAM map=SDRAM dst_surface=1920x1080 at=928,508
+CASE-CHECK case=64x64-premul100-blend ok every row blended first=0xffff7f40 last_row=0xffff7f40
+CASE-CYCLES case=64x64-premul100-blend covered=4096 min=67772 median=67772 max=67921
+BENCH case=64x64-premul100-blend dst=64x64 src=64x64 covered=4096 path=blend ns_min=2710880 ns_median=2710880 ns_max=2716840
+CASE-MEM case=64x64-premul25-blend dst=SDRAM src=SDRAM map=SDRAM dst_surface=1920x1080 at=928,508
+CASE-CHECK case=64x64-premul25-blend ok top quarter blended, last row untouched first=0xffff7f40 last_row=0xff002080
+CASE-CYCLES case=64x64-premul25-blend covered=1024 min=22661 median=22661 max=22810
+BENCH case=64x64-premul25-blend dst=64x64 src=64x64 covered=1024 path=blend ns_min=906440 ns_median=906440 ns_max=912400
+CASE-MEM case=256x256-opaque-blend dst=SDRAM src=SDRAM map=none dst_surface=1920x1080 at=832,412
+CASE-CHECK case=256x256-opaque-blend ok opaque copy first=0xffff0000 last_row=0xffff0000
+CASE-CYCLES case=256x256-opaque-blend covered=65536 min=1025771 median=1025772 max=1025920
+BENCH case=256x256-opaque-blend dst=256x256 src=256x256 covered=65536 path=blend ns_min=41030840 ns_median=41030880 ns_max=41036800
+CASE-MEM case=256x256-premul100-blend dst=SDRAM src=SDRAM map=SDRAM dst_surface=1920x1080 at=832,412
+CASE-CHECK case=256x256-premul100-blend ok every row blended first=0xffff7f40 last_row=0xffff7f40
+CASE-CYCLES case=256x256-premul100-blend covered=65536 min=1066028 median=1066028 max=1066177
+BENCH case=256x256-premul100-blend dst=256x256 src=256x256 covered=65536 path=blend ns_min=42641120 ns_median=42641120 ns_max=42647080
+CASE-MEM case=256x256-premul25-blend dst=SDRAM src=SDRAM map=SDRAM dst_surface=1920x1080 at=832,412
+CASE-CHECK case=256x256-premul25-blend ok top quarter blended, last row untouched first=0xffff7f40 last_row=0xff002080
+CASE-CYCLES case=256x256-premul25-blend covered=16384 min=353525 median=353674 max=353675
+BENCH case=256x256-premul25-blend dst=256x256 src=256x256 covered=16384 path=blend ns_min=14141000 ns_median=14146960 ns_max=14147000
+CASE-MEM case=1920x120-opaque-blend dst=SDRAM src=SDRAM map=none dst_surface=1920x1080 at=0,480
+CASE-CHECK case=1920x120-opaque-blend ok opaque copy first=0xffff0000 last_row=0xffff0000
+CASE-CYCLES case=1920x120-opaque-blend covered=230400 min=3596790 median=3596790 max=3596940
+BENCH case=1920x120-opaque-blend dst=1920x120 src=1920x120 covered=230400 path=blend ns_min=143871600 ns_median=143871600 ns_max=143877600
+CASE-MEM case=1920x120-premul100-blend dst=SDRAM src=SDRAM map=SDRAM dst_surface=1920x1080 at=0,480
+CASE-CHECK case=1920x120-premul100-blend ok every row blended first=0xffff7f40 last_row=0xffff7f40
+CASE-CYCLES case=1920x120-premul100-blend covered=230400 min=3730605 median=3730606 max=3730755
+BENCH case=1920x120-premul100-blend dst=1920x120 src=1920x120 covered=230400 path=blend ns_min=149224200 ns_median=149224240 ns_max=149230200
+CASE-MEM case=1920x120-premul25-blend dst=SDRAM src=SDRAM map=SDRAM dst_surface=1920x1080 at=0,480
+CASE-CHECK case=1920x120-premul25-blend ok top quarter blended, last row untouched first=0xffff7f40 last_row=0xff002080
+CASE-CYCLES case=1920x120-premul25-blend covered=57600 min=1235726 median=1235727 max=1235876
+BENCH case=1920x120-premul25-blend dst=1920x120 src=1920x120 covered=57600 path=blend ns_min=49429040 ns_median=49429080 ns_max=49435040
+CASE-MEM case=1920x1080-opaque-blend dst=SDRAM src=SDRAM map=none dst_surface=1920x1080 at=0,0
+CASE-CHECK case=1920x1080-opaque-blend ok opaque copy first=0xffff0000 last_row=0xffff0000
+CASE-CYCLES case=1920x1080-opaque-blend covered=2073600 min=32370531 median=32370680 max=32370681
+BENCH case=1920x1080-opaque-blend dst=1920x1080 src=1920x1080 covered=2073600 path=blend ns_min=1294821240 ns_median=1294827200 ns_max=1294827240
+CASE-MEM case=1920x1080-premul100-blend dst=SDRAM src=SDRAM map=SDRAM dst_surface=1920x1080 at=0,0
+CASE-CHECK case=1920x1080-premul100-blend ok every row blended first=0xffff7f40 last_row=0xffff7f40
+CASE-CYCLES case=1920x1080-premul100-blend covered=2073600 min=33575001 median=33575001 max=33575151
+BENCH case=1920x1080-premul100-blend dst=1920x1080 src=1920x1080 covered=2073600 path=blend ns_min=1343000040 ns_median=1343000040 ns_max=1343006040
+CASE-MEM case=1920x1080-premul25-blend dst=SDRAM src=SDRAM map=SDRAM dst_surface=1920x1080 at=0,0
+CASE-CHECK case=1920x1080-premul25-blend ok top quarter blended, last row untouched first=0xffff7f40 last_row=0xff002080
+CASE-CYCLES case=1920x1080-premul25-blend covered=518400 min=11121090 median=11121090 max=11121239
+BENCH case=1920x1080-premul25-blend dst=1920x1080 src=1920x1080 covered=518400 path=blend ns_min=444843600 ns_median=444843600 ns_max=444849560
+CASE-MEM case=960x540-opaque-blend dst=SDRAM src=SDRAM map=none dst_surface=1920x1080 at=480,270
+CASE-CHECK case=960x540-opaque-blend ok opaque copy first=0xffff0000 last_row=0xffff0000
+CASE-CYCLES case=960x540-opaque-blend covered=518400 min=8095887 median=8095887 max=8096036
+BENCH case=960x540-opaque-blend dst=960x540 src=960x540 covered=518400 path=blend ns_min=323835480 ns_median=323835480 ns_max=323841440
+CASE-MEM case=960x540-premul100-blend dst=SDRAM src=SDRAM map=SDRAM dst_surface=1920x1080 at=480,270
+CASE-CHECK case=960x540-premul100-blend ok every row blended first=0xffff7f40 last_row=0xffff7f40
+CASE-CYCLES case=960x540-premul100-blend covered=518400 min=8399515 median=8399663 max=8399663
+BENCH case=960x540-premul100-blend dst=960x540 src=960x540 covered=518400 path=blend ns_min=335980600 ns_median=335986520 ns_max=335986520
+CASE-MEM case=960x540-premul25-blend dst=SDRAM src=SDRAM map=SDRAM dst_surface=1920x1080 at=480,270
+CASE-CHECK case=960x540-premul25-blend ok top quarter blended, last row untouched first=0xffff7f40 last_row=0xff002080
+CASE-CYCLES case=960x540-premul25-blend covered=129600 min=2782712 median=2782861 max=2782862
+BENCH case=960x540-premul25-blend dst=960x540 src=960x540 covered=129600 path=blend ns_min=111308480 ns_median=111314440 ns_max=111314480
+CASE-MEM case=64x64-opaque-blend.dtcm dst=DTCM src=DTCM map=none dst_surface=64x64 at=0,0
+CASE-CHECK case=64x64-opaque-blend.dtcm ok opaque copy first=0xffff0000 last_row=0xffff0000
+CASE-CYCLES case=64x64-opaque-blend.dtcm covered=4096 min=64744 median=64744 max=64893
+BENCH case=64x64-opaque-blend.dtcm dst=64x64 src=64x64 covered=4096 path=blend ns_min=2589760 ns_median=2589760 ns_max=2595720
+CASE-MEM case=64x64-premul100-blend.dtcm dst=DTCM src=DTCM map=DTCM dst_surface=64x64 at=0,0
+CASE-CHECK case=64x64-premul100-blend.dtcm ok every row blended first=0xffff7f40 last_row=0xffff7f40
+CASE-CYCLES case=64x64-premul100-blend.dtcm covered=4096 min=67772 median=67772 max=67921
+BENCH case=64x64-premul100-blend.dtcm dst=64x64 src=64x64 covered=4096 path=blend ns_min=2710880 ns_median=2710880 ns_max=2716840
+CASE-MEM case=64x64-premul25-blend.dtcm dst=DTCM src=DTCM map=DTCM dst_surface=64x64 at=0,0
+CASE-CHECK case=64x64-premul25-blend.dtcm ok top quarter blended, last row untouched first=0xffff7f40 last_row=0xff002080
+CASE-CYCLES case=64x64-premul25-blend.dtcm covered=1024 min=22661 median=22661 max=22662
+BENCH case=64x64-premul25-blend.dtcm dst=64x64 src=64x64 covered=1024 path=blend ns_min=906440 ns_median=906440 ns_max=906480
+CASE-MEM case=64x64-opaque-blend.ocram dst=OCRAM src=OCRAM map=none dst_surface=64x64 at=0,0
+CASE-CHECK case=64x64-opaque-blend.ocram ok opaque copy first=0xffff0000 last_row=0xffff0000
+CASE-CYCLES case=64x64-opaque-blend.ocram covered=4096 min=64742 median=64742 max=64892
+BENCH case=64x64-opaque-blend.ocram dst=64x64 src=64x64 covered=4096 path=blend ns_min=2589680 ns_median=2589680 ns_max=2595680
+CASE-MEM case=64x64-premul100-blend.ocram dst=OCRAM src=OCRAM map=OCRAM dst_surface=64x64 at=0,0
+CASE-CHECK case=64x64-premul100-blend.ocram ok every row blended first=0xffff7f40 last_row=0xffff7f40
+CASE-CYCLES case=64x64-premul100-blend.ocram covered=4096 min=67772 median=67772 max=67922
+BENCH case=64x64-premul100-blend.ocram dst=64x64 src=64x64 covered=4096 path=blend ns_min=2710880 ns_median=2710880 ns_max=2716880
+CASE-MEM case=64x64-premul25-blend.ocram dst=OCRAM src=OCRAM map=OCRAM dst_surface=64x64 at=0,0
+CASE-CHECK case=64x64-premul25-blend.ocram ok top quarter blended, last row untouched first=0xffff7f40 last_row=0xff002080
+CASE-CYCLES case=64x64-premul25-blend.ocram covered=1024 min=22662 median=22662 max=22811
+BENCH case=64x64-premul25-blend.ocram dst=64x64 src=64x64 covered=1024 path=blend ns_min=906480 ns_median=906480 ns_max=912440
+CASE-MEM case=256x256-opaque-blend.ocram dst=OCRAM src=OCRAM map=none dst_surface=256x256 at=0,0
+CASE-CHECK case=256x256-opaque-blend.ocram ok opaque copy first=0xffff0000 last_row=0xffff0000
+CASE-CYCLES case=256x256-opaque-blend.ocram covered=65536 min=1025770 median=1025770 max=1025919
+BENCH case=256x256-opaque-blend.ocram dst=256x256 src=256x256 covered=65536 path=blend ns_min=41030800 ns_median=41030800 ns_max=41036760
+CASE-MEM case=256x256-premul100-blend.ocram dst=OCRAM src=OCRAM map=OCRAM dst_surface=256x256 at=0,0
+CASE-CHECK case=256x256-premul100-blend.ocram ok every row blended first=0xffff7f40 last_row=0xffff7f40
+CASE-CYCLES case=256x256-premul100-blend.ocram covered=65536 min=1066029 median=1066029 max=1066178
+BENCH case=256x256-premul100-blend.ocram dst=256x256 src=256x256 covered=65536 path=blend ns_min=42641160 ns_median=42641160 ns_max=42647120
+CASE-MEM case=256x256-premul25-blend.ocram dst=OCRAM src=OCRAM map=OCRAM dst_surface=256x256 at=0,0
+CASE-CHECK case=256x256-premul25-blend.ocram ok top quarter blended, last row untouched first=0xffff7f40 last_row=0xff002080
+CASE-CYCLES case=256x256-premul25-blend.ocram covered=16384 min=353526 median=353675 max=353675
+BENCH case=256x256-premul25-blend.ocram dst=256x256 src=256x256 covered=16384 path=blend ns_min=14141040 ns_median=14147000 ns_max=14147000
+CASE-MEM case=64x64-opaque-blend+sync dst=SDRAM src=SDRAM map=none dst_surface=1920x1080 at=928,508
+CASE-SYNC case=64x64-opaque-blend+sync clean=dst rows=64 row_bytes=256 calls=64 start=after_untimed_ce_blend src_invalidate=none
+CASE-CHECK case=64x64-opaque-blend+sync ok opaque copy first=0xffff0000 last_row=0xffff0000
+CASE-CYCLES case=64x64-opaque-blend+sync covered=4096 min=65615 median=65615 max=65765
+BENCH case=64x64-opaque-blend+sync dst=64x64 src=64x64 covered=4096 path=blend+sync ns_min=2624600 ns_median=2624600 ns_max=2630600
+CASE-MEM case=64x64-premul100-blend+sync dst=SDRAM src=SDRAM map=SDRAM dst_surface=1920x1080 at=928,508
+CASE-SYNC case=64x64-premul100-blend+sync clean=dst rows=64 row_bytes=256 calls=64 start=after_untimed_ce_blend src_invalidate=none
+CASE-CHECK case=64x64-premul100-blend+sync ok every row blended first=0xffff7f40 last_row=0xffff7f40
+CASE-CYCLES case=64x64-premul100-blend+sync covered=4096 min=68643 median=68643 max=68792
+BENCH case=64x64-premul100-blend+sync dst=64x64 src=64x64 covered=4096 path=blend+sync ns_min=2745720 ns_median=2745720 ns_max=2751680
+CASE-MEM case=64x64-premul25-blend+sync dst=SDRAM src=SDRAM map=SDRAM dst_surface=1920x1080 at=928,508
+CASE-SYNC case=64x64-premul25-blend+sync clean=dst rows=16 row_bytes=256 calls=16 start=after_untimed_ce_blend src_invalidate=none
+CASE-CHECK case=64x64-premul25-blend+sync ok top quarter blended, last row untouched first=0xffff7f40 last_row=0xff002080
+CASE-CYCLES case=64x64-premul25-blend+sync covered=1024 min=22880 median=22880 max=23029
+BENCH case=64x64-premul25-blend+sync dst=64x64 src=64x64 covered=1024 path=blend+sync ns_min=915200 ns_median=915200 ns_max=921160
+CASE-MEM case=256x256-opaque-blend+sync dst=SDRAM src=SDRAM map=none dst_surface=1920x1080 at=832,412
+CASE-SYNC case=256x256-opaque-blend+sync clean=dst rows=256 row_bytes=1024 calls=256 start=after_untimed_ce_blend src_invalidate=none
+CASE-CHECK case=256x256-opaque-blend+sync ok opaque copy first=0xffff0000 last_row=0xffff0000
+CASE-CYCLES case=256x256-opaque-blend+sync covered=65536 min=1035398 median=1035398 max=1035399
+BENCH case=256x256-opaque-blend+sync dst=256x256 src=256x256 covered=65536 path=blend+sync ns_min=41415920 ns_median=41415920 ns_max=41415960
+CASE-MEM case=256x256-premul100-blend+sync dst=SDRAM src=SDRAM map=SDRAM dst_surface=1920x1080 at=832,412
+CASE-SYNC case=256x256-premul100-blend+sync clean=dst rows=256 row_bytes=1024 calls=256 start=after_untimed_ce_blend src_invalidate=none
+CASE-CHECK case=256x256-premul100-blend+sync ok every row blended first=0xffff7f40 last_row=0xffff7f40
+CASE-CYCLES case=256x256-premul100-blend+sync covered=65536 min=1075654 median=1075655 max=1075804
+BENCH case=256x256-premul100-blend+sync dst=256x256 src=256x256 covered=65536 path=blend+sync ns_min=43026160 ns_median=43026200 ns_max=43032160
+CASE-MEM case=256x256-premul25-blend+sync dst=SDRAM src=SDRAM map=SDRAM dst_surface=1920x1080 at=832,412
+CASE-SYNC case=256x256-premul25-blend+sync clean=dst rows=64 row_bytes=1024 calls=64 start=after_untimed_ce_blend src_invalidate=none
+CASE-CHECK case=256x256-premul25-blend+sync ok top quarter blended, last row untouched first=0xffff7f40 last_row=0xff002080
+CASE-CYCLES case=256x256-premul25-blend+sync covered=16384 min=355932 median=356081 max=356081
+BENCH case=256x256-premul25-blend+sync dst=256x256 src=256x256 covered=16384 path=blend+sync ns_min=14237280 ns_median=14243240 ns_max=14243240
+CASE-MEM case=1920x120-opaque-blend+sync dst=SDRAM src=SDRAM map=none dst_surface=1920x1080 at=0,480
+CASE-SYNC case=1920x120-opaque-blend+sync clean=dst rows=120 row_bytes=7680 calls=1 start=after_untimed_ce_blend src_invalidate=none
+CASE-CHECK case=1920x120-opaque-blend+sync ok opaque copy first=0xffff0000 last_row=0xffff0000
+CASE-CYCLES case=1920x120-opaque-blend+sync covered=230400 min=3625596 median=3625597 max=3625746
+BENCH case=1920x120-opaque-blend+sync dst=1920x120 src=1920x120 covered=230400 path=blend+sync ns_min=145023840 ns_median=145023880 ns_max=145029840
+CASE-MEM case=1920x120-premul100-blend+sync dst=SDRAM src=SDRAM map=SDRAM dst_surface=1920x1080 at=0,480
+CASE-SYNC case=1920x120-premul100-blend+sync clean=dst rows=120 row_bytes=7680 calls=1 start=after_untimed_ce_blend src_invalidate=none
+CASE-CHECK case=1920x120-premul100-blend+sync ok every row blended first=0xffff7f40 last_row=0xffff7f40
+CASE-CYCLES case=1920x120-premul100-blend+sync covered=230400 min=3759412 median=3759561 max=3759561
+BENCH case=1920x120-premul100-blend+sync dst=1920x120 src=1920x120 covered=230400 path=blend+sync ns_min=150376480 ns_median=150382440 ns_max=150382440
+CASE-MEM case=1920x120-premul25-blend+sync dst=SDRAM src=SDRAM map=SDRAM dst_surface=1920x1080 at=0,480
+CASE-SYNC case=1920x120-premul25-blend+sync clean=dst rows=30 row_bytes=7680 calls=1 start=after_untimed_ce_blend src_invalidate=none
+CASE-CHECK case=1920x120-premul25-blend+sync ok top quarter blended, last row untouched first=0xffff7f40 last_row=0xff002080
+CASE-CYCLES case=1920x120-premul25-blend+sync covered=57600 min=1242932 median=1242933 max=1243082
+BENCH case=1920x120-premul25-blend+sync dst=1920x120 src=1920x120 covered=57600 path=blend+sync ns_min=49717280 ns_median=49717320 ns_max=49723280
+CASE-MEM case=1920x1080-opaque-blend+sync dst=SDRAM src=SDRAM map=none dst_surface=1920x1080 at=0,0
+CASE-SYNC case=1920x1080-opaque-blend+sync clean=dst rows=1080 row_bytes=7680 calls=1 start=after_untimed_ce_blend src_invalidate=none
+CASE-CHECK case=1920x1080-opaque-blend+sync ok opaque copy first=0xffff0000 last_row=0xffff0000
+CASE-CYCLES case=1920x1080-opaque-blend+sync covered=2073600 min=32629886 median=32629887 max=32629887
+BENCH case=1920x1080-opaque-blend+sync dst=1920x1080 src=1920x1080 covered=2073600 path=blend+sync ns_min=1305195440 ns_median=1305195480 ns_max=1305195480
+CASE-MEM case=1920x1080-premul100-blend+sync dst=SDRAM src=SDRAM map=SDRAM dst_surface=1920x1080 at=0,0
+CASE-SYNC case=1920x1080-premul100-blend+sync clean=dst rows=1080 row_bytes=7680 calls=1 start=after_untimed_ce_blend src_invalidate=none
+CASE-CHECK case=1920x1080-premul100-blend+sync ok every row blended first=0xffff7f40 last_row=0xffff7f40
+CASE-CYCLES case=1920x1080-premul100-blend+sync covered=2073600 min=33834207 median=33834357 max=33834357
+BENCH case=1920x1080-premul100-blend+sync dst=1920x1080 src=1920x1080 covered=2073600 path=blend+sync ns_min=1353368280 ns_median=1353374280 ns_max=1353374280
+CASE-MEM case=1920x1080-premul25-blend+sync dst=SDRAM src=SDRAM map=SDRAM dst_surface=1920x1080 at=0,0
+CASE-SYNC case=1920x1080-premul25-blend+sync clean=dst rows=270 row_bytes=7680 calls=1 start=after_untimed_ce_blend src_invalidate=none
+CASE-CHECK case=1920x1080-premul25-blend+sync ok top quarter blended, last row untouched first=0xffff7f40 last_row=0xff002080
+CASE-CYCLES case=1920x1080-premul25-blend+sync covered=518400 min=11185896 median=11185897 max=11186046
+BENCH case=1920x1080-premul25-blend+sync dst=1920x1080 src=1920x1080 covered=518400 path=blend+sync ns_min=447435840 ns_median=447435880 ns_max=447441840
+CASE-MEM case=960x540-opaque-blend+sync dst=SDRAM src=SDRAM map=none dst_surface=1920x1080 at=480,270
+CASE-SYNC case=960x540-opaque-blend+sync clean=dst rows=540 row_bytes=3840 calls=540 start=after_untimed_ce_blend src_invalidate=none
+CASE-CHECK case=960x540-opaque-blend+sync ok opaque copy first=0xffff0000 last_row=0xffff0000
+CASE-CYCLES case=960x540-opaque-blend+sync covered=518400 min=8163712 median=8163712 max=8163862
+BENCH case=960x540-opaque-blend+sync dst=960x540 src=960x540 covered=518400 path=blend+sync ns_min=326548480 ns_median=326548480 ns_max=326554480
+CASE-MEM case=960x540-premul100-blend+sync dst=SDRAM src=SDRAM map=SDRAM dst_surface=1920x1080 at=480,270
+CASE-SYNC case=960x540-premul100-blend+sync clean=dst rows=540 row_bytes=3840 calls=540 start=after_untimed_ce_blend src_invalidate=none
+CASE-CHECK case=960x540-premul100-blend+sync ok every row blended first=0xffff7f40 last_row=0xffff7f40
+CASE-CYCLES case=960x540-premul100-blend+sync covered=518400 min=8467340 median=8467488 max=8467489
+BENCH case=960x540-premul100-blend+sync dst=960x540 src=960x540 covered=518400 path=blend+sync ns_min=338693600 ns_median=338699520 ns_max=338699560
+CASE-MEM case=960x540-premul25-blend+sync dst=SDRAM src=SDRAM map=SDRAM dst_surface=1920x1080 at=480,270
+CASE-SYNC case=960x540-premul25-blend+sync clean=dst rows=135 row_bytes=3840 calls=135 start=after_untimed_ce_blend src_invalidate=none
+CASE-CHECK case=960x540-premul25-blend+sync ok top quarter blended, last row untouched first=0xffff7f40 last_row=0xff002080
+CASE-CYCLES case=960x540-premul25-blend+sync covered=129600 min=2799669 median=2799818 max=2799819
+BENCH case=960x540-premul25-blend+sync dst=960x540 src=960x540 covered=129600 path=blend+sync ns_min=111986760 ns_median=111992720 ns_max=111992760
+CASE-MEM case=64x64-opaque-blend+sync.ocram dst=OCRAM src=OCRAM map=none dst_surface=64x64 at=0,0
+CASE-SYNC case=64x64-opaque-blend+sync.ocram clean=dst rows=64 row_bytes=256 calls=1 start=after_untimed_ce_blend src_invalidate=none
+CASE-CHECK case=64x64-opaque-blend+sync.ocram ok opaque copy first=0xffff0000 last_row=0xffff0000
+CASE-CYCLES case=64x64-opaque-blend+sync.ocram covered=4096 min=65261 median=65261 max=65410
+BENCH case=64x64-opaque-blend+sync.ocram dst=64x64 src=64x64 covered=4096 path=blend+sync ns_min=2610440 ns_median=2610440 ns_max=2616400
+CASE-MEM case=64x64-premul100-blend+sync.ocram dst=OCRAM src=OCRAM map=OCRAM dst_surface=64x64 at=0,0
+CASE-SYNC case=64x64-premul100-blend+sync.ocram clean=dst rows=64 row_bytes=256 calls=1 start=after_untimed_ce_blend src_invalidate=none
+CASE-CHECK case=64x64-premul100-blend+sync.ocram ok every row blended first=0xffff7f40 last_row=0xffff7f40
+CASE-CYCLES case=64x64-premul100-blend+sync.ocram covered=4096 min=68291 median=68291 max=68440
+BENCH case=64x64-premul100-blend+sync.ocram dst=64x64 src=64x64 covered=4096 path=blend+sync ns_min=2731640 ns_median=2731640 ns_max=2737600
+CASE-MEM case=64x64-premul25-blend+sync.ocram dst=OCRAM src=OCRAM map=OCRAM dst_surface=64x64 at=0,0
+CASE-SYNC case=64x64-premul25-blend+sync.ocram clean=dst rows=16 row_bytes=256 calls=1 start=after_untimed_ce_blend src_invalidate=none
+CASE-CHECK case=64x64-premul25-blend+sync.ocram ok top quarter blended, last row untouched first=0xffff7f40 last_row=0xff002080
+CASE-CYCLES case=64x64-premul25-blend+sync.ocram covered=1024 min=22796 median=22797 max=22946
+BENCH case=64x64-premul25-blend+sync.ocram dst=64x64 src=64x64 covered=1024 path=blend+sync ns_min=911840 ns_median=911880 ns_max=917840
+CASE-MEM case=256x256-opaque-blend+sync.ocram dst=OCRAM src=OCRAM map=none dst_surface=256x256 at=0,0
+CASE-SYNC case=256x256-opaque-blend+sync.ocram clean=dst rows=256 row_bytes=1024 calls=1 start=after_untimed_ce_blend src_invalidate=none
+CASE-CHECK case=256x256-opaque-blend+sync.ocram ok opaque copy first=0xffff0000 last_row=0xffff0000
+CASE-CYCLES case=256x256-opaque-blend+sync.ocram covered=65536 min=1033968 median=1033969 max=1034117
+BENCH case=256x256-opaque-blend+sync.ocram dst=256x256 src=256x256 covered=65536 path=blend+sync ns_min=41358720 ns_median=41358760 ns_max=41364680
+CASE-MEM case=256x256-premul100-blend+sync.ocram dst=OCRAM src=OCRAM map=OCRAM dst_surface=256x256 at=0,0
+CASE-SYNC case=256x256-premul100-blend+sync.ocram clean=dst rows=256 row_bytes=1024 calls=1 start=after_untimed_ce_blend src_invalidate=none
+CASE-CHECK case=256x256-premul100-blend+sync.ocram ok every row blended first=0xffff7f40 last_row=0xffff7f40
+CASE-CYCLES case=256x256-premul100-blend+sync.ocram covered=65536 min=1074227 median=1074227 max=1074376
+BENCH case=256x256-premul100-blend+sync.ocram dst=256x256 src=256x256 covered=65536 path=blend+sync ns_min=42969080 ns_median=42969080 ns_max=42975040
+CASE-MEM case=256x256-premul25-blend+sync.ocram dst=OCRAM src=OCRAM map=OCRAM dst_surface=256x256 at=0,0
+CASE-SYNC case=256x256-premul25-blend+sync.ocram clean=dst rows=64 row_bytes=1024 calls=1 start=after_untimed_ce_blend src_invalidate=none
+CASE-CHECK case=256x256-premul25-blend+sync.ocram ok top quarter blended, last row untouched first=0xffff7f40 last_row=0xff002080
+CASE-CYCLES case=256x256-premul25-blend+sync.ocram covered=16384 min=355581 median=355729 max=355730
+BENCH case=256x256-premul25-blend+sync.ocram dst=256x256 src=256x256 covered=16384 path=blend+sync ns_min=14223240 ns_median=14229160 ns_max=14229200
+BENCH-INFO at=end uptime_ms=276601
+BENCH-END cases=45
+BENCH-DONE status=ok errors=0
+#### END OF THE EMULATED RUN. No time or cycle value above has a meaning. ####
