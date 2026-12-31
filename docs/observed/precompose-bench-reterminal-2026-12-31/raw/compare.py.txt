@@ -1,0 +1,71 @@
+#!/usr/bin/env python3
+"""Ratios of reTerminal CM4 medians over Raspberry Pi 4 medians. Run from docs/observed/: python3 -I <this> OUTDIR
+A median is the median over the runs of the per-run ns_median."""
+import glob, re, statistics, sys
+
+here = "precompose-bench-reterminal-2026-12-31"
+L = re.compile(r"BENCH case=\S+ dst=(\S+) .*path=(\S+) ns_min=\d+ ns_median=(\d+) ns_max=\d+")
+SIZES = ["64x64", "256x256", "1920x120", "960x540", "1920x1080"]
+KINDS = ["opaque", "premul100", "premul25"]
+
+def load(name, pattern, runs):
+    files = sorted(glob.glob(pattern))
+    assert len(files) == runs, (pattern, files)
+    acc = {}
+    for f in files:
+        for line in open(f):
+            if not line.startswith("BENCH case="):
+                continue
+            case = line.split()[1][5:]
+            size, kind = case.split("-")[:2]
+            m = L.match(line)
+            acc.setdefault((m[2], size, kind), []).append(int(m[3]))
+            covered.setdefault(name, {})[(m[2], size, kind)] = re.search(r"covered=(\d+)", line)[1]
+    return {k: statistics.median(v) / 1e6 for k, v in acc.items()}
+
+out = sys.argv[1]
+covered = {}
+cm4 = {s: load(s, f"{out}/{s}-run*.log", 5) for s in ("default", "g0", "g16667")}
+pi = {
+    "heap": load("heap", "precompose-bench-rpi4-2026-12-27/bench-run*.log", 6),
+    "sep": load("sep", "precompose-bench-rpi4-2026-12-30/bench-a-run*.log", 5),
+    "md": load("md", "precompose-bench-map-direct-rpi4-2026-12-30/a72-run*.log", 5),
+    "cs": load("cs", "precompose-bench-copysrc-rpi4-2026-12-31/bench-copysrc-run*.log", 5),
+    "p": load("p", "precompose-bench-paced-rpi4-2026-12-30/bench-g16667-run*.log", 5),
+}
+# (label, set here, path, Pi 4 source)
+ROWS = [("blend", "default", "blend", "md"), ("blend+sync", "default", "blend+sync", "md"),
+        ("heap", "default", "heap", "heap"), ("shadow", "default", "shadow", "sep"),
+        ("shadow-heapsrc", "g0", "shadow-heapsrc", "sep"), ("shadow-refresh", "g0", "shadow-refresh", "sep"),
+        ("shadow-frame", "g0", "shadow-frame", "cs"), ("shadow-frame-heapsrc", "g0", "shadow-frame-heapsrc", "cs"),
+        ("shadow-frame-copysrc", "g0", "shadow-frame-copysrc", "cs"), ("map-unmap", "g0", "map-unmap", "md"),
+        ("map-touch", "g0", "map-touch", "md"), ("map", "g0", "map", "md"), ("direct", "g0", "direct", "md"),
+        ("direct-heapsrc", "g0", "direct-heapsrc", "md"),
+        ("shadow-frame, gap_us=16667", "g16667", "shadow-frame", "p"),
+        ("shadow-frame-heapsrc, gap_us=16667", "g16667", "shadow-frame-heapsrc", "p")]
+
+table, spans = [], []
+for label, s, path, src in ROWS:
+    ratios = []
+    for size in SIZES:
+        # the 12-27 heap logs are at 1080x1080: 1920x120 and 1920x1080 there are clipped, 960x540 absent
+        if src == "heap" and size not in ("64x64", "256x256"):
+            continue
+        cells = []
+        for kind in KINDS:
+            k = (path, size, kind)
+            if k not in cm4[s]:
+                cells.append("-")
+                continue
+            a, b = cm4[s][k], pi[src][k]
+            assert covered[s][k] == covered[src][k], (label, k)
+            ratios.append(a / b)
+            cells.append(f"{a:.3f} / {b:.3f} = {a / b:.3f}")
+        table.append(f"| `{label}` | {size} | " + " | ".join(cells) + " |")
+    spans.append(f"| `{label}` | {len(ratios)} | {min(ratios):.3f} | {statistics.median(ratios):.3f} | {max(ratios):.3f} |")
+
+print("| path | cases | lowest ratio | median ratio | highest ratio |\n| --- | --- | --- | --- | --- |")
+print("\n".join(spans))
+print()
+print("| path | size | opaque: CM4 / Pi 4 = ratio | premul100: CM4 / Pi 4 = ratio | premul25: CM4 / Pi 4 = ratio |\n| --- | --- | --- | --- | --- |")
+print("\n".join(table))

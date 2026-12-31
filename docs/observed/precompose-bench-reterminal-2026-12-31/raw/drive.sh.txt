@@ -1,0 +1,31 @@
+#!/bin/sh
+# Three sets, one after another. Runs in the scratch directory on the board.
+cd "$(dirname "$0")" || exit 1
+state() {
+    echo "== $1 $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+    echo "governor=$(cat /sys/devices/system/cpu/cpu2/cpufreq/scaling_governor)"
+    echo "governor_file=$(stat -c '%A %U' /sys/devices/system/cpu/cpu2/cpufreq/scaling_governor)"
+    echo "scaling_cur_freq_cpu2=$(cat /sys/devices/system/cpu/cpu2/cpufreq/scaling_cur_freq)"
+    vcgencmd measure_temp
+    vcgencmd get_throttled
+    echo "loadavg=$(cat /proc/loadavg)"
+    echo "display_clients=$(pgrep -l -x 'weston|labwc|wayfire|Xorg|Xwayland|sway|cage|kwin_wayland|gnome-shell|lightdm|drm-harness|slint.*' | awk '{print $2}' | tr '\n' ' ')"
+    echo "display_manager=$(systemctl is-active display-manager)"
+    echo "slint_launcher=$(systemctl is-active slint-launcher), $(systemctl is-enabled slint-launcher)"
+    echo "system=$(systemctl is-system-running)"
+}
+state before >state.txt
+( while :; do echo "$(date +%s) $(vcgencmd get_throttled) $(vcgencmd measure_temp)"; sleep 10; done ) >throttle.txt &
+tp=$!
+run() {
+    label=$1; shift
+    taskset -c 0 sh ./precompose-bench-board-run.sh --harness ./drm-harness --out out --label "$label" \
+        --runs 5 --cpu 2 --interval 0.2 -- --device /dev/dri/card0 --output 1920x1080 \
+        --sizes 64x64,256x256,1920x120,960x540,1920x1080 --iterations 70 "$@" >"$label.out" 2>&1
+    state "after-$label" >>state.txt
+}
+run default
+run g0 --paths shadow-heapsrc,shadow-refresh,shadow-frame,shadow-frame-heapsrc,shadow-frame-copysrc,map,direct,direct-heapsrc
+run g16667 --paths shadow-frame,shadow-frame-heapsrc,shadow-frame-copysrc --gap-us 16667
+kill $tp
+touch ALL.DONE
