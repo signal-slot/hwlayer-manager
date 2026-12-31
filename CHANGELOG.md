@@ -129,6 +129,7 @@ release, rename **Unreleased** to the version and date and open a new empty one.
 
 ### Changed
 
+- scripts: `check-zephyr-app-layout.sh` accepts an app that builds a sibling's sources, as `check-zephyr-apps.sh` does, and skips the SoC root `tests/board/soc` (2026-12-31).
 - tests/board, scripts, docs: the AM62P MCU R5F board tests no longer refer to the showcase (the owner, 2026-12-11). The R5F board target stands in `tests/board` with yakogl's bindings for the display path (disabled on the plain board), new `tests/board/am62p_r5f_hello` builds for it (host build only, not run), `hw_am62p.c` is bound to yakogl's `<yakogl_drv/am62p_dss.h>`, `check-am62p-board-env.sh` reads `YAKOGL_DIR`, and `check-no-showcase-files.sh` is removed. The display images (`am62p_r5f`, `am62p_r5f_m3_03`) do not build: yakogl's display drivers are built for the Cortex-A53 only (`tests/board/am62p_r5f/README.md`) (2026-12-11).
 - composition-core: the capabilities refresh and the device-lost handling are kept off the stack of `commit` and `poll_event`; the engine and the present's plan are built in place, not on the stack (2026-11-21 to 2026-11-23).
 - composition-ffi: capabilities are described in place, and the C engine is built in its storage (2026-11-22).
