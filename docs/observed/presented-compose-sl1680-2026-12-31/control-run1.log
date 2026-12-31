@@ -1,0 +1,10 @@
+harness version=0.1.0 scenario=rotate args="--device /dev/dri/card0 --source master --frame-records --frames 300 rotate"
+session scenario=rotate source=master device=/dev/dri/card0 driver=synaptics master=yes profile=generic producers=local
+output index=0 id=45 connector=HDMI-A-1 width=1920 height=1080 refresh_mhz=60000 mode=1920x1080 vrefresh=60 clock_khz=148500 selected=yes
+plane id=40 kind=primary zpos=0..2 on_output=yes alpha=true blend_mask=2 scaling=false formats=XR24,AR24,XB24,AB24
+plane id=32 kind=overlay zpos=0..2 on_output=yes alpha=true blend_mask=2 scaling=false formats=NV12,NV21,UYVY,VYUY,YUYV,YVYU
+plane id=37 kind=primary zpos=0..2 on_output=no alpha=false blend_mask=2 scaling=false formats=XR24,AR24,XB24,AB24,NV12,NV21
+step label=rotate frames=300 buffers_per_plane=3 period_us=16666 expect="white bars sweep across the blue background and the red rectangle"
+rotate_result frames=300 buffers_per_plane=3 presented=0 dropped=0 missed_vblanks=0 latch_timeouts=0 releases=0 order_violations=0 overwrite_avoided=0 assignment_changes=0 planes=- refresh_mhz=60000 period_us=16666 warmup_frames=1 latency_count=0 interval_count=0 validate_count=0 commit_count=0
+resources scenario=rotate wall_ms=28 cpu_user_ms=0 cpu_sys_ms=20 cpu_pct=69.4 rss_kib=1736 peak_rss_kib=1736
+VERDICT rotate FAIL frame 0: validate: Plan(NoPlane { layer: 1, reasons: OUTPUT | FORMAT | IN_USE }); 0 of 300 frames presented
