@@ -41,7 +41,8 @@ def parse_args():
     p.add_argument("--timeout", type=float, default=300.0,
                    help="total seconds to wait (default 300)")
     p.add_argument("--force", action="store_true",
-                   help="overwrite an existing output file")
+                   help="overwrite existing output files")
+    p.add_argument("--times", help="file for the arrival time of each line")
     a = p.parse_args()
     a.device = a.device or os.environ.get(DEVICE_ENV)
     if not a.device:
@@ -77,7 +78,24 @@ def write_all(fd, data):
         data = data[os.write(fd, data):]
 
 
-def capture(port, out, done, timeout):
+class Times:
+    """One "<seconds since ready> <line number>" line per newline received."""
+
+    def __init__(self, fd):
+        self.fd = fd
+        self.ready = 0.0
+        self.lines = 0
+
+    def add(self, data, arrival):
+        entries = []
+        for _ in range(data.count(b"\n")):
+            self.lines += 1
+            entries.append("%.6f %d\n" % (arrival - self.ready, self.lines))
+        if entries:
+            write_all(self.fd, "".join(entries).encode("ascii"))
+
+
+def capture(port, out, done, timeout, times=None):
     """Copy port to out up to the end of the done line; return the exit code."""
     # The keyword may follow a log prefix or line noise on the same line.
     keyword = re.compile(re.escape(done.encode()) + rb"(?=\s|$)([^\r\n]*)")
@@ -97,6 +115,8 @@ def capture(port, out, done, timeout):
             continue
         except OSError:
             data = b""
+        # Every line that ends in these bytes arrived now.
+        arrival = time.monotonic()
         if not data:
             say("lost the serial port; %d bytes kept" % total)
             return 2
@@ -108,6 +128,8 @@ def capture(port, out, done, timeout):
             found = keyword.search(line + data[start:end])
             if found:
                 write_all(out, data[:end])
+                if times:
+                    times.add(data[:end], arrival)
                 total += end
                 ok = b"status=ok" in found.group(1).split()
                 say("%s line, status %s; %d bytes"
@@ -116,6 +138,8 @@ def capture(port, out, done, timeout):
             line = b""
             start = end
         write_all(out, data)
+        if times:
+            times.add(data, arrival)
         total += len(data)
         line = (line + data[start:])[-65536:]
 
@@ -127,9 +151,18 @@ def interrupted(signum, frame):
 def main():
     a = parse_args()
     exists = "the output file exists; use --force to overwrite it"
+    times_exists = "the times file exists; use --force to overwrite it"
+    same = "--times and --out must be different files"
     if not a.force and os.path.lexists(a.out):
         say(exists)
         return 2
+    if a.times is not None:
+        if os.path.realpath(a.times) == os.path.realpath(a.out):
+            say(same)
+            return 2
+        if not a.force and os.path.lexists(a.times):
+            say(times_exists)
+            return 2
     signal.signal(signal.SIGTERM, interrupted)
     # The port first: a bad device must not leave or truncate an output file.
     try:
@@ -147,9 +180,27 @@ def main():
     except OSError as e:
         say("cannot create the output file: %s" % e.strerror)
         return 2
+    times = None
+    if a.times is not None:
+        problem = None
+        try:
+            times = Times(os.open(a.times, flags, 0o644))
+            # Two names of one file (a hard link) would mix times into the log.
+            if os.path.samestat(os.fstat(out), os.fstat(times.fd)):
+                problem = same
+        except FileExistsError:
+            problem = times_exists
+        except OSError as e:
+            problem = "cannot create the times file: %s" % e.strerror
+        if problem:
+            say(problem)
+            if not a.force:
+                os.unlink(a.out)  # created above, still empty
+            return 2
+        times.ready = time.monotonic()
     say("ready: reset the board now (waiting for %s, %g s)" % (a.done, a.timeout))
     try:
-        return capture(port, out, a.done, a.timeout)
+        return capture(port, out, a.done, a.timeout, times)
     except KeyboardInterrupt:
         say("interrupted; what was received is kept")
         return 2
