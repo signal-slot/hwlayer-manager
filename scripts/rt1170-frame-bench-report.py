@@ -44,6 +44,27 @@ SPAN = re.compile(
     r"FRAME-SPAN case=" + NAME + r" span=(?P<span>[A-Za-z0-9_.+-]+)" + STATS + r"$")
 DONE = re.compile(r"FRAME-DONE status=(?P<status>ok|fail) cases=(?P<cases>[0-9]+) errors=[0-9]+$")
 
+# The FRAME-SPAN lines the app prints after each FRAME-CASE (cases[],
+# span_name[] and span_used() in its src/main.c). No line of the log counts
+# them, so a lost one shows only against this table; the self-test compares it
+# with the source.
+_BLENDED = ("draw", "before_blend", "blend", "clean", "after_blend", "rest")
+_PLAIN = ("draw", "engine", "rest")
+_BLENDED_CLEAN = ("draw", "draw_clean") + _BLENDED[1:]
+_PLAIN_CLEAN = ("draw", "draw_clean") + _PLAIN[1:]
+SPANS_OF_CASE = {
+    "360x640-opaque": _BLENDED,
+    "360x640-premul": _BLENDED,
+    "64x64-opaque": _BLENDED,
+    "64x64-premul": _BLENDED,
+    "no-overlay": _PLAIN,
+    "360x640-opaque+draw_clean": _BLENDED_CLEAN,
+    "360x640-premul+draw_clean": _BLENDED_CLEAN,
+    "64x64-opaque+draw_clean": _BLENDED_CLEAN,
+    "64x64-premul+draw_clean": _BLENDED_CLEAN,
+    "no-overlay+draw_clean": _PLAIN_CLEAN,
+}
+
 
 class Bad(Exception):
     pass
@@ -120,8 +141,13 @@ def validate(run):
     for name in cases:
         if name not in run["checks"]:
             raise Bad("case %s has no FRAME-CHECK line" % name)
-        if not any(n == name for n, _ in spans):
-            raise Bad("case %s has no FRAME-SPAN line" % name)
+        if name not in SPANS_OF_CASE:
+            raise Bad("case %s is not one of the app's: its FRAME-SPAN lines cannot be checked"
+                      % name)
+        lost = [s for s in SPANS_OF_CASE[name] if (name, s) not in spans]
+        if lost:
+            raise Bad("case %s: no FRAME-SPAN line for span %s (lost from the log?)"
+                      % (name, ", ".join(lost)))
     for name, span in spans:
         if name not in cases:
             raise Bad("FRAME-SPAN %s has no FRAME-CASE %s" % (span, name))
