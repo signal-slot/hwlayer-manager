@@ -201,8 +201,56 @@ and `p`, which are not measured. (inferred)
 - The X2, the T6 A55, the OK3572-C A53 and the AM62P do not fit with either
   overlay source.
 
-(Fits, remainders and ratios inferred from the medians above.) The runs were
-back to back, so a frame that starts on an idle core is **not measured**.
+(Fits, remainders and ratios inferred from the medians above.) The runs behind
+this table were back to back. A start after an idle gap is timed below.
+
+**After an idle gap.** The one-frame paths were also run with `--gap-us 16667`, a
+sleep before each iteration. The gap is a minimum sleep and not a display-locked
+schedule, the bench does not prove that the core was idle, and no frame was
+presented. The rows are 960x540 `opaque` with the heap overlay, under the
+**governor as found**, against back to back under the same governor in the same
+session. Most cores in the table above ran under `performance`, so compare within
+a row here, not across the two tables. Cells are median / largest single
+iteration (observed 2026-12-30); "left" is 16.667 ms minus each of them
+(inferred). Time in ms.
+
+| board / core, governor | back to back | paced | left, back to back | left, paced | page |
+|---|---|---|---|---|---|
+| Raspberry Pi 5, A76, `ondemand` | 6.099 / 6.371 | 8.419 / 9.748 | 10.6 / 10.3 | 8.2 / 6.9 | [observed 2026-12-30](observed/precompose-bench-paced-rpi5-2026-12-30.md) |
+| Raspberry Pi 5, A76, `ondemand`, later session | 6.093 / 6.606 | 6.122 / 6.471 | 10.6 / 10.1 | 10.5 / 10.2 | [observed 2026-12-30](observed/precompose-bench-gap-sweep-rpi5-2026-12-30.md) |
+| NanoPC-T6, A76, `ondemand` | 7.661 / 9.059 | 7.817 / 9.108 | 9.0 / 7.6 | 8.9 / 7.6 | [observed 2026-12-30](observed/precompose-bench-paced-nanopc-t6-2026-12-30.md) |
+| Raspberry Pi 4, A72, `ondemand`; 1920x1080 buffers, not displayed | 14.595 / 17.154 | 14.603 / 17.100 | 2.1 / -0.5 | 2.1 / -0.4 | [observed 2026-12-30](observed/precompose-bench-paced-rpi4-2026-12-30.md) |
+| OK3572-C, A73, `schedutil`, Weston running | 15.510 / 16.185 | 16.464 / 18.476 | 1.2 / 0.48 | 0.20 / -1.8 | [observed 2026-12-30](observed/precompose-bench-paced-ok3572-c-2026-12-30.md) |
+| SL1680, A73, `schedutil` | 15.904 / 25.853 | 15.906 / 28.186 | 0.76 / -9.2 | 0.76 / -11.5 | [observed 2026-12-30](observed/precompose-bench-paced-sl1680-2026-12-30.md) |
+| NanoPC-T6, A55, `ondemand` | 25.669 / 26.217 | 25.755 / 26.188 | -9.0 / -9.6 | -9.1 / -9.5 | [observed 2026-12-30](observed/precompose-bench-paced-nanopc-t6-2026-12-30.md) |
+| OK3572-C, A53, `schedutil`, Weston running | 29.465 / 30.397 | 29.419 / 30.493 | -12.8 / -13.7 | -12.8 / -13.8 | [observed 2026-12-30](observed/precompose-bench-paced-ok3572-c-2026-12-30.md) |
+| Armadillo-X2, A53, `ondemand`, unpinned | 30.690 / 33.844 | 31.068 / 33.348 | -14.0 / -17.2 | -14.4 / -16.7 | [observed 2026-12-30](observed/precompose-bench-paced-armadillo-x2-2026-12-30.md) |
+| Verdin AM62P, A53, `schedutil`, display demo on the other cores; 1920x1080 buffers, not displayed | 41.792 / 44.265 | 41.671 / 46.324 | -25.1 / -27.6 | -25.0 / -29.7 | [observed 2026-12-30](observed/precompose-bench-paced-verdin-am62p-2026-12-30.md) |
+
+(Fits inferred from the rows above.)
+
+- **By median, the same five cores fit when paced as in the table above:** the
+  Pi 5, the T6 A76, the Pi 4, the OK3572-C A73 and the SL1680. The OK3572-C A73
+  keeps only 0.20 ms. Its later session under `schedutil` has 15.551 ms back to
+  back and 16.593 ms paced, which leaves 1.1 and 0.07 ms
+  ([observed 2026-12-30](observed/precompose-bench-gap-sweep-ok3572-c-2026-12-30.md)).
+- **By largest iteration, only the Pi 5 and the T6 A76 fit when paced.** The
+  OK3572-C A73 goes from fitting to missing. The Pi 4 and the SL1680 miss back to
+  back as well in these sessions.
+- The Pi 5 rise of the first session did not recur in the later one, so it is not
+  a fixed cost of the gap; both are `ondemand`.
+- Mapped overlay: paced, the blend alone still does not fit by median on any of
+  the nine cores (the same paced pages).
+
+With shorter gaps (the same size, kind, source and governors as found; gap sweeps,
+all observed 2026-12-30): the Pi 5 (`ondemand`) median stays at 6.093 to 6.111 ms
+up to 8000 us ([observed 2026-12-30](observed/precompose-bench-gap-sweep-rpi5-2026-12-30.md)); the OK3572-C A73 (`schedutil`) stays at 15.568 to
+15.611 ms up to 8000 us and rises only at 16667 us
+([observed 2026-12-30](observed/precompose-bench-gap-sweep-ok3572-c-2026-12-30.md)); the T6 A76 (`ondemand`) is at 7.571 to 7.673 ms from 1000 to
+16667 us against 7.678 ms back to back ([observed 2026-12-30](observed/precompose-bench-gap-sweep-nanopc-t6-2026-12-30.md)); the Pi 4 (`ondemand`) is at
+14.543 to 14.618 ms from 1000 to 16667 us against 14.504 ms
+([observed 2026-12-30](observed/precompose-bench-gap-sweep-rpi4-2026-12-30.md)). For the X2, the SL1680 and the AM62P this page has the 16667 us gap
+only.
 
 Before these runs, this page added `shadow-heapsrc` and `shadow-refresh`, each
 scaled from 1920x1080, for four cores. The measured heap totals differ from those
@@ -258,9 +306,14 @@ The order is a judgement (inferred). Item 2 has been measured as a CPU timing
 2. **A one-frame pipeline on a Linux board: shadow refresh, blend into the
    shadow with a cacheable overlay, copy**, timed together. Done on seven boards
    (observed 2026-12-30, §4): the blend alone fits on five of nine cores, with
-   more than 2.3 ms left only on the Pi 5 and the T6 A76. Still **not measured**:
-   the same frame presented, with its commit and latch, and a frame that starts
-   on an idle core.
+   more than 2.3 ms left only on the Pi 5 and the T6 A76. Also timed after an
+   idle gap of at least 16667 us, under the governor as found, on those seven
+   boards, and after shorter gaps on four of them (observed 2026-12-30, §4, which
+   links the pages): by median the same five cores fit, and by largest iteration
+   only the Pi 5 (`ondemand`) and the T6 A76 (`ondemand`). The gap is a minimum
+   sleep and not a display-locked schedule, and the bench does not prove that the
+   core was idle. Still **not measured**: the same frame presented, with its
+   commit and latch.
 3. **`p`: the producer's full redraw of *D*** (into the mapped buffer and into
    cacheable memory). It is the term that can be large on every board, and no
    page has it.
