@@ -1,0 +1,70 @@
+/*
+ * The display nodes that ../rt1170_latch_probe/src/main.c looks up. Sizes,
+ * timings and pixel format are those of Zephyr v4.5.0's shield
+ * rk055hdmipi4ma0 (boards/shields/rk055hdmipi4ma0/rk055hdmipi4ma0.overlay).
+ *
+ * The source reads the eLCDIF's registers at the address of its node, so that
+ * address is RAM: the start of the 4 MiB at 0x20000000, which Zephyr does not
+ * use here, because its RAM (with the two frame buffers) becomes the 16 MiB
+ * that QEMU's mps2-an500 has at 0x60000000. ../sim/sim_elcdif.c plays the
+ * controller and raises the interrupt by software. Line 31 is used by no
+ * device of Zephyr's mps2/an500.
+ */
+
+#include <mem.h>
+#include <zephyr/dt-bindings/display/panel.h>
+#include <zephyr/dt-bindings/mipi_dsi/mipi_dsi.h>
+
+/delete-node/ &sram0;
+
+/ {
+	chosen {
+		zephyr,sram = &psram;
+		zephyr,display = &sim_lcdif;
+	};
+
+	psram: memory@60000000 {
+		compatible = "mmio-sram";
+		reg = <0x60000000 DT_SIZE_M(16)>;
+	};
+
+	sim_lcdif: display-controller@20000000 {
+		compatible = "nxp,imx-elcdif";
+		reg = <0x20000000 0x4000>;
+		interrupt-parent = <&nvic>;
+		interrupts = <31 3>;
+		width = <720>;
+		height = <1280>;
+		pixel-format = <PANEL_PIXEL_FORMAT_RGB_565>;
+
+		display-timings {
+			compatible = "zephyr,panel-timing";
+			hsync-len = <6>;
+			hfront-porch = <12>;
+			hback-porch = <24>;
+			vsync-len = <2>;
+			vfront-porch = <16>;
+			vback-porch = <14>;
+			hsync-active = <0>;
+			vsync-active = <0>;
+			de-active = <1>;
+			pixelclk-active = <0>;
+			clock-frequency = <62346240>;
+		};
+	};
+
+	sim_dsi: mipi-dsi {
+		compatible = "emu,mipi-dsi-host";
+		#address-cells = <1>;
+		#size-cells = <0>;
+
+		panel@0 {
+			compatible = "himax,hx8394";
+			reg = <0>;
+			data-lanes = <2>;
+			width = <720>;
+			height = <1280>;
+			pixel-format = <MIPI_DSI_PIXFMT_RGB565>;
+		};
+	};
+};
