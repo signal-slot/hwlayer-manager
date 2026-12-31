@@ -1,0 +1,12 @@
+# What Zephyr's mps2/an500 does not declare of its Cortex-M7. Without the FPU,
+# CONFIG_FPU=y is dropped with a warning and the hard-float library does not
+# link. Without the caches, sys_cache_data_* return -ENOTSUP and every case
+# fails. With them Zephyr's real cache code runs; QEMU ignores its operations.
+config MPS2_AN500_FRAME_BENCH_CPU
+	def_bool y
+	select CPU_HAS_FPU
+	select CPU_HAS_DCACHE
+	select CPU_HAS_ICACHE
+
+# CONFIG_FRAME_BENCH_ITERATIONS, and Kconfig.zephyr.
+rsource "../rt1170_frame_bench/Kconfig"
