@@ -43,7 +43,7 @@ Commands, on the board, with `H` = `taskset -c 3 ./drm-harness --device /dev/dri
 | `master-run1` to `master-run5` | `$H --source master --precompose --frame-records --frames 300 rotate` | 0 each |
 | `lease-run1` to `lease-run5` | `$H --source kernel-lease --planes= --precompose --frame-records --frames 300 rotate` | 0 each |
 | `control-run1` | `$H --source master --frame-records --frames 300 rotate` | 1 |
-| `bench-run1` to `bench-run3` | `sh precompose-bench-board-run.sh --runs 3 --cpu 3 ... -- --device /dev/dri/card0 --sizes 960x540 --paths blend,blend+sync,shadow-frame` | 0 each |
+| `bench-ref-run1` to `bench-ref-run3` | `sh precompose-bench-board-run.sh --runs 3 --cpu 3 ... -- --device /dev/dri/card0 --sizes 960x540 --paths blend,blend+sync,shadow-frame` | 0 each |
 
 They ran one after the other, 02:44:28 to 02:55:34 UTC; no bench ran during a presented run. Before them, one 10-frame
 probe of each of the three presented commands was run to check the arguments; its output is not kept and no figure here
@@ -55,7 +55,7 @@ uses it. stderr was empty for every kept run (observed 2026-12-31).
 | --- | --- | --- | --- | --- |
 | Governor (policy0, cpu0-3) | `schedutil` | `schedutil` | `schedutil` | observed 2026-12-31 |
 | Clock | 2100000 kHz | 2100000 kHz | 2100000 kHz | observed 2026-12-31 |
-| `bsm_thermal` | 36.0 °C | 38.0 °C | 38.0 °C | observed 2026-12-31 |
+| Temperature (`bsm_thermal`) | 36.0 °C | 38.0 °C | 38.0 °C | observed 2026-12-31 |
 
 - `scaling_governor` is writable by root only. It was left as found and no pin was tried; `performance` is not measured.
 - Sampled every second: 398 of 398 samples during the presented runs and 263 of 263 during the bench at 2100000 kHz;
@@ -115,7 +115,9 @@ commit without the blend. `flip_seq_diff` has no value for a run's first submiss
 
 ## Steady state, without submission 1
 
-Per-run medians over submissions 2 to 300 (299 frames each; inferred from the `FRAME` lines), in us and periods:
+Per-run medians over submissions 2 to 300 (299 frames each; inferred from the `FRAME` lines), in us and periods, as in
+[`summary-master.md`](presented-compose-sl1680-2026-12-31/summary-master.md) and
+[`summary-lease.md`](presented-compose-sl1680-2026-12-31/summary-lease.md):
 
 | log | blend_us | commit_minus_blend_us | commit_to_flip_us | flip_seq_diff |
 | --- | --- | --- | --- | --- |
@@ -249,4 +251,5 @@ All observed 2026-12-31, after the runs:
   changed. HDMI-A-1 connected and enabled as before.
 
 Raw files: [`presented-compose-sl1680-2026-12-31/`](presented-compose-sl1680-2026-12-31/), with the composed logs and
-their `-metrics.txt`, `control-run1.log`, `bench-run1.log` to `bench-run3.log` and `conditions.txt`.
+their `-metrics.txt`, `control-run1.log`, `bench-ref-run1.log` to `bench-ref-run3.log` (named `bench-run1` to `bench-run3` in
+`conditions.txt`), `summary-master.md`, `summary-lease.md` and `conditions.txt`.

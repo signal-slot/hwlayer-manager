@@ -16,8 +16,8 @@ serial numbers, UART paths and credentials are left out.
 - Without the first frame, the blend takes 115.8 ms (median of the five run medians; run medians 114.2 to 115.8 ms).
   The rest of the commit call takes 0.2 ms, which includes printing the `compose` record (observed 2026-12-31; the rest is inferred).
 - From commit start to flip: 127.8 ms, within 8 refresh periods (inferred). Two flips are 8 periods apart in 1494 of
-  1495 frames and 9 in one (observed 2026-12-31): 133.3 ms per frame, 7.5 frames per second (inferred).
-- Uncomposed on two planes, the same scene flips every period, with a 0.11 ms commit (observed 2026-12-31).
+  1495 frames and 9 in one (inferred from observed sequence numbers): 133.3 ms per frame, 7.5 frames per second (inferred).
+- Uncomposed on two planes, the same scene flips every period (inferred), with a 0.11 ms commit (observed 2026-12-31).
 - The presented blend is 1.042 times the bench's 960x540 opaque blend, 111.2 ms (inferred).
 
 ## Set-up
@@ -54,16 +54,15 @@ The set is named `asfound`: the governor was `ondemand`, was not changed, and re
 | Clock, composed runs | 1500000 kHz (the maximum) in all 200 samples | observed 2026-12-31 |
 | Clock, control runs | 1500000 kHz in 11 samples, 800000 kHz in 1 | observed 2026-12-31 |
 | Clock, bench runs | 1500000 kHz in all 228 samples | observed 2026-12-31 |
-| Temperature (`cpu-thermal`) | 41.4 °C before the first run; 41.4 to 45.8 °C in the samples during the runs; 43.8 °C at the end | observed 2026-12-31 |
+| Temperature (`cpu-thermal`) | 41.4 °C before the first run; 41.4 to 45.8 °C in the samples during the runs; 45.3 °C after the last run | observed 2026-12-31 |
 | Throttling flags | `throttled=0x0` before and after every run | observed 2026-12-31 |
 
 A sample every 1 s can miss short clock changes. The `performance` governor: not measured.
 
 ## Composed runs: `STAT` lines, first frame included
 
-Copied from the `-metrics.txt` files (`compose-latch-metrics.py --refresh-us 16666`). `blend_us` and `flip_seq_diff`
-are observed 2026-12-31 (the latter a count between two flips); `commit_minus_blend_us` and `commit_to_flip_us` are
-subtractions, inferred. `commit_minus_blend_us` includes printing the `compose` record.
+Copied from the `-metrics.txt` files (`compose-latch-metrics.py --refresh-us 16666`). `blend_us` is observed
+2026-12-31; `commit_minus_blend_us`, `commit_to_flip_us` and `flip_seq_diff` are subtractions, inferred. `commit_minus_blend_us` includes printing the `compose` record.
 
 | log | metric | n | of | median | p95 | max |
 |---|---|---|---|---|---|---|
@@ -90,8 +89,11 @@ subtractions, inferred. `commit_minus_blend_us` includes printing the `compose` 
 
 ## Steady state, without submission 1
 
-Medians over submissions 2 to 300 of each run, then the median, lowest and highest of the run medians. `blend_us`,
-`commit_us` and `flip_seq_diff` are observed 2026-12-31; the other rows are inferred (subtractions, a rounding up).
+Medians over submissions 2 to 300 of each run, then the median, lowest and highest of the run medians. `blend_us` and
+`commit_us` are observed 2026-12-31; the other rows are inferred (subtractions, a rounding up). The figures of
+`blend_us`, `commit_us`, `commit_minus_blend_us`, `commit_to_flip_us` and `flip_seq_diff` are those of
+[`summary-asfound.md`](presented-compose-reterminal-2026-12-31/summary-asfound.md) and
+[`summary-control.md`](presented-compose-reterminal-2026-12-31/summary-control.md).
 
 | set | metric | per-run medians, run 1 first | median | min | max |
 | --- | --- | --- | --- | --- | --- |
@@ -100,14 +102,14 @@ Medians over submissions 2 to 300 of each run, then the median, lowest and highe
 | asfound | commit_minus_blend_us | 203 / 199 / 195 / 196 / 208 | 199 | 195 | 208 |
 | asfound | commit_to_flip_us | 127822 / 127830 / 127814 / 127835 / 127819 | 127822 | 127814 | 127835 |
 | asfound | commit return to flip, us | 13410 / 11799 / 11778 / 11798 / 11770 | 11798 | 11770 | 13410 |
-| asfound | previous flip to commit start, us | 5509 / 5502 / 5518 / 5496 / 5514 | 5509 | 5496 | 5518 |
+| asfound | previous flip to commit start, us | 5508 / 5501 / 5517 / 5495 / 5513 | 5508 | 5495 | 5517 |
 | asfound | flip to flip, us | 133332 / 133332 / 133332 / 133332 / 133332 | 133332 | 133332 | 133332 |
 | asfound | flip_seq_diff | 8 / 8 / 8 / 8 / 8 | 8 | 8 | 8 |
 | asfound | ceil(commit_to_flip_us / R) | 8 / 8 / 8 / 8 / 8 | 8 | 8 | 8 |
 | control | commit_us | 111 / 108 | 109.5 | 108 | 111 |
 | control | commit_to_flip_us | 15135 / 15135 | 15135 | 15135 | 15135 |
 | control | commit return to flip, us | 15034 / 15031 | 15032.5 | 15031 | 15034 |
-| control | previous flip to commit start, us | 1532 / 1532 | 1532 | 1532 | 1532 |
+| control | previous flip to commit start, us | 1531 / 1531 | 1531 | 1531 | 1531 |
 | control | flip to flip, us | 16666 / 16666 | 16666 | 16666 | 16666 |
 | control | flip_seq_diff | 1 / 1 | 1 | 1 | 1 |
 | control | ceil(commit_to_flip_us / R) | 1 / 1 | 1 | 1 | 1 |
@@ -145,7 +147,7 @@ before the commit call returned. The first frame has no `flip_seq_diff`.
 | control-run1 | 0 | 0 | 299 | 0 | 0 | 299 | 0 | 0 | 0 |
 | control-run2 | 0 | 0 | 299 | 0 | 0 | 299 | 0 | 0 | 0 |
 
-`flip_seq_diff` and the last three columns (from `rotate_result`) are observed 2026-12-31; the ceil columns are inferred.
+The last three columns (from `rotate_result`) are observed 2026-12-31; the `flip_seq_diff` and ceil columns are inferred.
 Submission 1 is not in the frame counts. `missed_vblanks` leaves out the interval after the first frame: 298 x 7 = 2086 (inferred).
 
 The one late frame is submission 143 of run 2: `blend_us` 133701, against a median of 115826, and `flip_seq_diff` 9
@@ -205,8 +207,8 @@ control-run2: VERDICT rotate PASS 300 frames, 3 buffers per plane, 598 releases 
 
 ## Raw files
 
-In [`presented-compose-reterminal-2026-12-31/`](presented-compose-reterminal-2026-12-31/): `asfound-run<1..5>.log` with `-metrics.txt`, `control-run<1..2>.log`, `bench-run<1..3>.log`,
-`conditions.txt` (snapshots around every run, samples, sha256, kernel log comparison) and the still.
+In [`presented-compose-reterminal-2026-12-31/`](presented-compose-reterminal-2026-12-31/): `asfound-run<1..5>.log` with `-metrics.txt`, `control-run<1..2>.log`, `bench-ref-run<1..3>.log`,
+`summary-asfound.md`, `summary-control.md`, `conditions.txt` (snapshots around every run, samples, sha256, kernel log comparison) and the still.
 
 ## Not measured
 
