@@ -208,10 +208,12 @@ points are in [rt1170-elcdif-latch-source.md](rt1170-elcdif-latch-source.md) §2
 | Flag already pending, new buffer address | **excluded** if `CUR_BUF` shows the buffer being scanned | The handler gives only when `CUR_BUF` equals the new buffer (E:420-421); otherwise the frame-done interrupt stays enabled. That `CUR_BUF` has this meaning is not measured. For an unchanged address see §2.3 of that page | inferred |
 | Stale give from an earlier call | **undecidable from source**; the code does not exclude it | The underflow interrupt stays enabled after a call unless an underflow has been handled (E:428-430), and the handler tests `CurFrameDone` whatever raised it (E:420). A later underflow, with that flag pending and `CUR_BUF` matching, gives a count that nothing takes until the next call, which then returns at once. It needs an underflow and a flag that sets while disabled. The semaphore is 0 with limit 1 (E:480) and no call drains it | inferred, not measured |
 
-**Which board app could show it:** none for LCDIFv2. The only apps under `tests/board/rt1170_*` that call
-`display_write` are [`rt1170_vsync_probe`](../tests/board/rt1170_vsync_probe/README.md) and
-[`rt1170_latch_probe`](../tests/board/rt1170_latch_probe/README.md), and both refuse to build unless `zephyr,display`
-is the **eLCDIF** (`src/main.c` of each; read from source). A test would have to (design, inferred):
+**Which board app could show it:** [`rt1170_lcdifv2_latch_probe`](../tests/board/rt1170_lcdifv2_latch_probe/README.md),
+a probe on the unmodified upstream driver. It has been **built on the host only** (2026-12-31) and has not run on a
+board, so it has shown nothing yet. The other apps under `tests/board/rt1170_*` that call `display_write`,
+[`rt1170_vsync_probe`](../tests/board/rt1170_vsync_probe/README.md) and
+[`rt1170_latch_probe`](../tests/board/rt1170_latch_probe/README.md), refuse to build unless `zephyr,display` is the
+**eLCDIF** (`src/main.c` of each; read from source). The new app follows this design (inferred):
 
 - build with the display moved to `lcdifv2`, with `CONFIG_MCUX_LCDIFV2_FB_NUM=0` and two full-screen buffers in turn;
 - record for each call the `CYCCNT` value at entry and return, and `INT_STATUS` of domain 0 just before entry, which

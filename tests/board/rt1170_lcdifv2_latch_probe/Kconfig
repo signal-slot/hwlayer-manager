@@ -1,0 +1,40 @@
+# Options of the LCDIFv2 latch probe (tests/board/rt1170_lcdifv2_latch_probe).
+
+mainmenu "RT1170 LCDIFv2 latch probe"
+
+config LCDIFV2_PROBE_DELAY_REPEATS
+	int "Repeats per point of the delay sweep"
+	default 20
+	range 1 200
+
+config LCDIFV2_PROBE_PHASE_REPEATS
+	int "Repeats per point of the phase sweep"
+	default 20
+	range 1 200
+
+config LCDIFV2_PROBE_PHASE_STEP_NS
+	int "Step of the fine part of the phase sweep, in ns"
+	default 500
+	range 20 10000
+
+config LCDIFV2_PROBE_PHASE_STEPS
+	int "Fine steps on each side of the centre of the phase sweep"
+	default 40
+	range 1 200
+
+config LCDIFV2_PROBE_PHASE_CENTER_NS
+	int "Centre of the phase sweep, in ns after the predicted blanking start"
+	default 0
+	range -1000000 1000000
+	help
+	  Move it if the log shows that the blanking start is outside the fine
+	  part of the sweep (README.md, "Case A").
+
+config LCDIFV2_PROBE_PRINT_CALLS
+	bool "Print one LCDIFV2-CALL line per call"
+	default y
+	help
+	  Printed after the call's trial, never during one. The LCDIFV2-POINT
+	  lines hold counts and ranges with or without it.
+
+source "Kconfig.zephyr"
