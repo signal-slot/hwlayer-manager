@@ -1,0 +1,34 @@
+# Options of the eLCDIF underflow probe (tests/board/rt1170_elcdif_underflow_probe).
+
+mainmenu "RT1170 eLCDIF underflow probe"
+
+config ELCDIF_UF_FLAG_REPEATS
+	int "Trials of part 1 (flag)"
+	default 20
+	range 1 500
+
+config ELCDIF_UF_FLAG_WAIT_FRAMES
+	int "Frame periods between the return and the read of CTRL1 in part 1"
+	default 5
+	range 2 50
+
+config ELCDIF_UF_DELAY_REPEATS
+	int "Trials per delay in parts 2 (control) and 3 (injected)"
+	default 20
+	range 1 500
+	help
+	  Each part has 8 delays.
+
+config ELCDIF_UF_FOLLOW_REPEATS
+	int "Sequences per gap in part 4 (follow-on)"
+	default 20
+	range 1 500
+	help
+	  There are two gaps, and 5 writes per sequence.
+
+config ELCDIF_UF_NATURAL_WRITES
+	int "Writes in part 5 (natural)"
+	default 600
+	range 1 4000
+
+source "Kconfig.zephyr"
