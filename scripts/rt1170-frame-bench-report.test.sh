@@ -36,12 +36,18 @@ printf '%s\r\n' \
     "FRAME-CASE case=64x64-opaque $(stats 900 1000 1500)" \
     "xx@@FRAME-SPAN case=64x64-opaque span=draw $(stats 600 750 800)" \
     "[00:00:45.100,000] <inf> x: FRAME-SPAN case=64x64-opaque span=brand_new_span $(stats 100 125 130)" \
+    "FRAME-SPAN case=64x64-opaque span=before_blend $(stats 5 6 7)" \
+    "FRAME-SPAN case=64x64-opaque span=blend $(stats 40 50 60)" \
+    "FRAME-SPAN case=64x64-opaque span=clean $(stats 8 9 10)" \
+    "FRAME-SPAN case=64x64-opaque span=after_blend $(stats 2 3 4)" \
     "FRAME-SPAN case=64x64-opaque span=rest $(stats 10 20 30)" \
     'FRAME-SCENE case=no-overlay+draw_clean output=720x1280 overlay=0x0 at=0,0 blend=none' \
     'FRAME-CHECK case=no-overlay+draw_clean ok inside=0 inside_bad=0 outside=921600 outside_bad=0' \
     "FRAME-CASE case=no-overlay+draw_clean $(stats 1800 2000 2500)" \
     "FRAME-SPAN case=no-overlay+draw_clean span=draw $(stats 1400 1500 1600)" \
+    "FRAME-SPAN case=no-overlay+draw_clean span=draw_clean $(stats 100 110 120)" \
     "FRAME-SPAN case=no-overlay+draw_clean span=engine $(stats 300 340 400)" \
+    "FRAME-SPAN case=no-overlay+draw_clean span=rest $(stats 30 40 50)" \
     'FRAME-INFO at=end uptime_ms=47012 main_stack_size=24576 main_stack_unused=9272' \
     'FRAME-DONE status=ok cases=2 errors=0' \
     > "$work/frame.txt"
@@ -106,9 +112,89 @@ refused '/span=rest/s/ns_min=10/ns_min=0/' 'span rest: minimum of 0' "zero ns mi
 refused '/^FRAME-BENCH/d' 'no FRAME-BENCH v1 header' "no header"
 refused '/^FRAME-BENCH/p' 'second FRAME-BENCH' "two runs"
 refused '/^FRAME-CASE case=64x64/d; s/cases=2/cases=1/' 'has no FRAME-CASE' "span without case"
-refused '/SPAN case=no-overlay/d' 'no FRAME-SPAN line' "case without spans"
+refused '/SPAN case=no-overlay/d' 'no-overlay+draw_clean: no FRAME-SPAN line for span draw, draw_clean, engine, rest' \
+    "case without spans"
 refused 's/ns_max=30$/ns_max=30x/' 'malformed line' "garbled line"
 refused 's/ns_median=20 /ns_median=40 /' 'min <= median <= max' "median above max"
+
+# One span line lost or doubled, the case keeping its others. The lost one may
+# be the first, a middle or the last of its case.
+refused '/SPAN case=64x64-opaque span=draw /d' \
+    'case 64x64-opaque: no FRAME-SPAN line for span draw ' "lost first span"
+refused '/SPAN case=64x64-opaque span=blend /d' \
+    'case 64x64-opaque: no FRAME-SPAN line for span blend ' "lost middle span"
+refused '/SPAN case=no-overlay+draw_clean span=rest /d' \
+    'case no-overlay+draw_clean: no FRAME-SPAN line for span rest ' "lost last span"
+refused '/SPAN case=no-overlay+draw_clean span=draw_clean /d' \
+    'case no-overlay+draw_clean: no FRAME-SPAN line for span draw_clean ' "lost draw_clean span"
+refused '/SPAN case=64x64-opaque span=clean /s/FRAME-SPAN/FRAME-SPN/' \
+    'case 64x64-opaque: no FRAME-SPAN line for span clean ' "garbled keyword"
+refused '/SPAN case=64x64-opaque span=blend /p' \
+    'second FRAME-SPAN blend of case 64x64-opaque' "doubled span"
+refused 's/case=64x64-opaque/case=65x65-opaque/' \
+    "case 65x65-opaque is not one of the app's" "unknown case"
+
+# SPANS_OF_CASE against cases[], span_name[] and span_used() of the app.
+if python3 -I - "$report" "$here/../tests/board/rt1170_frame_bench/src/main.c" <<'PY'
+import importlib.util
+import re
+import sys
+
+sys.dont_write_bytecode = True
+spec = importlib.util.spec_from_file_location("report", sys.argv[1])
+report = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(report)
+with open(sys.argv[2]) as f:
+    src = f.read()
+
+
+def block(pattern, what):
+    found = re.search(pattern, src, re.S)
+    if not found:
+        sys.exit("main.c: cannot find " + what)
+    return found.group(1)
+
+
+body = block(r"\bcases\[\] = \{(.*?)\n\};", "cases[]")
+cases = re.findall(r'\{"([^"]+)", (\w+), \w+, \w+, (true|false)\}', body)
+if not cases or len(cases) != body.count("{"):
+    sys.exit("main.c: an entry of cases[] was not understood")
+names = re.findall(r'"([^"]*)"', block(r"\bspan_name\[SPANS\] = \{(.*?)\};", "span_name[]"))
+enum = re.findall(r"\bSPAN_(\w+)", block(r"\benum span \{(.*?)\n\};", "enum span"))
+if names != [e.lower() for e in enum]:
+    sys.exit("main.c: span_name[] does not follow enum span")
+
+# span_used(): groups of labels, each with the one expression it returns.
+used = block(r"\bbool span_used\([^)]*\)\n\{(.*?)\n\}", "span_used()")
+RETURNS = {"true": lambda w, clean: True,
+           "fc->draw_clean": lambda w, clean: clean,
+           "fc->w == 0": lambda w, clean: w == "0",
+           "fc->w != 0": lambda w, clean: w != "0"}
+rules, default = {}, None
+group = r"((?:\s*(?:case SPAN_\w+|default):)+)\s*return ([^;]+);"
+for labels, expr in re.findall(group, used):
+    if expr not in RETURNS:
+        sys.exit("main.c: span_used() returns something new: " + expr)
+    for label in re.findall(r"SPAN_(\w+)", labels):
+        rules[label.lower()] = RETURNS[expr]
+    if "default" in labels:
+        default = RETURNS[expr]
+rest = re.sub(group, "", used)
+if default is None or " ".join(rest.split()) != "switch (s) { }":
+    sys.exit("main.c: span_used() was not understood")
+
+app = {name: [s for s in names if rules.get(s, default)(w, clean == "true")]
+       for name, w, clean in cases}
+table = {name: list(spans) for name, spans in report.SPANS_OF_CASE.items()}
+if app != table:
+    for name in sorted(set(app) | set(table)):
+        if app.get(name) != table.get(name):
+            print("case %s: app %s, script %s" % (name, app.get(name), table.get(name)))
+    sys.exit(1)
+PY
+then ok "span table matches the app's source"
+else bad "span table differs from the app's source"
+fi
 
 # The lines of a failed counter check: refused, and quoted.
 for line in 'span=blend has a sample of 0 cycles, counter enabled: DEMCR=0x01000000 CTRL=0x40000001' \

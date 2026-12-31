@@ -251,8 +251,8 @@ producer's clean; the case name does. The median is the lower middle sample.
 ns come from the core clock in `CLOCK ns_from=`, which is computed from the clock
 registers, not measured. These are not `PRECOMPOSE-BENCH` lines;
 [`scripts/rt1170-frame-bench-report.py`](../../../scripts/rt1170-frame-bench-report.py)
-reads them. A full run has 59 `FRAME-SPAN` lines; count them, because the script
-cannot notice a lost one.
+reads them. A full run has 59 `FRAME-SPAN` lines; the script refuses a case that
+lacks one of its spans or has one twice.
 
 ## Emulated run, 2026-12-30: function only
 
