@@ -146,5 +146,17 @@ run "$page"; check "10: no flip, blend rows still required" 1 'no table'
 run "$page"; check "10: no flip, flip rows skipped" 0 '^ok$'
 gen noout; rm "$raw"/rotate-run[2-5]*; run "$page"; check "10: without Outcome line 5 runs needed" 1 'no set has 5 runs'
 
+# (11) bench-run<N>.log is a bench reference, not a presented run
+benchlogs() { # raw-directory
+    for i in 1 2 3 4 5; do
+        printf 'PRECOMPOSE-BENCH v1 synthetic\nBENCH-END cases=0\n' >"$1/bench-run$i.log"
+    done
+}
+gen bench; benchlogs "$raw"; run "$page"; check "11: page with bench logs" 0 '^ok$'
+gen benchonly '/^| rotate-run/d'; rm "$raw"/rotate-run*; benchlogs "$raw"
+run "$page"; check "11: bench logs are not runs" 1 'no set has 5 runs'
+gen benchframes; cp "$src" "$raw/bench-run1.log"
+run "$page"; check "11: presented run named bench" 1 'bench-run1.log:[0-9]*: .*presented-frame records'
+
 echo "$n cases, $fails failed"
 [ "$fails" -eq 0 ]

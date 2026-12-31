@@ -340,7 +340,9 @@ if [ "$lint" -eq 1 ]; then
         build-rt1170-apps: rt1170-engine-producer-report:python3 \
         rt1170-blend-bench-report:python3 rt1170-blend-vs-memory:python3 \
         rt1170-log-pipeline:python3 rt1170-frame-bench-report:python3 \
-        rt1170-latch-report:python3; do
+        rt1170-latch-report:python3 \
+        check-presented-compose-page:python3 \
+        presented-compose-summary:python3 presented-frame-terms:python3; do
         t=${tt%%:*}
         tools=${tt#*:}
         f=scripts/$t.test.sh

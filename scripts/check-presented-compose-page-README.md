@@ -32,9 +32,10 @@ being `[a-z0-9-]+`. Its raw directory has the same name without `.md`:
 
 | File | Contents |
 | --- | --- |
-| `<set>-run<N>.log` | the complete stdout of one `drm-harness ... --precompose --frame-records --frames N rotate` run; `<set>` is `[a-z0-9]+` and never `control` |
+| `<set>-run<N>.log` | the complete stdout of one `drm-harness ... --precompose --frame-records --frames N rotate` run; `<set>` is `[a-z0-9]+` and never `control` or `bench` |
 | `<set>-run<N>-metrics.txt` | the unchanged stdout of `python3 -I scripts/compose-latch-metrics.py --refresh-us R <log>` |
 | `control-run<N>.log` | a run without `--precompose` |
+| `bench-run<N>.log` | a `precompose-bench` reference log, see below |
 | `conditions.txt` | governor, clock and temperature before and after |
 
 `R` = `floor(1000000000 / refresh_mhz)`, `refresh_mhz` from the log's first
@@ -48,15 +49,23 @@ metrics files unchanged; `log` is the log's file name without `.log`:
 ```
 
 Other files in the raw directory are ignored (`conditions.txt` among them), and so
-is a log whose name has another shape, such as `bench-ref.log`. A reference log
-must not be named `<word>-run<N>.log`: it would be taken for a presented run.
+is a log whose name has another shape, such as `bench-ref.log` or
+`bench-a55-run1.log`.
+
+`bench-run<N>.log` is a bench reference: it needs no metrics file and no table
+rows, and it counts neither towards the 5 runs nor as the raw log of item 10.
+It must hold no presented-frame record (a line starting `compose ` or
+`frame_times `); one that does is a `fail`, so the name cannot hide a presented
+run. A reference log must not use any other `<word>-run<N>.log` name: it would be
+taken for a presented run.
 
 ## What it checks
 
 1. The file name has the shape above; the first `# ` title contains its date and
    no other date.
 2. The raw directory exists and one set has at least 5 runs. Each run (any set
-   but `control`) has its metrics file.
+   but `control` and `bench`) has its metrics file. No `bench-run<N>.log` holds a
+   presented-frame record.
 3. For every log that has a metrics file, a control log too, running
    `compose-latch-metrics.py` again with `R` gives that file byte for byte.
 4. Each row of a table with that header equals the `STAT` line of the same log and

@@ -83,6 +83,16 @@ else:
         m = re.fullmatch(r"([a-z0-9]+)-run([0-9]+)\.log", name)
         if not m or not os.path.isfile(os.path.join(raw, name)):
             continue
+        if m.group(1) == "bench":
+            # A reference log of precompose-bench: no metrics, no rows, no run.
+            path = os.path.join(raw, name)
+            for n, line in enumerate(read(path), 1):
+                if line.startswith(("compose ", "frame_times ")):
+                    fail(path, n, "bench-run<N>.log is for a bench reference, "
+                         "but this has presented-frame records; give the run "
+                         "another set name")
+                    break
+            continue
         logs.append(name[:-4])
         if m.group(1) != "control":
             runs.append(name[:-4])
