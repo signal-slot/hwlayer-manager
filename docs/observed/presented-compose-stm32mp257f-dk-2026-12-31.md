@@ -57,8 +57,8 @@ The set is named `perf`: governor `performance` for all runs, `schedutil` before
 | --- | --- | --- |
 | Governor | `schedutil` as found, `PIN performance`, `RESTORE schedutil ok`, read back `schedutil` | observed 2026-12-31 |
 | Clock | 1200000 kHz before the pin; 1500000 kHz (the maximum) in all 419 samples during the runs | observed 2026-12-31 |
-| Temperature (`cpu-thermal`) | 48.4 °C at the start; 48.1 to 51.9 °C in the samples during the runs; 49.5 °C after the last run | observed 2026-12-31 |
-| Temperature (`soc-thermal`) | 47.7 °C at the start; 47.4 to 51.2 °C in the samples; 48.7 °C after the last run | observed 2026-12-31 |
+| Temperature (`cpu-thermal`) | 48.4 °C at the start; 48.1 to 51.9 °C in the samples during the runs; 50.0 °C after the last run (`after bench-run3`); 49.5 °C after the restore | observed 2026-12-31 |
+| Temperature (`soc-thermal`) | 47.7 °C at the start; 47.4 to 51.2 °C in the samples; 49.3 °C after the last run (`after bench-run3`); 48.7 °C after the restore | observed 2026-12-31 |
 
 A sample every 1 s can miss short clock changes. Presented frames under `schedutil`: not measured.
 
@@ -95,6 +95,10 @@ subtractions, inferred. `commit_minus_blend_us` includes printing the `compose` 
 
 Medians over submissions 2 to 300 of each run, then the median, lowest and highest of the run medians. `blend_us`,
 `commit_us` and `flip_seq_diff` are observed 2026-12-31; the other rows are inferred (subtractions cut to whole us, a rounding up).
+The `blend_us`, `commit_us`, `commit_minus_blend_us`, `commit_to_flip_us` and `flip_seq_diff` rows are those of
+[`summary-perf.txt`](presented-compose-stm32mp257f-dk-2026-12-31/summary-perf.txt) and
+[`summary-control.txt`](presented-compose-stm32mp257f-dk-2026-12-31/summary-control.txt)
+(`presented-compose-summary.py --refresh-us 16666`); the other rows are worked out from the `frame_times` records.
 
 | set | metric | per-run medians, run 1 first | median | min | max |
 | --- | --- | --- | --- | --- | --- |
@@ -218,6 +222,7 @@ smoke (30 frames): VERDICT rotate PASS 30 frames, 3 buffers per plane, 59 releas
 ## Raw files
 
 In [`presented-compose-stm32mp257f-dk-2026-12-31/`](presented-compose-stm32mp257f-dk-2026-12-31/): `perf-run<1..5>.log` with `-metrics.txt`, `control-run<1..2>.log`, `bench-run<1..3>.log`, `smoke.log`,
+`summary-perf.txt`, `summary-control.txt`,
 `conditions.txt` (snapshots around every run, samples, restore, sha256) and the still.
 
 ## Not measured
