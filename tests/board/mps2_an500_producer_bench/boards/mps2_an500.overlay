@@ -1,0 +1,35 @@
+/*
+ * ../rt1170_producer_bench/src/main.c has two 1920x1080 32-bit buffers
+ * (16588800 bytes) in zephyr,sram, the RT1170 EVK's SDRAM, and one buffer in
+ * the region of the node ocram1. mps2/an500 has 4 MiB of RAM at 0x20000000,
+ * which is too small, and 16 MiB of PSRAM at 0x60000000, which Zephyr's
+ * devicetree does not name. Use the PSRAM as zephyr,sram and carve ocram1 out
+ * of the RAM. Both are ordinary RAM of the emulator; only the names match the
+ * RT1170.
+ */
+
+#include <mem.h>
+
+/ {
+	chosen {
+		zephyr,console = &uart0;
+		zephyr,sram = &psram;
+	};
+
+	psram: memory@60000000 {
+		compatible = "mmio-sram";
+		reg = <0x60000000 DT_SIZE_M(16)>;
+	};
+
+	/* Address and size of the RT1170's OCRAM1. */
+	ocram1: memory@20240000 {
+		compatible = "zephyr,memory-region", "mmio-sram";
+		reg = <0x20240000 DT_SIZE_K(512)>;
+		zephyr,memory-region = "OCRAM1";
+	};
+};
+
+/* The rest of the board's RAM, not used. */
+&sram0 {
+	reg = <0x20000000 DT_SIZE_K(2304)>;
+};

@@ -1,0 +1,10 @@
+# Zephyr's mps2/an500 does not declare the caches of a Cortex-M7; without them
+# Zephyr's cache calls return -ENOTSUP and every case of the bench fails. QEMU
+# accepts the cache operations without modelling a cache.
+config MPS2_AN500_PRODUCER_BENCH_CPU
+	def_bool y
+	select CPU_HAS_DCACHE
+	select CPU_HAS_ICACHE
+
+# The bench's own options, and Kconfig.zephyr.
+rsource "../rt1170_producer_bench/Kconfig"
