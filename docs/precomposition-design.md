@@ -854,8 +854,113 @@ The default governor (`ondemand`; `schedutil` on the OK3572-C) gives one-frame
 medians within -4.1 to +2.0 % of `performance`, and no size changes its fit by
 median (observed 2026-12-30 on the Pi 5, OK3572-C, Armadillo-X2 and NanoPC-T6
 pages above, ratios inferred); these were back-to-back runs with the core at its
-maximum clock in all but at most one sample per set, and a frame that starts on
-an idle core is **not measured**.
+maximum clock in all but at most one sample per set. What an idle gap before the
+frame changes follows.
+
+**With an idle gap before each iteration.** The one-frame paths were also
+run with `--gap-us 16667`, a sleep before every iteration, and compared with
+back to back under the same governor. It is a minimum sleep and not a
+display-locked schedule, the bench does not show that the core was idle or what
+its clock was, and no frame was presented. Cells are the `opaque` median /
+largest iteration in ms (the median of five runs' `ns_median` and the largest
+`ns_max` of the 500 iterations; observed 2026-12-30). `ratio` is paced median
+over back-to-back median (**inferred**). `ondemand` or `schedutil` is the
+governor as found. The Pi 4 and AM62P buffers are full size and not displayed,
+a display demo ran on the AM62P (88.5 to 89.0 % of one core) and Weston on the
+OK3572-C. The OK3572-C 1920x1080 rows come from the gap-sweep session, not
+from the session of its 960x540 rows.
+
+| board / core | governor | size | mapped, back to back | mapped, paced | ratio | heap, back to back | heap, paced | ratio | page |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Raspberry Pi 5, A76 | `ondemand` | 960x540 | 34.393 / 35.375 | 36.333 / 38.153 | 1.056 | 6.099 / 6.371 | 8.419 / 9.748 | 1.380 | [observed 2026-12-30](observed/precompose-bench-paced-rpi5-2026-12-30.md) |
+| Raspberry Pi 5, A76 | `ondemand` | 1920x1080 | 137.755 / 143.311 | 139.521 / 141.906 | 1.013 | 23.992 / 24.999 | 26.903 / 29.685 | 1.121 | [observed 2026-12-30](observed/precompose-bench-paced-rpi5-2026-12-30.md) |
+| Raspberry Pi 5, A76 | `performance` | 960x540 | 34.363 / 35.329 | 34.414 / 35.354 | 1.001 | 6.092 / 6.563 | 6.129 / 6.984 | 1.006 | [observed 2026-12-30](observed/precompose-bench-paced-rpi5-2026-12-30.md) |
+| Raspberry Pi 5, A76 | `performance` | 1920x1080 | 137.685 / 138.773 | 137.703 / 140.152 | 1.000 | 23.956 / 24.992 | 23.969 / 24.643 | 1.001 | [observed 2026-12-30](observed/precompose-bench-paced-rpi5-2026-12-30.md) |
+| OK3572-C, A53 | `schedutil` | 960x540 | 90.841 / 91.652 | 91.032 / 92.354 | 1.002 | 29.465 / 30.397 | 29.419 / 30.493 | 0.998 | [observed 2026-12-30](observed/precompose-bench-paced-ok3572-c-2026-12-30.md) |
+| OK3572-C, A53 | `schedutil` | 1920x1080 | 361.973 / 363.130 | 361.853 / 364.244 | 1.000 | 115.476 / 117.185 | 114.788 / 117.080 | 0.994 | [observed 2026-12-30](observed/precompose-bench-gap-sweep-ok3572-c-2026-12-30.md) |
+| OK3572-C, A53 | `performance` | 960x540 | 90.928 / 92.092 | 90.940 / 91.842 | 1.000 | 29.420 / 30.285 | 29.443 / 30.193 | 1.001 | [observed 2026-12-30](observed/precompose-bench-paced-ok3572-c-2026-12-30.md) |
+| OK3572-C, A53 | `performance` | 1920x1080 | not measured | not measured | not measured | not measured | not measured | not measured | not measured |
+| OK3572-C, A73 | `schedutil` | 960x540 | 76.977 / 77.889 | 77.577 / 78.474 | 1.008 | 15.510 / 16.185 | 16.464 / 18.476 | 1.062 | [observed 2026-12-30](observed/precompose-bench-paced-ok3572-c-2026-12-30.md) |
+| OK3572-C, A73 | `schedutil` | 1920x1080 | 309.158 / 310.809 | 309.186 / 311.418 | 1.000 | 60.254 / 62.110 | 61.455 / 63.552 | 1.020 | [observed 2026-12-30](observed/precompose-bench-gap-sweep-ok3572-c-2026-12-30.md) |
+| OK3572-C, A73 | `performance` | 960x540 | 77.040 / 78.341 | 77.611 / 78.499 | 1.007 | 15.512 / 16.177 | 15.453 / 16.021 | 0.996 | [observed 2026-12-30](observed/precompose-bench-paced-ok3572-c-2026-12-30.md) |
+| OK3572-C, A73 | `performance` | 1920x1080 | not measured | not measured | not measured | not measured | not measured | not measured | not measured |
+| Armadillo-X2, A53 (unpinned) | `ondemand` | 960x540 | 84.513 / 86.673 | 84.988 / 87.147 | 1.006 | 30.690 / 33.844 | 31.068 / 33.348 | 1.012 | [observed 2026-12-30](observed/precompose-bench-paced-armadillo-x2-2026-12-30.md) |
+| Armadillo-X2, A53 (unpinned) | `ondemand` | 1920x1080 | 338.213 / 341.405 | 338.995 / 342.353 | 1.002 | 122.719 / 124.715 | 123.685 / 125.630 | 1.008 | [observed 2026-12-30](observed/precompose-bench-paced-armadillo-x2-2026-12-30.md) |
+| Armadillo-X2, A53 (unpinned) | `performance` | 960x540 | 84.317 / 85.995 | 84.382 / 86.642 | 1.001 | 30.599 / 32.143 | 30.611 / 31.256 | 1.000 | [observed 2026-12-30](observed/precompose-bench-paced-armadillo-x2-2026-12-30.md) |
+| Armadillo-X2, A53 (unpinned) | `performance` | 1920x1080 | 336.584 / 339.343 | 336.830 / 346.386 | 1.001 | 122.374 / 126.352 | 122.191 / 124.350 | 0.999 | [observed 2026-12-30](observed/precompose-bench-paced-armadillo-x2-2026-12-30.md) |
+| NanoPC-T6, A76 | `ondemand` | 960x540 | 43.367 / 52.014 | 42.608 / 69.354 | 0.982 | 7.661 / 9.059 | 7.817 / 9.108 | 1.020 | [observed 2026-12-30](observed/precompose-bench-paced-nanopc-t6-2026-12-30.md) |
+| NanoPC-T6, A76 | `ondemand` | 1920x1080 | 178.287 / 206.672 | 181.588 / 206.528 | 1.019 | 30.387 / 35.024 | 30.357 / 35.096 | 0.999 | [observed 2026-12-30](observed/precompose-bench-paced-nanopc-t6-2026-12-30.md) |
+| NanoPC-T6, A76 | `performance` | 960x540 | 42.635 / 54.436 | 42.735 / 52.086 | 1.002 | 7.654 / 8.925 | 7.824 / 9.084 | 1.022 | [observed 2026-12-30](observed/precompose-bench-paced-nanopc-t6-2026-12-30.md) |
+| NanoPC-T6, A76 | `performance` | 1920x1080 | 179.471 / 206.434 | 178.708 / 206.629 | 0.996 | 31.262 / 35.187 | 30.336 / 35.002 | 0.970 | [observed 2026-12-30](observed/precompose-bench-paced-nanopc-t6-2026-12-30.md) |
+| NanoPC-T6, A55 | `ondemand` | 960x540 | 70.813 / 80.185 | 70.868 / 71.344 | 1.001 | 25.669 / 26.217 | 25.755 / 26.188 | 1.003 | [observed 2026-12-30](observed/precompose-bench-paced-nanopc-t6-2026-12-30.md) |
+| NanoPC-T6, A55 | `ondemand` | 1920x1080 | 278.308 / 288.004 | 278.131 / 287.670 | 0.999 | 98.761 / 107.938 | 98.694 / 108.065 | 0.999 | [observed 2026-12-30](observed/precompose-bench-paced-nanopc-t6-2026-12-30.md) |
+| NanoPC-T6, A55 | `performance` | 960x540 | 70.754 / 80.321 | 70.713 / 71.396 | 0.999 | 25.690 / 26.218 | 25.625 / 26.349 | 0.997 | [observed 2026-12-30](observed/precompose-bench-paced-nanopc-t6-2026-12-30.md) |
+| NanoPC-T6, A55 | `performance` | 1920x1080 | 278.248 / 287.563 | 278.169 / 287.730 | 1.000 | 98.711 / 108.075 | 98.678 / 99.115 | 1.000 | [observed 2026-12-30](observed/precompose-bench-paced-nanopc-t6-2026-12-30.md) |
+| Raspberry Pi 4, A72 | `ondemand` | 960x540 | 82.797 / 90.244 | 82.897 / 90.364 | 1.001 | 14.595 / 17.154 | 14.603 / 17.100 | 1.001 | [observed 2026-12-30](observed/precompose-bench-paced-rpi4-2026-12-30.md) |
+| Raspberry Pi 4, A72 | `ondemand` | 1920x1080 | 329.092 / 340.456 | 329.245 / 339.207 | 1.000 | 56.437 / 60.548 | 56.345 / 63.686 | 0.998 | [observed 2026-12-30](observed/precompose-bench-paced-rpi4-2026-12-30.md) |
+| Raspberry Pi 4, A72 | `performance` | both | not measured | not measured | not measured | not measured | not measured | not measured | not measured |
+| Verdin AM62P, A53 | `schedutil` | 960x540 | 126.555 / 131.868 | 126.665 / 131.875 | 1.001 | 41.792 / 44.265 | 41.671 / 46.324 | 0.997 | [observed 2026-12-30](observed/precompose-bench-paced-verdin-am62p-2026-12-30.md) |
+| Verdin AM62P, A53 | `schedutil` | 1920x1080 | 503.409 / 511.615 | 503.812 / 518.291 | 1.001 | 163.200 / 168.630 | 163.190 / 172.366 | 1.000 | [observed 2026-12-30](observed/precompose-bench-paced-verdin-am62p-2026-12-30.md) |
+| Verdin AM62P, A53 | `performance` | 960x540 | 126.665 / 136.366 | 126.775 / 134.582 | 1.001 | 41.719 / 45.417 | 41.764 / 53.094 | 1.001 | [observed 2026-12-30](observed/precompose-bench-paced-verdin-am62p-2026-12-30.md) |
+| Verdin AM62P, A53 | `performance` | 1920x1080 | 503.738 / 512.984 | 503.395 / 512.223 | 0.999 | 163.165 / 172.473 | 163.091 / 167.300 | 1.000 | [observed 2026-12-30](observed/precompose-bench-paced-verdin-am62p-2026-12-30.md) |
+| SL1680, A73 | `schedutil` | 960x540 | 75.577 / 77.276 | 75.739 / 78.415 | 1.002 | 15.904 / 25.853 | 15.906 / 28.186 | 1.000 | [observed 2026-12-30](observed/precompose-bench-paced-sl1680-2026-12-30.md) |
+| SL1680, A73 | `schedutil` | 1920x1080 | 302.465 / 305.084 | 302.626 / 304.348 | 1.001 | 63.068 / 65.233 | 63.075 / 65.063 | 1.000 | [observed 2026-12-30](observed/precompose-bench-paced-sl1680-2026-12-30.md) |
+| SL1680, A73 | `performance` | both | not measured | not measured | not measured | not measured | not measured | not measured | not measured |
+
+The other boards of Table 9.1a were not run paced (**not measured**). Over
+these two sizes the paced medians are 0.970 to 1.022 times the back-to-back ones
+under `performance` and 0.982 to 1.380 times under the governor as found
+(inferred). The top of that second range is the Pi 5 under `ondemand` with a
+heap source. A later Pi 5 session under `ondemand` saw no rise above 1.02 at
+960x540 or 1920x1080
+([gap sweep, observed 2026-12-30](observed/precompose-bench-gap-sweep-rpi5-2026-12-30.md)),
+so the Pi 5 rise is not a fixed cost of the gap; why the sessions differ is not
+determined.
+
+Some sizes that fit 16.667 ms back to back no longer fit when paced (all five
+or three sizes and all kinds of each paced page; fits inferred). By median:
+
+- Pi 5, `ondemand`, 1920x120, mapped source: `opaque` 15.074 to 16.874 ms and
+  `premul100` 15.870 to 17.817 ms.
+- OK3572-C A73, `schedutil`, 960x540 `premul100`, heap source: 16.241 to
+  17.221 ms (its largest iteration, 16.818 ms, was already over back to back).
+
+No size changes its fit by median under `performance`. By largest iteration,
+where the median still fits (median back to back to paced; largest back to back
+to paced, ms):
+
+| board / core, governor | case | median | largest |
+| --- | --- | --- | --- |
+| Pi 5, `ondemand` | 960x540 `premul25`, mapped | 14.013 to 15.910 | 14.962 to 17.645 |
+| Pi 5, `ondemand` | 1920x1080 `premul25`, heap | 13.111 to 15.714 | 13.895 to 18.126 |
+| Pi 5, `performance` | 1920x120 `opaque`, mapped | 15.071 to 15.072 | 15.885 to 17.776 |
+| OK3572-C A73, `schedutil` | 960x540 `opaque`, heap | 15.510 to 16.464 | 16.185 to 18.476 |
+| X2, `ondemand` | 1920x120 `premul100`, heap | 14.336 to 14.833 | 14.840 to 17.405 |
+| T6 A55, `ondemand` | 256x256 `opaque`, mapped | 8.957 to 8.953 | 9.124 to 16.873 |
+| Pi 4, `ondemand` | 256x256 `opaque`, mapped | 10.302 to 10.355 | 14.839 to 16.794 |
+| SL1680, `schedutil` | 960x540 `premul25`, heap | 8.677 to 8.749 | 9.812 to 18.538 |
+
+The two Pi 5 1920x120 cases above also miss by largest iteration. On the SL1680
+under `schedutil`, 960x540 `opaque`, heap, fits by median both ways (15.904 and
+15.906 ms) and not by largest iteration either way (25.853 and 28.186 ms). Each
+largest value is one iteration, so it is weak evidence, and none of these
+differences is shown to be the cost of waking from an idle state: the Pi 5
+exposes no cpuidle states. Against the periods of the modes the AM62P and the
+Pi 4 show (16.994 and 16.647 ms) their fits are the same as against 16.667 ms
+(inferred).
+
+Shorter gaps of 2000, 4000 and 8000 us were also run on two boards, under the
+governor as found. On the Pi 5 (`ondemand`, five sizes) no median is more than
+2 % above back to back at 2000 us, one of 30 cases at 4000 us (64x64), seven at
+8000 us (64x64 and 256x256) and none at 960x540 or 1920x1080 at any gap; by
+median no fit changes, by largest iteration some do from 2000 us on
+([observed 2026-12-30](observed/precompose-bench-gap-sweep-rpi5-2026-12-30.md)).
+On the OK3572-C (`schedutil`, 960x540 and 1920x1080) the A53 shows no rise at
+any gap; the A73 shows none at 2000 or 4000 us, one at 8000 us (960x540
+`premul25`, heap, 8.634 to 9.064 ms) and at 16667 us that case and `opaque` and
+`premul100`, heap; fits change only at 16667 us
+([observed 2026-12-30](observed/precompose-bench-gap-sweep-ok3572-c-2026-12-30.md);
+ratios and fits inferred).
 
 ### 9.5 Does a shadow buffer plus copy beat the in-place mapped blend?
 
@@ -1014,8 +1119,9 @@ overlay sources; medians observed 2026-12-30, every difference inferred):
 - **OK3572-C, A53:** yes, -1.00 to +1.27 %
   ([observed 2026-12-30](observed/precompose-bench-ok3572-c-2026-12-30.md)).
 - **OK3572-C, A73:** yes, -2.56 to +2.09 % (same page). On both cores the copy
-  part alone differs by up to 28 % from the separate copy, but it is at most 4.3
-  ms.
+  part alone differs by up to 28 % from the separate copy; the copy inside the
+  one-frame path is at most 4.3 ms (the separately measured copy reaches 4.606
+  ms, A53 `premul25`, heap source).
 - **Armadillo-X2, A53:** yes, -1.34 to +1.76 %, unpinned
   ([observed 2026-12-30](observed/precompose-bench-armadillo-x2-2026-12-30.md)).
 - **NanoPC-T6, A76:** at 960x540 and 1920x1080 yes, -4.75 to +1.76 %. At
@@ -1068,9 +1174,13 @@ Not measured, still:
 - The one-frame path (refresh, blend and copy, Table 9.1e) on the STM32MP257F-DK
   and the i.MX 8M Nano EVK.
 - On the seven boards that ran it: the exact largest overlay between two tested
-  sizes (§9.4), a refresh of only the changed area, and a frame that starts on an
-  idle core. The one-frame path under `performance` on the Pi 4 and the SL1680,
-  and under the governor as found on the AM62P.
+  sizes (§9.4) and a refresh of only the changed area. The one-frame path under
+  `performance` on the Pi 4 and the SL1680.
+- On those seven boards, a frame paced by a display. The paced runs of §9.4
+  sleep a minimum time, are not display-locked, do not prove that the core was
+  idle and present no frame. Gaps other than 0 and 16667 us on the X2, the
+  SL1680 and the AM62P (the gap sweeps of the Pi 4 and the T6 are on their own
+  pages and not summarised here), and the clock during a single iteration.
 - A presented composed frame through the shadow, with its commit-to-latch time,
   on any board.
 
