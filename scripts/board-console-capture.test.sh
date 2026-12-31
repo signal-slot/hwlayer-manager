@@ -36,7 +36,7 @@ def wait_for(test):
 
 
 def run(name, chunks, done="BENCH-DONE", timeout="10", extra=(), env_dev=True,
-        stale=b"", hangup=False, out=None):
+        stale=b"", hangup=False, out=None, pause=0.0):
     """Start the script on a new pty, send chunks once it is ready."""
     master, slave = pty.openpty()
     dev = os.ttyname(slave)
@@ -64,6 +64,8 @@ def run(name, chunks, done="BENCH-DONE", timeout="10", extra=(), env_dev=True,
     sent = b""
     if b"ready" in err:
         for chunk in chunks:
+            if sent:
+                time.sleep(pause)
             os.write(master, chunk)
             sent += chunk
             if len(chunks) > 1 and chunk is not chunks[-1]:
@@ -124,6 +126,51 @@ check(rc == 0 and data == log, "existing output file with --force: overwritten")
 rc, data, err = run("lost", [b"half a li"], hangup=True)
 check(rc == 2 and data == b"half a li" and b"lost" in err,
       "lost port: exit 2, bytes kept")
+
+# --times: the same log bytes, one time per line, no device path.
+def times_of(path):
+    return [(float(t), int(n)) for t, n in
+            (row.split() for row in read_file(path).decode("ascii").splitlines())]
+
+
+chunks = [b"one\r\ntwo\r\nthr", b"ee \xff\x00\n", log + b"after\n"]
+rc0, plain, _ = run("plain", chunks)
+tpath = os.path.join(work, "timed.times")
+rc1, timed, _ = run("timed", chunks, extra=["--times", tpath], pause=0.3)
+check(rc0 == 0 and rc1 == 0 and plain == timed == b"".join(chunks)[:-6],
+      "--times: the log is the same bytes with and without it")
+rows = times_of(tpath)
+check([n for _, n in rows] == list(range(1, timed.count(b"\n") + 1)),
+      "--times: one entry per line, numbered from 1")
+t = [t for t, _ in rows]
+check(t == sorted(t) and t[0] >= 0 and t[0] == t[1] and t[-1] < 10
+      and t[2] - t[1] >= 0.25 and t[3] - t[2] >= 0.25,
+      "--times: seconds since ready, at the read that held the newline")
+check(b"pts" not in read_file(tpath), "--times: no device path in the times file")
+
+tpath = os.path.join(work, "cut.times")
+rc, data, _ = run("cut", [b"a\nb\nhalf"], timeout="1", extra=["--times", tpath])
+check(rc == 2 and [n for _, n in times_of(tpath)] == [1, 2],
+      "--times: timeout keeps the times of the whole lines")
+
+old = os.path.join(work, "old.times")
+with open(old, "wb") as f:
+    f.write(b"earlier run\n")
+rc, data, err = run("times-exists", [log], extra=["--times", old])
+check(rc == 2 and data is None and read_file(old) == b"earlier run\n"
+      and b"--force" in err, "existing times file: refused, no log created")
+rc, data, _ = run("times-forced", [log], extra=["--times", old, "--force"])
+check(rc == 0 and data == log and [n for _, n in times_of(old)] == [1, 2, 3],
+      "existing times file with --force: overwritten")
+
+both = os.path.join(work, "both.log")
+rc, data, err = run("times-is-out", [log], out=both,
+                    extra=["--times", both, "--force"])
+check(rc == 2 and data is None and b"different" in err,
+      "--times equal to --out: refused, nothing created")
+rc, data, err = run("times-no-dir", [log],
+                    extra=["--times", os.path.join(work, "none", "t")])
+check(rc == 2 and data is None, "times file cannot be created: no log left")
 
 # A bad device or command line: nothing created, no path echoed.
 gone = os.path.join(work, "no-such-device")

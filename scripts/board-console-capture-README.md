@@ -10,7 +10,7 @@ trailer lines to the file.
 
 ```
 python3 -I scripts/board-console-capture.py --out FILE --done PREFIX
-    [--device DEVICE] [--baud B] [--timeout SECONDS] [--force]
+    [--device DEVICE] [--baud B] [--timeout SECONDS] [--times FILE] [--force]
 ```
 
 Python 3 on Linux, standard library only (`termios`); no pyserial.
@@ -22,7 +22,8 @@ Python 3 on Linux, standard library only (`termios`); no pyserial.
 | `--out FILE` | the received bytes, unchanged |
 | `--done PREFIX` | first word of the done line |
 | `--timeout SECONDS` | total wait from the ready message; default 300 |
-| `--force` | overwrite an existing `FILE`; without it the file is refused and left as it is |
+| `--times FILE` | also write each line's arrival time, see below |
+| `--force` | overwrite an existing `FILE` (of `--out` or `--times`); without it the file is refused and left as it is |
 
 ## Use
 
@@ -38,6 +39,23 @@ written.
 The script never prints the device path, neither to stderr nor to the file
 (the file holds only what the board sent). Keep the path out of the command
 lines you copy to a page.
+
+## Arrival times (`--times`)
+
+One text line per newline received, `<seconds> <line number>`:
+
+```
+12.345678 7
+```
+
+The seconds are the host's monotonic clock since the ready message, taken when
+the read that held the line's newline returned; the number counts the log's
+lines from 1. Lines that came in one read share a time. A last line without a
+newline has no entry. The log is the same bytes with and without the option.
+
+The time is when the host's script got the bytes, so it includes the delays of
+the serial line, the USB (or USB/IP) adapter and the host's scheduling.
+[`rt1170-clock-check.py`](rt1170-clock-check-README.md) reads this file.
 
 ## Exit codes
 
