@@ -1,0 +1,38 @@
+USER     COMMAND
+root     /sbin/init
+root     /usr/lib/systemd/systemd-journald
+root     /usr/lib/systemd/systemd-userdbd
+root     /usr/lib/systemd/systemd-udevd
+root     /usr/sbin/tee-supplicant
+systemd+ /usr/lib/systemd/systemd-timesyncd
+systemd+ /usr/lib/systemd/systemd-resolved
+root     /usr/sbin/ModemManager
+message+ /usr/bin/dbus-daemon --system --address=systemd: --nofork --nopidfile --systemd-activation --syslog-only
+root     /usr/lib/systemd/systemd-logind
+root     /usr/bin/isp_media_server
+root     /usr/libexec/udisks2/udisksd
+avahi    avahi-daemon: running [<host>]
+systemd+ /usr/lib/systemd/systemd-networkd
+avahi    avahi-daemon: chroot helper
+root     /usr/sbin/NetworkManager --no-daemon
+root     /usr/bin/brcm_patchram_plus -d --tosleep=300000 --baudrate 3000000 --use_baudrate_for_download --no2bytes --enable_hci --patchram /lib/firmware/bcm <uart>
+root     /usr/bin/usermount
+root     /usr/bin/containerd
+root     /usr/libexec/bluetooth/bluetoothd
+root     /usr/sbin/wpa_supplicant -u
+root     /usr/bin/dockerd -H fd:// --containerd=/run/containerd/containerd.sock
+root     /usr/bin/containerd-shim-runc-v2 -namespace moby -id f6b40d4a6b5a7ba4cdc8f2da73b0c26d84c7e262f02f7cc8fd5e0a6dc87c4117 -address /run/containerd/containerd.sock
+root     /usr/bin/containerd-shim-runc-v2 -namespace moby -id 7bcd9be67ed822cb381a8ce102ffaaa48a71377787ada312a703982c462780b0 -address /run/containerd/containerd.sock
+root     usbmuxd -f -v --user root
+root     tailscaled --tun=userspace-networking --statedir=/var/lib/tailscale --socket=/var/run/tailscale/tailscaled.sock
+root     /sbin/agetty -o -p -- \u --noclear - linux
+root     /sbin/agetty -o -p -- \u --keep-baud 115200,57600,38400,9600 - vt220
+root     /bin/sh /home/torizon/fanctl.sh
+root     systemd-userwork: waiting...
+root     systemd-userwork: waiting...
+root     systemd-userwork: waiting...
+torizon  /usr/lib/systemd/systemd --user
+torizon  (sd-pam)
+root     sshd: torizon [priv]
+torizon  sshd: <user>@notty
+root     sleep 5
