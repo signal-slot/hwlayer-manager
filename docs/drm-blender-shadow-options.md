@@ -10,9 +10,15 @@ Raspberry Pi 5, OK3572-C (A53 and A73), Raspberry Pi 4, Verdin AM62P, Luna
 SL1680, Armadillo-X2 and NanoPC-T6 (A76 and A55) (§11), with a reading of every
 rule (§12). The readings are evidence for the owner, not a decision.
 
+**Added (observed 2026-12-30 and 2026-12-31):** the one-frame totals of S3 (the
+blender copies the overlay to heap first) on the same nine cores (§11.10) and
+the second half of rule 8 (§12.1).
+
 **Open:** every timing used here ran iterations back to back; the pages with an
 idle gap between frames are not read here. The sizes of the fit-bounds pages
-(table under 11.2) are read for rules 4, 5, 9, 10 and 13 only. A
+(table under 11.2) are read for rules 4, 5, 9, 10 and 13 only. S3 was
+not run at them (except 640x360 on the Verdin AM62P), nor without the refresh
+that an opaque overlay does not need. A
 direct path in `composition-blend` (§8, option C) is not implemented; `K` is
 timed by a loop in the bench.
 
@@ -310,7 +316,7 @@ in design §9.5 and Table 9.1c.
 | --- | --- | --- |
 | **S1. Mapped overlay** | Nothing new | Bench path `shadow-frame` |
 | **S2. Client's heap memory** | The overlay's pixels in ordinary memory, bound to its `BufferId`, with a layout | Bench path `shadow-frame-heapsrc`. Needs a new binding kind: heap storage exists only for tests (`blend.rs:116`-`:118`). It also needs a rule for who may write it between blends |
-| **S3. Blender copies the overlay to heap first** | Nothing new | Costs an extra copy and extra heap of the overlay's size. No bench path times it in one frame |
+| **S3. Blender copies the overlay to heap first** | Nothing new | Costs an extra copy and extra heap of the overlay's size. Bench path `shadow-frame-copysrc`, timed on the seven boards (§11.10, observed 2026-12-30 and 2026-12-31) |
 | **S4. Cacheable DMA-BUF** | A DMA-BUF whose exporter gives a cached CPU mapping and real sync maintenance | Fits `bind_dmabuf` unchanged. Which boards could also scan it out is not established here; **not measured** |
 
 **S2 has a catch.** The planner uses planes first and composes only when it must
@@ -328,13 +334,33 @@ S2 = R(D) + B_heap + C
 S3 = R(D) + R(U) + B_heap + C          (R(D) = 0 for an opaque overlay, §4.1)
 ```
 
-S3 beats S1 when `R(U) < B_map - B_heap`. The separately timed paths suggest that
-it does: on the SL1680 at 1920x1080 opaque, `shadow-refresh` is 18.078 ms, while
-`shadow-blend` minus `heap` is 283.373 - 44.053 = 239.320 ms (difference
-inferred; parts
-[observed 2026-12-29](observed/precompose-bench-sl1680-2026-12-29.md)). This
-assumes that copying an overlay out costs what copying the base out does, which
-is **not measured**.
+S3 beats S1 when `R(U) < B_map - B_heap`. **It did in every case timed:** all
+240 combinations of core, governor, size and kind in the copied-source sessions
+(§11.10) have `R(U)` below `B_map - B_heap` and the S3 total below the S1 total
+(observed 2026-12-30 and 2026-12-31, comparison inferred).
+
+**Did copying the overlay out cost what copying the base out did?** About, on
+most cores, and not on all. Below, the `-source` median (`R(U)`) is set against
+the `-refresh` median (`R(D)`) of the same `shadow-frame-copysrc` iterations,
+where both rectangles have the size of the overlay. Ranges are over the sizes,
+kinds and governor sets of a core (observed 2026-12-30 and 2026-12-31; ratios
+and differences inferred).
+
+| board / core | `R(U) / R(D)`, 64x64 | `R(U) / R(D)`, 256x256 and up | `R(U) - R(D)` in ms, 256x256 and up | S3 / S1 total | S3 / S2 total |
+| --- | --- | --- | --- | --- | --- |
+| Raspberry Pi 5, A76 | 0.66 to 0.67 | 0.95 to 1.03 | -0.02 to +0.07 | 0.20 to 0.37 | 1.18 to 1.41 |
+| OK3572-C, A53 | 1.00 to 1.00 | 0.99 to 1.02 | -0.34 to +0.52 | 0.45 to 0.51 | 1.52 to 1.78 |
+| OK3572-C, A73 | 0.89 to 0.89 | 0.95 to 1.06 | -0.98 to +0.71 | 0.17 to 0.27 | 1.24 to 1.62 |
+| Raspberry Pi 4, A72 | 0.87 to 0.96 | 0.93 to 1.10 | -0.07 to +0.17 | 0.21 to 0.36 | 1.23 to 1.49 |
+| Verdin AM62P, A53 | 0.99 to 0.99 | 0.98 to 1.01 | -0.10 to +0.26 | 0.45 to 0.51 | 1.48 to 1.74 |
+| Luna SL1680, A73 | 1.01 to 1.01 | 1.02 to 1.23 | +0.02 to +0.53 | 0.17 to 0.27 | 1.25 to 1.57 |
+| Armadillo-X2, A53 | 1.00 to 1.00 | 0.98 to 1.05 | -1.07 to +0.38 | 0.48 to 0.54 | 1.45 to 1.73 |
+| NanoPC-T6, A76 | 0.95 to 0.98 | 0.98 to 1.05 | -0.04 to +0.11 | 0.21 to 0.35 | 1.13 to 1.52 |
+| NanoPC-T6, A55 | 1.00 to 1.01 | 0.99 to 1.01 | -0.11 to +0.49 | 0.45 to 0.54 | 1.44 to 1.72 |
+
+On the SL1680 the overlay copy costs more than the refresh: 10 to 23 % more at
+1920x120 and 12 % more at 960x540. Why, and why the 64x64 copy is cheaper than
+its refresh on the Pi 5, OK3572-C A73 and Pi 4, is **not measured**.
 
 S3 could skip `R(U)` for an unchanged overlay, but the blender is not told when a
 source was redrawn (§4.4), so that needs a new call from the client. A stale copy
@@ -413,6 +439,7 @@ Per board and core, for each size (64x64, 256x256, 1920x120, 960x540,
 | --- | --- | --- | --- |
 | `T` | Frame period of the board's mode | [latch budget](precomposition-latch-budget.md) §3 and the pages of 11.1 | 11.1 |
 | `F_map`, `F_heap` | Median one-frame total, mapped and heap overlay | `shadow-frame`, `shadow-frame-heapsrc` | 11.2 |
+| `F_S3` | Median one-frame total with the overlay copied to heap inside the timing | `shadow-frame-copysrc`, copied-source pages | 11.10 |
 | `F_max` | Largest `ns_max` of that total over all runs | Same logs | 11.3 |
 | `spread` | (max - min) / median of the per-run medians | Same logs, as [`precompose-frame-fit.py`](../scripts/precompose-frame-fit-README.md) computes it | 11.4 |
 | `r`, `b`, `c` | Refresh, blend and copy medians from the same iterations | The `-refresh`, `-blend`, `-copy` lines | 11.5 |
@@ -885,6 +912,77 @@ overlay would not need.
 | NanoPC-T6, A55 | mapped | 2.018 | 2.806 | 5.040 | 8.638 | 29.650 |
 | NanoPC-T6, A55 | heap | 1.973 | 2.092 | 2.367 | 2.891 | 5.723 |
 
+### 11.10 S3: the one-frame total with the overlay copied to heap
+
+The copied-source sessions ran `shadow-frame` (S1), `shadow-frame-heapsrc` (S2)
+and `shadow-frame-copysrc` (S3) in the same logs, so the three are compared
+within a session. They are later sessions than those of 11.2, and their S1 and
+S2 medians are not the figures of 11.2. Each has 5 runs per core and governor,
+back to back. The tables use the first governor column; the other set gives the
+same median fits in `T` for all three sources (inferred).
+
+| board / core | governor of the tables | other set | page, observed |
+| --- | --- | --- | --- |
+| Raspberry Pi 5, A76 | `performance` | `ondemand` | [2026-12-30](observed/precompose-bench-copysrc-rpi5-2026-12-30.md) |
+| OK3572-C, A53 | `performance` | `schedutil` | [2026-12-30/31](observed/precompose-bench-copysrc-ok3572-c-2026-12-30.md) |
+| OK3572-C, A73 | `performance` | `schedutil` | [2026-12-30/31](observed/precompose-bench-copysrc-ok3572-c-2026-12-30.md) |
+| Raspberry Pi 4, A72 | `ondemand` | none | [2026-12-31](observed/precompose-bench-copysrc-rpi4-2026-12-31.md) |
+| Verdin AM62P, A53 | `performance` | `schedutil` | [2026-12-31](observed/precompose-bench-copysrc-verdin-am62p-2026-12-31.md) |
+| Luna SL1680, A73 | `schedutil` | none | [2026-12-31](observed/precompose-bench-copysrc-sl1680-2026-12-31.md) |
+| Armadillo-X2, A53 | `performance` | `ondemand` (both unpinned) | [2026-12-31](observed/precompose-bench-copysrc-armadillo-x2-2026-12-31.md) |
+| NanoPC-T6, A76 | `performance` | `ondemand` | [2026-12-31](observed/precompose-bench-copysrc-nanopc-t6-2026-12-31.md) |
+| NanoPC-T6, A55 | `performance` | `ondemand` | [2026-12-31](observed/precompose-bench-copysrc-nanopc-t6-2026-12-31.md) |
+
+One-frame total, **S1 / S2 / S3**, ms (observed 2026-12-30 and 2026-12-31;
+medians over the runs of the per-run medians). The Pi 4 and AM62P time 1920x1080
+buffers that are not displayed. "not run": the size was not in that session.
+
+| board / core | kind | 64x64 | 256x256 | 1920x120 | 640x360 | 960x540 | 1920x1080 |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Raspberry Pi 5, A76 | opaque | 0.277 / 0.054 / 0.065 | 4.313 / 0.751 / 0.912 | 15.060 / 2.549 / 3.097 | not run | 34.359 / 6.025 / 7.353 | 137.724 / 23.773 / 28.909 |
+| Raspberry Pi 5, A76 | premul100 | 0.291 / 0.057 / 0.067 | 4.542 / 0.789 / 0.950 | 15.884 / 2.699 / 3.238 | not run | 36.169 / 6.424 / 7.732 | 145.235 / 25.366 / 30.397 |
+| Raspberry Pi 5, A76 | premul25 | 0.117 / 0.032 / 0.043 | 1.767 / 0.405 / 0.565 | 6.112 / 1.336 / 1.890 | not run | 13.988 / 3.288 / 4.625 | 55.780 / 12.883 / 18.067 |
+| OK3572-C, A53 | opaque | 0.707 / 0.223 / 0.355 | 11.327 / 3.614 / 5.760 | 40.035 / 12.678 / 19.939 | not run | 90.887 / 29.351 / 45.981 | 362.198 / 114.869 / 181.244 |
+| OK3572-C, A53 | premul100 | 0.748 / 0.232 / 0.365 | 11.969 / 3.826 / 5.927 | 42.162 / 13.416 / 20.662 | not run | 95.583 / 30.981 / 47.288 | 380.776 / 121.580 / 188.061 |
+| OK3572-C, A53 | premul25 | 0.665 / 0.172 / 0.305 | 10.623 / 2.744 / 4.890 | 37.363 / 9.631 / 16.905 | not run | 84.808 / 22.492 / 38.701 | 338.118 / 88.137 / 153.461 |
+| OK3572-C, A73 | opaque | 0.608 / 0.124 / 0.156 | 9.658 / 1.983 / 2.582 | 34.293 / 6.715 / 8.765 | not run | 77.582 / 15.589 / 19.985 | 309.694 / 61.008 / 78.827 |
+| OK3572-C, A73 | premul100 | 0.663 / 0.133 / 0.164 | 10.569 / 2.144 / 2.713 | 37.174 / 7.030 / 9.033 | not run | 83.517 / 16.202 / 20.680 | 334.710 / 64.614 / 80.782 |
+| OK3572-C, A73 | premul25 | 0.576 / 0.071 / 0.103 | 9.163 / 1.090 / 1.664 | 32.207 / 3.655 / 5.625 | not run | 72.653 / 8.628 / 13.099 | 290.888 / 32.121 / 51.992 |
+| Raspberry Pi 4, A72 | opaque | 0.642 / 0.113 / 0.143 | 10.301 / 1.788 / 2.201 | 36.450 / 6.243 / 8.016 | not run | 82.733 / 14.535 / 18.573 | 329.079 / 56.504 / 72.393 |
+| Raspberry Pi 4, A72 | premul100 | 0.682 / 0.122 / 0.152 | 10.955 / 1.894 / 2.405 | 38.750 / 7.068 / 8.915 | not run | 87.825 / 16.152 / 20.319 | 349.508 / 62.000 / 78.061 |
+| Raspberry Pi 4, A72 | premul25 | 0.272 / 0.066 / 0.098 | 4.329 / 1.014 / 1.492 | 15.454 / 3.727 / 5.549 | not run | 35.305 / 8.790 / 12.859 | 140.216 / 33.194 / 49.432 |
+| Verdin AM62P, A53 | opaque | 0.964 / 0.310 / 0.486 | 16.382 / 5.505 / 8.216 | not run | 56.394 / 18.684 / 28.592 | 126.383 / 41.573 / 63.463 | 504.784 / 163.325 / 250.995 |
+| Verdin AM62P, A53 | premul100 | 1.029 / 0.324 / 0.497 | 17.248 / 5.724 / 8.474 | not run | 59.489 / 19.769 / 29.524 | 133.649 / 43.903 / 65.871 | 532.904 / 172.532 / 259.466 |
+| Verdin AM62P, A53 | premul25 | 0.893 / 0.233 / 0.405 | 14.925 / 4.009 / 6.803 | not run | 51.439 / 13.807 / 23.664 | 115.697 / 30.829 / 52.742 | 461.219 / 121.803 / 208.365 |
+| Luna SL1680, A73 | opaque | 0.593 / 0.125 / 0.158 | 9.423 / 1.894 / 2.381 | 33.353 / 6.741 / 8.599 | not run | 75.731 / 15.886 / 20.219 | 302.891 / 62.765 / 81.370 |
+| Luna SL1680, A73 | premul100 | 0.646 / 0.134 / 0.167 | 10.272 / 2.025 / 2.524 | 36.201 / 7.278 / 9.078 | not run | 82.098 / 16.911 / 21.318 | 328.306 / 65.608 / 84.432 |
+| Luna SL1680, A73 | premul25 | 0.564 / 0.068 / 0.102 | 8.944 / 0.982 / 1.482 | 31.601 / 3.579 / 5.631 | not run | 71.443 / 8.665 / 12.981 | 286.515 / 33.846 / 52.603 |
+| Armadillo-X2, A53 | opaque | 0.657 / 0.235 / 0.351 | 10.495 / 3.783 / 5.668 | 37.602 / 13.454 / 20.071 | not run | 84.939 / 30.794 / 45.586 | 338.387 / 121.769 / 181.451 |
+| Armadillo-X2, A53 | premul100 | 0.695 / 0.247 / 0.362 | 11.097 / 4.001 / 5.949 | 39.618 / 14.427 / 21.026 | not run | 89.520 / 32.710 / 47.587 | 356.969 / 128.619 / 187.927 |
+| Armadillo-X2, A53 | premul25 | 0.594 / 0.168 / 0.283 | 9.475 / 2.638 / 4.564 | 33.543 / 9.498 / 16.129 | not run | 76.009 / 21.971 / 36.963 | 302.988 / 86.753 / 145.159 |
+| NanoPC-T6, A76 | opaque | 0.336 / 0.060 / 0.079 | 5.356 / 0.949 / 1.232 | 18.897 / 3.296 / 4.275 | not run | 42.576 / 7.776 / 10.084 | 180.394 / 29.919 / 38.793 |
+| NanoPC-T6, A76 | premul100 | 0.352 / 0.063 / 0.081 | 5.639 / 0.997 / 1.270 | 19.751 / 3.501 / 4.459 | not run | 44.870 / 8.093 / 10.397 | 191.090 / 32.220 / 41.508 |
+| NanoPC-T6, A76 | premul25 | 0.159 / 0.036 / 0.054 | 3.110 / 0.560 / 0.842 | 8.890 / 1.968 / 2.943 | not run | 20.180 / 4.608 / 6.991 | 84.299 / 18.119 / 26.941 |
+| NanoPC-T6, A55 | opaque | 0.561 / 0.204 / 0.304 | 8.957 / 3.202 / 4.722 | 31.229 / 11.061 / 16.297 | not run | 70.402 / 25.130 / 36.652 | 280.337 / 98.980 / 145.864 |
+| NanoPC-T6, A55 | premul100 | 0.594 / 0.215 / 0.314 | 9.460 / 3.344 / 4.870 | 32.953 / 11.535 / 16.733 | not run | 74.422 / 26.323 / 37.899 | 296.007 / 103.775 / 151.763 |
+| NanoPC-T6, A55 | premul25 | 0.503 / 0.141 / 0.241 | 8.007 / 2.181 / 3.708 | 27.911 / 7.475 / 12.653 | not run | 62.970 / 17.099 / 28.770 | 251.632 / 68.102 / 117.195 |
+
+For an opaque overlay the frame without the refresh (§4.1), **S1 / S2 / S3** in
+ms: `b + c` for S1 and S2, source + blend + copy for S3 (**inferred** sums of
+medians of the same iterations; no path times them).
+
+| board / core | 64x64 | 256x256 | 1920x120 | 640x360 | 960x540 | 1920x1080 |
+| --- | --- | --- | --- | --- | --- | --- |
+| Raspberry Pi 5, A76 | 0.261 / 0.038 / 0.049 | 4.146 / 0.584 / 0.744 | 14.506 / 1.995 / 2.544 | not run | 33.088 / 4.757 / 6.078 | 132.575 / 18.618 / 23.782 |
+| OK3572-C, A53 | 0.575 / 0.091 / 0.223 | 9.295 / 1.580 / 3.709 | 32.883 / 5.530 / 12.773 | not run | 74.392 / 12.985 / 29.412 | 296.528 / 49.684 / 115.159 |
+| OK3572-C, A73 | 0.571 / 0.088 / 0.120 | 9.144 / 1.445 / 2.040 | 32.378 / 4.797 / 6.817 | not run | 73.174 / 11.152 / 15.568 | 291.505 / 42.859 / 61.075 |
+| Raspberry Pi 4, A72 | 0.612 / 0.080 / 0.110 | 9.801 / 1.275 / 1.738 | 34.792 / 4.609 / 6.354 | not run | 78.646 / 10.459 / 14.486 | 312.860 / 40.323 / 56.293 |
+| Verdin AM62P, A53 | 0.792 / 0.138 / 0.310 | 13.543 / 2.708 / 5.422 | not run | 46.664 / 8.986 / 18.719 | 104.638 / 19.667 / 41.609 | 417.341 / 76.044 / 163.559 |
+| Luna SL1680, A73 | 0.561 / 0.093 / 0.126 | 8.973 / 1.441 / 1.921 | 31.691 / 5.079 / 6.896 | not run | 71.893 / 12.026 / 16.325 | 285.325 / 45.581 / 63.749 |
+| Armadillo-X2, A53 | 0.542 / 0.120 / 0.235 | 8.726 / 2.005 / 3.882 | 31.246 / 7.105 / 13.722 | not run | 70.363 / 16.166 / 30.971 | 279.707 / 63.129 / 122.306 |
+| NanoPC-T6, A76 | 0.317 / 0.041 / 0.060 | 5.072 / 0.665 / 0.947 | 17.901 / 2.314 / 3.287 | not run | 40.335 / 5.441 / 7.794 | 170.182 / 21.152 / 29.970 |
+| NanoPC-T6, A55 | 0.462 / 0.105 / 0.206 | 7.435 / 1.679 / 3.200 | 25.942 / 5.765 / 10.994 | not run | 58.795 / 13.630 / 25.140 | 233.935 / 52.420 / 99.184 |
+
 ## 12. Decision rules
 
 "Beats" means that the difference is larger than both run-to-run spreads. `F` is
@@ -1059,21 +1157,51 @@ is, subject to rule 10.
 The fit-bounds sizes are not listed here. They cannot change whether rule 5
 holds on a board, since it holds on every core at the five sizes (inferred).
 
-**Rule 8** (does `F_heap` fit where `F_map` does not?). The rule's next step, S3
-timed in one frame, has no bench path: **not measured** on any board, so S3 or S2
-is not settled: the second half of the rule cannot be judged.
+**Rule 8** (does `F_heap` fit where `F_map` does not, and does S3, timed in one
+frame, also fit?). Read from the copied-source sessions of 11.10, so that S1, S2
+and S3 are from the same runs (observed 2026-12-30 and 2026-12-31; fits
+inferred). "Fits" is a median of at most 16.667 ms. `opaque` cases use the
+frame without the refresh, a sum (second table of 11.10). The rule reads per
+case: where S3 fits, prefer S3; where it does not, S2 is needed. Every case
+where S3 fits and S1 does not is in the second column: no case has S3 fitting
+and S2 not.
 
-| board / core | reading |
-| --- | --- |
-| Raspberry Pi 5, A76 | 960x540 (`opaque`, `premul100`), 1920x1080 (`premul25`). |
-| OK3572-C, A53 | 1920x120 (all kinds), 960x540 (`opaque`). |
-| OK3572-C, A73 | 1920x120 and 960x540 (all kinds). |
-| Raspberry Pi 4, A72 | 1920x120 (`opaque`, `premul100`), 960x540 (all kinds). |
-| Verdin AM62P, A53 | 1920x120 (`opaque`, `premul25`), 256x256 (`premul100`). |
-| Luna SL1680, A73 | 1920x120 (all kinds), 960x540 (`opaque`, `premul25`). |
-| Armadillo-X2, A53 | 1920x120 (all kinds), 960x540 (`opaque`). |
-| NanoPC-T6, A76 | 1920x120 (`opaque`, `premul100`), 960x540 (all kinds). |
-| NanoPC-T6, A55 | 1920x120 (all kinds), 960x540 (`opaque`). |
+| board / core | S3 fits (S1 does not): prefer S3 | S3 does not fit (S2 does): S2 needed, S3 median in ms |
+| --- | --- | --- |
+| Raspberry Pi 5, A76 | 960x540 `opaque`, `premul100` | 1920x1080 `premul25` (18.067) |
+| OK3572-C, A53 | 1920x120 `opaque` | 1920x120 `premul100` (20.662), `premul25` (16.905); 960x540 `opaque` (29.412) |
+| OK3572-C, A73 | 1920x120 all kinds; 960x540 `opaque`, `premul25` | 960x540 `premul100` (20.680) |
+| Raspberry Pi 4, A72 | 1920x120 `opaque`, `premul100`; 960x540 `opaque`, `premul25` | 960x540 `premul100` (20.319) |
+| Verdin AM62P, A53 | 256x256 `premul100` | 640x360 `opaque` (18.719), `premul25` (23.664) |
+| Luna SL1680, A73 | 1920x120 all kinds; 960x540 `opaque`, `premul25` | none |
+| Armadillo-X2, A53 | 1920x120 `opaque`, `premul25` | 1920x120 `premul100` (21.026); 960x540 `opaque` (30.971) |
+| NanoPC-T6, A76 | 1920x120 `opaque`, `premul100`; 960x540 all kinds | none |
+| NanoPC-T6, A55 | 1920x120 `opaque`, `premul25` | 1920x120 `premul100` (16.733); 960x540 `opaque` (25.140) |
+
+- **Where S3 was not run, rule 8's second half has no reading:** 1920x120 on the
+  AM62P, where S2 fits and S1 does not for `opaque` and `premul25` in the
+  one-frame session of 11.2, and the fit-bounds sizes other than 640x360 on the
+  AM62P. Elsewhere at the five sizes of 11.2 the cases where S2 fits and S1 does
+  not are the same in both sessions (inferred).
+- **The opaque convention decides five cases.** As the totals with the refresh,
+  S3 does not fit, and S2 does, at 1920x120 `opaque` on the OK3572-C A53
+  (19.939) and Armadillo-X2 (20.071), and at 960x540 `opaque` on the OK3572-C
+  A73 (19.985), Pi 4 (18.573) and SL1680 (20.219). On the OK3572-C A53 and
+  Armadillo-X2 at 960x540 and the AM62P at 640x360, S2 then does not fit either,
+  so rule 8 does not arise for those `opaque` cases.
+- **Rule 1.** On the NanoPC-T6 A76 (`performance`) the S1 spread at 1920x120
+  `opaque` (3.070 ms) exceeds its distance from `T`, so that size decides nothing
+  there for S1. The A76 `opaque` entry at 1920x120 in the table assumes S1 does
+  not fit, so it is undecided too. On the
+  NanoPC-T6 A55 the `ondemand` set decides nothing for S3 at 1920x120
+  `premul100` (spread 0.071 ms, 0.070 ms over `T`); the `performance` set, used
+  above, does (inferred).
+- **Rule 10 on the cases where S3 fits** (`F_max + M` plus the known part of `O`,
+  with `M` from 11.8; for `opaque`, `F_max` is the source, blend and copy
+  `ns_max` added). Over `T`: 960x540 `opaque` on the OK3572-C A73 (by 0.69 ms),
+  Pi 4 (by 2.72 ms) and SL1680 (by 1.00 ms), and 1920x120 `premul25` on the
+  Armadillo-X2 (by 0.17 ms). The other cases stay within `T`, which shows at most
+  that the blend alone fits (inferred).
 
 **Rule 9** (do only opaque overlays fit, and does `K` beat `b + c`?). "Only
 opaque" is not defined per board or per size. Every board has translucent sizes
@@ -1218,7 +1346,7 @@ implementation item, with the default off. That is what the rule reads, and the
 owner or the planner decides. What it rests on:
 
 - Rule 5 uses a **heap** overlay, so it speaks for S2 or S3. S2 needs a new
-  binding kind, and S3 is not measured (rule 8).
+  binding kind. S3 fits some of those cases and not others (rule 8).
 - A case within `T` shows at most that the blend alone fits (rule 10). No case
   here shows that a frame fits.
 - The thresholds of rules 6 and 7 are a proposal.
