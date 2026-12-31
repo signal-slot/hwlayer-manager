@@ -31,7 +31,7 @@ Comparisons, ratios and fits below are inferred from observed times.
 - **The blend part carries it:** heap source, 64x64 and 256x256, the blend median is 1.33 to 1.36 times, about the ratio
   of the two clocks the policy has (1600000 / 1200000 = 1.33).
 - **Under `performance`, pacing changes little:** 0.995 to 1.045 times. The largest ratios are at 256x256 with a
-  heap source (1.02 to 1.045 times, +0.08 to +0.18 ms).
+  heap source (1.02 to 1.045 times, +0.07 to +0.18 ms).
 - **One fit changes:** 1920x120 `premul100`, heap source, default governor, by the largest iteration: 14.840 ms back to
   back, 17.405 ms paced. Its median still fits (14.833 ms). No fit changes under `performance`.
 - **What fits the frame period when paced** (of the sizes tested, by both median and largest iteration):
@@ -222,13 +222,13 @@ Table 4: part medians, gap_us=16667 over gap 0 under the same governor, observed
 | size | source | default: refresh | default: blend | default: copy | performance: refresh | performance: blend | performance: copy |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | 64x64 | mapped | 1.05 to 1.05 | 1.07 to 1.11 | 1.76 to 1.87 | 1.01 to 1.01 | 1.00 to 1.00 | 1.38 to 1.48 |
-| 64x64 | heap | 1.05 to 1.05 | 1.34 to 1.35 | 1.51 to 1.59 | 1.01 to 1.01 | 1.00 to 1.01 | 1.15 to 1.21 |
-| 256x256 | mapped | 1.02 to 1.05 | 1.02 to 1.07 | 1.32 to 1.53 | 1.01 to 1.02 | 1.00 to 1.00 | 1.20 to 1.27 |
-| 256x256 | heap | 1.04 to 1.05 | 1.33 to 1.36 | 1.50 to 1.63 | 1.01 to 1.02 | 1.02 to 1.05 | 1.38 to 1.58 |
-| 1920x120 | mapped | 1.03 to 1.03 | 1.00 to 1.01 | 0.98 to 0.99 | 0.99 to 1.01 | 1.00 to 1.00 | 0.95 to 1.00 |
+| 64x64 | heap | 1.05 to 1.05 | 1.34 to 1.35 | 1.51 to 1.59 | 1.01 to 1.01 | 1.01 to 1.01 | 1.15 to 1.21 |
+| 256x256 | mapped | 1.03 to 1.05 | 1.02 to 1.07 | 1.32 to 1.53 | 1.01 to 1.02 | 1.00 to 1.00 | 1.19 to 1.27 |
+| 256x256 | heap | 1.04 to 1.06 | 1.33 to 1.36 | 1.50 to 1.63 | 1.01 to 1.02 | 1.02 to 1.05 | 1.38 to 1.58 |
+| 1920x120 | mapped | 1.03 to 1.03 | 1.00 to 1.01 | 0.98 to 0.99 | 1.00 to 1.01 | 1.00 to 1.00 | 0.95 to 1.00 |
 | 1920x120 | heap | 1.03 to 1.05 | 1.01 to 1.03 | 1.08 to 1.32 | 1.01 to 1.02 | 1.00 to 1.00 | 0.99 to 1.14 |
 | 960x540 | mapped | 1.02 to 1.03 | 1.00 to 1.00 | 0.99 to 1.00 | 1.00 to 1.00 | 1.00 to 1.00 | 0.99 to 1.00 |
-| 960x540 | heap | 1.02 to 1.02 | 1.00 to 1.00 | 0.98 to 1.00 | 1.00 to 1.00 | 1.00 to 1.00 | 0.98 to 1.00 |
+| 960x540 | heap | 1.02 to 1.03 | 1.00 to 1.00 | 0.98 to 1.00 | 1.00 to 1.00 | 1.00 to 1.00 | 0.98 to 1.00 |
 | 1920x1080 | mapped | 1.01 to 1.01 | 1.00 to 1.00 | 0.89 to 1.00 | 1.00 to 1.00 | 1.00 to 1.00 | 0.89 to 1.00 |
 | 1920x1080 | heap | 1.00 to 1.01 | 1.00 to 1.00 | 1.09 to 1.12 | 1.00 to 1.00 | 1.00 to 1.00 | 0.99 to 1.00 |
 
