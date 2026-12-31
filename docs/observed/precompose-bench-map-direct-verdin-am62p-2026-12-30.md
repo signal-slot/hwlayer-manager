@@ -16,9 +16,11 @@ full-size buffer that was not displayed: the panel is 1024x600, no 1920x1080 mod
 CPU blend or copy is not hardware composition. This is a non-milestone timing of a CPU blend on dumb buffers, and it
 never counts toward M1, M2 or M3.
 
+Corrected 2026-12-31: derived figures on this page were recomputed from the raw `ns_median` values; logs and measured medians are unchanged.
+
 ## Result in short
 
-- **`M` (`map-unmap`):** 0.17 ms at 64x64, 0.22 ms at 256x256 and 1920x120, 0.31 ms at 960x540, 0.40 ms at 1920x1080
+- **`M` (`map-unmap`):** 0.17 to 0.18 ms at 64x64, 0.22 ms at 256x256, 0.22 to 0.23 ms at 1920x120, 0.31 ms at 960x540, 0.40 ms at 1920x1080
   (observed 2026-12-30). That is 1.0 to 2.4 % of a 16.667 ms frame period (inferred).
 - **`K`, mapped overlay (`direct`):** 0.090, 1.425, 4.952, 11.530 and 50.524 ms for the five sizes (observed). That is
   0.10 to 0.12 of the one-frame blend plus copy, and 0.056 to 0.059 of the in-place `blend+sync` (inferred).
