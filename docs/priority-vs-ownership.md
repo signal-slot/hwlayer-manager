@@ -28,17 +28,25 @@ Files read: `crates/composition-core/src/types.rs`, `planner.rs`, `caps.rs`, `ba
    stack in frame order, later on top. **read from source** (`types.rs`)
 4. `z_order` states where a layer sits in the stack. It does not state that a layer must survive.
    **inferred** from items 2 and 3: nothing in `Layer` can say "keep this one".
-5. The planner either maps every layer of the frame onto a hardware plane or rejects the whole
-   frame. "There is no fallback composition." **read from source** (`planner.rs` module comment)
+5. The planner maps every layer of the frame onto a hardware plane or rejects the whole frame,
+   unless the client allows pre-composition with a non-empty compose mask. Then, only for a frame
+   that does not fit the planes as it is, a contiguous run of masked layers may be blended into
+   the buffer of the layer beneath it, which must have been registered
+   `BufferFlags::ENGINE_WRITABLE`; other conditions apply too. With a mask of 0 nothing is
+   composed. **read from source** (`planner.rs` module comment and `plan_with_mask`)
+   (Corrected 2026-12-31: items 5, 8 and 15 and the Summary said there was no composition, and
+   item 5 quoted the module comment as "There is no fallback composition". That was true when
+   written, 2026-11-29; pre-composition changed the comment on 2026-12-24.)
 6. When no assignment exists the planner returns `PlanError::NoPlane { layer, reasons }`. When
    assignments exist but the backend refuses all of them it returns `BackendRejected`.
    **read from source** (`planner.rs`)
 7. A layer that lies entirely off the output gets no plane. The planner drops it silently, and
    this is a geometry rule, not a priority rule. **read from source** (`planner.rs` module
    comment; `advise.rs` mentions the same case)
-8. So the planner has two outcomes for a layer: it is placed, or the frame is rejected.
-   Weakening the frame (dropping the lower-priority layer, scaling it, blending it in software)
-   does not happen in the planner. **inferred** from items 5 to 7
+8. So a visible layer has three outcomes: it is placed on a plane, it is planned to be blended
+   (only if the client put it in the compose mask), or the frame is rejected. The planner does
+   not drop or rescale a lower-priority layer to make a frame fit, and it blends nothing the
+   client did not allow; it draws nothing itself. **inferred** from items 5 to 7
 9. Which layer the planner fails on is decided by search order. The search runs bottom to top and
    reports the layer it could not get past. A top-of-stack layer is therefore not favoured over a
    bottom one when planes run out. **inferred** from the planner header and `NoPlane.layer`
@@ -55,15 +63,18 @@ Files read: `crates/composition-core/src/types.rs`, `planner.rs`, `caps.rs`, `ba
 14. The engine does not configure memory protection, firewalls, cache attributes or DMA access.
     The crate has no dependencies and forbids unsafe code. **inferred** from items 11 and 13
 15. Conclusion for the engine: any "priority" an application wants is expressed as z-order, and
-    the engine's guarantee is "the frame is placed exactly as asked or rejected". It does not
+    the engine's guarantee is "every visible layer is shown, on a plane or, where the client's
+    compose mask allows it, by blending, or the frame is rejected". It does not
     enforce ownership of any plane, register or buffer. **inferred**
 16. Whether a backend keeps a plane in place when the application crashes is not an engine
     property. The engine runs in the application's process or core. **inferred**
 
 Gap for the engine (**not measured**): the repository has no case that marks one layer as
 mandatory. It cannot show that a frame with a mandatory layer is either kept whole or rejected,
-because the API cannot express a mandatory layer. Plan #476 runs a host test for priority layers
-under another item; this note does not decide its outcome.
+because the API cannot express a mandatory layer. A client can keep a layer out of the compose
+mask, so that it is never blended into the layer beneath, but that does not mark it as mandatory:
+if the frame cannot be planned, the whole frame is still rejected. Plan #476 runs a host test for
+priority layers under another item; this note does not decide its outcome.
 
 ## Part 2. The SoC side
 
@@ -237,8 +248,9 @@ Each of these is **inferred** as good practice for the SoW §7 separation.
 
 ## Summary
 
-- The engine's request is `z_order`. Its guarantee is "place every layer or reject the frame".
-  **read from source**, with the consequence **inferred**
+- The engine's ordering request is `z_order`. Its guarantee is "show every visible layer or
+  reject the frame": on planes only with a compose mask of 0, and with blending of masked layers
+  if the client allows it. **read from source**, with the consequence **inferred**
 - The engine enforces no ownership. **inferred**
 - Enforcement on AM62P is a firewall and partitioned shared mode. On i.MX95 it would be the SM
   and TRDC configuration. For the repository's targets (MCU R5F, M7) neither is established.
