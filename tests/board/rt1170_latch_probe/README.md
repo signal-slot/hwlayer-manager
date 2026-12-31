@@ -9,7 +9,8 @@ how often one frame later. It implements the design in §5 of
 [`docs/precomposition-latch-budget.md`](../../../docs/precomposition-latch-budget.md).
 
 **Status: host build only, not run on a board** (2026-12-30). **Nothing is
-measured yet**; no number in this file is a board figure.
+measured yet**, and that includes the `LATCH-SETUP` lines added on 2026-12-31;
+no number in this file is a board figure.
 
 **Portability and timing evidence only.** It never counts toward M1 to M3 and
 does not choose the M3-06 third target; that stays the owner's decision. There
@@ -73,6 +74,9 @@ warning. With `rk055hdmipi4ma0`, Kconfig prints the upstream warning about
 | `rk055hdmipi4m` | A | 66940 B of 16 MB | 11107904 B of 64 MB |
 | `rk055hdmipi4m` | B | 67140 B of 64 MB | 11107904 B of 64 MB |
 
+With the set-up lines (2026-12-31), `rk055hdmipi4ma0` only: FLASH 63396 B for A
+and 63592 B for B, no compiler warning.
+
 ## The page's method in the code
 
 All functions are in [`src/main.c`](src/main.c).
@@ -82,6 +86,7 @@ All functions are in [`src/main.c`](src/main.c).
 | §5.1 | Device, capabilities, `display_blanking_off`; RGB565 | `main`, `start_display` |
 | §5.1 | Two static full-screen buffers in SDRAM with different content | `buf_a`, `buf_b`, `draw_buffers` (B is A inverted, so every line differs) |
 | §5.1, 1 | `display_write` of A, B, A with no callback registered | `setup_writes`, in its own thread so that a hang ends in `status=fail` |
+| §6.3 | Time each set-up `display_write`; read the interrupt flags and enables 100 ms after the last one, before the callback is registered | `setup_writes`, `join_setup`, `print_setup_flags` |
 | §5.1, 2 and 3 | Register the callback, then one `ELCDIF_EnableInterrupts` | `start_display` |
 | §5.1, 4 | Discard the first handler entry | `wait_frames(2)`: the second frame-done event cannot be an old flag |
 | §5.1 | Enable the interrupts again inside the callback | `on_event` |
@@ -151,6 +156,8 @@ LATCH-INFO core_hz=<n> sys_clock_hw_cycles_per_sec=<n> lcdif_root_hz=<n>
 LATCH-INFO dwt lsr=<hex> unlocked=<0|1> ctrl=<hex> count_check_cycles=<n>
 LATCH-INFO buffers a=<hex> b=<hex>
 LATCH-INFO at=start uptime_ms=<n>
+LATCH-SETUP write=<1|2|3> buf=<A|B> ns=<n>
+LATCH-SETUP flags wait_ms=100 ctrl1=<hex> frame_done=<0|1> frame_done_en=<0|1> vsync=<0|1> vsync_en=<0|1> underflow=<0|1> underflow_en=<0|1>
 LATCH-CAL frames=600 t_ns_min=<n> t_ns_median=<n> t_ns_max=<n> off_by_a_line=<n> line_ns=<n>
 LATCH-CAL vsync_after_done n=<n> ns_min=<n> ns_median=<n> ns_max=<n>
 LATCH-CAL crc_a=<hex> crc_b=<hex> crc_stable=<0|1> readback_ok=<0|1>
@@ -196,6 +203,49 @@ and `LATCH-ERROR ...`, which says why a run failed.
 It does not mean that a result was found: read the `LATCH-RESULT` lines. If the
 log stops after `LATCH-BOOT`, a display driver hung in its init (see
 `../rt1170_vsync_probe`).
+
+## The set-up lines
+
+**Not measured yet: no board has printed them** (2026-12-31). They are for the
+question of the page's §6: can an underflow leave a stale semaphore count, so
+that a later `display_write` returns before its frame is latched? That needs the
+frame-done flag to set while its interrupt is off. The app does not provoke an
+underflow, so it can show that condition but not the whole path. The readings
+below are inferred from the driver source.
+
+**`LATCH-SETUP flags`** is one read of `CTRL1`, about 6 frames (at 16 to 17 ms)
+after the last set-up `display_write` returned. `_en` is the interrupt enable.
+The driver's handler turns the frame-done interrupt off when it releases
+`display_write`, and clears every flag it reads.
+
+| `frame_done` | `frame_done_en` | `underflow_en` | Meaning |
+|---|---|---|---|
+| 1 | 0 | any | the flag sets while its interrupt is off: the condition holds |
+| 0 | 0 | 1 | it did not set in the wait: the condition does not hold |
+| 0 | 0 | 0 | not settled: the handler took an underflow and may have cleared the flag just before the read |
+| any | 1 | any | not settled: the interrupt was not off |
+
+`underflow_en=0` means that the handler has seen an underflow since the last
+`display_write`; `underflow=1` with it means another one since. The second row
+needs frames to have run during the wait; the `LATCH-CAL frames=` line of the
+same run shows that the controller runs.
+
+**`LATCH-SETUP write`** is the time of the whole call: the D-cache clean of the
+full buffer, then the wait. Writes 2 and 3 start just after a frame-done event,
+so each should take about one frame period (`t_ns_median`), or two if the
+address is copied after that event. One that is much shorter than a period
+returned early. Write 1 starts at any point of a frame, so a short time there
+says nothing. If a write never returns, the lines of those that did are still
+printed before the `LATCH-ERROR`.
+
+**The trials start from the same state as without this step.** It reads `CTRL1`
+and writes no register; flags are cleared only by a write to `CTRL1_CLR`. A flag
+that latches during the wait makes the first handler entry come at once, which
+is the entry that the wait for the second frame-done event discards already. A
+semaphore count left by the wait would have no effect, because no
+`display_write` follows. While the writes run, `main` polls at a priority below
+theirs instead of sleeping, so that the idle thread's WFI cannot stop the cycle
+counter; its priority is restored before the callback is registered.
 
 ## Limits
 

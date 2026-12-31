@@ -61,6 +61,7 @@ BUILD_ASSERT(DT_NODE_HAS_COMPAT(DISPLAY_NODE, nxp_imx_elcdif), "zephyr,display i
 #define LATENCY_FRAMES 100 /* page 5.2 */
 #define GUARD_FRAMES 100   /* frames per counter check, far below the wrap of CYCCNT */
 #define STALL_MS 1000u     /* no frame for this long: give up */
+#define SETUP_WAIT_MS 100u /* page 6.3: about 6 frames without a display_write */
 
 /* Page 5.5, in lines relative to F1. The first one is the control. */
 static const int16_t coarse_lines[] = {-656, -256, -64, -32, -16, -8, -4, -2, -1,
@@ -138,6 +139,9 @@ static const struct device *const panel = DEVICE_DT_GET(PANEL_NODE);
 static K_THREAD_STACK_DEFINE(setup_stack, 2048);
 static struct k_thread setup_thread;
 static volatile int setup_error;
+static const uint16_t *const setup_order[] = {buf_a, buf_b, buf_a};
+static uint32_t setup_cycles[ARRAY_SIZE(setup_order)]; /* of each display_write */
+static volatile uint32_t setup_returned;               /* how many have returned */
 
 static inline uint32_t cycles(void)
 {
@@ -403,15 +407,53 @@ static void setup_writes(void *p1, void *p2, void *p3)
 		.height = PANEL_H,
 		.pitch = PANEL_W,
 	};
-	const uint16_t *const order[] = {buf_a, buf_b, buf_a};
 
 	ARG_UNUSED(p1);
 	ARG_UNUSED(p2);
 	ARG_UNUSED(p3);
 
-	for (size_t i = 0; i < ARRAY_SIZE(order) && setup_error == 0; i++) {
-		setup_error = display_write(display, 0, 0, &desc, order[i]);
+	for (size_t i = 0; i < ARRAY_SIZE(setup_order) && setup_error == 0; i++) {
+		uint32_t t = cycles();
+
+		setup_error = display_write(display, 0, 0, &desc, setup_order[i]);
+		setup_cycles[i] = cycles() - t;
+		setup_returned = i + 1;
 	}
+}
+
+/* Joins the set-up thread without sleeping: while display_write is blocked the
+ * idle thread's WFI could stop CYCCNT and make the call look short. This thread
+ * polls below the set-up thread's priority instead, so it never delays it. */
+static int join_setup(void)
+{
+	k_tid_t self = k_current_get();
+	int prio = k_thread_priority_get(self);
+	uint32_t ms = k_uptime_get_32();
+	int rc;
+
+	k_thread_priority_set(self, K_PRIO_PREEMPT(2));
+	do {
+		rc = k_thread_join(&setup_thread, K_NO_WAIT);
+	} while (rc != 0 && k_uptime_get_32() - ms <= 3 * STALL_MS);
+	k_thread_priority_set(self, prio);
+	return rc;
+}
+
+/* Page 6.3: does the frame-done flag set while its interrupt is off? Only reads
+ * CTRL1 (flags are cleared through CTRL1_CLR), so what the driver relies on is
+ * untouched. Flags left pending are what start_display's step 4 discards. */
+static void print_setup_flags(void)
+{
+	k_busy_wait(SETUP_WAIT_MS * 1000u);
+
+	uint32_t v = LCDIF_BASE_PTR->CTRL1; /* one read: flags and enables together */
+
+	printk("LATCH-SETUP flags wait_ms=%u ctrl1=0x%08x frame_done=%d frame_done_en=%d vsync=%d "
+	       "vsync_en=%d underflow=%d underflow_en=%d\n",
+	       SETUP_WAIT_MS, v, (v & kELCDIF_CurFrameDone) != 0,
+	       (v & kELCDIF_CurFrameDoneInterruptEnable) != 0, (v & kELCDIF_VsyncEdge) != 0,
+	       (v & kELCDIF_VsyncEdgeInterruptEnable) != 0, (v & kELCDIF_TxFifoUnderflow) != 0,
+	       (v & kELCDIF_TxFifoUnderflowInterruptEnable) != 0);
 }
 
 static bool start_display(void)
@@ -427,7 +469,11 @@ static bool start_display(void)
 	draw_buffers();
 	k_thread_create(&setup_thread, setup_stack, K_THREAD_STACK_SIZEOF(setup_stack),
 			setup_writes, NULL, NULL, NULL, K_PRIO_PREEMPT(1), 0, K_NO_WAIT);
-	rc = k_thread_join(&setup_thread, K_MSEC(3 * STALL_MS));
+	rc = join_setup();
+	for (uint32_t i = 0; i < setup_returned; i++) {
+		printk("LATCH-SETUP write=%u buf=%c ns=%" PRId64 "\n", i + 1,
+		       setup_order[i] == buf_a ? 'A' : 'B', to_ns(setup_cycles[i]));
+	}
 	if (rc != 0) {
 		printk("LATCH-ERROR display_write did not return\n");
 		return false;
@@ -436,6 +482,7 @@ static bool start_display(void)
 		printk("LATCH-ERROR display_write returned %d\n", setup_error);
 		return false;
 	}
+	print_setup_flags();
 
 	/* 2. The callback. */
 	rc = display_register_event_cb(display, on_event, NULL,
