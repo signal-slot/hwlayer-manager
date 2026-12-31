@@ -1,0 +1,30 @@
+# Options of ../rt1170_latch_probe, and the simulated eLCDIF of this directory.
+
+config EMU_LATCH_DEADLINE_LINES
+	int "Latch deadline, in lines before the frame-done flag"
+	default 5
+	range -31 600
+	help
+	  A NEXT_BUF store is taken at a frame boundary if it comes no later
+	  than this many lines before the frame-done flag of that boundary.
+	  CUR_BUF changes at the flag. A negative value puts the deadline, and
+	  the change of CUR_BUF, that many lines after the flag; -31 is the last
+	  whole line before the next active area.
+
+config EMU_LATCH_MAX_CHANGES
+	int "Stop taking new addresses after this many changes of CUR_BUF"
+	default -1
+	range -1 1000
+	help
+	  -1: no limit. 0: the controller never takes an address. 5: it takes
+	  those of the set-up, of the calibration and of the first trial's
+	  restore, and then none.
+
+config EMU_LATCH_PRINT_DELAY
+	bool "Print the true delay from the frame-done flag to the callback"
+	help
+	  One EMU-DELAY line after LATCH-DONE, to compare with the app's own
+	  irq_latency_ns.
+
+# Sources Kconfig.zephyr.
+rsource "../rt1170_latch_probe/Kconfig"
