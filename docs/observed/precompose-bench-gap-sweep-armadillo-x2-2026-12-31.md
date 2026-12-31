@@ -29,28 +29,45 @@ spread and more than 2 % above gap 0; Table C has the first gap outside the spre
 | rows | first gap above 2 % | size of the effect over gaps from there on |
 | --- | --- | --- |
 | 64x64, all six | 1000 us, the smallest tested | 1.07 to 1.21 times, +0.02 to +0.07 ms |
-| 256x256 heap, `opaque` and `premul25` | 4000 us | 1.07 to 1.21 times, +0.26 to +0.80 ms |
-| 256x256 heap, `premul100` | 4000 us, by 2.1 % (+0.09 ms) | 1.20 to 1.22 times from 8000 us, +0.81 to +0.87 ms |
+| 256x256 heap, `opaque` and `premul25` | 4000 us | 1.07 to 1.21 times, +0.25 to +0.80 ms |
+| 256x256 heap, `premul100` | 4000 us, by 2.1 % (+0.09 ms) | 1.20 to 1.21 times from 8000 us, +0.81 to +0.87 ms |
 | 256x256 mapped | 8000 us | 1.05 to 1.11 times, +0.44 to +1.18 ms |
-| 1920x120 heap | 8000 us | 1.07 to 1.13 times at 8000 and 12000 us (+1.0 to +1.5 ms), 1.01 to 1.04 at 16667 |
+| 1920x120 heap | 8000 us | 1.07 to 1.13 times at 8000 and 12000 us (+1.0 to +1.5 ms), 1.01 to 1.03 at 16667 |
 | 1920x120 mapped `opaque`, `premul25` | 12000 us (`opaque`, 1.021), 8000 us (`premul25`, 1.022) | at most 1.022 times (+0.8 ms) |
 | 960x540 heap | 8000 us | 1.03 to 1.05 times at 8000 us (+0.9 to +1.0 ms), 1.01 to 1.02 at 16667 |
-| 1920x120 `premul100` mapped, 960x540 mapped | none | at most 1.019 and 1.011 times (+0.9 ms) |
+| 1920x120 `premul100` mapped, 960x540 mapped | none | at most 1.019 and 1.011 times (+1.0 ms) |
 
-- **The effect is not monotonic in the gap.** At 1920x120 and 960x540, and at 256x256 mapped, it is smaller at 16667 us
-  than at 8000 and 12000 us.
-- **Smaller effects start earlier.** 256x256 `premul100` (both sources), `premul25` heap and 1920x120 `premul25` mapped
-  leave the gap-0 spread at 1000 us, by 0.5 to 1.6 %.
+- **How far these `ondemand` onsets are supported** (inferred). A gap here is the first **tested** gap, so an onset lies
+  between it and the tested gap below it.
+  - **Well supported** (at that gap all five run medians are above the highest gap-0 one, and the effect is several times
+    the gap-0 spread): 64x64, all six rows, at 1000 us or below (7 to 20 %, +0.02 to +0.07 ms); 256x256 heap `opaque` and
+    `premul25` at 4000 us (7 and 14 %, +0.25 and +0.37 ms); 256x256 heap `premul100` at 8000 us (20 %, +0.81 ms); 256x256
+    mapped at 8000 us (7 to 10 %, +0.65 to +1.16 ms); 1920x120 heap at 8000 us (7 to 13 %, +1.0 to +1.5 ms).
+  - **Supported, but small:** 960x540 heap at 8000 us (2.7 to 4.5 %, +0.87 to +0.99 ms, against gap-0 spreads of 1.4 to
+    2.1 %).
+  - **Not well supported:** 256x256 heap `premul100` at 4000 us (2.1 %, only just over the threshold; the large rise is at
+    8000 us). 1920x120 mapped `opaque` at 12000 us and `premul25` at 8000 us: these gaps are where a rise of about 2 %
+    happens to cross the threshold (`opaque` 1.9 % at 8000 us, `premul25` 1.8 % at 12000 us), so no onset gap should be
+    quoted for them. The rise itself, 1.8 to 2.2 % at 8000 and 12000 us, is outside the gap-0 spread of 0.4 % in all five
+    runs.
+- **The effect is not monotonic in the gap.** By the median, at 1920x120 and 960x540, and at 256x256 mapped, it is smaller
+  at 16667 us than at 8000 and 12000 us.
+- **Smaller differences appear at 1000 us** and are not onsets: 256x256 `premul100` (both sources), `premul25` heap and
+  1920x120 `premul25` mapped have a median outside the gap-0 spread, by 0.5 to 1.6 % (at most +0.15 ms). This is no larger
+  than the largest gap-0 spread on this page (2.1 %), and for 1920x120 `premul25` mapped only 3 of the 5 runs are above the
+  highest gap-0 run.
 - **Under `performance`, pacing changes little:** at most 1.031 times, and at most +0.15 ms. Only 256x256 `premul100` and
   `premul25` heap exceed 2 %, at 8000 us (1.020, 1.025) and 16667 us (1.030, 1.031). Gaps 1000, 4000 and 12000 us were not
-  measured under `performance`.
+  measured under `performance`, so no onset gap can be given for this governor. The 2.0 % of `premul100` at 8000 us is only
+  just over the threshold, with a gap-0 spread of 1.2 %.
 - **The gap-0 runs do not split into speed levels:** each run's median is within 0.99 to 1.02 of its row's median of five,
   and the largest gap-0 spread of a total is 2.1 % (`ondemand`) and 1.6 % (`performance`).
 - **What fits the frame period**, by median, at every gap under both governors: mapped 64x64 and 256x256; heap 64x64,
   256x256 and 1920x120 (all three kinds). 960x540 does not fit, from either source. By the largest iteration one fit
-  changes: 1920x120 `premul100` heap under `ondemand` fits back to back (14.789 ms) and not at any gap from 1000 us
-  (16.829 to 17.354 ms). The number of the five runs whose
-  largest iteration is over the period is 1, 3, 5, 3 and 4 at 1000, 4000, 8000, 12000 and 16667 us. Under `performance` no fit changes.
+  changes: 1920x120 `premul100` heap under `ondemand` fits back to back (14.789 ms), and the largest of 500 iterations is
+  over the period at every tested gap from 1000 us (16.829 to 17.354 ms). The number of the five runs whose largest
+  iteration is over the period is 1, 3, 5, 3 and 4 at 1000, 4000, 8000, 12000 and 16667 us, so the result at 1000 us rests
+  on one run. Under `performance` no fit changes.
 - **Agreement with the paced page** (gaps 0 and 16667): they agree; see "Against the paced page".
 
 ## Session
@@ -92,7 +109,8 @@ Table G: clock, temperature and idle-state counters of the shadow-frame blend ru
 | gap_us=8000, performance | 391.17 s (98.6 %) | 5.37 s | 36 | 390 of 390 | 52-56 / 51-55 / 52-56 | 76831 / 82397 |
 | gap_us=16667, performance | 494.93 s (98.9 %) | 5.59 s | 35 | 491 of 491 | 52-56 / 51-55 / 52-55 | 94260 / 101803 |
 
-- **Clock: inferred, for the `ondemand` rows.** Frequency changes and time at 1200000 kHz grow with the gap. The heap
+- **Clock: inferred, for the `ondemand` rows.** Time at 1200000 kHz grows with the gap, and frequency changes grow up to
+  12000 us (they are fewer at 16667 us). The heap
   blend part at 64x64 grows 1.33 to 1.35 times from 1000 us, about 1600000 / 1200000 = 1.33, and the rows that rise at
   the shorter gaps are the shortest ones, which leave the largest share of each period idle. The clock of a single
   iteration was not measured, and why the longer rows rise less at 16667 us than at 12000 us is not determined.
