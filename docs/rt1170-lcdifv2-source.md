@@ -144,8 +144,8 @@ the planner would have to refuse them or route them through the PXP.
 | With 0 driver buffers the application hands `display_write` a full-panel buffer and the driver points the layer at it directly; partial updates need driver buffers | Z: `display_mcux_lcdifv2.c:73-79`, `:81-83`; `Kconfig.mcux_lcdifv2:19-25` | read from source |
 | Both drivers clean the D-cache by range over the active frame buffer before pointing the controller at it, when `CONFIG_HAS_MCUX_CACHE` is set | Z: `display_mcux_lcdifv2.c:111-113`; `display_mcux_elcdif.c:151-153` | read from source |
 | The RT11xx SoC selects `HAS_MCUX_CACHE` and, for the Cortex-M7, an I-cache and D-cache | Z: `soc/nxp/imxrt/imxrt11xx/Kconfig:10-14` | read from source |
-| The cm7 EVK's default `zephyr,sram` is `sdram0`, an external SEMC SDRAM node of 64 MiB at 0x80000000; the board enables `NXP_IMX_EXTERNAL_SDRAM` and external memory config data for the M7 | Z: `mimxrt1170_evk_mimxrt1176_cm7.dts:24`; `mimxrt1170_evk.dtsi:363-367`; `Kconfig.defconfig:9-13` | read from source (DT values, not measured) |
-| The EVK file warns that enabling the SEMC driver would software-reset the controller and clear the SDRAM set-up the boot ROM programmed while the kernel runs from SDRAM | Z: `mimxrt1170_evk.dtsi:351-359` | read from source (board-file comment, not measured) |
+| The cm7 EVK's default `zephyr,sram` is `sdram0`, an external SEMC SDRAM node of 64 MiB at 0x80000000; the board enables `NXP_IMX_EXTERNAL_SDRAM` and external memory config data for the M7 **Different in v4.5.0:** see [Checked against v4.5.0](#checked-against-v450). | Z: `mimxrt1170_evk_mimxrt1176_cm7.dts:24`; `mimxrt1170_evk.dtsi:363-367`; `Kconfig.defconfig:9-13` | read from source (DT values, not measured) |
+| The EVK file warns that enabling the SEMC driver would software-reset the controller and clear the SDRAM set-up the boot ROM programmed while the kernel runs from SDRAM **Different in v4.5.0:** see [Checked against v4.5.0](#checked-against-v450). | Z: `mimxrt1170_evk.dtsi:351-359` | read from source (board-file comment, not measured) |
 | Consequently, with the stock board configuration, a driver framebuffer from `k_heap` lands in whatever region the heap's section maps to; with SDRAM as the default RAM that is the cached SDRAM, which is why the D-cache clean is needed | rows above | inferred (not measured) |
 | The OCRAM region at 0x20200000 exists in the board tree (`/soc/ocram@20200000` is named only in the M4 image-offset calculation of the defconfig); no display code in these trees places a frame buffer there explicitly | Z: `Kconfig.defconfig:30` | read from source (absence of explicit placement: inferred) |
 | The driver only cleans the cache (CPU writes to memory); it never invalidates, which is correct for a scan-out-only buffer. After a PXP pass, the eLCDIF path cleans before the PXP and does not invalidate afterwards, because the CPU does not read the output | Z: `display_mcux_elcdif.c:151-224` | inferred (the code is read; "correct" is not measured) |
@@ -155,7 +155,7 @@ the planner would have to refuse them or route them through the PXP.
 
 | Fact | Where | Tag |
 |---|---|---|
-| Three NXP display drivers for this SoC family exist: `display_mcux_elcdif.c`, `display_mcux_lcdifv2.c` (plus `display_mcux_lcdifv3.c`, `display_mcux_dcnano_lcdif.c`, `display_nxp_dcif.c` for other SoCs) | Z: `drivers/display/` directory listing (file names only; the `lcdifv3`, `dcnano_lcdif` and `nxp_dcif` files were not opened); `Kconfig.mcux_lcdifv2:4-10` | read from source |
+| Three NXP display drivers for this SoC family exist: `display_mcux_elcdif.c`, `display_mcux_lcdifv2.c` (plus `display_mcux_lcdifv3.c`, `display_mcux_dcnano_lcdif.c`, `display_nxp_dcif.c` for other SoCs) **Different in v4.5.0:** see [Checked against v4.5.0](#checked-against-v450). | Z: `drivers/display/` directory listing (file names only; the `lcdifv3`, `dcnano_lcdif` and `nxp_dcif` files were not opened); `Kconfig.mcux_lcdifv2:4-10` | read from source |
 | **An LCDIFv2 driver does exist**, with copyright "2026 NXP" and compatible `nxp,imx-lcdifv2`; it is small (352 lines) | Z: `display_mcux_lcdifv2.c:2`, `:7` | read from source |
 | The driver is new (a 2026 copyright is the only age hint) | the row above | inferred |
 | It drives layer 0 only: `LCDIFV2_LAYER_INDEX 0U`; init sets layer size to the panel size and offset (0,0) and enables that one layer | Z: `display_mcux_lcdifv2.c:27-28`, `:276-289` | read from source |
@@ -165,8 +165,8 @@ the planner would have to refuse them or route them through the PXP.
 | `blanking_on/off` toggle the whole display output (`LCDIFV2_EnableDisplay`), not a layer and not a backlight | Z: `display_mcux_lcdifv2.c:139-155` | read from source |
 | `set_orientation` only accepts NORMAL; `get_capabilities` reports the panel size, supported and current format | Z: `display_mcux_lcdifv2.c:204-224` | read from source |
 | The eLCDIF driver additionally provides `get_framebuffer`, `register_event_cb`, `unregister_event_cb`; its blanking toggles the backlight GPIO and returns `-ENOSYS` without one | Z: `display_mcux_elcdif.c:250-283`, `:508-518` | read from source |
-| The display API surface is one buffer per device: mandatory `write`; optional `blanking_*`, `read`, `clear`, `get_framebuffer`, brightness, contrast, `get_capabilities`, `set_pixel_format`, `set_orientation`, timing, event callbacks. There is no layer, plane, alpha, z-order, or atomic-commit call | Z: `include/zephyr/drivers/display.h:523-680` (`struct display_driver_api` at `:619-680`) | read from source (absence, whole header) |
-| The API's pixel-format bits include `MONO01`, `MONO10`, `ARGB_8888`, `L_8`, `AL_88`, `XRGB_8888`, `BGR_888`, `ABGR_8888`, `RGBA_8888`, `BGRA_8888`, `I_4`, `L_4`, packed YUV 4:2:2 (`PIXEL_FORMAT_YUYV`, `:268`) and 2-plane `PIXEL_FORMAT_NV12` (`:296`); so the API can name video formats, but the LCDIFv2 driver exposes only RGB565, ARGB8888 and RGB888 | Z: `include/zephyr/drivers/display.h:77-296` | read from source (corrected: an earlier wording said the API had no YUV format) |
+| The display API surface is one buffer per device: mandatory `write`; optional `blanking_*`, `read`, `clear`, `get_framebuffer`, brightness, contrast, `get_capabilities`, `set_pixel_format`, `set_orientation`, timing, event callbacks. There is no layer, plane, alpha, z-order, or atomic-commit call **Different in v4.5.0:** see [Checked against v4.5.0](#checked-against-v450). | Z: `include/zephyr/drivers/display.h:523-680` (`struct display_driver_api` at `:619-680`) | read from source (absence, whole header) |
+| The API's pixel-format bits include `MONO01`, `MONO10`, `ARGB_8888`, `L_8`, `AL_88`, `XRGB_8888`, `BGR_888`, `ABGR_8888`, `RGBA_8888`, `BGRA_8888`, `I_4`, `L_4`, packed YUV 4:2:2 (`PIXEL_FORMAT_YUYV`, `:268`) and 2-plane `PIXEL_FORMAT_NV12` (`:296`); so the API can name video formats, but the LCDIFv2 driver exposes only RGB565, ARGB8888 and RGB888 **Different in v4.5.0:** see [Checked against v4.5.0](#checked-against-v450). | Z: `include/zephyr/drivers/display.h:77-296` | read from source (corrected: an earlier wording said the API had no YUV format) |
 | DT binding `nxp,imx-lcdifv2` includes `lcd-controller.yaml` and `pinctrl-device.yaml`, with `reg`, `interrupts` required and an optional `backlight-gpios`; `width`, `height`, `pixel-format` and a `display-timings` child come from the included binding and are read by the driver | Z: `dts/bindings/display/nxp,imx-lcdifv2.yaml`; `display_mcux_lcdifv2.c:311-332`, `:340` | read from source |
 | Consequence for the contract: through Zephyr's display API the RT1170 offers exactly one layer on either controller; the 8 LCDIFv2 layers, alpha and Porter-Duff are reachable only by writing to the HAL directly (a new driver or a bypass) | rows above | inferred |
 
@@ -174,7 +174,7 @@ the planner would have to refuse them or route them through the PXP.
 
 | Fact | Where | Tag |
 |---|---|---|
-| `mimxrt1170_evk` has a cm7 target (`mimxrt1170_evk_mimxrt1176_cm7`, plus `_A`/`_B` overlays and an `enet_qos` variant) and a cm4 target | Z: `boards/nxp/mimxrt1170_evk/` directory listing (file names: `mimxrt1170_evk_mimxrt1176_cm7.dts`, `..._cm7_A.overlay`, `..._cm7_B.overlay`, a cm4 `.dts`, an `enet_qos` variant) | read from source (file names only) |
+| `mimxrt1170_evk` has a cm7 target (`mimxrt1170_evk_mimxrt1176_cm7`, plus `_A`/`_B` overlays and an `enet_qos` variant) and a cm4 target **Different in v4.5.0:** see [Checked against v4.5.0](#checked-against-v450). | Z: `boards/nxp/mimxrt1170_evk/` directory listing (file names: `mimxrt1170_evk_mimxrt1176_cm7.dts`, `..._cm7_A.overlay`, `..._cm7_B.overlay`, a cm4 `.dts`, an `enet_qos` variant) | read from source (file names only) |
 | Both controllers get the same pinctrl group `pinmux_lcdif` | Z: `mimxrt1170_evk.dtsi:223-231`; `mimxrt1170_evk-pinctrl.dtsi:259` | read from source |
 | The PXP is `status = "okay"` on the board | Z: `mimxrt1170_evk.dtsi:341-343` | read from source |
 | The default controller is eLCDIF through the label `zephyr_lcdif`; shields refer to that label | Z: `mimxrt1170_evk_mimxrt1176_cm7.dts:86-87` | read from source |
@@ -215,3 +215,108 @@ Each item is `inferred (open)`.
 6. **Zephyr**: whether upstream will extend `display_mcux_lcdifv2.c` beyond layer 0; the contract would need a new bypass or driver otherwise.
 7. **Documents**: the i.MX RT1170 Reference Manual and the LCDIFv2/PXP application notes were not reachable; this doc should be re-read against them before any backend is written.
 8. **Interrupt domain selection**: the LCDIFv2 HAL takes a `domain` argument ("CPU domain the interrupt signal routed to", `fsl_lcdifv2.h:375-416`) and the features header declares 2 domains (`MIMXRT1176_cm7_features.h:631`); Zephyr's driver always passes domain 0 (`display_mcux_lcdifv2.c:125`, `:232`) and the SoC devicetree has one IRQ (55). Which domain reaches the cm7, which the cm4, and how a core selects its domain is not stated in the sources read: needs the RM.
+
+## Checked against v4.5.0
+
+Date: 2026-12-30. Desk check for this repository's board apps, which build on Zephyr v4.5.0. **Nothing here is
+observed**; no board was used. The citations above stay pinned to their original commits.
+
+| Tree | Ref | Commit |
+|---|---|---|
+| `zephyrproject-rtos/zephyr` | tag `v4.5.0` (the workspace's `VERSION` says 4.5.0) | `41d10b59730406bbab4ca9f1fbbe9e96aafb4966` |
+| `zephyrproject-rtos/hal_nxp` | the revision v4.5.0's `west.yml` names | `a8b437ef366ff9a6f9bee3377dc189c4d2623f5b` |
+
+Method (`read from source`): each cited file was compared with the same file at `bc833f46` or `eaffbf4e`. The five
+cited HAL files, both display drivers, their two Kconfig files, `dma_mcux_pxp.c` and the LCDIFv2 binding are
+byte-identical. The SoC and board devicetree, `soc.c`, `display.h` and some shield overlays differ.
+
+In the table, **same** means the statement holds at the same lines, **moved** that it holds at the lines given here,
+and **different** that v4.5.0 does not bear it out as written. Every citation was checked; no row is "not checked".
+The line numbers are v4.5.0's; paths are shortened as in the citations above. Bold claims are those a future backend
+would depend on most. For `inferred` rows the check covers the cited lines, not the conclusion.
+
+| § | Claim | v4.5.0 file and line | Result | Tag |
+|---|---|---|---|---|
+| §1 | Two controllers, `lcdif` and `lcdifv2`, with those compatibles, bases and IRQs, both disabled in the SoC file | `nxp_rt11xx.dtsi:399-412` (pinned: `:1046-1060`) | moved | read from source |
+| §1 | `lcdif` links the PXP; PXP node at 0x40814000, IRQ 57, `#dma-cells = <0>` | `nxp_rt11xx.dtsi:404`, `:1117-1123` (the node is also `disabled` here; the board enables it, §7) (pinned: `:1050`, `:1099-1104`) | moved | read from source |
+| §1 | RT1175 deletes `lcdif`, `lcdifv2`, `pxp`, `mipi_dsi`, `csi`, `mipi_csi2rx` | `nxp_rt1175_cm7.dtsi:11-21` | same | read from source |
+| §1 | EVK cm7 selects one controller, default eLCDIF, "Change to lcdifv2 to switch controller" | `mimxrt1170_evk_mimxrt1176_cm7.dts:91-92` (pinned: `:86-87`) | moved | read from source |
+| §1 | Video mux bit: eLCDIF clears `MIPI_DSI_SEL`, LCDIFv2 sets it | `soc.c:738-743` (pinned: `:778-783`) | moved | read from source |
+| §1 | The controllers are alternatives for one DSI output | `soc.c:738-743` (pinned: `:778-783`) | moved | inferred (cited lines checked) |
+| §1 | Each controller's root clock is programmed from the panel's `clock-frequency` | `soc.c:593-616` (pinned: `:629-652`) | moved | read from source |
+| §2.1 | HAL exposes one frame buffer, no layer index | `fsl_elcdif.h:404-409` | same | read from source |
+| §2.1 | `FSL_FEATURE_LCDIF_HAS_NO_AS` | `MIMXRT1176_cm7_features.h:620` | same | read from source |
+| §2.1 | HAL RGB-mode pixel formats | `fsl_elcdif.h:156-161` | same | read from source |
+| §2.1 | **eLCDIF driver advertises RGB565, XRGB8888, RGB888** | `display_mcux_elcdif.c:34-35` | same | read from source |
+| §2.1 | No alpha, blend, scaling or ordering control in HAL or driver | `fsl_elcdif.h`, `display_mcux_elcdif.c` (whole files) | same | read from source (absence) |
+| §2.2 | **8 layers**, 2 layer CSCs, 2 interrupt domains, CLUT RAM at 0x2000 | `MIMXRT1176_cm7_features.h:629-635` | same | read from source |
+| §2.2 | Per-layer HAL calls | `fsl_lcdifv2.h:462`, `:476`, `:489`, `:500`, `:512`, `:549`, `:561`, `:572` | same | read from source |
+| §2.2 | Layer pixel formats; no planar or semi-planar YUV | `fsl_lcdifv2.h:148-167` | same | read from source |
+| §2.2 | Alpha modes: disable, override, embedded, Porter-Duff | `fsl_lcdifv2.h:180-185` | same | read from source |
+| §2.2 | Blend config: 8-bit global alpha and Porter-Duff modes | `fsl_lcdifv2.h:187-245` | same | read from source |
+| §2.2 | Porter-Duff operators and layer roles | `fsl_lcdifv2.h:247-269` | same | read from source |
+| §2.2 | Each layer has an offset and a size | `fsl_lcdifv2.h:462-480` | same | read from source |
+| §2.2 | No scaler call in the HAL | `fsl_lcdifv2.h` (whole file; `:213`) | same | read from source (absence) |
+| §2.2 | No z-order control and no colour key in the HAL header | `fsl_lcdifv2.h` (whole file) | same | read from source (absence) |
+| §3 | PXP is a separate node, driven by Zephyr as a DMA device | `nxp_rt11xx.dtsi:1117-1123`; `dma_mcux_pxp.c:17`, `:182` (pinned: `nxp_rt11xx.dtsi:1099-1104`) | moved | read from source |
+| §3 | Rotation and flip options | `fsl_pxp.h:276-296`, `:1736` | same | read from source |
+| §3 | `HAS_NO_ROT_POS (1)`, so process-surface rotation position is unconfirmed | `MIMXRT1176_cm7_features.h:987`; `fsl_pxp.h:283-288` | same | inferred (cited lines checked) |
+| §3 | Process-surface rotation excludes flip, scale, decimation | `fsl_pxp.h:286-287` | same | read from source |
+| §3 | Process-surface scaling exists | `fsl_pxp.h:1587` | same | read from source |
+| §3 | Alpha surface, Porter-Duff, colour key, one CSC; feature flags and overloads | `fsl_pxp.h:1417`, `:1443`, `:1487`, `:1917`, `:2104`, `:2114`; `MIMXRT1176_cm7_features.h:973-987` | same | read from source |
+| §3 | PXP input and output formats | `fsl_pxp.h:311-327`, `:348-375`, `:401-412` | same | read from source |
+| §3 | Zephyr uses the PXP only for rotate and flip on three formats | `dma_mcux_pxp.c:70-125`, `:145-182` | same | read from source |
+| §3 | eLCDIF driver uses the PXP only with `CONFIG_MCUX_ELCDIF_PXP` and a full-size frame | `display_mcux_elcdif.c:155-224`; `Kconfig.mcux_elcdif:46-56` | same | read from source |
+| §3 | `display_write` blocks on the PXP callback's semaphore | `display_mcux_elcdif.c:219` | same | read from source |
+| §3 | LCDIFv2 driver does not use the PXP | `display_mcux_lcdifv2.c` (whole file) | same | read from source (absence) |
+| §4 | **`LCDIFV2_TriggerLayerShadowLoad` sets `SHADOW_LOAD_EN`; comment: "on VSYNC of next frame"** | `fsl_lcdifv2.h:525-538` | same | read from source |
+| §4 | The trigger takes a `layerIndex` | `fsl_lcdifv2.h:535-538` | same | read from source |
+| §4 | So the latch is per layer | `fsl_lcdifv2.h:535-538` | same | inferred (cited lines checked) |
+| §4 | CLUT `useShadowLoad` wording | `fsl_lcdifv2.h:429-443` | same | read from source |
+| §4 | `LCDIFV2_SetLut` uses `CLUT_LOAD`, not the layer trigger | `fsl_lcdifv2.c:305-325` | same | read from source |
+| §4 | HAL does not say what happens without or after a late trigger | `fsl_lcdifv2.h:525-538`; `fsl_lcdifv2.c:286-289` | same | inferred (absence) |
+| §4 | "VSYNC of next frame" and "vertical blanking period" wordings; both interrupt names | `fsl_lcdifv2.h:525-534`, `:429-443`, `:106-108` | same | read from source |
+| §4 | LCDIFv2 interrupt sources, 2 domains | `fsl_lcdifv2.h:80-108`; `MIMXRT1176_cm7_features.h:631` | same | read from source |
+| §4 | **`display_write` sets the address, enables the blanking interrupt and the display, triggers, then blocks** | `display_mcux_lcdifv2.c:116-134` | same | read from source |
+| §4 | **The ISR gives the semaphore on vertical blanking** | `display_mcux_lcdifv2.c:226-243` | same | read from source |
+| §4 | "Latched" is proven only by the blanking interrupt | `display_mcux_lcdifv2.c:130-134`; `fsl_lcdifv2.h:525-535` | same | inferred (cited lines checked) |
+| §4 | Cross-layer atomicity is not stated | `fsl_lcdifv2.h:535` | same | inferred |
+| §4 | eLCDIF: write `NEXT_BUF`, ISR checks `CUR_BUF` on `CurFrameDone` | `display_mcux_elcdif.c:226-227`, `:412-427` | same | read from source |
+| §4 | So eLCDIF "latched" means scan-out of the queued buffer started | `display_mcux_elcdif.c:412-427` | same | inferred (cited lines checked) |
+| §4 | eLCDIF interrupts and display events | `fsl_elcdif.h:121-124`; `display_mcux_elcdif.c:346-348`, `:428-445` | same | read from source |
+| §4 | **LCDIFv2 driver registers no event callback** | `display_mcux_lcdifv2.c:294-301` | same | read from source |
+| §5 | Layer addresses 64-byte aligned | `display_mcux_lcdifv2.c:30-31`, `:177` | same | read from source |
+| §5 | eLCDIF next-buffer alignment; driver buffers 64-byte aligned | `fsl_elcdif.h:404-409`; `display_mcux_elcdif.c:304` | same | read from source |
+| §5 | Driver buffers from a `k_heap`; FB_NUM and FB_SIZE defaults | `display_mcux_lcdifv2.c:25`; `Kconfig.mcux_lcdifv2:14-35`; `Kconfig.mcux_elcdif:16-37` | same | read from source |
+| §5 | With 0 driver buffers only full-panel writes work | `display_mcux_lcdifv2.c:73-83`; `Kconfig.mcux_lcdifv2:19-25` | same | read from source |
+| §5 | Both drivers clean the D-cache before scan-out | `display_mcux_lcdifv2.c:111-113`; `display_mcux_elcdif.c:151-153` | same | read from source |
+| §5 | RT11xx selects `HAS_MCUX_CACHE`, I-cache and D-cache | `soc/nxp/imxrt/imxrt11xx/Kconfig:10-14` | same | read from source |
+| §5 | Default `zephyr,sram` is `sdram0`, a **SEMC** SDRAM node of 64 MiB at 0x80000000, with XMCD enabled | `mimxrt1170_evk_mimxrt1176_cm7.dts:23`, `:37-41`; `Kconfig.defconfig:9-13`. v4.5.0: `sdram0` is a plain `memory@80000000` node in the cm7 board file, not a child of `&semc`; default, size, address and Kconfig are as stated (pinned: `cm7.dts:24`, `mimxrt1170_evk.dtsi:363-367`) | different | read from source |
+| §5 | EVK file warns that enabling the SEMC driver would reset the controller under the running kernel | `mimxrt1170_evk.dtsi` and the other board `.dts*` files. v4.5.0: no `&semc` node and no such comment; this says nothing about what enabling it would do (pinned: `mimxrt1170_evk.dtsi:351-359`) | different | read from source (absence) |
+| §5 | OCRAM at 0x20200000 named only in the M4 image offset; no explicit display placement | `Kconfig.defconfig:30` | same | read from source (absence) |
+| §5 | Cache is cleaned, never invalidated | `display_mcux_elcdif.c:151-224` | same | inferred (cited lines checked) |
+| §6 | Display drivers: eLCDIF, LCDIFv2, plus lcdifv3, dcnano_lcdif and **nxp_dcif** | `drivers/display/` (file names); `Kconfig.mcux_lcdifv2:4-10`. v4.5.0: no `display_nxp_dcif.c`; the other four are there | different | read from source |
+| §6 | LCDIFv2 driver exists, "2026 NXP", 352 lines | `display_mcux_lcdifv2.c:2`, `:7` | same | read from source |
+| §6 | **It drives layer 0 only** | `display_mcux_lcdifv2.c:27-28`, `:276-289` | same | read from source |
+| §6 | **It calls no blend, CSC or background function** | `display_mcux_lcdifv2.c` (whole file; every `LCDIFV2_` call read) | same | read from source (absence) |
+| §6 | **LCDIFv2 formats: RGB565, ARGB8888, RGB888** | `display_mcux_lcdifv2.c:33-34`, `:191-197` | same | read from source |
+| §6 | `set_pixel_format` reallocates buffers and sets stride and format | `display_mcux_lcdifv2.c:157-202` | same | read from source |
+| §6 | Blanking toggles the whole display output | `display_mcux_lcdifv2.c:139-155` | same | read from source |
+| §6 | Orientation NORMAL only; capabilities | `display_mcux_lcdifv2.c:204-224` | same | read from source |
+| §6 | eLCDIF driver adds framebuffer and event calls; backlight blanking | `display_mcux_elcdif.c:250-283`, `:508-518` | same | read from source |
+| §6 | Display API: one buffer, no layer or atomic call; optional calls **include timing** | `display.h:548-601`. v4.5.0: no `set_timing` or `get_timing`; `get_capabilities` is mandatory, not optional (also at `bc833f46`); the rest holds (pinned: `:523-680`, struct at `:619-680`) | different | read from source |
+| §6 | API pixel formats include packed YUYV and **2-plane NV12** | `display.h:77-268`. v4.5.0: the other listed formats and `PIXEL_FORMAT_YUYV` (`:268`) exist; there is no `PIXEL_FORMAT_NV12` (pinned: `:77-296`, NV12 at `:296`) | different | read from source |
+| §6 | DT binding and the properties the driver reads | `nxp,imx-lcdifv2.yaml`; `display_mcux_lcdifv2.c:311-332`, `:340` | same | read from source |
+| §7 | EVK has cm7, `_A`/`_B` overlays, **an `enet_qos` variant**, and cm4 | `boards/nxp/mimxrt1170_evk/` (file names). v4.5.0: no `enet_qos` variant; the rest is there | different | read from source |
+| §7 | Both controllers use `pinmux_lcdif` | `mimxrt1170_evk.dtsi:223-231`; `mimxrt1170_evk-pinctrl.dtsi:195` (pinned: `-pinctrl.dtsi:259`) | moved | read from source |
+| §7 | PXP is `okay` on the board | `mimxrt1170_evk.dtsi:341-343` | same | read from source |
+| §7 | Default controller is eLCDIF through `zephyr_lcdif` | `mimxrt1170_evk_mimxrt1176_cm7.dts:91-92` (pinned: `:86-87`) | moved | read from source |
+| §7 | **`rk055hdmipi4ma0`: cm7 files; 720x1280, RGB565, 24-bit** | `rk055hdmipi4ma0/boards/` cm7 files; `rk055hdmipi4ma0.overlay:7-85` (pinned: `:7-84`) | moved | read from source |
+| §7 | **Its cm7 overlay: DSI PHY 792 MHz; conf and defconfig settings** | `boards/mimxrt1170_evk_mimxrt1176_cm7.overlay:7-14`, `.conf`, `.defconfig` of that shield | same | read from source |
+| §7 | **`rk055hdmipi4m`: no 1170 board file; overlay uses `&lcdif`; doc still lists the EVK** | `rk055hdmipi4m/boards/`; `rk055hdmipi4m.overlay:11`; `rk055hdmipi4m/doc/index.rst:61` | same | read from source |
+| §7 | `rk043fn02h_ct`: `zephyr_lcdif`, RGB565, 16-bit; doc lists `mimxrt1060_evk` | `rk043fn02h_ct.overlay:11`, `:46-47`; `doc/index.rst:98` (pinned: `:26-31`) | moved | read from source |
+| §7 | `g1120b0mipi`: 400x392 RM67162 panel node is the display; cm7 `_A` and `_B` overlays | `g1120b0mipi.overlay:9`, `:44-55`; the two overlays (pinned: `:44-54`) | moved | read from source |
+| §7 | `width`, `height`, `pixel-format` set on the LCDIF node | `rk055hdmipi4ma0.overlay:34-37`, `:59` (pinned: `:35-38`) | moved | read from source |
+| §7 | So the controller node's size is the panel's size | `rk055hdmipi4ma0.overlay:36-37`, `:83-84` (pinned: `:35-38`) | moved | inferred (cited lines checked) |
+| Summary | Shadow load applies at the next frame's VSYNC (HAL comment) | `fsl_lcdifv2.h:525-538` | same | read from source |
+| Open 8 | HAL takes a `domain`; 2 domains; driver passes 0; one IRQ | `fsl_lcdifv2.h:375-416`; `MIMXRT1176_cm7_features.h:631`; `display_mcux_lcdifv2.c:125`, `:232`; `nxp_rt11xx.dtsi:410` | same | read from source |
