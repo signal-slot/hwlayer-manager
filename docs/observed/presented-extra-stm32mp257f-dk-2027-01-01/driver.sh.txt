@@ -1,0 +1,73 @@
+#!/bin/sh
+# Runs on the board, detached. Argument: its own directory under /tmp.
+D=$1; cd "$D" || exit 2
+exec >conditions.txt 2>&1
+G=/sys/devices/system/cpu/cpufreq/policy0
+snap() {
+    echo "## $1"
+    echo "date=$(date -u)"
+    for f in scaling_governor scaling_cur_freq scaling_min_freq scaling_max_freq; do echo "$f=$(cat $G/$f)"; done
+    for z in /sys/class/thermal/thermal_zone*; do echo "$(cat $z/type)=$(cat $z/temp)"; done
+    echo "loadavg: $(cat /proc/loadavg)"
+}
+mode() { echo "## mode $1"; grep -E '^crtc|active=|mode:' /sys/kernel/debug/dri/0/state; grep -E 'ck_ker_ltdc|clk_pix_ltdc' /sys/kernel/debug/clk/clk_summary | awk '{print $1" rate_hz="$5}'; }
+finish() {
+    trap - EXIT INT TERM HUP
+    [ -n "$SP" ] && kill $SP 2>/dev/null
+    echo "## restore"
+    [ -f gov.state ] && sh cpu-governor-pin.sh restore --state "$D/gov.state"
+    sh display-guard.sh restore "$D/guard.state"
+    sleep 5
+    echo "governor_readback=$(cat $G/scaling_governor)"
+    sh weston-units-snapshot.sh snapshot "$D/units.after"
+    sh weston-units-snapshot.sh compare "$D/units.before" "$D/units.after"
+    for u in weston-graphical-session seatd-weston display-manager; do echo "unit $u: $(systemctl is-active $u)"; done
+    lsmod >lsmod.after; cmp -s lsmod.before lsmod.after && echo "lsmod: same" || echo "lsmod: differs"
+    echo "dmesg_lines_after=$(dmesg | wc -l)"
+    dmesg | tail -n +$((DL + 1)) >dmesg.new
+    echo "system: $(systemctl is-system-running)"
+    snap end
+    echo done >done.flag
+}
+echo "kernel=$(uname -r)"
+sha256sum drm-harness *.sh
+lsmod >lsmod.before
+DL=$(dmesg | wc -l); echo "dmesg_lines_before=$DL"
+snap "start, display units running"
+mode "before (display units running)"
+for u in weston-graphical-session seatd-weston display-manager; do echo "unit $u: $(systemctl is-active $u)"; done
+sh weston-units-snapshot.sh snapshot "$D/units.before"
+trap finish EXIT
+trap 'exit 1' INT TERM HUP
+echo "## stop display units"
+sh display-guard.sh stop "$D/guard.state" || exit 1
+for u in weston-graphical-session seatd-weston display-manager; do echo "unit $u: $(systemctl is-active $u)"; done
+(
+    while :; do
+        echo "$(cat run.label 2>/dev/null) $(cut -d' ' -f1 /proc/uptime) gov=$(cat $G/scaling_governor) khz=$(cat $G/scaling_cur_freq) soc=$(cat /sys/class/thermal/thermal_zone0/temp) cpu=$(cat /sys/class/thermal/thermal_zone1/temp)"
+        sleep 1
+    done
+) >samples.txt &
+SP=$!
+taskset -p -c 1 $SP >/dev/null
+COMP="--device /dev/dri/card0 --source kernel-lease --planes= --precompose --frame-records"
+CTRL="--device /dev/dri/card0 --source master --frame-records"
+run() { # name args...
+    n=$1; shift
+    sleep 3
+    snap "before $n"
+    echo "$n" >run.label
+    echo "command: taskset -c 0 ./drm-harness $* rotate"
+    taskset -c 0 ./drm-harness "$@" rotate >$n.log 2>$n.err
+    echo "exit=$? stderr_bytes=$(wc -c <$n.err)"
+    echo idle >run.label
+    snap "after $n"
+}
+(sleep 7; mode "during smoke" >mode.smoke) &
+run smoke $COMP --frames 30
+cat mode.smoke
+for i in 1 2 3 4 5; do run sched-run$i $COMP --frames 300; done
+run sched-control-run1 $CTRL --frames 300
+echo "## governor"
+sh cpu-governor-pin.sh pin --state "$D/gov.state" || exit 1
+for i in 1 2; do run perf-run$i $COMP --frames 300; done

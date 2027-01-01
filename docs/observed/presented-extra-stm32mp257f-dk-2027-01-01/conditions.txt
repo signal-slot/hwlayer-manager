@@ -1,0 +1,246 @@
+kernel=6.6.129
+712503b5b832f4a3d46f0ae00872bb39e187bd32d07a6f2b64273e98334318e1  drm-harness
+d37dd3b04253a5434339ef0bc67e7501b8ec2496a6ecaed3c70cfc8e4aaa2d11  cpu-governor-pin.sh
+1c56835aa75b82055b14339b22a52eb413784f8e2b2264133c3e048c407fe518  display-guard.sh
+b1373b8df40f42544e6d494d29f86b997a2dd422d284820a27b31ca4149fb062  driver.sh
+f1835a839e782f161a84560f81bedea116911071799cc6f131a5a2e5f76b6a9f  weston-units-snapshot.sh
+dmesg_lines_before=1342
+## start, display units running
+date=Wed Dec 30 22:01:14 UTC 2026
+scaling_governor=schedutil
+scaling_cur_freq=1200000
+scaling_min_freq=1200000
+scaling_max_freq=1500000
+soc-thermal=49121
+cpu-thermal=49707
+loadavg: 0.22 0.17 0.12 2/226 68175
+## mode before (display units running)
+crtc[41]: crtc-0
+	active=1
+	self_refresh_active=0
+	mode: "1920x1080": 60 148500 1920 2008 2052 2200 1080 1084 1089 1125 0x48 0x5
+ck_ker_ltdc rate_hz=148500000
+clk_pix_ltdc rate_hz=148500000
+unit weston-graphical-session: active
+unit seatd-weston: active
+unit display-manager: active
+## stop display units
+DISPLAY-GUARD stopped display-manager.service
+DISPLAY-GUARD stopped weston-graphical-session.service
+DISPLAY-GUARD stopped seatd-weston.service
+unit weston-graphical-session: inactive
+unit seatd-weston: inactive
+unit display-manager: inactive
+## before smoke
+date=Wed Dec 30 22:01:23 UTC 2026
+scaling_governor=schedutil
+scaling_cur_freq=1200000
+scaling_min_freq=1200000
+scaling_max_freq=1500000
+soc-thermal=47802
+cpu-thermal=48583
+loadavg: 0.34 0.20 0.13 1/201 69175
+command: taskset -c 0 ./drm-harness --device /dev/dri/card0 --source kernel-lease --planes= --precompose --frame-records --frames 30 rotate
+exit=0 stderr_bytes=0
+## after smoke
+date=Wed Dec 30 22:01:29 UTC 2026
+scaling_governor=schedutil
+scaling_cur_freq=1500000
+scaling_min_freq=1200000
+scaling_max_freq=1500000
+soc-thermal=49658
+cpu-thermal=50684
+loadavg: 0.39 0.22 0.13 2/204 69236
+## mode during smoke
+crtc[41]: crtc-0
+	active=1
+	self_refresh_active=0
+	mode: "1920x1080": 60 148500 1920 2008 2052 2200 1080 1084 1089 1125 0x48 0x5
+ck_ker_ltdc rate_hz=148500000
+clk_pix_ltdc rate_hz=148500000
+## before sched-run1
+date=Wed Dec 30 22:01:32 UTC 2026
+scaling_governor=schedutil
+scaling_cur_freq=1500000
+scaling_min_freq=1200000
+scaling_max_freq=1500000
+soc-thermal=48241
+cpu-thermal=49023
+loadavg: 0.36 0.21 0.13 1/201 69283
+command: taskset -c 0 ./drm-harness --device /dev/dri/card0 --source kernel-lease --planes= --precompose --frame-records --frames 300 rotate
+exit=0 stderr_bytes=0
+## after sched-run1
+date=Wed Dec 30 22:02:27 UTC 2026
+scaling_governor=schedutil
+scaling_cur_freq=1500000
+scaling_min_freq=1200000
+scaling_max_freq=1500000
+soc-thermal=50342
+cpu-thermal=51319
+loadavg: 0.75 0.35 0.19 3/205 69678
+## before sched-run2
+date=Wed Dec 30 22:02:30 UTC 2026
+scaling_governor=schedutil
+scaling_cur_freq=1500000
+scaling_min_freq=1200000
+scaling_max_freq=1500000
+soc-thermal=48974
+cpu-thermal=50049
+loadavg: 0.69 0.34 0.18 1/204 69730
+command: taskset -c 0 ./drm-harness --device /dev/dri/card0 --source kernel-lease --planes= --precompose --frame-records --frames 300 rotate
+exit=0 stderr_bytes=0
+## after sched-run2
+date=Wed Dec 30 22:03:25 UTC 2026
+scaling_governor=schedutil
+scaling_cur_freq=1500000
+scaling_min_freq=1200000
+scaling_max_freq=1500000
+soc-thermal=50293
+cpu-thermal=51270
+loadavg: 0.92 0.47 0.24 2/205 70124
+## before sched-run3
+date=Wed Dec 30 22:03:28 UTC 2026
+scaling_governor=schedutil
+scaling_cur_freq=1200000
+scaling_min_freq=1200000
+scaling_max_freq=1500000
+soc-thermal=49121
+cpu-thermal=49902
+loadavg: 0.92 0.47 0.24 1/204 70179
+command: taskset -c 0 ./drm-harness --device /dev/dri/card0 --source kernel-lease --planes= --precompose --frame-records --frames 300 rotate
+exit=0 stderr_bytes=0
+## after sched-run3
+date=Wed Dec 30 22:04:23 UTC 2026
+scaling_governor=schedutil
+scaling_cur_freq=1500000
+scaling_min_freq=1200000
+scaling_max_freq=1500000
+soc-thermal=50635
+cpu-thermal=51466
+loadavg: 1.00 0.57 0.29 3/204 70569
+## before sched-run4
+date=Wed Dec 30 22:04:26 UTC 2026
+scaling_governor=schedutil
+scaling_cur_freq=1200000
+scaling_min_freq=1200000
+scaling_max_freq=1500000
+soc-thermal=49756
+cpu-thermal=50489
+loadavg: 1.00 0.58 0.29 1/203 70624
+command: taskset -c 0 ./drm-harness --device /dev/dri/card0 --source kernel-lease --planes= --precompose --frame-records --frames 300 rotate
+exit=0 stderr_bytes=0
+## after sched-run4
+date=Wed Dec 30 22:05:22 UTC 2026
+scaling_governor=schedutil
+scaling_cur_freq=1500000
+scaling_min_freq=1200000
+scaling_max_freq=1500000
+soc-thermal=50391
+cpu-thermal=51368
+loadavg: 1.00 0.65 0.34 3/205 71012
+## before sched-run5
+date=Wed Dec 30 22:05:25 UTC 2026
+scaling_governor=schedutil
+scaling_cur_freq=1500000
+scaling_min_freq=1200000
+scaling_max_freq=1500000
+soc-thermal=49218
+cpu-thermal=49951
+loadavg: 1.00 0.65 0.34 1/205 71068
+command: taskset -c 0 ./drm-harness --device /dev/dri/card0 --source kernel-lease --planes= --precompose --frame-records --frames 300 rotate
+exit=0 stderr_bytes=0
+## after sched-run5
+date=Wed Dec 30 22:06:20 UTC 2026
+scaling_governor=schedutil
+scaling_cur_freq=1500000
+scaling_min_freq=1200000
+scaling_max_freq=1500000
+soc-thermal=50440
+cpu-thermal=51319
+loadavg: 1.14 0.75 0.39 2/206 71458
+## before sched-control-run1
+date=Wed Dec 30 22:06:23 UTC 2026
+scaling_governor=schedutil
+scaling_cur_freq=1200000
+scaling_min_freq=1200000
+scaling_max_freq=1500000
+soc-thermal=49218
+cpu-thermal=50049
+loadavg: 1.14 0.75 0.39 1/205 71513
+command: taskset -c 0 ./drm-harness --device /dev/dri/card0 --source master --frame-records --frames 300 rotate
+exit=0 stderr_bytes=0
+## after sched-control-run1
+date=Wed Dec 30 22:06:28 UTC 2026
+scaling_governor=schedutil
+scaling_cur_freq=1200000
+scaling_min_freq=1200000
+scaling_max_freq=1500000
+soc-thermal=49267
+cpu-thermal=50049
+loadavg: 1.13 0.76 0.40 1/204 71558
+## governor
+# date: 2026-12-30T22:06:28Z
+PIN ok policy0=performance
+## before perf-run1
+date=Wed Dec 30 22:06:31 UTC 2026
+scaling_governor=performance
+scaling_cur_freq=1500000
+scaling_min_freq=1200000
+scaling_max_freq=1500000
+soc-thermal=48828
+cpu-thermal=49756
+loadavg: 1.04 0.74 0.39 1/203 71598
+command: taskset -c 0 ./drm-harness --device /dev/dri/card0 --source kernel-lease --planes= --precompose --frame-records --frames 300 rotate
+exit=0 stderr_bytes=0
+## after perf-run1
+date=Wed Dec 30 22:07:26 UTC 2026
+scaling_governor=performance
+scaling_cur_freq=1500000
+scaling_min_freq=1200000
+scaling_max_freq=1500000
+soc-thermal=50537
+cpu-thermal=51368
+loadavg: 1.01 0.79 0.43 3/205 71985
+## before perf-run2
+date=Wed Dec 30 22:07:29 UTC 2026
+scaling_governor=performance
+scaling_cur_freq=1500000
+scaling_min_freq=1200000
+scaling_max_freq=1500000
+soc-thermal=49170
+cpu-thermal=50098
+loadavg: 1.01 0.79 0.43 1/204 72040
+command: taskset -c 0 ./drm-harness --device /dev/dri/card0 --source kernel-lease --planes= --precompose --frame-records --frames 300 rotate
+exit=0 stderr_bytes=0
+## after perf-run2
+date=Wed Dec 30 22:08:24 UTC 2026
+scaling_governor=performance
+scaling_cur_freq=1500000
+scaling_min_freq=1200000
+scaling_max_freq=1500000
+soc-thermal=50489
+cpu-thermal=51466
+loadavg: 1.00 0.83 0.47 3/207 72434
+## restore
+# date: 2026-12-30T22:08:24Z
+RESTORE ok
+DISPLAY-GUARD restored seatd-weston.service active
+DISPLAY-GUARD restored weston-graphical-session.service active
+DISPLAY-GUARD restored display-manager.service active
+governor_readback=schedutil
+SAME
+unit weston-graphical-session: active
+unit seatd-weston: active
+unit display-manager: active
+lsmod: differs
+dmesg_lines_after=1330
+system: running
+## end
+date=Wed Dec 30 22:08:41 UTC 2026
+scaling_governor=schedutil
+scaling_cur_freq=1200000
+scaling_min_freq=1200000
+scaling_max_freq=1500000
+soc-thermal=50635
+cpu-thermal=51270
+loadavg: 0.86 0.81 0.47 1/233 73525
