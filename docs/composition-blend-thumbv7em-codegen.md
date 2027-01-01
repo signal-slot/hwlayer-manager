@@ -181,3 +181,294 @@ timings; the real figures come from the bench run.
 
 Each is a suggestion; none is measured, and each needs the equality tests
 of the crate to keep passing.
+
+## Cheaper bit-exact row loops (study, 2027-01-01)
+
+Host-only. Three candidate row loops for **full plane alpha** (`0xFFFF`) live in
+[`faster_candidates.rs`](../crates/composition-blend/tests/faster_candidates.rs).
+**The library is not changed.** Counts are **read from the compiled code** (an
+emulator followed the executed path). No board was run, no time is derived from
+the counts here, and nothing here counts toward M1 to M3.
+
+**Result.** All three give exactly the pixels of `blend()`, for both destination
+formats. Per pixel over Xrgb8888, an opaque source goes from 78 instructions to
+3.75, and a translucent premultiplied pixel from 78 to 36.5 (`premul_lanes`).
+
+**Recommendation.** Do not change the library before the first RT1170
+measurement. After it, adopt `opaque` first, and `premul_lanes` if premultiplied
+overlays matter. `premul_shortcut` is not worth adopting: it is smaller, but
+costs more on nearly every path.
+
+### The candidates
+
+| candidate | source mode | what it does |
+|---|---|---|
+| `opaque` | `Opaque` | `d = s \| 0xFF000000`; never reads the destination |
+| `premul_shortcut` | `Premultiplied` | alpha 0: nothing read or written at the destination; alpha 255: `d = s`; otherwise the crate's arithmetic with the plane alpha fixed |
+| `premul_lanes` | `Premultiplied` | the same two short ways; otherwise two channels per multiplication |
+
+All are safe Rust without intrinsics. The third one was added because the second
+still needs 6 to 8 multiplies for a translucent pixel.
+
+**Why `premul_lanes` is exact.** At plane `0xFFFF` the effective alpha is exactly
+`257 * sa`, and `65535 = 257 * 255`. So each channel of the crate's result is
+`s + round(d * (255 - sa) / 255)`, clamped to 255. The destination alpha has the
+same form. `round(n / 255)` is `(t + (t >> 8)) >> 8` with `t = n + 128`, for every
+`n` up to 65025. Each step stays below 65536, so two channels fit in one word.
+
+### Equality evidence (observed, host)
+
+`cargo test -p composition-blend --test faster_candidates`; the reference is
+always the public `blend()`. Each test runs each candidate for both formats.
+
+| test | what it covers |
+|---|---|
+| `every_alpha_source_and_destination_value` | all 2^24 combinations of source alpha, source channel and destination channel, in each colour channel, and every source alpha with every destination alpha. The channels of one pixel differ, so a carry between them would show |
+| `random_rows` | 20,000 seeded rows of 1 to 70 pixels. Each of these kinds occurs more than 100,000 times: alpha 0 with colour bits set, alpha 255, alpha between, and a colour byte above alpha |
+
+No difference was found. The tests can fail: four deliberate faults (no clamp, a
+rounding constant one too low in `premul_lanes`, no alpha-0 exception, no `0xFF`
+alpha in `opaque`) were each rejected by both tests.
+
+Only plane alpha `0xFFFF` is covered. `Coverage` sources have no candidate.
+
+### Counts per pixel (read from the compiled code)
+
+"Mixed" is a seeded row with alpha 0, 128 and 255 equally likely. Fractions come
+from loops unrolled by four. An `ldrd` or `strd` counts once, a predicated
+instruction always counts, and "mul" is `mul`/`mla`/`umull`.
+
+| source pixel | loop | Xrgb8888: instructions | loads | stores | mul | Argb8888: instructions | loads | stores | mul |
+|---|---|---|---|---|---|---|---|---|---|
+| opaque | present | 78 | 14 | 1 | 11 | 89 | 14 | 1 | 13 |
+| | `opaque` | **3.75** | 0.75 | 0.75 | 0 | **3.75** | 0.75 | 0.75 | 0 |
+| premultiplied, alpha 128 | present | 78 | 14 | 1 | 11 | 89 | 14 | 1 | 13 |
+| | `premul_shortcut` | 53.5 | 2.5 | 1 | 6 | 56.5 | 2.5 | 1 | 8 |
+| | `premul_lanes` | **36.5** | 2 | 1 | 2 | **35.5** | 2 | 1 | 2 |
+| premultiplied, alpha 255 | present | 78 | 14 | 1 | 11 | 89 | 14 | 1 | 13 |
+| | `premul_shortcut` | 8.5 | 1 | 1 | 0 | 9 | 1.5 | 1 | 0 |
+| | `premul_lanes` | **7.25** | 1 | 1 | 0 | **7.25** | 1 | 1 | 0 |
+| premultiplied, alpha 0 | present | 28 | 13 | 1 | 0 | 28 | 13 | 1 | 0 |
+| | `premul_shortcut` | 5 | 1 | 0 | 0 | 5.5 | 1.5 | 0 | 0 |
+| | `premul_lanes` | **4.25** | 1 | 0 | 0 | **4.25** | 1 | 0 | 0 |
+| premultiplied, mixed | present | 61.5 | 13.7 | 1 | 7.4 | 68.1 | 13.7 | 1 | 8.5 |
+| | `premul_shortcut` | 22.7 | 1.5 | 0.7 | 2.0 | 23.6 | 1.8 | 0.7 | 2.7 |
+| | `premul_lanes` | **16.1** | 1.3 | 0.7 | 0.7 | **15.9** | 1.3 | 0.7 | 0.7 |
+
+- **The present loop is the one the RT1170 bench links.** Its pixel loop has the
+  same instructions here as in `libcomposition_engine.a`. It is 78, not the 80 of
+  the older table above, and agrees with
+  [`rt1170-blend-expectation.md`](rt1170-blend-expectation.md) section 2. For
+  Argb8888 it is 89, where the older table says "about 90".
+- **The opaque loop never loads the destination**: its loads are the source only.
+- **Instructions are not cycles.** The candidates branch on each pixel's alpha.
+  What a mispredicted branch costs on mixed rows is not in these counts.
+- The compiler uses `uxtb16` (two bytes at once) for `premul_lanes` by itself. A
+  core without the DSP extension would need more instructions.
+- Function sizes: `opaque` 166 bytes, `premul_shortcut` 1162, `premul_lanes` 1754.
+- Hand check from the listing: `opaque` has 15 instructions per 4 pixels, and
+  `premul_lanes` at alpha 128 over Xrgb8888 has 146 per 4 pixels.
+
+### What a change of the library would involve
+
+Tried in a scratch clone that is not committed. All tests of
+`crates/composition-blend` passed there for each variant.
+
+**Where the dispatch goes.** In the closure of `blend()`, once per span, in place
+of the pixel loop:
+
+```rust
+let n = (x1 - x0) as usize;
+let s = &src.pixels[srow + x0 as usize..][..n];
+let d = &mut dst.pixels[drow + dx0..][..n];
+match (mode, plane) {
+    (SrcMode::Opaque, 0xffff) => opaque(d, s),
+    (SrcMode::Premultiplied, 0xffff) => premul_lanes(d, s, dst_format),
+    _ => {
+        for (d, &s) in d.iter_mut().zip(s) {
+            *d = blend_px(s, *d, mode, plane, dst_format);
+        }
+    }
+}
+```
+
+**What it costs.** "Whole call" is one `blend()` of a single row over Xrgb8888,
+set-up and clipping included. 16 pixels is one run of the coverage map.
+
+| library variant | closure, bytes | opaque, per pixel | alpha 128, per pixel | `Coverage`, per pixel | whole call, 1 pixel: opaque / alpha 128 / alpha 0 | whole call, 16 pixels: opaque / alpha 128 / alpha 0 |
+|---|---|---|---|---|---|---|
+| present | 446 | 78 | 78 | 78 | 384 / 384 / 334 | 1554 / 1554 / 754 |
+| `opaque` arm only | 650 (+204) | 3.25 | 72 | 72 | 322 / 391 / 333 | 374 / 1471 / 543 |
+| `opaque` and `premul_shortcut` | 1804 (+1358) | 3.25 | 50 | 72 | 323 / 370 / 322 | 375 / 1132 / 420 |
+| `opaque` and `premul_lanes` | 2372 (+1926) | 3.25 | 37.75 | 69 | 324 / 359 / 326 | 377 / 929 / 405 |
+
+- **Small rows do not lose**, with one exception: a 1-pixel row that still takes
+  the general loop costs up to 7 instructions more (384 to 391). About 300 of the
+  instructions of a 1-pixel call are set-up that no variant changes.
+- **The general loop gains a little**, because the row slices move the bounds
+  checks out of it.
+- [`composition-blend-loop-study.md`](composition-blend-loop-study.md) proposed
+  six specialised loops for premultiplied sources: 48 instructions per pixel for
+  about 3.2 KB. At full plane alpha `premul_lanes` needs fewer of both.
+- **Behaviour to keep:** the return value must go on counting every visited pixel,
+  alpha 0 included. A transparent pixel would no longer be stored, so
+  `touched_ranges` would name more bytes than are written. That is safe for cache
+  cleaning, but its documentation says "writes".
+
+**What would become stale.** The change has to come with new figures for these;
+old ones must not be scaled by the ratios above.
+
+| page or tool | what no longer holds |
+|---|---|
+| [`rt1170-blend-expectation.md`](rt1170-blend-expectation.md) | the listing and counts (sections 2, 3), all bounds (1, 6, 7), the panel verdicts (8) and the TCM expectations (11). "The core is the limit in every case" (5) has to be worked out again |
+| [`rt1170-blend-bounds.py`](../scripts/rt1170-blend-bounds-README.md) | reads its bounds from that page, so it could report a correct faster figure as below the floor |
+| [`rt1170-blend-cache-clean-source.md`](rt1170-blend-cache-clean-source.md) | "the opaque cases load the destination pixel too", and the conclusion that the core's no-allocate mode for long runs of stores does not matter |
+| [`precomposition-ffi-fill-stack.md`](precomposition-ffi-fill-stack.md) | the 80-byte frame of the closure, and the depths built on it |
+| [`precomposition-design.md`](precomposition-design.md) section 9 and the `precompose-bench` pages it cites | the Linux blend times describe the present loop. They stay valid as records of that commit |
+| [`drm-blender-shadow-options.md`](drm-blender-shadow-options.md) | option C is described as not implemented, and the destination read for opaque overlays as present |
+| [`presented-blend-vs-bench-source.md`](presented-blend-vs-bench-source.md) | its reading of `blend_px` by line |
+| this page and the loop study | every row called "present" or "original" |
+
+An RT1170 figure measured before the change joins this list.
+
+### Commands
+
+Toolchain: `rustc 1.100.1 (20ddd0171 2026-11-25)`, Zephyr SDK 1.0.1 binutils,
+unicorn 2.1.4, capstone 5.0.9; library source as at commit `48649527bc15`. The
+settings are those of the staticlib build: `--release`, target
+`thumbv7em-none-eabihf`, no extra flags. From the repository root:
+
+```sh
+REPO=$PWD; W=$TMPDIR/count; mkdir -p $W/src
+TOOL=$ZEPHYR_SDK_INSTALL_DIR/gnu/arm-zephyr-eabi/bin/arm-zephyr-eabi
+python3 -m venv $TMPDIR/venv
+$TMPDIR/venv/bin/pip install unicorn==2.1.4 capstone==5.0.9
+# Put the three files below in place: $W/Cargo.toml (with $REPO written out),
+# $W/src/lib.rs and $W/count.py. Then add the candidates as they are tested:
+sed -n '/^\/\/ candidates: begin/,/^\/\/ candidates: end/p' \
+    crates/composition-blend/tests/faster_candidates.rs >> $W/src/lib.rs
+cd $W
+CARGO_TARGET_DIR=$W/t cargo build --release --target thumbv7em-none-eabihf
+$TOOL-ld --gc-sections -Ttext=0x10000 -e present -u candidate -o count.elf \
+    t/thumbv7em-none-eabihf/release/libcount.a
+$TOOL-objdump -d --no-show-raw-insn count.elf     # the listing
+$TOOL-nm -S count.elf                             # the sizes
+$TMPDIR/venv/bin/python count.py count.elf $TOOL-nm
+# The staticlib, whose pixel loop (symbol ending in 5blend0B3_) was compared:
+cd $REPO
+CARGO_TARGET_DIR=$TMPDIR/sl cargo build --locked -p composition-ffi-staticlib \
+    --no-default-features --features panic-handler \
+    --target thumbv7em-none-eabihf --release
+$TOOL-objdump -d --no-show-raw-insn \
+    $TMPDIR/sl/thumbv7em-none-eabihf/release/libcomposition_engine.a
+```
+
+Per pixel is the difference between a row and its first half, divided by half the
+length (256 pixels; 8192 for mixed rows). For the library table, `path` in
+`Cargo.toml` pointed at a clone with the dispatch above and the candidates in
+`src/lib.rs`; the `present` rows of the output are then that variant. Closure
+sizes are from `nm -S` on the staticlib of the same clone.
+
+`Cargo.toml`:
+
+```toml
+[package]
+name = "count"
+version = "0.0.0"
+edition = "2021"
+[lib]
+crate-type = ["staticlib"]
+[dependencies]
+composition-blend = { path = "$REPO/crates/composition-blend" }
+[workspace]
+```
+
+`src/lib.rs`, before the candidates are added:
+
+```rust
+#![no_std]
+use composition_blend::*;
+#[panic_handler]
+fn panic(_: &core::panic::PanicInfo) -> ! { loop {} }
+fn fmt(argb: u32) -> DstFormat { if argb != 0 { DstFormat::Argb8888 } else { DstFormat::Xrgb8888 } }
+/// kind 0 opaque, 1 premul_shortcut, 2 premul_lanes: a candidate on one row.
+#[no_mangle]
+pub fn candidate(d: &mut [u32], s: &[u32], argb: u32, kind: u32) {
+    match kind {
+        0 => cand_opaque(d, s),
+        1 => cand_shortcut(d, s, fmt(argb)),
+        _ => cand_lanes(d, s, fmt(argb)),
+    }
+}
+#[no_mangle] #[inline(never)]
+pub fn cand_opaque(d: &mut [u32], s: &[u32]) { candidates::opaque(d, s) }
+#[no_mangle] #[inline(never)]
+pub fn cand_shortcut(d: &mut [u32], s: &[u32], f: DstFormat) { candidates::premul_shortcut(d, s, f) }
+#[no_mangle] #[inline(never)]
+pub fn cand_lanes(d: &mut [u32], s: &[u32], f: DstFormat) { candidates::premul_lanes(d, s, f) }
+/// The crate's blend() on one row. kind 0 opaque, 1 premultiplied, 2 coverage.
+#[no_mangle]
+pub fn present(d: &mut [u32], s: &[u32], argb: u32, kind: u32) {
+    let (width, height, stride) = (s.len() as u32, 1, s.len() as u32);
+    let mode = match kind { 0 => SrcMode::Opaque, 1 => SrcMode::Premultiplied, _ => SrcMode::Coverage };
+    let _ = blend(&mut SurfaceMut { pixels: d, width, height, stride }, (0, 0),
+        &Surface { pixels: s, width, height, stride }, Rect { x: 0, y: 0, w: width, h: 1 },
+        &Params { dst_format: fmt(argb), mode, plane_alpha: 0xffff }, None);
+}
+```
+
+`count.py`:
+
+```python
+import random, struct, subprocess, sys
+from unicorn import Uc, UC_ARCH_ARM, UC_MODE_THUMB, UC_MODE_MCLASS, UC_HOOK_BLOCK
+from unicorn.arm_const import *
+from capstone import Cs, CS_ARCH_ARM, CS_MODE_THUMB, CS_MODE_MCLASS
+elf, nm = sys.argv[1:3]
+sym = {l.split()[-1]: int(l.split()[0], 16) for l in
+       subprocess.check_output([nm, elf], text=True).splitlines() if len(l.split()) == 3}
+raw = open(elf, "rb").read()
+mu = Uc(UC_ARCH_ARM, UC_MODE_THUMB | UC_MODE_MCLASS)
+mu.ctl_set_cpu_model(UC_CPU_ARM_CORTEX_M7)
+mu.mem_map(0x10000, 0x10000); mu.mem_map(0x20000000, 0x40000)
+phoff, = struct.unpack_from("<I", raw, 28); phsize, phnum = struct.unpack_from("<HH", raw, 42)
+for i in range(phnum):
+    t, off, va, _, size = struct.unpack_from("<5I", raw, phoff + i * phsize)
+    if t == 1 and size: mu.mem_write(va, raw[off:off + size])
+md = Cs(CS_ARCH_ARM, CS_MODE_THUMB | CS_MODE_MCLASS)
+blocks, n = {}, [0, 0, 0, 0]
+# Count whole blocks: a predicated instruction counts even when it is skipped.
+def hook(mu, a, size, _):
+    if (a, size) not in blocks:
+        names = [i.mnemonic for i in md.disasm(bytes(mu.mem_read(a, size)), a)]
+        blocks[a, size] = [len(names)] + [sum(m.startswith(p) for m in names) for p in
+            (("ldr", "ldm", "pop"), ("str", "stm", "push"), ("mul", "mla", "umull"))]
+    for i, k in enumerate(blocks[a, size]): n[i] += k
+mu.hook_add(UC_HOOK_BLOCK, hook)
+D, S, SP, END = 0x20000000, 0x20010000, 0x2003f000, 0x1fff0
+def run(fn, src, argb, kind):
+    k = len(src); n[:] = [0] * 4
+    mu.mem_write(S, struct.pack(f"<{k}I", *src)); mu.mem_write(D, struct.pack("<I", 0x90a0b0c0) * k)
+    mu.mem_write(SP, struct.pack("<2I", argb, kind))
+    for r, v in zip((UC_ARM_REG_R0, UC_ARM_REG_R1, UC_ARM_REG_R2, UC_ARM_REG_R3,
+                     UC_ARM_REG_SP, UC_ARM_REG_LR), (D, k, S, k, SP, END | 1)): mu.reg_write(r, v)
+    mu.emu_start(sym[fn] | 1, END)
+    return n[:], bytes(mu.mem_read(D, 4 * k))
+rng = random.Random(1)
+def row(name, k):
+    if name == "mixed": return [rng.choice((0, 0x80, 0xff)) << 24 | 0x402010 for _ in range(k)]
+    return [name << 24 | 0x402010] * k
+print("code       loop       source alpha  dst   insns  loads stores  mul | whole call, 1 / 16 px")
+for name, fn, kind, alphas in (("opaque", "present", 0, [0x80]), ("opaque", "candidate", 0, [0x80]),
+        ("premul", "present", 1, [0, 0x80, 0xff, "mixed"]), ("coverage", "present", 2, [0x80]), ("shortcut", "candidate", 1, [0, 0x80, 0xff, "mixed"]),
+        ("lanes", "candidate", 2, [0, 0x80, 0xff, "mixed"])):
+    for al in alphas:
+        for argb in (0, 1):
+            src = row(al, 8192 if al == "mixed" else 256); h = len(src) // 2
+            a, out = run(fn, src, argb, kind); b, _ = run(fn, src[:h], argb, kind)
+            if fn == "candidate": assert out == run("present", src, argb, min(kind, 1))[1]
+            per = [(x - y) / h for x, y in zip(a, b)]
+            short = [run(fn, src[:k], argb, kind)[0][0] for k in (1, 16)]
+            print(f"{fn:10} {name:10} {al if al == 'mixed' else hex(al):12} {'ARGB' if argb else 'XRGB'} "
+                  + " ".join(f"{p:6.2f}" for p in per) + f" | {short[0]:4} {short[1]:5}")
+```
