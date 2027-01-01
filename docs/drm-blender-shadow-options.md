@@ -49,9 +49,11 @@ ordinary cacheable heap memory, one call would do three steps instead:
 3. **copy** the result from the shadow back to *D*'s mapping.
 
 The scanned-out buffer, the plan and the plane assignment stay the same. The
-reason to consider it is design §9.5: on the boards measured, blend plus copy
-beat the in-place mapped blend, but the refresh was timed separately and never
-in the same frame.
+reason to consider it was design §9.5: when this note was started, blend plus
+copy beat the in-place mapped blend on the boards measured, but the refresh had
+been timed separately and never in the same frame. The one-frame timing of all
+three steps now exists: §11.2 (mapped and heap overlay, observed 2026-12-30) and
+§11.10 (overlay copied to heap first, observed 2026-12-30 and 2026-12-31).
 
 ## 2. What changes inside `blend`, and what must not
 
