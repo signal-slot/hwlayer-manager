@@ -55,7 +55,12 @@
 #                 rt1170-frame-bench-report, rt1170-latch-report,
 #                 rt1170-blend-bounds, rt1170-clock-check,
 #                 rt1170-lcdifv2-report, rt1170-elcdif-underflow-report,
-#                 rt1170-frame-bounds, rt1170-tcm-compare) and the host
+#                 rt1170-frame-bounds, rt1170-tcm-compare,
+#                 rt1170-bench-log-damage, rt1170-lcdifv2-log-damage,
+#                 rt1170-elcdif-underflow-log-damage,
+#                 rt1170-budget-scenarios, rt1170-vsync-report,
+#                 rt1170-blend-page, rt1170-blend-check-report,
+#                 precomposition-max-covered) and the host
 #                 tests under tests/board/ (rt1170_blend_bench/host/extract-test,
 #                 rt1170_mem_bench/host/summary-test,
 #                 rt1170_sync_bench/host/summary-test); all but
@@ -347,6 +352,11 @@ if [ "$lint" -eq 1 ]; then
         rt1170-clock-check:python3 rt1170-lcdifv2-report:python3 \
         rt1170-elcdif-underflow-report:python3 rt1170-frame-bounds:python3 \
         rt1170-tcm-compare:python3 \
+        rt1170-bench-log-damage:python3 rt1170-lcdifv2-log-damage:python3 \
+        rt1170-elcdif-underflow-log-damage:python3 \
+        rt1170-budget-scenarios:python3 rt1170-vsync-report:python3 \
+        rt1170-blend-page:python3 rt1170-blend-check-report:python3 \
+        precomposition-max-covered:python3 \
         check-presented-compose-page:python3 \
         presented-compose-summary:python3 presented-frame-terms:python3; do
         t=${tt%%:*}
