@@ -33,13 +33,24 @@ O_LINES = r"-?[0-9]+\.[0-9]{3}"
 # A value that goes into a Markdown cell.
 WORD = r"[^\s|`]+"
 CLASSES = ("next", "later", "never", "mixed", "bad")
+# The app's CAL_FRAMES and SETUP_WAIT_MS.
+CAL_FRAMES, SETUP_WAIT_MS = 600, 100
+# The frame CRCs at F1 to F3 of each class but mixed (the app's classify()).
+CLASS_CRC = {"ABB": "next", "AAB": "later", "AAA": "never"}
+# The flags of LATCH-SETUP in CTRL1 (the eLCDIF's bits).
+CTRL1_BITS = {"frame_done": 0x200, "frame_done_en": 0x2000, "vsync": 0x100,
+              "vsync_en": 0x1000, "underflow": 0x400, "underflow_en": 0x4000}
+# How far a write time may be from its offset times line_ns. A trial that is not
+# bad has its F1 within a line; the rest is room for interrupts before the store.
+W_SLACK_LINES = 4
 
 HEADER = re.compile(
     r"LATCH-PROBE v1 board=(?P<board>" + WORD + r") panel=(?P<panel>" + WORD +
     r") output=(?P<output>[0-9]+x[0-9]+) vtotal=(?P<vtotal>" + NUM +
     r") coarse=(?P<coarse>[0-9]+x[0-9]+) fine=(?P<fine>[0-9]+x[0-9]+)$")
 CORE = re.compile(
-    r"LATCH-INFO core_hz=(?P<core_hz>" + NUM + r") sys_clock_hw_cycles_per_sec=" + NUM +
+    r"LATCH-INFO core_hz=(?P<core_hz>" + NUM + r") sys_clock_hw_cycles_per_sec=(?P<sys_hz>" +
+    NUM + r")" +
     r" lcdif_root_hz=" + NUM + r"$")
 UNDERFLOW = re.compile(
     r"LATCH-INFO underflow_events=(?P<underflow>" + NUM + r") store_ns_max=(?P<store>" +
@@ -47,7 +58,7 @@ UNDERFLOW = re.compile(
 SETUP_WRITE = re.compile(
     r"LATCH-SETUP write=(?P<i>[1-3]) buf=(?P<buf>[AB]) ns=(?P<ns>" + NUM + r")$")
 SETUP_FLAGS = re.compile(
-    r"LATCH-SETUP flags wait_ms=(?P<wait>" + NUM + r") ctrl1=0x[0-9a-f]{8}" +
+    r"LATCH-SETUP flags wait_ms=(?P<wait>" + NUM + r") ctrl1=0x(?P<ctrl1>[0-9a-f]{8})" +
     "".join(r" %s=(?P<%s>[01])" % (f, f) for f in
             ("frame_done", "frame_done_en", "vsync", "vsync_en", "underflow",
              "underflow_en")) + r"$")
@@ -203,6 +214,9 @@ def check_trials(run):
     """Recomputes every LATCH-OFFSET line from the trial lines."""
     groups = {}
     for (p, o, rep), t in run["trials"].items():
+        if t["cls"] not in (CLASS_CRC.get(t["crc"], "mixed"), "bad"):
+            raise Bad("trial pass=%d o_lines=%s rep=%d: class=%s does not follow from crc=%s" %
+                      (p, o, rep, t["cls"], t["crc"]))
         if (p, o) not in run["offsets"]:
             raise Bad("trials of pass=%d o_lines=%s have no LATCH-OFFSET line" % (p, o))
         groups.setdefault((p, o), {})[rep] = t
@@ -223,6 +237,58 @@ def check_trials(run):
             if value != int(row[name]):
                 raise Bad("%s: the trials give %s=%d, the LATCH-OFFSET line says %s" %
                           (where, name, value, row[name]))
+
+
+def check_facts(run):
+    """Lines that repeat a figure of another, or of the app."""
+    facts = run["facts"]
+    core, flags = facts.get("core"), facts.get("flags")
+    if core and 100 * abs(int(core["core_hz"]) - int(core["sys_hz"])) > int(core["sys_hz"]):
+        raise Bad("core_hz=%s is not sys_clock_hw_cycles_per_sec=%s" %
+                  (core["core_hz"], core["sys_hz"]))
+    if flags:
+        if int(flags["wait"]) != SETUP_WAIT_MS:
+            raise Bad("LATCH-SETUP wait_ms=%s, the app waits %d" % (flags["wait"], SETUP_WAIT_MS))
+        ctrl1 = int(flags["ctrl1"], 16)
+        for name, bit in CTRL1_BITS.items():
+            if int(flags[name]) != bool(ctrl1 & bit):
+                raise Bad("LATCH-SETUP %s=%s does not follow from ctrl1" % (name, flags[name]))
+    p = facts["period"]
+    frames, tmin, tmed, tmax, off, line = (int(p[k]) for k in
+                                           ("frames", "tmin", "tmed", "tmax", "off", "line"))
+    if frames != CAL_FRAMES:
+        raise Bad("LATCH-CAL frames=%d, the app measures %d" % (frames, CAL_FRAMES))
+    if not tmin <= tmed <= tmax:
+        raise Bad("LATCH-CAL t_ns_min, median and max are out of order")
+    if off > frames:
+        raise Bad("LATCH-CAL off_by_a_line=%d is more than the frames" % off)
+    if not core:  # the times are rounded to a cycle, and it is not known
+        return
+    # A cycle (the app divides in cycles) and the rounding to ns.
+    tol = 10 ** 9 // max(int(core["core_hz"]), 1) + 2
+    vtotal = int(facts["header"]["vtotal"])
+    if vtotal == 0 or abs(line - tmed / vtotal) > tol:
+        raise Bad("LATCH-CAL line_ns=%d is not t_ns_median / vtotal" % line)
+    far = max(tmed - tmin, tmax - tmed)
+    if (off == 0 and far > line + tol) or (off > 0 and far < line - tol):
+        raise Bad("LATCH-CAL off_by_a_line=%d does not go with t_ns_min and max" % off)
+
+
+def check_offsets(rows, line):
+    """The LATCH-OFFSET lines of one pass, each by itself and in their order."""
+    for i, r in enumerate(rows):
+        where = "pass=%s o_lines=%s" % (r["p"], r["o"])
+        n, lo, hi = int(r["n"]), int(r["w_ns_min"]), int(r["w_ns_max"])
+        if i and float(r["o"]) <= float(rows[i - 1]["o"]):
+            raise Bad("%s: the LATCH-OFFSET lines are not in the app's order" % where)
+        if sum(int(r[c]) for c in CLASSES) != n:
+            raise Bad("%s: the classes do not add up to n" % where)
+        if int(r["disagree"]) > n or int(r["cur_f1_b"]) > n:
+            raise Bad("%s: disagree or cur_f1_b is more than n" % where)
+        if lo > hi:
+            raise Bad("%s: w_ns_min is above w_ns_max" % where)
+        if any(abs(w - float(r["o"]) * line) > W_SLACK_LINES * line for w in (lo, hi)):
+            raise Bad("%s: a write time is not near its offset" % where)
 
 
 def frame_numbers(seq, count, repeats):
@@ -309,6 +375,15 @@ def check(run):
     if (run["writes"] or "flags" in facts) and (
             sorted(run["writes"]) != [1, 2, 3] or "flags" not in facts):
         raise Bad("LATCH-SETUP lines are missing: not writes 1 to 3 and the flags")
+    # An app that prints the parity lines prints these too.
+    if has_parity(run):
+        for key, what in (("core", "LATCH-INFO core_hz="),
+                          ("underflow", "LATCH-INFO underflow_events=")):
+            if key not in facts:
+                raise Bad("no %s line" % what)
+        if facts["latency"]["ns"] is not None and "poll_gap" not in facts:
+            raise Bad("no LATCH-CAL poll_gap_ns_max= line")
+    check_facts(run)
     results = run["results"]
     if 1 not in results:
         raise Bad("no LATCH-RESULT pass=1 line")
@@ -327,6 +402,7 @@ def check(run):
         if len(rows) != count or any(int(r["n"]) != repeats for r in rows):
             raise Bad("pass=%d: the header says %s=%s, the LATCH-OFFSET lines differ "
                       "(%d lines)" % (p, name, facts["header"][name], len(rows)))
+        check_offsets(rows, int(facts["period"]["line"]))
         r = results[p]
         said = r["reason"] or (int(r["last"]), int(r["first"]))
         if said != expected_result(rows):
@@ -401,9 +477,10 @@ def parity_section(names, runs):
         if not has_parity(run):
             old.append(name)
             continue
-        listed = [f for key, f in run["parity"].items()
-                  if f["depends"] == "1" or
-                  0 < int(run["offsets"][key]["next"]) < int(run["offsets"][key]["n"])]
+        # In the order of the offsets, whatever order the parity lines came in.
+        listed = [run["parity"][key] for key, row in run["offsets"].items()
+                  if run["parity"][key]["depends"] == "1" or
+                  0 < int(row["next"]) < int(row["n"])]
         for f in listed:
             rows.append([name, f["p"], f["o"]] +
                         ["%s of %d" % (f[q + "_next"],
