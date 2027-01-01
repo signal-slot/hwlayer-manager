@@ -11,14 +11,18 @@
 # src/main.c, the boot delay from its prj.conf, the blend bench's cases from its
 # cases[] table, the engine bench's warm and cold cases from its scenes[] table
 # and has_case(), the producer bench's cases from its targets[] table, the frame
-# bench's cases and spans from its cases[], span_name[] and span_used(), and the
+# bench's cases and spans from its cases[], span_name[] and span_used(), the
 # latch probe's write offsets and classes from coarse_lines[], FINE_OFFSETS and
-# class_name[]. Each app also gets a run whose cycle counter stops partway, as
-# its guard prints it, which the tools must refuse. The latch probe also gets a
-# run that ends status=ok without a figure, which its report must accept.
+# class_name[], and the LCDIFv2 latch probe's sweep points and tolerance from
+# delay_eighths[], outer_ns[], TOL_NS and its Kconfig. Each app also gets a run
+# whose cycle counter stops partway, as its guard prints it, which the tools must
+# refuse. The latch probe also gets a run that ends status=ok without a figure,
+# which its report must accept.
 #
 # The latch probe's log is shortened: 2 trials per write offset in place of the
-# 50 and 100 of its Kconfig (about 300 kB on a board, inferred).
+# 50 and 100 of its Kconfig (about 300 kB on a board, inferred). The LCDIFv2
+# latch probe's log is shortened in the same way: 2 repeats per point of both
+# sweeps in place of the 20 of its Kconfig.
 #
 # Pairs checked:
 #   capture -> extract.sh -> precompose-bench-summary.py
@@ -30,6 +34,7 @@
 #   capture (engine, producer) -> rt1170-engine-producer-report.py
 #   capture -> rt1170-frame-bench-report.py
 #   capture -> rt1170-latch-report.py
+#   capture -> rt1170-lcdifv2-report.py
 here=$(cd "$(dirname "$0")" && pwd)
 repo=$(cd "$here/.." && pwd)
 command -v python3 >/dev/null 2>&1 || { echo "skip: python3 missing"; exit 0; }
@@ -645,6 +650,98 @@ def latch_log(kind="figure", noisy=()):
     return console(lines, noisy), offsets
 
 
+# Repeats per sweep point in the shortened LCDIFv2 log.
+LCDIFV2_REPS = 2
+# Made-up frame period and D-cache clean time, ns.
+PERIOD_NS, CLEAN_NS = 16000 * 1000, 800 * 1000
+
+
+def lcdifv2_points(app):
+    """(sweep, at_ns) of every point, in the order of the app's two sweeps."""
+    def numbers(table):
+        return [int(v) for v in re.findall(r"-?\d+", app.table(
+            r"\b%s\[\] = \{(.*?)\};" % table, table + "[]"))]
+
+    symbol = "LCDIFV2_PROBE_PHASE_"
+    centre, step, steps = (kconfig_default("rt1170_lcdifv2_latch_probe", symbol + n)
+                           for n in ("CENTER_NS", "STEP_NS", "STEPS"))
+    outer = numbers("outer_ns")
+    half = len(outer) // 2
+    phase = ([centre + o for o in outer[:half]]
+             + [centre + i * step for i in range(-steps, steps + 1)]
+             + [centre + o for o in outer[half:]])
+    return ([("delay", e * PERIOD_NS // 8) for e in numbers("delay_eighths")]
+            + [("phase", at) for at in phase])
+
+
+def lcdifv2_log(noisy=(), stop=None):
+    """One run; returns (bytes, LCDIFV2-POINT lines). The flag sets only while
+    its interrupt is enabled, so every return is at a boundary; a call of the
+    phase sweep entered at or after the blanking start waits a period more.
+    stop: the cycle counter stops after that many points, in the second trial of
+    the next one."""
+    app = App("rt1170_lcdifv2_latch_probe")
+    points = lcdifv2_points(app)
+    sweeps = [s for s, _ in points]
+    # SHADOW_LOAD_EN, and another bit of CTRLDESCL5.
+    load, layer = 1 << 30, 1 << 31
+    lines = [app.line("LCDIFV2-BOOT ")] + app.boot() + [
+        app.line("LCDIFV2-PROBE v1", BOARD, HZ, 720, 1280, PERIOD_NS,
+                 sweeps.count("delay"), LCDIFV2_REPS, sweeps.count("phase"),
+                 LCDIFV2_REPS),
+        app.line("LCDIFV2-INFO display=", "display", 1, "panel", 1, 0),
+        app.line("LCDIFV2-INFO lcdifv2_root_hz=", 62000000, PERIOD_NS, 800,
+                 1316),
+        app.line("LCDIFV2-INFO dsi_dpi_root_hz=", 62000000, 24000000),
+        app.line("LCDIFV2-INFO dwt ", 0, 0, 0x40000001, 4012),
+        app.line("LCDIFV2-INFO buffers", 0x80000000, 0x801c2000, 1843200),
+        app.line("LCDIFV2-INFO at=start", 45012),
+        app.line("LCDIFV2-CAL clean_ns_min=", CLEAN_NS - 1000, CLEAN_NS,
+                 CLEAN_NS + 1000),
+        app.line("LCDIFV2-CAL calls=", define(app, "CAL_CALLS"),
+                 PERIOD_NS - 1000, PERIOD_NS, PERIOD_NS + 1000, 0,
+                 define(app, "TOL_NS"))]
+    done, status = 0, "ok"
+    for sweep, at_ns in points:
+        durs = []
+        for rep in range(LCDIFV2_REPS):
+            if done == stop and rep == 1:
+                lines.append(app.line("LCDIFV2-ERROR %s: counted", sweep
+                                      + " sweep", 100, 20, 0x01000000,
+                                      0x40000001))
+                lines.append(app.line("LCDIFV2-ERROR stopped at", sweep, at_ns,
+                                      rep))
+                status = "fail"
+                break
+            if sweep == "delay":
+                dur = CLEAN_NS + 20 * 1000
+            else:
+                dur = CLEAN_NS - at_ns + (PERIOD_NS if at_ns >= 0 else 900)
+            durs.append(dur)
+            lines.append(
+                app.start("LCDIFV2-CALL ", sweep, at_ns, rep, "ab"[rep % 2],
+                          1000, 1000 + dur * HZ // 10**9, at_ns, dur, 1, 900,
+                          "at", 0)
+                + app.start("0x%08x", load | layer)
+                + app.start(" l5_ret=", load | layer, layer)
+                + app.line(" set_last_ns=%d", 1000, 2000))
+        if status == "fail":
+            break
+        n = LCDIFV2_REPS
+        line = app.start("LCDIFV2-POINT ", sweep, at_ns, n, n, 0, 0, n, 0, n)
+        for name, low, high in (("dur_ns", min(durs), max(durs)),
+                                ("phase_ns", 900, 900),
+                                ("clear_first_ns", 2000, 2000)):
+            line += app.start(" %s_min=%d", name, low, name, high)
+        lines.append(line)
+        done += 1
+    lines.append(app.line("LCDIFV2-INFO calls=", 999, 0))
+    lines.append(app.line("LCDIFV2-INFO at=end", 395012))
+    lines.append(app.line("LCDIFV2-DONE status=%s", status, done,
+                          int(status != "ok")))
+    return console(lines, noisy), done
+
+
 # --- the tools ---------------------------------------------------------------
 
 def capture(name, data, done, timeout="30"):
@@ -718,6 +815,7 @@ SYNC = "tests/board/rt1170_sync_bench/host/summary.py"
 EP = "scripts/rt1170-engine-producer-report.py"
 FRAME = "scripts/rt1170-frame-bench-report.py"
 LATCH = "scripts/rt1170-latch-report.py"
+LCDIFV2 = "scripts/rt1170-lcdifv2-report.py"
 DATED = ("--date", "2026-12-30")
 CASE = r"\| (64x64|256x256|1920x120|1920x1080|960x540)-"
 
@@ -918,6 +1016,28 @@ check(rc == 0
       in text and "the frame-done event |" not in text,
       "latch report: status=ok with 'none reason=' accepted, no figure")
 
+data, count = lcdifv2_log(noisy=("LCDIFV2-PROBE",))
+rc, lcdifv2_path, got = capture("lcdifv2", data, "LCDIFV2-DONE")
+check(rc == 0 and got == data and count == 105,
+      "LCDIFv2 probe: capture exit 0, 18 delay and 87 phase points")
+check_boot("LCDIFv2 probe", got)
+rc, text = tool(LCDIFV2, *DATED, lcdifv2_path)
+# The sweep tables: n, at, off, vs_blank_before, sle_ret, sle_frame, sle_cleared.
+check(rc == 0 and len(re.findall(
+          r"^\| -?\d+ \| 2 \| 2 \| 0 \| 0 \| 2 \| 0 \| 2 \| ", text, re.M)) == 105
+      and "Every LCDIFV2-POINT line was checked against its LCDIFV2-CALL lines."
+      in text, "capture -> LCDIFv2 report: exit 0, 105 point rows, calls checked")
+check("| board | %s |" % BOARD in text
+      and "| 0 | 2 | 2 | 0 | 0 | 2 | 0 | 2 | 820000..820000 | 900..900 | "
+      "2000..2000 |" in text, "LCDIFv2 report: run facts and point row")
+# 18 delay points of 2 calls; those of one period and more are 10 of them.
+check("between at_ns=-500 and at_ns=0 (dur_ns grows by about T)." in text
+      and "That is inside the fine part." in text
+      and "| 10 | 20 | 0 | 0 | 0 |" in text
+      and "| l5_wait and l5_ret set, then clear: returned before the bit cleared "
+      "| 36 | 1000 to 1000 | 2000 to 2000 |" in text,
+      "LCDIFv2 report: cases A, B and C")
+
 # --- dates in 2027 -----------------------------------------------------------
 
 # The board sessions may run in 2027: the same captures through every tool that
@@ -936,7 +1056,8 @@ check(rc == 0 and "observed %sT10:00:00Z to %sT10:04:00Z" % (new_year, new_year)
 for label, args in (("engine", (EP, engine_path)),
                     ("producer", (EP, producer_path)),
                     ("frame", (FRAME, frame_path)),
-                    ("latch", (LATCH, latch_path))):
+                    ("latch", (LATCH, latch_path)),
+                    ("LCDIFv2", (LCDIFV2, lcdifv2_path))):
     rc, text = tool(args[0], "--date", new_year, args[1])
     check(rc == 0 and new_year in text and "2026-" not in text,
           "2027: %s report dated %s" % (label, new_year))
@@ -951,7 +1072,8 @@ for name, (data, count), done, want in (
         ("engine", engine_log(stop=5), "ENGINE-DONE", 5),
         ("producer", producer_log(stop=4), "PRODUCER-DONE", 4),
         ("frame", frame_log(stop=3), "FRAME-DONE", 3),
-        ("latch", latch_log("stopped"), "LATCH-DONE", 0)):
+        ("latch", latch_log("stopped"), "LATCH-DONE", 0),
+        ("lcdifv2", lcdifv2_log(stop=3), "LCDIFV2-DONE", 3)):
     rc, stopped[name], got = capture("stopped-" + name, data, done)
     check(rc == 1 and got == data and count == want
           and (done + " status=fail").encode() in got,
@@ -975,7 +1097,9 @@ for label, why, args in (
         ("frame report", "cycle counter stopped",
          (FRAME,) + DATED + (stopped["frame"],)),
         ("latch report", "cycle counter stopped",
-         (LATCH,) + DATED + (stopped["latch"],))):
+         (LATCH,) + DATED + (stopped["latch"],)),
+        ("LCDIFv2 report", "cycle counter stopped",
+         (LCDIFV2,) + DATED + (stopped["lcdifv2"],))):
     rc, text = tool(*args)
     check(rc == 1 and text == "" and why in tool.err,
           "stopped-counter log refused: " + label)
@@ -1043,7 +1167,8 @@ for name, data, done in (("blend", blend_log()[0], b"BENCH-DONE"),
                          ("engine", engine_log()[0], b"ENGINE-DONE"),
                          ("producer", producer_log()[0], b"PRODUCER-DONE"),
                          ("frame", frame_log()[0], b"FRAME-DONE"),
-                         ("latch", latch_log()[0], b"LATCH-DONE")):
+                         ("latch", latch_log()[0], b"LATCH-DONE"),
+                         ("lcdifv2", lcdifv2_log()[0], b"LCDIFV2-DONE")):
     data = data[:data.index(done)]
     rc, cuts[name], got = capture("cut-" + name, data, done.decode(), "2")
     check(rc == 2 and got == data,
@@ -1059,7 +1184,8 @@ for label, args in (
         ("engine report", (EP,) + DATED + (cuts["engine"],)),
         ("producer report", (EP,) + DATED + (cuts["producer"],)),
         ("frame report", (FRAME,) + DATED + (cuts["frame"],)),
-        ("latch report", (LATCH,) + DATED + (cuts["latch"],))):
+        ("latch report", (LATCH,) + DATED + (cuts["latch"],)),
+        ("LCDIFv2 report", (LCDIFV2,) + DATED + (cuts["lcdifv2"],))):
     rc, text = tool(*args)
     check(rc == 1 and text == "", "truncated log refused: " + label)
 
