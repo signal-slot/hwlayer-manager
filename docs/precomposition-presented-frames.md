@@ -2,7 +2,9 @@
 
 Written 2027-01-01 for plan #505, item `summary-page`. Host only: no board was run for this page. It summarises the
 `presented-compose` pages of 2026-12-31, in which the engine's CPU blend was really presented, and the two bench pages
-that closed a gap at the same time.
+that closed a gap at the same time. The runs and analyses added afterwards are in
+[Follow-up runs and analyses](#follow-up-runs-and-analyses); the sections before it use the first sets only unless they
+say otherwise.
 
 **This is a CPU blend, not hardware composition. It is non-milestone portability and timing evidence and never counts
 toward M1, M2 or M3.** The page decides nothing about a shadow buffer.
@@ -13,8 +15,9 @@ Tags: **observed 2026-12-31** (on the linked page), **inferred** (every ratio, d
 ## Result in short
 
 - All six boards compose and present the frame, and no frame was dropped (observed 2026-12-31).
-- A composed frame takes **7 to 11 refresh periods**, against 1 for the same scene uncomposed on the five boards that
-  have a control (inferred). The blend is nearly the whole commit call.
+- The usual (median) composed frame takes **7 to 11 refresh periods**, against 1 for the same scene uncomposed on the
+  five boards that have a control (inferred). Single frames go from 6 to 14 in the first sets, and from 5 to 16 with the
+  follow-up sets. The blend is nearly the whole commit call.
 - The blend inside a presented frame is close to the bench's blend for the same pixels and **always the longer one**:
   by 1.1 to 6.6 % (inferred). The cause is not measured.
 - These runs give sums and upper bounds for the open terms of the latch budget, and none of the terms alone (inferred).
@@ -119,7 +122,11 @@ of run medians overlap.
 | reTerminal CM4, A72, `ondemand` | 114.158 to 115.839 | 111.178 to 111.188 | +4.6 | 1.042 | close, 4.2 % longer |
 
 - **One known difference in the work:** `blend_us` maps and unmaps the dumb buffers in every frame, the bench maps them
-  once, outside its timer (read from source). Whether that explains a difference is **not measured**.
+  once, outside its timer (read from source). The measured cost of mapping is large enough for the difference on the
+  SL1680 and the NanoPC-T6 A55, too small on the Raspberry Pi 5 under `performance`, the NanoPC-T6 A76 and both
+  OK3572-C cores, and not compared on the other rows
+  ([`presented-blend-vs-bench-source.md`](presented-blend-vs-bench-source.md), inferred). Whether mapping is the cause
+  is **not measured**.
 - **NanoPC-T6, A76:** single blends vary widely, from 81.9 to 170.2 ms presented and from 81.7 to 168.0 ms in the bench
   (the bench range is observed 2026-12-31, the presented one a statistic of the records, inferred). The ratio of two
   medians is less certain there. The cause of the spread is not measured.
@@ -262,6 +269,107 @@ iterations per run:
 - "Left" has to hold every other term of the budget, so a positive value does not say that a frame can be presented in
   time (inferred).
 
+## Follow-up runs and analyses
+
+Added by plan #505, item `summary-extras`. Host only. The figures are those of the linked pages; their steady-state
+medians and period counts were recomputed from the committed raw logs with `compose-latch-metrics.py` and
+`presented-compose-summary.py` and agree (2027-01-01).
+
+### Follow-up sets beside the first sets
+
+Steady state, submission 1 left out, medians of the run medians (one run: its median), times in ms as precise as the
+linked page gives them. Blend is observed on the page's date; the other figures are inferred or, for the sequence
+differences, as tagged on the page.
+
+| Board, core | Set | Governor | Runs | Blend | Commit without the blend | Commit to flip | `flip_seq_diff`: frames |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Raspberry Pi 5, A76 | [first](observed/presented-compose-rpi5-2026-12-31.md) | `ondemand` | 5 | 101.276 | 0.030 | 116.284 | 7: 1495 |
+| | [first](observed/presented-compose-rpi5-2026-12-31.md) | `performance` | 5 | 99.747 | 0.028 | 116.367 | 7: 1495 |
+| | [follow-up](observed/presented-extra-rpi5-2026-12-31.md) | `performance` | 2 | 99.730 | 0.029 | 116.366 | 7: 598 |
+| NanoPC-T6, A76 | [first](observed/presented-compose-nanopc-t6-2026-12-31.md) | `performance` | 5 | 138.408 | 0.094 | 147.376 | 6: 44, 7: 2, 8: 151, 9: 665, 10: 323, 11: 310 |
+| | [follow-up](observed/presented-extra-nanopc-t6-2027-01-01.md) | `ondemand` | 3 | 138.3 | 0.100 | 147.2 | 5: 19, 6: 3, 7: 1, 8: 305, 9: 179, 10: 216, 11: 174 |
+| OK3572-C, A73 | [first](observed/presented-compose-ok3572-c-2026-12-31.md) | `performance` | 5 | 141.699 | 0.199 | 145.436 | 9: 1494, 10: 1 |
+| OK3572-C, A53 | [first](observed/presented-compose-ok3572-c-2026-12-31.md) | `performance` | 5 | 147.800 | 0.257 | 162.930 | 10: 1495 |
+| OK3572-C, unpinned (A73 at the one reading of each run) | [follow-up](observed/presented-extra-ok3572-c-2026-12-31.md) | `schedutil` | 3 | 141.742 | 0.198 | 145.423 | 9: 894, 10: 3 |
+| SL1680, A73 | [first](observed/presented-compose-sl1680-2026-12-31.md), master and lease | `schedutil` | 10 | 117.277 | 0.181 | 128.824 | 8: 2990 |
+| | [follow-up](observed/presented-extra-sl1680-2026-12-31.md), lease | `performance` | 5 | 117.266 | 0.185 | 128.835 | 8: 1495 |
+| STM32MP257F-DK, A35 | [first](observed/presented-compose-stm32mp257f-dk-2026-12-31.md) | `performance` | 5 | 167.443 | 0.271 | 177.980 | 11: 1467, 12: 20, 13: 6, 14: 2 |
+| | [follow-up](observed/presented-extra-stm32mp257f-dk-2027-01-01.md) | `schedutil` | 5 | 167.669 | 0.273 | 177.970 | 11: 1479, 12: 11, 13: 3, 14: 1, 16: 1 |
+| | [follow-up](observed/presented-extra-stm32mp257f-dk-2027-01-01.md), same session | `performance` | 2 | 167.594 | 0.272 | 177.9825 | 11: 591, 12: 5, 13: 2 |
+| reTerminal CM4, A72 | [first](observed/presented-compose-reterminal-2026-12-31.md) | `ondemand` | 5 | 115.817 | 0.199 | 127.822 | 8: 1494, 9: 1 |
+| | [follow-up](observed/presented-extra-reterminal-2027-01-01.md) | `performance` | 5 | 114.966 | 0.238 | 127.797 | 8: 1495 |
+| | [follow-up](observed/presented-extra-reterminal-2027-01-01.md), same session | `ondemand` | 1 | 113.225 | 0.216 | 127.819 | 8: 299 |
+
+The follow-up controls, uncomposed, with the whole commit call:
+
+| Board, core | Governor | Runs | Commit call | Commit to flip | `flip_seq_diff`: frames |
+| --- | --- | --- | --- | --- | --- |
+| [Raspberry Pi 5, A76](observed/presented-extra-rpi5-2026-12-31.md) | `performance` | 3 | 0.016 | 16.907 | 1: 897 |
+| [NanoPC-T6, A55](observed/presented-extra-nanopc-t6-2027-01-01.md) (the first control ran on the A76) | `performance` | 2 | 0.054 | 12.0 | 1: 598 |
+| [OK3572-C, core not measured](observed/presented-extra-ok3572-c-2026-12-31.md) | `schedutil` | 1 | 0.121 | 13.103 | 1: 299 |
+| [STM32MP257F-DK, A35](observed/presented-extra-stm32mp257f-dk-2027-01-01.md) | `schedutil` | 1 | 0.128 | 13.449 | 1: 299 |
+| [reTerminal CM4, A72](observed/presented-extra-reterminal-2027-01-01.md) | `performance` | 2 | 0.1055 | 15.1195 | 1: 598 |
+
+- **No follow-up set changes a board's median number of periods** (inferred). On the NanoPC-T6 A76 under `ondemand` the
+  most frequent count of the three runs is 8, against a median of 9. Commit to flip of the controls says where
+  in the period the commit fell, so it is not a speed figure.
+- **Governor:** no effect on the usual frame is visible on the Pi 5, the NanoPC-T6 A76, the SL1680, the STM32MP257F-DK
+  or the reTerminal beyond what the table shows, except the Pi 5's 1.5 ms shorter blend under `performance` than under
+  `ondemand` in the first sets (inferred). The sets are different sessions except where marked, and on the STM32MP257F-DK
+  and the reTerminal the clock samples read the maximum under the scaling governor too, so this says nothing about a
+  lower clock. The OK3572-C set also differs in core pinning.
+- The NanoPC-T6 follow-up has two more `ondemand` runs of 1200 frames, not in the table, with median blends of 137.1
+  and 138.9 ms (inferred).
+- Left out, as their pages say: the OK3572-C `sampled-*` set, which its state sampler disturbed, and the Pi 5
+  `card-stdout-*` first pass, which wrote its output straight to the SD card.
+
+### The second NanoPC-T6
+
+**Agreement of the presented frame is not measured.** [This unit](observed/presented-compose-nanopc-t6-2-2026-12-31.md)
+had no connected display output, so every harness run was refused before its first commit (observed 2026-12-31). It adds
+no row above and does not confirm the first unit's presented figures. Only its bench, which presents nothing, can be
+compared: the 960x540 `opaque` `blend` takes 1.04 times (A76) and 1.03 times (A55) the first unit's time (inferred),
+with another kernel, a lower temperature and no sink scanning out.
+
+### Pictures
+
+A picture is a KVM still of single frames; it says nothing about the other frames or about timing.
+
+| Board | Composed picture | Page |
+| --- | --- | --- |
+| Raspberry Pi 5 | yes, the expected scene (observed 2026-12-31) | [follow-up](observed/presented-extra-rpi5-2026-12-31.md) |
+| NanoPC-T6, first unit | **not measured**: the capture did not show the scene | [follow-up](observed/presented-extra-nanopc-t6-2027-01-01.md) |
+| NanoPC-T6, second unit | not measured: nothing presented | [second unit](observed/presented-compose-nanopc-t6-2-2026-12-31.md) |
+| OK3572-C | yes, the expected scene (observed 2026-12-31) | [follow-up](observed/presented-extra-ok3572-c-2026-12-31.md) |
+| SL1680 | yes, the expected scene (observed 2026-12-31) | [follow-up](observed/presented-extra-sl1680-2026-12-31.md) |
+| STM32MP257F-DK | yes, one still (observed 2026-12-31) | [first](observed/presented-compose-stm32mp257f-dk-2026-12-31.md) |
+| reTerminal CM4 | yes, one still (observed 2026-12-31) | [first](observed/presented-compose-reterminal-2026-12-31.md) |
+
+### The blend difference
+
+`blend_us` of a presented frame includes mapping and unmapping both dumb buffers in every frame; the bench's `blend`
+maps them once before its timer. Neither covers a sync call, a background clear or record printing (read from source,
+[`presented-blend-vs-bench-source.md`](presented-blend-vs-bench-source.md)). The mapping cost measured on the map and
+direct bench pages is large enough for the difference only on the SL1680 and the NanoPC-T6 A55, and "large enough" does
+not show that it is the cause (inferred, same page). Two follow-up sets ran their own bench under `performance`: on the
+SL1680 the presented blend is 1.011 times the bench's, 1.26 ms longer (1.27 ms under `schedutil`), and on the reTerminal
+1.034 times, 3.8 ms longer (ratio 1.042 under `ondemand`) (inferred, their follow-up pages). The split of `blend_us`
+into mapping and blending is not measured.
+
+### Late frames
+
+In the first sets, where a set has frames with more periods than its usual count, the longer part is mostly the blend:
+616 of 633 on the NanoPC-T6 A76 and 27 of 28 on the STM32MP257F-DK, plus one frame each on the OK3572-C A73 and the
+reTerminal; why the blend was longer is not measured
+([`presented-frame-late-frames.md`](presented-frame-late-frames.md), inferred). Separately, some frames take one period
+more than the commit's return time predicts, having returned at most 0.26 ms before the predicted boundary (Pi 5: 56 us;
+T6 A76: 257 us); where the cut-off really lies is not measured (same page, inferred). That page counts submission 2, so
+its counts (217 such frames on the T6 A76, 7 and 167 on the Pi 5) differ slightly from those of the terms outputs above.
+It does not cover the follow-up sets. Of those, the
+[STM32MP257F-DK](observed/presented-extra-stm32mp257f-dk-2027-01-01.md) had 16 of 1495 late frames under `schedutil` and
+7 of 598 under `performance`, each with a blend above its run's median, with no ssh login during the runs (observed
+2027-01-01); the cause is not measured.
+
 ## Lines for files that other plans hold
 
 Plans #490, #495 and #504 hold these files, so nothing was edited there. Proposed for later:
@@ -273,7 +381,7 @@ Plans #490, #495 and #504 hold these files, so nothing was edited there. Propose
 - "A shadow path with the overlay in cacheable memory, and refresh of the shadow, on the board not run with them (the
   A35)": now measured there, same page. The second half of that item (governor as found against `performance`) stays.
 - "A presented composed frame through the shadow ... on any board" stays. Add: "With today's in-place blend it is
-  measured on six boards (observed 2026-12-31): 7 to 11 refresh periods per frame,
+  measured on six boards (observed 2026-12-31): usually 7 to 11 refresh periods per frame,
   [`precomposition-presented-frames.md`](precomposition-presented-frames.md)."
 - The reTerminal CM4 gets its first bench figures in §9.1 and Table 9.1e, from its 2026-12-31 bench page.
 
@@ -298,6 +406,10 @@ Plans #490, #495 and #504 hold these files, so nothing was edited there. Propose
 - [`precomposition-presented-frames/`](precomposition-presented-frames/): outputs of `presented-frame-terms.py` for that page.
 - [`presented-frame-flip-time-source.md`](presented-frame-flip-time-source.md): what `flip_ns` and `flip_sequence` mean on the six presented-frame boards, read from source.
 - [`presented-blend-vs-bench-source.md`](presented-blend-vs-bench-source.md): what the blend time of a presented frame and of the bench covers, read from source.
+- [`presented-frame-late-frames.md`](presented-frame-late-frames.md): which presented composed frames took extra or fewer refresh periods, from the committed logs.
+- [`observed/presented-compose-rpi5-2026-12-31.md`](observed/presented-compose-rpi5-2026-12-31.md), [`nanopc-t6`](observed/presented-compose-nanopc-t6-2026-12-31.md), [`ok3572-c`](observed/presented-compose-ok3572-c-2026-12-31.md), [`sl1680`](observed/presented-compose-sl1680-2026-12-31.md), [`stm32mp257f-dk`](observed/presented-compose-stm32mp257f-dk-2026-12-31.md), [`reterminal`](observed/presented-compose-reterminal-2026-12-31.md): presented composed frames, first sets.
+- [`observed/presented-extra-rpi5-2026-12-31.md`](observed/presented-extra-rpi5-2026-12-31.md), [`nanopc-t6`](observed/presented-extra-nanopc-t6-2027-01-01.md), [`ok3572-c`](observed/presented-extra-ok3572-c-2026-12-31.md), [`sl1680`](observed/presented-extra-sl1680-2026-12-31.md), [`stm32mp257f-dk`](observed/presented-extra-stm32mp257f-dk-2027-01-01.md), [`reterminal`](observed/presented-extra-reterminal-2027-01-01.md): follow-up runs (other governors, controls, pictures).
+- [`observed/presented-compose-nanopc-t6-2-2026-12-31.md`](observed/presented-compose-nanopc-t6-2-2026-12-31.md): second NanoPC-T6, no display connected, nothing presented; bench only.
 ```
 
 **[`scripts/README.md`](../scripts/README.md), index lines:**
@@ -319,13 +431,7 @@ Plans #490, #495 and #504 hold these files, so nothing was edited there. Propose
 - Other overlay sizes, pixel formats, blend kinds and outputs in a presented frame.
 - The same run on the Armadillo-X2, the Raspberry Pi 4, the Verdin AM62P and the i.MX 8M Nano EVK, and the one-frame
   bench path on the i.MX 8M Nano EVK.
-- On the six pages summarised here, other governors than those in the table, and the picture on four boards: only the
-  reTerminal and STM32MP257F-DK pages have a still.
-
-Follow-up pages of the same plan close some of these points. Their figures are **not** in the tables above:
-[Raspberry Pi 5](observed/presented-extra-rpi5-2026-12-31.md),
-[OK3572-C](observed/presented-extra-ok3572-c-2026-12-31.md),
-[SL1680](observed/presented-extra-sl1680-2026-12-31.md), the
-[second NanoPC-T6](observed/presented-compose-nanopc-t6-2-2026-12-31.md) (no display connected, nothing presented) and
-[`presented-blend-vs-bench-source.md`](presented-blend-vs-bench-source.md), which compares the blend difference with the
-bench's mapping cost.
+- A presented frame on the second NanoPC-T6, and a picture of the composed frame on either unit.
+- A presented frame at a clock below the maximum on the STM32MP257F-DK; composed runs on the NanoPC-T6 A55 under
+  `ondemand`; an unpinned run that lands on an OK3572-C A53; the Raspberry Pi 5 under `ondemand` in the follow-up session.
+- A presented frame under any other governor than those in the tables above.
