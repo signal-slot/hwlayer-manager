@@ -1,0 +1,18 @@
+# Options of the RT1170 event-delay app (tests/board/rt1170_event_delay).
+
+mainmenu "RT1170 frame event to engine delay"
+
+config EVENT_DELAY_FRAMES
+	int "Measured frames per case (after the untimed warm-up frames)"
+	default 600
+	range 100 2000
+
+config EVENT_DELAY_POLL_PERIOD_US
+	int "Period of the client that polls, in microseconds"
+	default 1000
+	range 200 10000
+	help
+	  Rounded up to whole kernel ticks. The EVENT-DELAY-POLL line gives the
+	  period that was used.
+
+source "Kconfig.zephyr"
