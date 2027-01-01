@@ -559,7 +559,7 @@ at any tested size (sizes and kinds as each page ran them; inferred):
 | Raspberry Pi 5, A76 | 3, 2; misses 1920x1080 `premul25` (18.067 ms) | 3, 2 (`ondemand`: 4, 3) |
 | OK3572-C, A53 | 3, 0; misses 1920x120, all kinds | 3, 0 |
 | OK3572-C, A73 | 6, 4; misses 960x540 `opaque` (19.985 ms) and `premul100` (20.680 ms) | 5, 4 |
-| Armadillo-X2, A53 | 3, 1; misses 1920x120 `opaque` and `premul100` | 3, 1, by 0.005 ms (`ondemand`: 3, 0) |
+| Armadillo-X2, A53 | 3, 1; misses 1920x120 `opaque` and `premul100` | 3, 1 (1920x120 `premul25`, 0.005 ms to spare, so not a clear fit; `ondemand`: 3, 0) |
 | NanoPC-T6, A76 | 5, 5 | 5, 5 |
 | NanoPC-T6, A55 | 3, 2; misses 1920x120 `premul100` (16.733 ms) | 2, 1 (`ondemand`: 3, 1) |
 | Raspberry Pi 4, A72 | 5, 3; misses 960x540 `opaque` (18.573 ms) and `premul100` (20.319 ms) | 4, 4 |
@@ -1017,12 +1017,13 @@ exposes no cpuidle states. Against the periods of the modes the AM62P and the
 Pi 4 show (16.994 and 16.647 ms) their fits are the same as against 16.667 ms
 (inferred).
 
-Shorter gaps were also run on four boards, under the governor as found: 2000,
+Shorter gaps were also run on five boards, under the governor as found: 2000,
 4000 and 8000 us on the Pi 5 and the OK3572-C, and 1000, 4000, 8000 and 12000 us
-on the NanoPC-T6 and the Pi 4. On the Pi 5 (`ondemand`, five sizes) no median is more than
+on the NanoPC-T6, the Pi 4 and the X2. On the Pi 5 (`ondemand`, five sizes) no median is more than
 2 % above back to back at 2000 us, one of 30 cases at 4000 us (64x64), seven at
 8000 us (64x64 and 256x256) and none at 960x540 or 1920x1080 at any gap; by
-median no fit changes, by largest iteration some do from 2000 us on
+median no fit changes, by largest iteration some do from 2000 us on (at 2000
+and 4000 us each on one run of five)
 ([observed 2026-12-30](observed/precompose-bench-gap-sweep-rpi5-2026-12-30.md)).
 On the OK3572-C (`schedutil`, 960x540 and 1920x1080) the A53 shows no rise at
 any gap; the A73 shows none at 2000 or 4000 us, one at 8000 us (960x540
@@ -1034,7 +1035,8 @@ ratios and fits inferred). On the NanoPC-T6 (`ondemand`, four sizes up to
 above back to back at 1000 us, one at 4000 us, three at 8000 us, three at
 12000 us and three at 16667 us, all at 64x64; no fit changes by median, and by
 largest iteration 256x256 `opaque`, mapped, no longer fits from 8000 us
-(16.830 to 16.898 ms) and one 1920x120 `premul100`, heap, iteration at 1000 us
+(16.830 to 16.898 ms; one run of five at 8000 and at 12000 us, four at
+16667 us) and one 1920x120 `premul100`, heap, iteration at 1000 us
 is over (16.832 ms). The A76 has 6, 11, 12, 13 and 15 such cases at the five
 gaps, with 256x256 cases up to 1.37 times already at 1000 us. Its runs land on
 several speed levels for the same work (cause **not measured**), so these onsets
@@ -1048,6 +1050,27 @@ than 2 % above back to back at 1000, 4000, 8000, 12000 and 16667 us, all at
 64x64 or 256x256 and by at most 9.4 %, except 256x256 `premul25`, mapped, at
 16667 us (4.371 to 5.976 ms); no fit changes by median or by largest iteration
 ([observed 2026-12-30](observed/precompose-bench-gap-sweep-rpi4-2026-12-30.md);
+ratios and fits inferred).
+
+On the X2 (`ondemand`, unpinned, the same four sizes) the first tested gap with a
+median more than 2 % above back to back is: 1000 us for all six 64x64 cases
+(1.07 to 1.21 times, +0.02 to +0.07 ms); 4000 us for 256x256 `opaque` and
+`premul25`, heap (1.07 to 1.21 times, +0.25 to +0.80 ms); 4000 us for 256x256
+`premul100`, heap, but only by 2.1 % (+0.09 ms), with 1.20 to 1.21 times
+(+0.81 to +0.87 ms) from 8000 us; 8000 us for 256x256 mapped (1.05 to 1.11
+times, +0.44 to +1.18 ms); 8000 us for 1920x120 heap (1.07 to 1.13 times at
+8000 and 12000 us, +1.0 to +1.5 ms, and 1.01 to 1.03 at 16667 us); and 8000 us
+for 960x540 heap (1.03 to 1.05 times, +0.9 to +1.0 ms, and 1.01 to 1.02 at
+16667 us). The mapped 960x540 and 1920x120 medians rise by at most 1.022 times
+(+1.0 ms), and no onset is given for them. The effect does not grow steadily with
+the gap: at 1920x120, 960x540 and 256x256 mapped it is smaller at 16667 us than
+at 8000 and 12000 us. Under `performance`, run at 8000 and 16667 us only, pacing
+adds at most 1.031 times and 0.15 ms, and no onset can be given. No fit changes
+by median under either governor. By largest iteration one does, under
+`ondemand`: 1920x120 `premul100`, heap, fits back to back (14.789 ms) and is over
+the period at every paced gap (16.829 to 17.354 ms), at 1000 us on one run of
+five
+([observed 2026-12-31](observed/precompose-bench-gap-sweep-armadillo-x2-2026-12-31.md);
 ratios and fits inferred).
 
 ### 9.5 Does a shadow buffer plus copy beat the in-place mapped blend?
@@ -1272,10 +1295,10 @@ Not measured, still:
 - On those seven boards, a frame paced by a display. The paced runs of §9.4
   sleep a minimum time, are not display-locked, do not prove that the core was
   idle and present no frame. Gaps other than 0 and 16667 us on the SL1680 and
-  the AM62P (the X2's gap sweep is on its own page and not summarised here),
-  gaps between 0 and 1000 us on the T6 and the Pi 4 and between 0 and 2000 us on
-  the Pi 5 and the OK3572-C, shorter gaps under `performance`, and the clock
-  during a single iteration.
+  the AM62P, gaps between 0 and 1000 us on the T6, the Pi 4 and the X2 and
+  between 0 and 2000 us on the Pi 5 and the OK3572-C, shorter gaps under
+  `performance` (the X2 ran 8000 us only), and the clock during a single
+  iteration.
 - A presented composed frame through the shadow, with its commit-to-latch time,
   on any board.
 
