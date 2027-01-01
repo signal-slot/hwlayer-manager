@@ -71,9 +71,11 @@ if found != EXPECTED:
         if fmt not in EXPECTED:
             print("new in src/main.c: %r" % fmt, file=sys.stderr)
     sys.exit("the printk formats of src/main.c are not those the report reads")
-for needed in ("#define TOL_NS 5000 ",
-               "outer_ns[] = {-1000000, -300000, -100000, 100000, 300000, 1000000};"):
-    if needed not in text:
+flat = " ".join(text.split())
+for needed in ("#define TOL_NS 5000 ", "#define SETTLE_CALLS 8 ", "#define CAL_CALLS 120 ",
+               "outer_ns[] = {-1000000, -300000, -100000, 100000, 300000, 1000000};",
+               "delay_eighths[] = {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 12, 14, 16, 20, 24, 28, 32};"):
+    if needed not in flat + " ":
         sys.exit("src/main.c no longer has: " + needed)
 
 (BOOT, DWT, NONE_R, RANGE, CLEAN, PERIOD, CALL, HEX, NONE, L5, SETN, SETS, POINT, NL, DONE,
@@ -81,7 +83,8 @@ for needed in ("#define TOL_NS 5000 ",
 
 T, C = 16000000, 800000          # synthetic period and clean time, ns
 SLE, LAYER = 1 << 30, 1 << 31
-EIGHTHS = (0, 2, 7, 8, 12)
+EIGHTHS = (0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 12, 14, 16, 20, 24, 28, 32)
+HZ, PIXEL_HZ = 996000000, 65600000  # 800 x 1312 pixels in T
 OUTER = (-1000000, -300000, -100000, 100000, 300000, 1000000)
 
 
@@ -110,11 +113,11 @@ def make(mode="wait", calls=True, steps=4, step=500, centre=0, reps=3, tweak=Non
              [centre + o for o in OUTER[3:]])
     out = ["SYNTHETIC LOG made by rt1170-lcdifv2-report.test.sh: no board, no measurement",
            BOOT,
-           PROBE % ("SYNTHETIC-not-a-board", 996000000, 720, 1280, T, len(delay), reps,
+           PROBE % ("SYNTHETIC-not-a-board", HZ, 720, 1280, T, len(delay), reps,
                     len(phase), reps),
            DISPLAY % ("synthetic-display", 1, "synthetic-panel", 1, 0),
-           ROOT % (1000000, T, 800, 1312),
-           DSI % (1000000, 500000),
+           ROOT % (PIXEL_HZ, T, 800, 1312),
+           DSI % (PIXEL_HZ, 500000),
            DWT % (1, 1, 1, 100),
            BUFFERS % (0x80000000, 0x80200000, 1843200),
            START % 45001,
@@ -131,8 +134,10 @@ def make(mode="wait", calls=True, steps=4, step=500, centre=0, reps=3, tweak=Non
                 made.append(c)
                 if not calls:
                     continue
-                line = CALL % (sweep, at_ns, rep, "ab"[rep % 2], 1000, 2000, at_ns, c["dur"],
-                               1, c["phase"], c["pos"], 4 if c["blank"] else 0)
+                line = CALL % (sweep, at_ns, rep, "ab"[rep % 2], 1000,
+                               1000 + (c["dur"] * HZ + 500000000) // 10**9,
+                               T + c["phase"] - c["dur"], c["dur"], 1, c["phase"], c["pos"],
+                               4 if c["blank"] else 0)
                 line += NONE if c["wait"] is None else HEX % c["wait"]
                 line += L5 % (c["ret"], c["frame"])
                 if c["clear"] is None:
@@ -247,6 +252,22 @@ edit("point-range", "LCDIFV2-POINT", "dur_ns_max=820000", "dur_ns_max=820001")
 edit("point-clear", "LCDIFV2-POINT", "clear_first_ns_min=2000", "clear_first_ns_min=1999")
 edit("totals", "LCDIFV2-INFO calls=", "off_returns=0", "off_returns=1")
 drop("no-period", "LCDIFV2-CAL calls=")
+# A digit lost from a value that another value of the log repeats.
+edit("panel", "LCDIFV2-PROBE", "panel=720x", "panel=72x")
+edit("dsi", "LCDIFV2-INFO dsi_", "dsi_dpi_root_hz=65600000", "dsi_dpi_root_hz=6560000")
+edit("from-root", "LCDIFV2-INFO lcdifv2_root", "from_root=16000000", "from_root=1600000")
+edit("cal-calls", "LCDIFV2-CAL calls=", "calls=120", "calls=12")
+edit("clean-order", "LCDIFV2-CAL clean", "median=800000", "median=80000")
+edit("t-spread", "LCDIFV2-CAL calls=", "t_ns_min=15999900", "t_ns_min=1599990")
+edit("totals-calls", "LCDIFV2-INFO calls=", "calls=999", "calls=99")
+edit("uptime", "LCDIFV2-INFO at=end", "uptime_ms=90000", "uptime_ms=9000")
+edit("delay-at", "LCDIFV2-POINT sweep=delay", "at_ns=24000000", "at_ns=22000000", nocalls, 11)
+edit("cleared-none", "LCDIFV2-POINT", "sle_cleared=3", "sle_cleared=0", nocalls)
+edit("call-cycles", "LCDIFV2-CALL", "entry_cyc=1000", "entry_cyc=100")
+edit("call-pos", "LCDIFV2-CALL", "phase_ns=900 ", "phase_ns=90000 ")
+edit("set-after-clear", "LCDIFV2-CALL", "clear_first_ns=2000", "clear_first_ns=200")
+edit("listed-phase", "LCDIFV2-CALL sweep=delay at_ns=24000000 rep=0", "entry_ns=", "entry_ns=1",
+     make(tweak=odd))
 EOF
 python3 -I "$dir/gen.py" "$dir" "$source_c" || exit 1
 
@@ -284,7 +305,7 @@ has 'That is inside the fine part.'
 has 'vs_blank_before=0 and off=0 at every point: B did not occur in this run.'
 has 'A return at one is no proof of a correct wait. off=0 does not exclude case A.'
 has 'under T/2: **0**.'
-has '| l5_wait and l5_ret set, then clear: returned before the bit cleared | 15 | 1000 to 1000 | 2000 to 2000 |'
+has '| l5_wait and l5_ret set, then clear: returned before the bit cleared | 54 | 1000 to 1000 | 2000 to 2000 |'
 cp "$dir/out" "$dir/good.out"
 for same in lf stamped; do
     ok "$same"
@@ -351,6 +372,20 @@ refused point-range 'the LCDIFV2-CALL lines give dur_ns_max=820000'
 refused point-clear 'the LCDIFV2-CALL lines give clear_first_ns_min=2000'
 refused totals 'off_returns=1'
 refused no-period "no 'LCDIFV2-CAL calls=' line"
+refused panel 'does not go with the buffers'
+refused dsi 'is not lcdifv2_root_hz'
+refused from-root 'but htotal, vtotal and lcdifv2_root_hz give'
+refused cal-calls 'the app prints 120 and 5000'
+refused clean-order 'clean_ns: not min <= median <= max'
+refused t-spread 'more than tol_ns from the median'
+refused totals-calls 'this run makes at least'
+refused uptime 'before at=start'
+refused delay-at 'eighths of t_ns_median'
+refused cleared-none 'does not go with clear_first_ns'
+refused call-cycles 'but entry_cyc, ret_cyc and core_hz give'
+refused call-pos 'does not go with phase_ns'
+refused set-after-clear 'is after clear_first_ns'
+refused listed-phase 'but entry_ns, dur_ns, boundary and t_ns_median give'
 
 # Usage and read errors: exit 2.
 for args in "synthetic-good.log" "--date 2026-13-01 synthetic-good.log" "--date 2026-12-31" \
