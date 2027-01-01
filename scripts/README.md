@@ -179,8 +179,13 @@ Data that tests read is under [`testdata/`](testdata/).
 - [`rt1170-engine-producer-report.py`](rt1170-engine-producer-report-README.md): tables from engine-bench and producer-bench console logs.
 - [`rt1170-blend-vs-memory.py`](rt1170-blend-vs-memory-README.md): RT1170 blend cycles per pixel next to the mem-bench cycles per word; the ratio is inferred.
 - [`rt1170-latch-report.py`](rt1170-latch-report-README.md): frame period, write offsets and latch window g from latch-probe console logs.
+- [`rt1170-lcdifv2-report.py`](rt1170-lcdifv2-report-README.md): checks an LCDIFv2 latch-probe console log and prints its sweep tables and the app README's cases A to C.
+- [`rt1170-elcdif-underflow-report.py`](rt1170-elcdif-underflow-report-README.md): checks an eLCDIF underflow-probe console log, prints its part tables and gives the app README's reading for each part.
 - [`rt1170-frame-bench-report.py`](rt1170-frame-bench-report-README.md): tables from frame-bench console logs.
 - [`rt1170-clock-check.py`](rt1170-clock-check-README.md): the RT1170 core clock against host time, from a capture with `--times`.
+- [`rt1170-blend-bounds.py`](rt1170-blend-bounds-README.md): checks a blend-bench log against the bounds worked out before the measurement.
+- [`rt1170-frame-bounds.py`](rt1170-frame-bounds-README.md): checks frame, engine and producer bench logs against the bounds worked out before the measurement.
+- [`rt1170-tcm-compare.py`](rt1170-tcm-compare-README.md): one table comparing the two tcm-bench images with the expected differences.
 
 ## libliftoff cross-check
 
