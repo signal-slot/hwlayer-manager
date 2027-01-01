@@ -47,7 +47,7 @@ run as root while the bench held its mapping (run 1), observed 2026-12-26:
 - `/sys/kernel/debug/dri/0/framebuffer` exists; it was not read (it shows no attribute).
 
 So no interface of this kernel shows the user mapping's attribute: **not measured**. Absence of `dma-coherent` supports
-a non-cacheable (Normal-NC / write-combine) user mapping for a `dma_mmap_wc` driver — **inferred**, together with the 7-8
+a non-cacheable (Normal-NC / write-combine) user mapping for a `dma_mmap_wc` driver — **inferred**, together with the 7-11
 times heap : mapped gap below; the source prediction is not a reading.
 
 ## Results
@@ -63,9 +63,9 @@ name). The spread column is that of `shadow`.
 
 | overlay | kind | covered px | blend+sync ms | heap ms | shadow-blend ms | shadow-copy ms | shadow ms | shadow spread % | blend+sync ns/px | shadow ns/px | shadow : blend+sync | heap : blend+sync |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
-| 64x64 | opaque | 4096 | 1.316 | 0.181 | 0.719 | 0.005 | 0.724 | 0.69 | 321.34 | 176.84 | 0.550 | 0.138 |
+| 64x64 | opaque | 4096 | 1.316 | 0.181 | 0.719 | 0.005 | 0.724 | 0.69 | 321.34 | 176.84 | 0.550 | 0.137 |
 | 64x64 | premul100 | 4096 | 1.358 | 0.191 | 0.765 | 0.006 | 0.770 | 1.32 | 331.60 | 187.96 | 0.567 | 0.141 |
-| 64x64 | premul25 | 1024 | 0.763 | 0.069 | 0.609 | 0.006 | 0.615 | 0.38 | 745.46 | 600.32 | 0.806 | 0.090 |
+| 64x64 | premul25 | 1024 | 0.763 | 0.069 | 0.609 | 0.006 | 0.615 | 0.38 | 745.46 | 600.32 | 0.805 | 0.091 |
 | 256x256 | opaque | 65536 | 20.890 | 2.928 | 11.454 | 0.156 | 11.616 | 0.25 | 318.76 | 177.25 | 0.556 | 0.140 |
 | 256x256 | premul100 | 65536 | 21.555 | 3.083 | 12.106 | 0.168 | 12.279 | 0.34 | 328.90 | 187.36 | 0.570 | 0.143 |
 | 256x256 | premul25 | 16384 | 12.036 | 1.080 | 9.646 | 0.158 | 9.806 | 0.71 | 734.62 | 598.50 | 0.815 | 0.090 |
@@ -110,14 +110,17 @@ are computed, inferred.
 
 - **The copy is cheap.** `shadow-copy` of the full 1920x1080 rectangle takes 4.9 ms (2.4 ns/px; spread 5.9 %), so nearly all
   of `shadow` is `shadow-blend`: 363.9 of 368.8 ms. — observed.
-- **`shadow-blend` is about four times slower than `heap`** (363.9 ms against 92.8 ms for full-screen opaque; 176-188
-  ns/px against 45-47) although both blend into cached heap memory. The difference is the source overlay: for `heap` it is
-  heap memory, for `shadow-blend` the overlay is read from a mapped dumb buffer. So reading the mapped buffer costs about
-  half of the in-place mapped blend's time (about 364 of 745 ms) and writing to it the other half. — observed (medians);
-  that the reads are slow because the mapping is not cached is **inferred** (mapping attribute: not measured).
+- **`shadow-blend` is about four times slower than `heap` for opaque and premul100** (363.9 ms against 92.8 ms for
+  full-screen opaque; 175-187 ns/px against 44-48) although both blend into cached heap memory. The difference is the
+  source overlay (read from source): for `heap` it is heap memory, for `shadow-blend` the overlay is read from a mapped
+  dumb buffer. For full-screen opaque, `shadow-blend` takes about half of the in-place mapped blend's time (about 364 of
+  745 ms), about 271 ms more than `heap`; the other about 381 ms of the in-place blend goes with its mapped destination.
+  — observed (medians); that split of the time between source and destination, and that the reads are slow because the
+  mapping is not cached, are **inferred** (mapping attribute: not measured).
 - **`premul25` gains least** (0.78-0.82) because its source is read in full across the whole overlay (4 times the covered
   pixels) from the mapped buffer, which costs the same in both paths. — inferred from the table.
-- **`blend` and `blend+sync` differ by under 0.1 %**, so the sync brackets cost nothing measurable. — observed.
+- **`blend` and `blend+sync` differ by under 0.1 % at 1920x1080**, so the sync brackets cost nothing measurable there;
+  the largest difference over all 12 cases is 0.8 % (64x64 premul25, about 6 µs). — observed.
 - **Run-to-run spread is small**: 0.04-0.38 % of the per-run medians for every `blend`, `blend+sync`, `heap`,
   `shadow-blend` and `shadow` row at 1920x1080; `shadow-copy` shows 5.9-6.8 % (a 5 ms measurement). The earlier
   single-run page (2026-12-24, schedutil, 1500 MHz) agrees with these `blend` and `heap` medians within about 1 %. — observed.
