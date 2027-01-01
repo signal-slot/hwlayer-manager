@@ -361,8 +361,9 @@ and differences inferred).
 | NanoPC-T6, A55 | 1.00 to 1.01 | 0.99 to 1.01 | -0.11 to +0.49 | 0.45 to 0.54 | 1.44 to 1.72 |
 
 On the SL1680 the overlay copy costs more than the refresh: 10 to 23 % more at
-1920x120 and 12 % more at 960x540. Why, and why the 64x64 copy is cheaper than
-its refresh on the Pi 5, OK3572-C A73 and Pi 4, is **not measured**.
+1920x120 and 12 % more at 960x540 (observed 2026-12-31, ratios inferred). Why,
+and why the 64x64 copy is cheaper than its refresh on the Pi 5, OK3572-C A73 and
+Pi 4, is **not measured**.
 
 S3 could skip `R(U)` for an unchanged overlay, but the blender is not told when a
 source was redrawn (§4.4), so that needs a new call from the client. A stale copy
@@ -372,7 +373,7 @@ would show an old overlay, which is a serious fault for a safety indicator.
 
 | | Option | For | Against |
 | --- | --- | --- | --- |
-| **A** | **Stay in place** (today) | No memory, no new rule; smallest code | Reads and writes the mapping pixel by pixel; does not fit 60 Hz for the A1-A6 overlay on any board measured (design §9.4) |
+| **A** | **Stay in place** (today) | No memory, no new rule; smallest code | Reads and writes the mapping pixel by pixel; does not fit 60 Hz for the A1-A6 overlay on any board measured (design §9.4; inferred) |
 | **B** | **Shadow** (this note), with source S1, S2 or S3 | Same contract, same buffers | Memory, the refresh, more ways to be wrong |
 | **C** | **Direct path for opaque overlays**: write `source \| 0xFF000000`, never load the destination | No shadow and no refresh; found bit-exact in the [loop study](composition-blend-loop-study.md); covers every A1-A6 row | A change to `composition-blend`; opaque only. Still reads a mapped overlay unless the source is in heap. A bench loop of this kind is timed (`K`, §11, observed 2026-12-30); the path in `composition-blend` is not implemented |
 | **D** | **Separate output buffer** (design §2) | The producer's buffer stays unblended, so an overlay can change while the producer has stopped | The whole output is read and written every frame; the engine must own scanout buffers. A different contract, not a blender option |
@@ -381,7 +382,7 @@ would show an old overlay, which is a serious fault for a safety indicator.
 
 C deserves a look before B. The in-place loop passes the old destination pixel to
 `blend_px` even for an opaque overlay (`cb:422`-`:423`), and on thumbv7em the
-compiled loop really loads it (observed in a listing,
+compiled loop really loads it (observed 2026-12-30 in a listing,
 [loop study](composition-blend-loop-study.md)). That the arm64 build does so too
 is inferred. B and C can also be combined: C for opaque operations, B for
 translucent ones.
@@ -1250,9 +1251,14 @@ the cases whose median fits. The known part of `O` is `e + c` of the latch budge
 §3, about 0.21 ms on the OK3572-C and 0.31 ms on the AM62P, from a two-plane
 scene without composition, and about 0.20 ms on the NanoPC-T6 (the same two terms
 in the latch budget's table; which core ran them is not taken into account); none
-is known for the Pi 5, Pi 4, SL1680 and Armadillo-X2. `g`, `d` and `p` are
-unknown everywhere, so **no case here can be called "the frame fits"**:
-the most is "the blend alone fits". For `opaque`, `F_max` is taken as the blend
+is known for the Pi 5, Pi 4, SL1680 and Armadillo-X2. These three sums are
+inferred from medians observed on the OK3572-C on
+[2026-12-14](observed/rk3572-ok3572-c-metrics-2026-12-14.md) and
+[2026-12-29](observed/rk3572-ok3572-c-metrics-2026-12-29.md), on the AM62P on
+[2026-12-14](observed/am62p-tidss-metrics-2026-12-14.md) and on the NanoPC-T6 on
+[2026-12-29](observed/rk3588-nanopc-t6-metrics-2026-12-29.md). `g`, `d` and `p`
+are unknown everywhere, so **no case here can be called "the frame fits"**: the
+most is "the blend alone fits". For `opaque`, `F_max` is taken as the blend
 `ns_max` plus the copy `ns_max`, an upper bound.
 
 | board / core | does a median fit fail? | smallest margin, or largest excess |
