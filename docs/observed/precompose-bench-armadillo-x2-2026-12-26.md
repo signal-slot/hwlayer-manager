@@ -52,33 +52,36 @@ Table 2: blend, heap and shadow ns per covered pixel (spread % in brackets), opa
 | 1920x1080 | 2073600 | 238.33 (0.01) | 238.33 (0.01) | 28.79 (0.17) | 133.11 (0.27) | 1.68 (1.25) | 134.80 (0.27) | 0.566 |
 
 Premultiplied rows (all sizes) are in `runs-table.md`; for `premul25` the copy moves four times as many pixels as are
-`covered`, so its `shadow-copy` ns/px is not comparable across kinds. Run-to-run spread of every blend, heap and
+`covered` (read from source), so its `shadow-copy` ns/px is not comparable across kinds. Run-to-run spread of every blend, heap and
 shadow row is under 1.6 %, except the copy of the small overlays (3-36 %, absolute under 0.2 ms).
 
 ### Against the one-run figures of 2026-12-25
 
 Same board, same clock (1600000 kHz both days), 1920x1080 opaque: `blend` 238.33 ns/px now against 237.0, `blend+sync`
 238.33 against 237.0, `heap` 28.79 against 28.9; full frame `blend` 494.2 ms against 491.4 ms, `heap` 59.7 ms against
-59.9 ms. The mapped blend is +0.6 % (about 1 % in the other kinds) from the earlier single run, the heap blend within
-0.4 %. The earlier day ran under `ondemand` at 1600000 kHz; this one under pinned `performance` at the same clock, so
-the pin made no difference visible here. The board was at 49 °C and not throttled (clock stayed at maximum). — observed.
+59.9 ms. The mapped blend is +0.6 % (+0.6 to +0.8 % over all sizes and kinds) from the earlier single run, the heap
+blend within 1.2 % (0.3 % for 1920x1080 opaque). The earlier day ran under `ondemand` at 1600000 kHz; this one under
+pinned `performance` at the same clock, so the pin made no difference visible here. The board was at 49 to 53 °C
+(soc-thermal; cpu-thermal 52 to 56 °C) during the runs and not throttled (clock stayed at maximum). — observed
+(numbers), inferred (percentages, the pin).
 
 ### What this shows
 
-- **Shadow plus copy beats the in-place mapped blend on this board: 0.57 of the time for opaque and premul100 overlays
-  (1920x1080 opaque: 279.5 ms against 494.2 ms), 0.83 for the translucent top-quarter overlay (244.4 against
-  295.6 ms).** The comparison is `path=shadow` against `path=blend+sync` of the same case; the lead is the same at
+- **Shadow plus copy beats the in-place mapped blend on this board: 0.57 of the time for the opaque and 0.58 for the
+  premul100 overlay (1920x1080 opaque: 279.5 ms against 494.2 ms), 0.83 for the translucent top-quarter overlay (244.4
+  against 295.6 ms).** The comparison is `path=shadow` against `path=blend+sync` of the same case; the lead is the same at
   64x64 through 1920x1080 (0.555-0.569 opaque). — observed (numbers), inferred (ratios).
 - **The copy is cheap: 1.7 ns per covered pixel, 3.5 ms for a full 1920x1080 frame** (1.2 % of the shadow time), so the
-  shadow's cost is nearly all in the blend. — observed.
+  shadow's cost is nearly all in the blend. — observed (times), inferred (share).
 - **The shadow blend is still 4.6x slower than the heap blend** (276.0 ms against 59.7 ms; 133 against 29 ns/px).
   The difference is that the shadow path reads the overlay from a mapped buffer and the heap path reads it from heap, so
   about 104 ns per pixel is the cost of reading the overlay through the mapping. The base is read from the cached
-  shadow in both. — observed (numbers), inferred (attribution to the mapping).
-- **Neither form fits 60 Hz (16.7 ms) for a full-screen overlay; the shadow path fits for overlays up to about 128x128
-  to 256x256 only if the overlay comes from heap** (heap 256x256: 1.9 ms), not if it is read from a mapped buffer
-  (shadow 256x256: 8.8 ms, over half a frame; in-place mapped 15.6 ms). A real design would keep overlay sources in
-  cacheable memory, which is what `path=heap` measures. — inferred.
+  shadow in both. — observed (numbers), inferred (ratio, difference, attribution to the mapping).
+- **Neither form fits 60 Hz (16.7 ms) for a full-screen overlay. A 256x256 overlay fits one frame period on the shadow
+  path and in place** (opaque: shadow 8.8 ms, over half a frame; in-place mapped 15.6 ms; heap 1.9 ms, no copy
+  included); **a 1920x120 one fits only as a heap blend** (heap 6.6 ms; shadow 31.1 ms, in-place mapped 54.6 ms). A real
+  design would keep overlay sources in cacheable memory, which is what `path=heap` measures. — observed (timings),
+  inferred (fit, design).
 - **A CPU blend is not hardware composition**, and nothing here is a display result: it never counts toward M1, M2 or M3.
 
 ### Mapping attribute
