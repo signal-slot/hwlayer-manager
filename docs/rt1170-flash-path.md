@@ -298,8 +298,9 @@ west build -p always -b mimxrt1170_evk@B/mimxrt1176/cm7 -d <build>/rt1170_blend_
 | SDRAM | 0 B | nothing |
 
 Every loadable segment lies in ITCM, `0x0` to `0xCE73`, which pyOCD's memory map
-treats as writable RAM. The first two words are SP `0x20202F00` and reset
-`0x00000E21` (both `observed 2026-12-30`).
+treats as writable RAM. In the revision B build of that day the first two words
+were SP `0x20202F00` and reset `0x00000E21` (both `observed 2026-12-30`); do not
+load another build with them.
 
 Why each setting (read from source unless marked):
 
@@ -320,11 +321,19 @@ Why each setting (read from source unless marked):
 "$PYOCD" commander -W -t mimxrt1170_cm7 \
   -c 'reset halt' \
   -c "load <build>/rt1170_blend_check_ram/zephyr/zephyr.elf" \
-  -c 'wreg sp 0x20202f00' -c 'wreg pc 0x00000e21' -c 'go'
+  -c 'wreg sp <SP>' -c 'wreg pc <PC>' -c 'go'
 ```
 
-Take SP and PC from the build's own first two words
-(`xxd -e -l 8 <build>/zephyr/zephyr.bin`). They change with every build. Zephyr
+`<SP>` and `<PC>` are the first two words of the `zephyr.bin` of the build you
+load. That file starts with the vector table: word 0 is the initial SP, word 1
+the PC (the reset handler).
+
+```sh
+xxd -e -l 8 <build>/rt1170_blend_check_ram/zephyr/zephyr.bin
+# 00000000: <SP> <PC>   (write each with 0x in front)
+```
+
+They can change with every build. Zephyr
 sets its own vector table address at start
 (`Z/arch/arm/core/cortex_m/prep_c.c:58-66`, read from source). Do not reset after
 the load, because that leaves the image.
@@ -350,8 +359,11 @@ probe carries none, and nothing in this build initialises the controller, so
 
 - `rt1170_blend_check` still runs all its cases, but cases without a suffix,
   which its README calls SDRAM, are in OCRAM here. A log of this image must say so.
-- `rt1170_blend_bench` and `rt1170_mem_bench` need SDRAM for their large
-  buffers, so this configuration does not suit them.
+- `rt1170_blend_bench` has a RAM image of its own, with its on-chip cases only:
+  [RAM-IMAGE.md](../tests/board/rt1170_blend_bench/RAM-IMAGE.md). Its large
+  cases need SDRAM and are left out.
+- `rt1170_mem_bench` needs SDRAM for its large buffers, so this configuration
+  does not suit it.
 - SDRAM may still work if a flash image with an XMCD booted since power-on and
   only the core was reset (inferred). Do not rely on it.
 

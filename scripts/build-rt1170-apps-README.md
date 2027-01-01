@@ -31,19 +31,31 @@ its README requires more arguments.
 ## Variants
 
 The table is `variants` at the top of the script. Each is built for both
-revisions, after the app's default build and with the app's extra arguments.
+revisions, after the app's default build and with the app's extra arguments. A
+`--shield` of a variant takes the place of the app's, so that a build has one
+shield at most.
 
 | App | Variant | What | Arguments | From |
 |---|---|---|---|---|
 | `rt1170_blend_bench` | `720x1280` | Output of the size of the RK055 portrait panel | `-- -DCONFIG_BLEND_BENCH_OUTPUT_720X1280=y` | [Its README](../tests/board/rt1170_blend_bench/README.md#build) |
+| `rt1170_blend_bench` | `ram` | Image in internal RAM, for loading with a debug probe; on-chip cases only | `-- -DEXTRA_DTC_OVERLAY_FILE=<app>/ram.overlay -DEXTRA_CONF_FILE=<app>/ram.conf`, both by full path | [RAM-IMAGE.md](../tests/board/rt1170_blend_bench/RAM-IMAGE.md) |
 | `rt1170_blend_check` | `ram` | Image in internal RAM, for loading with a debug probe | `-- -DEXTRA_DTC_OVERLAY_FILE=<app>/ram.overlay -DEXTRA_CONF_FILE=<app>/ram.conf`, both by full path | [Its README](../tests/board/rt1170_blend_check/README.md#ram-image-writes-no-flash) |
+| `rt1170_elcdif_underflow_probe` | `rk055hdmipi4m` | The older RK055 panel | `--shield rk055hdmipi4m` | [Its CMakeLists.txt](../tests/board/rt1170_elcdif_underflow_probe/CMakeLists.txt): `--shield` overrides the default |
+| `rt1170_elcdif_underflow_probe` | `fb2` | Two eLCDIF driver frame buffers; the app's default is 0 | `-- -DCONFIG_MCUX_ELCDIF_FB_NUM=2` | [Its README](../tests/board/rt1170_elcdif_underflow_probe/README.md#buffers-and-config_mcux_elcdif_fb_num) |
+| `rt1170_latch_probe` | `rk055hdmipi4m` | The older RK055 panel | `--shield rk055hdmipi4m` | [Its README](../tests/board/rt1170_latch_probe/README.md) |
+| `rt1170_latch_probe` | `fb2` | `FB_NUM=2` stated; it is also the driver's default, which the default build uses | `-- -DCONFIG_MCUX_ELCDIF_FB_NUM=2` | Zephyr `drivers/display/Kconfig.mcux_elcdif` |
 | `rt1170_tcm_bench` | `itcm` | The code of `ce_blend` in ITCM | `-- -DCONFIG_TCM_BENCH_CODE_ITCM=y` | [Its README](../tests/board/rt1170_tcm_bench/README.md#build) |
+| `rt1170_vsync_probe` | `rk055hdmipi4m` | The older RK055 panel | `--shield rk055hdmipi4m`, in place of the app's `--shield` | [Its README](../tests/board/rt1170_vsync_probe/README.md) |
+| `rt1170_vsync_probe` | `fb2` | `FB_NUM=2` stated; it is also the driver's default, which the default build uses | `-- -DCONFIG_MCUX_ELCDIF_FB_NUM=2` | Zephyr `drivers/display/Kconfig.mcux_elcdif` |
 
 **Never run `west flash` on a `_ram` build directory**: it would write the
 boot flash. The app's README has the load sequence.
 
-Not built: the older panel's shield `rk055hdmipi4m` and the other optional
-`CONFIG_` settings of the app READMEs.
+Not built, for `rt1170_lcdifv2_latch_probe`: the older panel's shield
+`rk055hdmipi4m` (its `app.overlay` fits `rk055hdmipi4ma0` only) and
+`CONFIG_MCUX_ELCDIF_FB_NUM` (it uses the LCDIFv2). Also not built: a variant
+with both the older shield and `FB_NUM=2`, and the other optional `CONFIG_`
+settings of the app READMEs.
 
 ## Needs
 
@@ -84,4 +96,5 @@ sh scripts/build-rt1170-apps.test.sh
 
 A fake `west` on `PATH` and a fake repository tree; nothing is built and the
 sizes are invented. It covers success, a failing build, a build without a
-memory report, a variant build, a failing variant, `--list`, `--app` with an unknown name and a missing `west`.
+memory report, a variant build, a variant that replaces the app's shield, a
+failing variant, `--list`, `--app` with an unknown name and a missing `west`.

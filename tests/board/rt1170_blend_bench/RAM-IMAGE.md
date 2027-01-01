@@ -34,7 +34,8 @@ west build -p always -b mimxrt1170_evk@A/mimxrt1176/cm7 -d <build>/rt1170_blend_
   -DEXTRA_CONF_FILE=<repo>/tests/board/rt1170_blend_bench/ram.conf
 ```
 
-`scripts/build-rt1170-apps.sh` does not build this image.
+[`scripts/build-rt1170-apps.sh`](../../../scripts/build-rt1170-apps-README.md)
+builds it for both revisions, as `rt1170_blend_bench ram`.
 
 ## Memory report of the link
 

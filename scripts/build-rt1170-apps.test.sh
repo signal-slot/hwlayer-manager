@@ -22,7 +22,7 @@ fail() {
     exit 1
 }
 
-# A repository with four apps (two of them with a variant), one directory
+# A repository with four apps (three of them with variants), one directory
 # without CMakeLists.txt and one directory of another board. The space in its
 # path shows that a variant's file arguments stay one word each.
 repo="$work/re po"
@@ -32,6 +32,8 @@ mkdir -p "$repo/scripts" "$repo/tests/board/rt1170_alpha" \
 cp "$here/build-rt1170-apps.sh" "$repo/scripts/"
 mkdir -p "$repo/tests/board/rt1170_blend_bench" "$repo/tests/board/rt1170_blend_check"
 : >"$repo/tests/board/rt1170_blend_bench/CMakeLists.txt"
+: >"$repo/tests/board/rt1170_blend_bench/ram.overlay"
+: >"$repo/tests/board/rt1170_blend_bench/ram.conf"
 : >"$repo/tests/board/rt1170_blend_check/CMakeLists.txt"
 : >"$repo/tests/board/rt1170_blend_check/ram.overlay"
 : >"$repo/tests/board/rt1170_blend_check/ram.conf"
@@ -114,19 +116,28 @@ ok rt1170_blend_bench A flash=61100
 ok rt1170_blend_bench B flash=65536
 ok rt1170_blend_bench 720x1280 A flash=61100
 ok rt1170_blend_bench 720x1280 B flash=65536
+ok rt1170_blend_bench ram A ram-image=61100
+ok rt1170_blend_bench ram B ram-image=65536
 ok rt1170_blend_check A flash=61100
 ok rt1170_blend_check B flash=65536
 ok rt1170_blend_check ram A ram-image=61100
 ok rt1170_blend_check ram B ram-image=65536
 ok rt1170_vsync_probe A flash=61100
-ok rt1170_vsync_probe B flash=65536" success
+ok rt1170_vsync_probe B flash=65536
+ok rt1170_vsync_probe rk055hdmipi4m A flash=61100
+ok rt1170_vsync_probe rk055hdmipi4m B flash=65536
+ok rt1170_vsync_probe fb2 A flash=61100
+ok rt1170_vsync_probe fb2 B flash=65536" success
 # call BUILD-DIR REVISION APP [ARGS]: the expected line of one west call.
 call() {
     echo "$work/ws: build -p always -b mimxrt1170_evk@$2/mimxrt1176/cm7 -d $work/out/$1 $repo/tests/board/$3${4:+ $4}"
 }
 bench=rt1170_blend_bench
 check=rt1170_blend_check
-ram="-- -DEXTRA_DTC_OVERLAY_FILE=$repo/tests/board/$check/ram.overlay -DEXTRA_CONF_FILE=$repo/tests/board/$check/ram.conf"
+# ram_args APP: the further arguments of its RAM image.
+ram_args() {
+    echo "-- -DEXTRA_DTC_OVERLAY_FILE=$repo/tests/board/$1/ram.overlay -DEXTRA_CONF_FILE=$repo/tests/board/$1/ram.conf"
+}
 {
     for rev in A B; do
         call "rt1170_alpha_$rev" $rev rt1170_alpha
@@ -138,13 +149,23 @@ ram="-- -DEXTRA_DTC_OVERLAY_FILE=$repo/tests/board/$check/ram.overlay -DEXTRA_CO
         call "${bench}_${rev}_720x1280" $rev $bench "-- -DCONFIG_BLEND_BENCH_OUTPUT_720X1280=y"
     done
     for rev in A B; do
+        call "${bench}_${rev}_ram" $rev $bench "$(ram_args $bench)"
+    done
+    for rev in A B; do
         call "${check}_$rev" $rev $check
     done
     for rev in A B; do
-        call "${check}_${rev}_ram" $rev $check "$ram"
+        call "${check}_${rev}_ram" $rev $check "$(ram_args $check)"
     done
     for rev in A B; do
         call "rt1170_vsync_probe_$rev" $rev rt1170_vsync_probe "--shield rk055hdmipi4ma0"
+    done
+    for rev in A B; do
+        call "rt1170_vsync_probe_${rev}_rk055hdmipi4m" $rev rt1170_vsync_probe "--shield rk055hdmipi4m"
+    done
+    for rev in A B; do
+        call "rt1170_vsync_probe_${rev}_fb2" $rev rt1170_vsync_probe \
+            "--shield rk055hdmipi4ma0 -- -DCONFIG_MCUX_ELCDIF_FB_NUM=2"
     done
 } >"$work/expected_calls"
 [ "$(cat "$FAKE_CALLS")" = "$(cat "$work/expected_calls")" ] ||
@@ -170,12 +191,18 @@ ok rt1170_blend_bench A flash=61100
 ok rt1170_blend_bench B flash=65536
 ok rt1170_blend_bench 720x1280 A flash=61100
 ok rt1170_blend_bench 720x1280 B flash=65536
+ok rt1170_blend_bench ram A ram-image=61100
+ok rt1170_blend_bench ram B ram-image=65536
 ok rt1170_blend_check A flash=61100
 ok rt1170_blend_check B flash=65536
 ok rt1170_blend_check ram A ram-image=61100
 ok rt1170_blend_check ram B ram-image=65536
 ok rt1170_vsync_probe A flash=61100
-ok rt1170_vsync_probe B flash=65536" one-fail
+ok rt1170_vsync_probe B flash=65536
+ok rt1170_vsync_probe rk055hdmipi4m A flash=61100
+ok rt1170_vsync_probe rk055hdmipi4m B flash=65536
+ok rt1170_vsync_probe fb2 A flash=61100
+ok rt1170_vsync_probe fb2 B flash=65536" one-fail
 grep -q "FAKE compile error" "$work/out-fail/rt1170_alpha_B.log" ||
     fail "one-fail: the log lacks the compiler output"
 
@@ -211,12 +238,18 @@ rt1170_blend_bench A mimxrt1170_evk@A/mimxrt1176/cm7
 rt1170_blend_bench B mimxrt1170_evk@B/mimxrt1176/cm7
 rt1170_blend_bench 720x1280 A mimxrt1170_evk@A/mimxrt1176/cm7 -- -DCONFIG_BLEND_BENCH_OUTPUT_720X1280=y
 rt1170_blend_bench 720x1280 B mimxrt1170_evk@B/mimxrt1176/cm7 -- -DCONFIG_BLEND_BENCH_OUTPUT_720X1280=y
+rt1170_blend_bench ram A mimxrt1170_evk@A/mimxrt1176/cm7 $(ram_args $bench)
+rt1170_blend_bench ram B mimxrt1170_evk@B/mimxrt1176/cm7 $(ram_args $bench)
 rt1170_blend_check A mimxrt1170_evk@A/mimxrt1176/cm7
 rt1170_blend_check B mimxrt1170_evk@B/mimxrt1176/cm7
-rt1170_blend_check ram A mimxrt1170_evk@A/mimxrt1176/cm7 $ram
-rt1170_blend_check ram B mimxrt1170_evk@B/mimxrt1176/cm7 $ram
+rt1170_blend_check ram A mimxrt1170_evk@A/mimxrt1176/cm7 $(ram_args $check)
+rt1170_blend_check ram B mimxrt1170_evk@B/mimxrt1176/cm7 $(ram_args $check)
 rt1170_vsync_probe A mimxrt1170_evk@A/mimxrt1176/cm7 --shield rk055hdmipi4ma0
-rt1170_vsync_probe B mimxrt1170_evk@B/mimxrt1176/cm7 --shield rk055hdmipi4ma0" list
+rt1170_vsync_probe B mimxrt1170_evk@B/mimxrt1176/cm7 --shield rk055hdmipi4ma0
+rt1170_vsync_probe rk055hdmipi4m A mimxrt1170_evk@A/mimxrt1176/cm7 --shield rk055hdmipi4m
+rt1170_vsync_probe rk055hdmipi4m B mimxrt1170_evk@B/mimxrt1176/cm7 --shield rk055hdmipi4m
+rt1170_vsync_probe fb2 A mimxrt1170_evk@A/mimxrt1176/cm7 --shield rk055hdmipi4ma0 -- -DCONFIG_MCUX_ELCDIF_FB_NUM=2
+rt1170_vsync_probe fb2 B mimxrt1170_evk@B/mimxrt1176/cm7 --shield rk055hdmipi4ma0 -- -DCONFIG_MCUX_ELCDIF_FB_NUM=2" list
 
 # --app with an unknown name, with and without --list.
 run "$with_west" --app rt1170_missing --out "$work/out-unknown"
