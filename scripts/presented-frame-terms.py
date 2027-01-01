@@ -117,6 +117,7 @@ def analyse(path, refresh_us):
     composed_runs = {key[0] for key, f in log.frames.items()
                      if f.get("composed_record") or f.get("composed_trace")}
     result = {"path": path, "composed": bool(composed_runs),
+              "blend_mode": log.blend_mode,
               "records": len(timed), "first": 0, "second": [], "rows": [],
               "residuals": []}
     if composed_runs and composed_runs != {key[0] for key in timed}:
@@ -232,6 +233,9 @@ def report(results, refresh_us):
            "Refresh period given: %s us. Times in us, rounded down; values "
            "are sums of budget terms or bounds, see "
            "presented-frame-terms-README.md." % show(refresh_us), ""]
+    modes = [r["blend_mode"] for r in results if r["blend_mode"]]
+    if modes:
+        out += ["Blend mode of the composed logs: %s." % modes[0], ""]
     for result in results:
         out += log_section(result)
     out += over_section(results, True) + over_section(results, False)
@@ -281,6 +285,16 @@ def main(argv):
             return 2
         except clm.Bad as e:
             sys.stderr.write("presented-frame-terms: %s: %s\n" % (path, e))
+            return 1
+    composed = [r for r in results if r["composed"]]
+    for result in composed[1:]:
+        if result["blend_mode"] != composed[0]["blend_mode"]:
+            sys.stderr.write(
+                "presented-frame-terms: blend modes differ: %s has %s, %s has "
+                "%s\n" % (composed[0]["path"],
+                          composed[0]["blend_mode"] or "not named",
+                          result["path"],
+                          result["blend_mode"] or "not named"))
             return 1
     sys.stdout.write(report(results, refresh))
     return 0

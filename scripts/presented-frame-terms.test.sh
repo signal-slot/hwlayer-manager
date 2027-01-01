@@ -92,6 +92,20 @@ cat "$tmp/b.log" "$tmp/b.log" >"$tmp/e.log"
 run --refresh-us 16667 "$tmp/e.log" >"$tmp/e" || bad "two runs exit"
 has "$tmp/e" "Composed: yes. \`frame_times\` records: 6. Left out: submission 1 (2). Own line: submission 2 (2). Frames in the table: 2." "two runs: frames"
 
+# Blend mode fields (synthetic, not board results).
+mode() { sed "/^compose /s/\$/ mode=$2 path=$2/" "$1"; }
+mode "$tmp/a.log" direct >"$tmp/ma.log"
+mode "$tmp/b.log" direct >"$tmp/mb.log"
+run --refresh-us 16667 "$tmp/ma.log" "$tmp/mb.log" "$tmp/c.log" >"$tmp/m" || bad "mode exit"
+has "$tmp/m" "Blend mode of the composed logs: direct." "mode named, control allowed"
+if grep -q 'Blend mode' "$tmp/ac"; then bad "no mode line without the fields"; else ok "no mode line without the fields"; fi
+mode "$tmp/b.log" shadow-s1 >"$tmp/ms.log"
+for other in ms b; do
+	run --refresh-us 16667 "$tmp/ma.log" "$tmp/$other.log" >"$tmp/out" 2>"$tmp/err"
+	rc=$?
+	if [ "$rc" = 1 ] && [ ! -s "$tmp/out" ] && grep -q 'blend modes differ' "$tmp/err"; then ok "modes differ: $other"; else bad "modes differ: $other (rc=$rc)"; fi
+done
+
 # The vkms log: counts and the residual only.
 run --refresh-us 16665 "$LIVE" >"$tmp/live" || bad "live exit"
 has "$tmp/live" "Composed: yes. \`frame_times\` records: 60. Left out: submission 1 (1). Own line: submission 2 (1). Frames in the table: 58." "live: frames"

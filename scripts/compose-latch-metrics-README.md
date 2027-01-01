@@ -45,6 +45,13 @@ for example `rotate` without `--precompose` or `--frame-records`, is exit 1.
   line says what happened to the frame).
 - `STAT metric= n= of= median= p95= max=`: over the composed frames that have
   the value (`n` of `of`). p95 is nearest-rank.
+- `MODE mode= path= frames=`: only for a log of a harness run with
+  `--blend-mode`, after the `STAT` lines, one line per pair over the composed
+  frames. `mode=` and `path=` are the last two fields of a `compose` record:
+  `mode` is `in-place`, `direct`, `shadow-s1` or `shadow-s3`; `path` is what
+  the engine did, those names joined with `+`, or `-` when it did not blend.
+  Two modes in one log, the fields on only some `compose` records, or another
+  value are exit 1. A log without them gives the output as before.
 - `COUNT`: `composed`, `latched`, `dropped`, `timed_out`, `not_composed`
   (frames without composition, excluded from everything above) and
   `compose_failed` (`compose` records whose `result` is not `ok`: the blend may

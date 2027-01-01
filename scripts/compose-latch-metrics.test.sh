@@ -17,6 +17,37 @@ run() { python3 -I compose-latch-metrics.py "$@"; }
 has() { if grep -qxF -- "$2" "$1"; then ok "$3"; else bad "$3"; fi; }
 grepq() { if grep -qF -- "$2" "$1"; then ok "$3"; else bad "$3"; fi; }
 
+# --blend-mode fields, added to the synthetic log: NOT BOARD RESULTS.
+mode() { sed "/^compose /s/\$/ mode=$1 path=$2/" "$D"; }
+mode direct direct | sed '/^compose submission=2 /s/path=direct/path=-/' >"$tmp/mode.log"
+run --refresh-us 16667 "$D" >"$tmp/nomode" || bad "no mode exit"
+run --refresh-us 16667 "$tmp/mode.log" >"$tmp/mode" || bad "mode exit"
+has "$tmp/mode" "MODE mode=direct path=- frames=1" "mode: a frame without blend"
+has "$tmp/mode" "MODE mode=direct path=direct frames=4" "mode: the others"
+grep -v '^MODE ' "$tmp/mode" >"$tmp/rest"
+if cmp -s "$tmp/rest" "$tmp/nomode"; then ok "mode adds only MODE lines"; else bad "mode adds only MODE lines"; fi
+if awk '/^STAT /{if (m) exit 1} /^MODE /{m = 1; if (c) exit 1} /^COUNT /{c = 1}' "$tmp/mode"; then ok "MODE after STAT"; else bad "MODE after STAT"; fi
+mode shadow-s1 direct+shadow-s1 >"$tmp/both.log"
+run "$tmp/both.log" >"$tmp/both" || bad "joined path exit"
+has "$tmp/both" "MODE mode=shadow-s1 path=direct+shadow-s1 frames=5" "joined path"
+refuses() {
+	run "$tmp/x.log" >"$tmp/out" 2>"$tmp/err"
+	rc=$?
+	if [ "$rc" = 1 ] && [ ! -s "$tmp/out" ] && grep -qF -- "$2" "$tmp/err"; then ok "$1"; else bad "$1 (rc=$rc)"; fi
+}
+sed '/^compose submission=3 /s/=direct/=in-place/g' "$tmp/mode.log" >"$tmp/x.log"
+refuses "two modes" "two blend modes"
+sed '/^compose submission=3 /s/ mode=.*//' "$tmp/mode.log" >"$tmp/x.log"
+refuses "fields on some records" "only some compose records"
+sed '/^compose submission=1 /s/ mode=.*//' "$tmp/mode.log" >"$tmp/x.log"
+refuses "fields missing on the first record" "only some compose records"
+sed '/^compose /s/ path=[^ ]*//' "$tmp/mode.log" >"$tmp/x.log"
+refuses "mode without path" "only one of"
+mode fast direct >"$tmp/x.log"
+refuses "unknown mode" "mode= is not one of"
+mode direct direct+x >"$tmp/x.log"
+refuses "unknown path" "is not"
+
 # A good log.
 run --refresh-us 16667 "$D" >"$tmp/good" || bad "good log exit"
 has "$tmp/good" "FRAME n=1 run=1 sub=1 pixels=518400 blend_us=12000 commit_us=12400 commit_minus_blend_us=400 latched_us=16000 periods=1 commit_to_flip_us=n/a flip_seq_diff=n/a outcome=latched" "frame 1"
