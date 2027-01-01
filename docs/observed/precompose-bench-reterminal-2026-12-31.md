@@ -263,7 +263,7 @@ Sizes whose median total fits the frame period 16.667 ms (60 Hz), by size asked 
 
 Sums, differences and fits are inferred (computed) from observed medians. A CPU blend timing is not a display result and never counts toward M1, M2 or M3.
 
-Paced over back to back (ratio of median totals, inferred): at 1920x120 and above 0.98 to 1.01 for all three paths; at
+Paced over back to back (ratio of median totals, inferred): at 1920x120 and above 0.98 to 1.00 for all three paths; at
 256x256, 0.99 to 1.08; at 64x64, 1.00 to 1.86. The spread of a total over the 5 runs is up to 106 % in this set at the
 small sizes. Why was not measured.
 

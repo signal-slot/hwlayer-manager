@@ -197,10 +197,10 @@ Table 3: one-frame blend totals, median (min-max of the 5 per-run medians) in ms
 | --- | --- | --- | --- | --- | --- | --- |
 | 64x64 | opaque | mapped | 0.867 (0.865-0.870) | 0.874 (0.870-0.883) | 1.008 | no |
 | 64x64 | opaque | heap | 0.328 (0.327-0.328) | 0.333 (0.331-0.336) | 1.015 | yes |
-| 64x64 | opaque | copysrc | 0.474 (0.472-0.474) | 0.479 (0.476-0.484) | 1.011 | yes |
-| 64x64 | premul100 | mapped | 0.914 (0.911-0.918) | 0.923 (0.917-0.924) | 1.010 | no |
-| 64x64 | premul100 | heap | 0.339 (0.338-0.339) | 0.342 (0.340-0.354) | 1.009 | yes |
-| 64x64 | premul100 | copysrc | 0.484 (0.483-0.485) | 0.490 (0.488-0.502) | 1.012 | yes |
+| 64x64 | opaque | copysrc | 0.474 (0.472-0.474) | 0.479 (0.476-0.484) | 1.010 | yes |
+| 64x64 | premul100 | mapped | 0.914 (0.911-0.918) | 0.923 (0.917-0.924) | 1.009 | no |
+| 64x64 | premul100 | heap | 0.339 (0.338-0.339) | 0.342 (0.340-0.354) | 1.007 | yes |
+| 64x64 | premul100 | copysrc | 0.484 (0.483-0.485) | 0.490 (0.488-0.502) | 1.013 | yes |
 | 64x64 | premul25 | mapped | 0.755 (0.754-0.756) | 0.760 (0.759-0.764) | 1.007 | yes |
 | 64x64 | premul25 | heap | 0.216 (0.216-0.217) | 0.222 (0.220-0.229) | 1.028 | yes |
 | 64x64 | premul25 | copysrc | 0.364 (0.362-0.365) | 0.367 (0.366-0.370) | 1.008 | yes |
@@ -220,7 +220,7 @@ Table 3: one-frame blend totals, median (min-max of the 5 per-run medians) in ms
 | 1920x120 | premul100 | heap | 19.533 (19.494-19.625) | 19.650 (19.612-19.739) | 1.006 | no |
 | 1920x120 | premul100 | copysrc | 27.669 (27.585-28.185) | 27.796 (27.615-27.941) | 1.005 | no |
 | 1920x120 | premul25 | mapped | 42.408 (42.332-42.686) | 42.588 (42.449-42.650) | 1.004 | no |
-| 1920x120 | premul25 | heap | 12.409 (12.374-12.476) | 12.478 (12.379-12.560) | 1.006 | no |
+| 1920x120 | premul25 | heap | 12.409 (12.374-12.476) | 12.478 (12.379-12.560) | 1.005 | no |
 | 1920x120 | premul25 | copysrc | 20.557 (20.506-21.209) | 20.698 (20.532-20.714) | 1.007 | no |
 | 960x540 | opaque | mapped | 110.895 (110.790-111.832) | 111.130 (110.837-111.441) | 1.002 | no |
 | 960x540 | opaque | heap | 43.148 (43.028-43.765) | 43.388 (43.146-43.546) | 1.006 | no |
@@ -242,8 +242,8 @@ Table 3: one-frame blend totals, median (min-max of the 5 per-run medians) in ms
 | 1920x1080 | premul25 | copysrc | 187.020 (186.330-188.063) | 187.779 (186.064-188.989) | 1.004 | no |
 
 The ratios are furthest from 1 at 64x64 and 256x256, where the totals differ by at most 0.18 ms. Over all sizes the
-blend parts are 0.994 to 1.032 times the back-to-back ones, refresh 0.991 to 1.021 and source 0.994 to 1.013. The copy part is 0.955 to
-1.333; the large ratios are at 64x64 and 256x256, where the copy is under 0.3 ms (inferred from the two `-runs.txt`).
+blend parts are 0.994 to 1.033 times the back-to-back ones, refresh 0.991 to 1.017 and source 0.994 to 1.013. The copy part is 0.955 to
+1.334; the large ratios are at 64x64 and 256x256, where the copy is under 0.3 ms (inferred from the two `-runs.txt`).
 
 ## Separate source, refresh, map and direct paths
 
@@ -287,15 +287,15 @@ Table 5: blend+sync and heap, this session's one reference run (30 iterations) a
 
 | overlay | kind | blend+sync | 2026-12-27 | difference % | heap | 2026-12-27 | difference % |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| 64x64 | opaque | 1.317 | 1.317 | +0.01 | 0.181 | 0.181 | -0.14 |
-| 64x64 | premul100 | 1.376 | 1.362 | +1.02 | 0.191 | 0.191 | +0.01 |
-| 64x64 | premul25 | 0.762 | 0.763 | -0.13 | 0.069 | 0.069 | +0.29 |
-| 256x256 | opaque | 21.085 | 20.921 | +0.78 | 2.926 | 2.942 | -0.56 |
-| 256x256 | premul100 | 21.531 | 21.580 | -0.22 | 3.114 | 3.093 | +0.67 |
+| 64x64 | opaque | 1.317 | 1.317 | +0.01 | 0.181 | 0.181 | +0.00 |
+| 64x64 | premul100 | 1.376 | 1.362 | +1.04 | 0.191 | 0.191 | +0.14 |
+| 64x64 | premul25 | 0.762 | 0.763 | -0.14 | 0.069 | 0.069 | -0.07 |
+| 256x256 | opaque | 21.085 | 20.921 | +0.79 | 2.926 | 2.942 | -0.57 |
+| 256x256 | premul100 | 21.531 | 21.580 | -0.22 | 3.114 | 3.093 | +0.68 |
 | 256x256 | premul25 | 11.989 | 12.017 | -0.23 | 1.103 | 1.083 | +1.87 |
-| 1920x120 | opaque | 72.337 | 72.529 | -0.27 | 10.255 | 10.275 | -0.20 |
+| 1920x120 | opaque | 72.337 | 72.529 | -0.27 | 10.255 | 10.275 | -0.19 |
 | 1920x120 | premul100 | 74.590 | 74.757 | -0.22 | 10.941 | 10.959 | -0.16 |
-| 1920x120 | premul25 | 41.872 | 41.996 | -0.29 | 3.886 | 3.890 | -0.11 |
+| 1920x120 | premul25 | 41.872 | 41.996 | -0.30 | 3.886 | 3.890 | -0.12 |
 | 960x540 | opaque | 165.374 | not measured | - | 23.593 | not measured | - |
 | 960x540 | premul100 | 170.373 | not measured | - | 25.119 | not measured | - |
 | 960x540 | premul25 | 95.127 | not measured | - | 9.014 | not measured | - |
@@ -303,11 +303,11 @@ Table 5: blend+sync and heap, this session's one reference run (30 iterations) a
 | 1920x1080 | premul100 | 764.828 | 765.911 | -0.14 | 97.963 | 98.056 | -0.09 |
 | 1920x1080 | premul25 | 401.501 | 401.927 | -0.11 | 35.399 | 35.482 | -0.23 |
 
-For the 12 cases both sessions have, `blend+sync` differs by -0.29 to +1.02 % and `heap` by -0.56 to +1.87 %; the
-`shadow` medians of `g0` differ by -0.89 to +0.33 % (inferred). So the two sessions agree within about 2 %.
+For the 12 cases both sessions have, `blend+sync` differs by -0.30 to +1.04 % and `heap` by -0.57 to +1.87 %; the
+`shadow` medians of `g0` differ by -0.89 to +0.32 % (inferred). So the two sessions agree within about 2 %.
 960x540 was not in the 2026-12-27 size list. This run's 960x540 `opaque` `blend+sync` is 165.4 ms; the bench runs of
 [`presented-compose-stm32mp257f-dk-2026-12-31.md`](presented-compose-stm32mp257f-dk-2026-12-31.md) give 161.2 to
-161.4 ms (observed), 2.5 % less (inferred). The cause is not measured.
+161.4 ms (observed), 2.4 to 2.5 % less (inferred). The cause is not measured.
 
 ## Script verdicts
 
