@@ -1,0 +1,64 @@
+NOTE: CPU blend, not hardware composition; never counts toward M1, M2 or M3.
+
+Composed runs: 1. Output mode: width=1920 height=1080 refresh_mhz=60000 mode=1920x1080 vrefresh=60 clock_khz=148500. Refresh period given: 16666 us.
+
+Table 1. Runs. Steady frames are those after submission 1.
+
+| run | log | frames requested | frame_times records | frames in the values | steady frames |
+|---|---|---|---|---|---|
+| 1 | still-run.log | 1200 | 1200 | 1200 | 1199 |
+
+Table 2. Submission 1 of each run (includes the modeset); left out of the figures of the steady frames.
+
+| run | blend_us | commit_us | commit_minus_blend_us | commit_to_flip_us | flip_seq_diff |
+|---|---|---|---|---|---|
+| 1 | 104113 | 114726 | 10613 | 114574 | n/a |
+
+Table 3. Steady frames of each run (p95 is nearest-rank).
+
+| run | metric | n | n/a | median | p95 | min | max |
+|---|---|---|---|---|---|---|---|
+| 1 | blend_us | 1199 | 0 | 138881 | 168490 | 81827 | 171322 |
+| 1 | commit_us | 1199 | 0 | 138984 | 168601 | 81884 | 171451 |
+| 1 | commit_minus_blend_us | 1199 | 0 | 97 | 140 | 40 | 171 |
+| 1 | commit_to_flip_us | 1199 | 0 | 147274 | 179563 | 97239 | 180694 |
+| 1 | flip_seq_diff | 1199 | 0 | 9 | 11 | 6 | 11 |
+
+Table 4. Across runs, over the per-run medians; spread is (max - min) / median.
+
+| metric | runs | runs n/a | median of medians | min | max | spread % |
+|---|---|---|---|---|---|---|
+| blend_us | 1 | 0 | 138881 | 138881 | 138881 | 0.0 |
+| commit_us | 1 | 0 | 138984 | 138984 | 138984 | 0.0 |
+| commit_minus_blend_us | 1 | 0 | 97 | 97 | 97 | 0.0 |
+| commit_to_flip_us | 1 | 0 | 147274 | 147274 | 147274 | 0.0 |
+| flip_seq_diff | 1 | 0 | 9 | 9 | 9 | 0.0 |
+
+Table 5. Steady frames of all runs by flip_seq_diff (refresh periods between two flips).
+
+| flip_seq_diff | frames |
+|---|---|
+| 6 | 34 |
+| 7 | 2 |
+| 8 | 121 |
+| 9 | 525 |
+| 10 | 289 |
+| 11 | 228 |
+
+Table 6. Steady frames of all runs by ceil(commit_to_flip_us / 16666).
+
+| ceil | frames |
+|---|---|
+| 6 | 34 |
+| 7 | 2 |
+| 8 | 121 |
+| 9 | 525 |
+| 10 | 289 |
+| 11 | 228 |
+
+Table 7. Totals of the rotate_result records, as the harness counted them over each whole run.
+
+| field | total |
+|---|---|
+| dropped | 0 |
+| missed_vblanks | 10105 |
