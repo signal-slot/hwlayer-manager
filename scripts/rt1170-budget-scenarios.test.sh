@@ -1,0 +1,285 @@
+#!/bin/sh
+# Self-test for rt1170-budget-scenarios.py.
+# Run: sh scripts/rt1170-budget-scenarios.test.sh
+# The committed logs of the emulated apps (tests/board/mps2_an500_*/qemu-run-*)
+# are read through --test-logs. The "RT1170" logs are SYNTHETIC: those same logs
+# with the board name replaced and some figures invented. None is a board run and
+# no figure in them is a measurement.
+here=$(cd "$(dirname "$0")" && pwd)
+work=$(mktemp -d "${TMPDIR:-/tmp}/rt1170-budget-scenarios-test.XXXXXX") || exit 2
+trap 'rm -rf "$work"' EXIT HUP INT TERM
+cat > "$work/check.py" <<'PY'
+import glob
+import json
+import os
+import re
+import subprocess
+import sys
+
+here, work = sys.argv[1:]
+SCRIPT = os.path.join(here, "rt1170-budget-scenarios.py")
+BUDGET = os.path.join(here, "precomposition-budget.py")
+BOARD = os.path.join(here, "..", "tests", "board")
+DIRS = {"blend": "blend_bench", "producer": "producer_bench", "engine": "engine_bench",
+        "frame": "frame_bench", "latch": "latch_probe", "vsync": "vsync_probe"}
+NM = "not measured"
+MARK = "TEST INPUT, NOT AN RT1170 RESULT: "
+ZERO = {"value": 0, "unit": "ns", "tag": "inferred"}
+failed = 0
+
+
+def check(good, what):
+    global failed
+    print(("ok: " if good else "FAIL: ") + what)
+    failed += not good
+
+
+def call(*argv):
+    p = subprocess.run([sys.executable, "-I", *argv], capture_output=True, text=True)
+    return p.returncode, p.stdout, p.stderr
+
+
+def write(name, text):
+    path = os.path.join(work, name)
+    with open(path, "w", encoding="utf-8", newline="") as f:
+        f.write(text)
+    return path
+
+
+def swap(text, old, new, count=1):
+    """Replaces, and fails the test if the text is not there that often."""
+    if text.count(old) != count:
+        sys.exit("FAIL: %r is in the log %d times, not %d" % (old, text.count(old), count))
+    return text.replace(old, new)
+
+
+def setline(text, start, **values):
+    """Sets key=value fields of the one line that starts so."""
+    lines = text.split("\n")
+    at = [i for i, line in enumerate(lines) if line.startswith(start)]
+    if len(at) != 1:
+        sys.exit("FAIL: %d lines start with %r" % (len(at), start))
+    for key, value in values.items():
+        lines[at[0]], n = re.subn(r"(?<= )%s=\S+" % key, "%s=%s" % (key, value), lines[at[0]])
+        if n != 1:
+            sys.exit("FAIL: no single %s= in %r" % (key, lines[at[0]]))
+    return "\n".join(lines)
+
+
+def times(text, start, lo, med, hi):
+    return setline(text, start, ns_min=lo, ns_median=med, ns_max=hi)
+
+
+def refused(what, args, code=1, needle=""):
+    rc, out, err = call(SCRIPT, *args)
+    check(rc == code and out == "" and needle in err,
+          "%s: exit %d, nothing on stdout%s" % (what, code, "" if rc == code and not out
+                                                and needle in err else " (%d: %s)" % (rc, err)))
+
+
+def run(what, args):
+    """The scenarios by name; also checks that the budget script takes them."""
+    rc, out, err = call(SCRIPT, *args)
+    if rc:
+        check(False, "%s: exit %d: %s" % (what, rc, err))
+        return {}, err
+    rc2, table, err2 = call(BUDGET, write("out.json", out))
+    data = json.loads(out)["scenarios"]
+    check(rc2 == 0 and table.count("\n") == len(data) + 4 and len(data) == 11,
+          "%s: 11 scenarios, accepted by precomposition-budget.py %s" % (what, err2))
+    return {s["name"]: s["terms"] for s in data}, err
+
+
+def obs(date, lo, hi=None):
+    span = {"value": lo} if hi is None else {"min": lo, "max": hi}
+    return dict(span, unit="ns", tag="observed", date=date)
+
+
+emu = {}
+for app, name in DIRS.items():
+    found = sorted(glob.glob(os.path.join(BOARD, "mps2_an500_" + name, "qemu-run-*.txt")))
+    if not found:
+        sys.exit("FAIL: no committed log of " + name)
+    emu[app] = found[-1]
+
+
+def args_of(logs, leave=None):
+    out = []
+    for i, app in enumerate(DIRS):
+        if app != leave and app in logs:
+            out += ["--" + app, logs[app], "2027-02-%02d" % (i + 1)]
+    return out
+
+
+DAY = {app: "2027-02-%02d" % (i + 1) for i, app in enumerate(DIRS)}
+
+# --- emulator logs ---
+for app in DIRS:
+    refused("emulated %s log without --test-logs" % app,
+            ["--" + app, emu[app], "2027-01-01"], needle="not an RT1170")
+terms, err = run("emulator logs with --test-logs", args_of(emu) + ["--test-logs"])
+check(terms and all(n.startswith(MARK) for n in terms), "every scenario name has the marker")
+check("1920x1080" in err and all(t["t_blend"] == NM for n, t in terms.items() if "separate" in n),
+      "a blend log of the 1920x1080 build gives a note and no t_blend")
+for app in DIRS:
+    run("emulator logs without " + app, args_of(emu, app) + ["--test-logs"])
+
+# --- synthetic RT1170 logs with invented figures ---
+RT = "mimxrt1170_evk@B/mimxrt1176/cm7"
+src = {}
+for app, path in emu.items():
+    with open(path, encoding="utf-8", newline="") as f:
+        src[app] = "SYNTHETIC, not a board run\n" + swap(f.read(), "board=mps2/an500", "board=" + RT)
+blend = src["blend"].replace("1920x1080", "720x1280").replace("960x540", "360x640")
+blend = times(blend, "BENCH case=360x640-opaque-blend ", 700, 800, 900)
+blend = times(blend, "BENCH case=360x640-opaque-blend+sync ", 1001, 1002, 1003)
+src["blend"] = times(blend, "BENCH case=360x640-premul25-blend+sync ", 401, 402, 403)
+p = times(src["producer"], "PRODUCER-RESULT case=memcpy-720x1280-sdram-draw ", 1, 2, 3)
+p = times(p, "PRODUCER-RESULT case=memcpy-720x1280-sdram-draw+clean-all ", 4, 5, 6)
+src["producer"] = times(p, "PRODUCER-RESULT case=memcpy-720x1280-sdram-draw+clean ", 2001, 2002, 2003)
+e = times(src["engine"], "ENGINE-SPAN case=composed-present span=before_blend ", 31, 32, 33)
+e = times(e, "ENGINE-SPAN case=composed-present-cold span=before_blend ", 301, 302, 303)
+e = times(e, "ENGINE-SPAN case=composed-present span=blend_to_commit ", 41, 42, 43)
+src["engine"] = times(e, "ENGINE-SPAN case=composed-present-cold span=blend_to_commit ", 51, 52, 53)
+f = src["frame"]
+for i, span in enumerate(("draw", "draw_clean", "before_blend", "blend", "clean", "after_blend"), 1):
+    f = times(f, "FRAME-SPAN case=360x640-opaque+draw_clean span=%s " % span,
+              i * 1000, i * 1000 + 1, i * 1000 + 7)
+src["frame"] = f
+v = setline(src["vsync"], "VSYNC-CYCLES", min=15900000, median=17041091, max=17100000,
+            core_hz=1000000000)
+v = setline(v, "VSYNC intervals=", us_min=15900, us_median=17041, us_max=17100)
+src["vsync"] = setline(v, "VSYNC-NEAREST", median_ns=17041091)
+src["latch"] = setline(src["latch"], "LATCH-CAL frames=", t_ns_min=17000000,
+                       t_ns_median=17041000, t_ns_max=17060000)
+logs = {app: write(app + ".log", text) for app, text in src.items()}
+
+
+def variant(app, text, name="variant"):
+    return dict(logs, **{app: write("%s-%s.log" % (app, name), text)})
+
+
+OPAQUE = "RT1170 cm7, frame bench: 360x640 opaque on 720x1280, gradient redraw; " \
+         "c without a real backend"
+PARTS = "RT1170 cm7, separate benches: 360x640 %s on 720x1280, %s redraw, t_blend holds the " \
+        "clean; c without a real backend"
+
+# The expected g, from the report script's own output: "near to g" of the
+# widened window.
+rc, out, _ = call(os.path.join(here, "rt1170-latch-report.py"), "--date", "2027-02-05", logs["latch"])
+near, g = map(int, re.search(r"\| (-?\d+) to (-?\d+) \| - \|$", out, re.M).groups())
+check(0 < near < g, "the latch log has a widened window before the event")
+
+full, err = run("synthetic RT1170 logs", args_of(logs))
+check(err == "" and not any("TEST" in n for n in full), "no note and no marker on RT1170 logs")
+want = {"T": obs(DAY["vsync"], 17041091), "g": obs(DAY["latch"], near, g), "d": NM,
+        "p": obs(DAY["frame"], 3000, 3014), "e": obs(DAY["frame"], 3000, 3007), "m_pre": ZERO,
+        "t_blend": obs(DAY["frame"], 4000, 4007), "m_post": obs(DAY["frame"], 5000, 5007),
+        "c": obs(DAY["frame"], 6000, 6007)}
+check(full.get(OPAQUE) == want, "frame bench scenario: every term")
+want = {"T": obs(DAY["vsync"], 17041091), "g": obs(DAY["latch"], near, g), "d": NM,
+        "p": obs(DAY["producer"], 2001, 2003), "e": obs(DAY["engine"], 31, 303), "m_pre": ZERO,
+        "t_blend": obs(DAY["blend"], 1001, 1003), "m_post": ZERO,
+        "c": obs(DAY["engine"], 41, 53)}
+check(full.get(PARTS % ("opaque", "memcpy")) == want,
+      "separate benches: every term, the clean only inside t_blend")
+check(full[PARTS % ("premul25", "fill")]["t_blend"] == obs(DAY["blend"], 401, 403),
+      "separate benches: the overlay kind picks the case")
+
+# Each log left out: exactly its terms become "not measured".
+GIVES = {"blend": {"separate": {"m_pre", "t_blend", "m_post"}}, "producer": {"separate": {"p"}},
+         "engine": {"separate": {"e", "c"}},
+         "frame": {"frame bench": {"p", "e", "m_pre", "t_blend", "m_post", "c"}},
+         "latch": {"frame bench": {"g"}, "separate": {"g"}},
+         "vsync": {"frame bench": {"T"}, "separate": {"T"}}}
+for app in DIRS:
+    got, _ = run("without the %s log" % app, args_of(logs, app))
+    good = set(got) == set(full)
+    for name, t in got.items():
+        lost = next((v for k, v in GIVES[app].items() if k in name), set())
+        good = good and t == {k: NM if k in lost else v for k, v in full[name].items()}
+    check(good, "without the %s log: its terms are not measured, the others stay" % app)
+got, _ = run("no log at all", [])
+check(all(v == NM for t in got.values() for v in t.values()), "no log: every term not measured")
+
+got, _ = run("--period-from latch", args_of(logs, "vsync") + ["--period-from", "latch"])
+check(got[OPAQUE]["T"] == obs(DAY["latch"], 17041000), "T from the latch probe when asked")
+
+# Several runs of one day.
+two = times(src["frame"], "FRAME-SPAN case=360x640-opaque+draw_clean span=blend ", 3900, 4001, 4100)
+two = write("frame2.log", two)
+v2 = setline(src["vsync"], "VSYNC-CYCLES", median=17041100)
+v2 = write("vsync2.log", setline(v2, "VSYNC-NEAREST", median_ns=17041100))
+more = ["--frame", two, DAY["frame"], "--vsync", v2, DAY["vsync"]]
+got, _ = run("two runs", args_of(logs) + more)
+check(got[OPAQUE]["t_blend"] == obs(DAY["frame"], 3900, 4100), "two runs: range over both")
+check(got[OPAQUE]["T"] == obs(DAY["vsync"], 17041091, 17041100), "two runs: range of the periods")
+refused("two runs of different days", args_of(logs) + ["--frame", two, "2027-03-01"],
+        needle="different days")
+
+# The latch window at its edges: a longer interrupt latency moves it past the event.
+lat = int(re.search(r"^LATCH-CAL irq_latency_ns=(-?\d+)", src["latch"], re.M).group(1))
+
+
+def latency(by):
+    return re.sub(r"(?m)^(LATCH-CAL irq_latency_ns=)-?\d+", r"\g<1>%d" % (lat + by), src["latch"])
+
+
+got, _ = run("window over the event", args_of(variant("latch", latency(g - 1))))
+check(got[OPAQUE]["g"] == obs(DAY["latch"], 0, 1), "window over the event: lower end 0")
+got, err = run("window after the event", args_of(variant("latch", latency(g + 5))))
+check(got[OPAQUE]["g"] == ZERO and "note" in err, "window after the event: g 0, inferred, a note")
+text = re.sub(r"(?m)^LATCH-CAL poll_gap_ns_max=.*\n", "", src["latch"])
+got, err = run("no poll gap", args_of(variant("latch", text)))
+check(got[OPAQUE]["g"] == obs(DAY["latch"], 0, g) and "poll_gap" in err,
+      "no widened window: lower end 0, a note")
+text = re.sub(r"(?m)^(LATCH-TRIAL|LATCH-(OFFSET|RESULT) pass=2).*\n", "", src["latch"])
+text = re.sub(r"(?m)^(LATCH-OFFSET pass=1 .* n=(\d+) )next=\d+ later=\d+", r"\1next=0 later=\2", text)
+text = re.sub(r"(?m)^(LATCH-RESULT pass=1 ).*$",
+              r"\1none reason=no_offset_all_next monotonic=1", text)
+none = variant("latch", text)
+got, err = run("no latch figure", args_of(none))
+check(got[OPAQUE]["g"] == NM and "no_offset_all_next" in err, "no latch figure: g not measured, a note")
+got, _ = run("one of two latch runs has no figure",
+             args_of(logs) + ["--latch", none["latch"], DAY["latch"]])
+check(got[OPAQUE]["g"] == NM, "one of two latch runs without a figure: g not measured")
+
+# --- refusals ---
+for app in DIRS:
+    refused("--%s without a date" % app, ["--" + app, logs[app]], 2)
+    refused("--%s without a date, another log after it" % app,
+            ["--" + app, logs[app]] + args_of(logs, app), 2)
+    refused("--%s with a bad date" % app, ["--" + app, logs[app], "2027-02-30"], 2, "not a date")
+    refused("cut %s log" % app, args_of(variant(app, src[app][:src[app].rindex("-DONE")], "cut")))
+    wrong = "vsync" if app != "vsync" else "latch"
+    refused("a %s log as --%s" % (wrong, app), ["--" + app, logs[wrong], "2027-02-01"])
+    refused("%s log of the cm4" % app,
+            args_of(variant(app, src[app].replace("/cm7", "/cm4"))), needle="not an RT1170")
+    refused("%s log of the other revision" % app,
+            args_of(variant(app, src[app].replace("@B", "@A"))), needle="different boards")
+refused("a missing file", ["--frame", os.path.join(work, "none.log"), "2027-02-01"], 2)
+refused("an engine log without a board line", args_of(variant(
+    "engine", re.sub(r"(?m)^ENGINE-INFO app=.*\n", "", src["engine"]))), needle="names the board")
+refused("an engine log without a needed span", args_of(variant(
+    "engine", re.sub(r"(?m)^ENGINE-SPAN case=composed-present-cold span=before_blend .*\n", "",
+                     src["engine"]))), needle="before_blend")
+v = src["vsync"]
+refused("vsync lines that disagree",
+        args_of(variant("vsync", setline(v, "VSYNC-NEAREST", median_ns=17041092))), needle="agree")
+refused("vsync log with many odd intervals",
+        args_of(variant("vsync", setline(v, "VSYNC-CYCLES", off_median_1pct=300))),
+        needle="far from the median")
+refused("vsync log with an error line", args_of(variant("vsync", v + "VSYNC-ERROR x\n")))
+refused("vsync log of two runs", args_of(variant("vsync", v + v)), needle="more than one run")
+refused("vsync log of another panel", args_of(variant(
+    "vsync", setline(v, "VSYNC-PROBE", panel="raydium,rm68200"))), needle="different panels")
+v = setline(v, "VSYNC-CYCLES", min=16035354, median=16035354)
+v = setline(v, "VSYNC intervals=", us_min=16035, us_median=16035)
+refused("frame periods of two displays", args_of(variant(
+    "vsync", setline(v, "VSYNC-NEAREST", median_ns=16035354))), needle="differ by more than")
+sys.exit(1 if failed else 0)
+PY
+python3 -I "$work/check.py" "$here" "$work"
+rc=$?
+[ $rc -eq 0 ] && echo "PASS" || echo "FAIL"
+exit $rc
