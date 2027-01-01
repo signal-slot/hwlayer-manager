@@ -15,7 +15,7 @@ bad() { echo "FAIL: $1"; fail=1; }
 printf '%s\r\n' \
     '*** Booting Zephyr OS build v4.5.0 ***' \
     'SYNC-BENCH v1 board=synthetic core_hz=1000000000 clock_from=m7_root dcache=on icache=on dcache_bytes=32768 iterations=20' \
-    'SYNC-BENCH info clock m7_root_hz=1000000000' \
+    'SYNC-BENCH info clock m7_root_hz=1000000000 sys_clock_hw_cycles_per_sec=25000000 SystemCoreClock=0 (unused)' \
     'SYNC-BENCH case=960x540-text5 dst=SDRAM src=SDRAM map=SDRAM surface=1920x1080 rect=960x540 at=480,270 covered=25920 alpha_px=9720 ranges=1620 rect_lines=64800 range_lines=3240' \
     'SYNC-BENCH time case=960x540-text5 op=blend cycles_min=7900000 cycles_median=8000000 cycles_max=8100000' \
     '[00:00:01.000,000] <inf> app: SYNC-BENCH time case=960x540-text5 op=rect cycles_min=390000 cycles_median=400000 cycles_max=410000' \
@@ -85,6 +85,56 @@ refused order 'impossible'
 # A stopped cycle counter: only the smallest sample of an op is 0.
 sed 's/cycles_min=7000 /cycles_min=0 /' "$work/good.txt" > "$work/zeromin.txt"
 refused zeromin 'impossible figures: .*cycles_min=0 '
+
+# A digit lost from the facts of a case.
+for edit in 's/surface=1920x1080/surface=920x1080/' 's/rect=960x540/rect=96x540/' \
+    's/at=480,270/at=48,270/' 's/rect_lines=64800/rect_lines=6480/'; do
+    sed "$edit" "$work/good.txt" > "$work/geometry.txt"
+    refused geometry 'contradict each other: 960x540-text5'
+done
+sed 's/rect=256x256 at=0,0 covered=0 /rect=256x256 at=0,0 covered=1 /' "$work/good.txt" > "$work/covered.txt"
+refused covered 'contradict each other: 256x256-empty'
+
+# core_hz against the info clock line, under either clock_from.
+sed 's/core_hz=1000000000/core_hz=100000000/' "$work/good.txt" > "$work/hz.txt"
+refused hz 'info clock line differ'
+sed 's/clock_from=m7_root/clock_from=sys_clock/' "$work/good.txt" > "$work/hzsys.txt"
+refused hzsys 'info clock line differ'
+
+# The figures the reader rebuilds from the overlay, each with one digit lost.
+# one CASE SURFACE RECT AT COVERED ALPHA_PX RANGES RECT_LINES RANGE_LINES
+one() {
+    echo 'SYNC-BENCH v1 board=synthetic core_hz=1000000000 clock_from=m7_root dcache=on icache=on dcache_bytes=32768 iterations=20'
+    echo "SYNC-BENCH case=$1 dst=M src=M map=M surface=$2 rect=$3 at=$4 covered=$5 alpha_px=$6 ranges=$7 rect_lines=$8 range_lines=$9"
+    for op in blend rect ranges-list ranges-flush ranges-total all; do
+        echo "SYNC-BENCH time case=$1 op=$op cycles_min=9 cycles_median=10 cycles_max=11"
+    done
+    control=differs; [ "$5" = 0 ] && control=none
+    echo "SYNC-BENCH check case=$1 rect=ok ranges=ok all=ok control=$control crc=89abcdef"
+    echo 'SYNC-DONE status=ok cases=1 errors=0'
+}
+sd='1920x1080 960x540 480,270'
+oc='256x256 256x256 0,0'
+for facts in \
+    "960x540-full $sd 518400 518400 540 64800 64800" \
+    "960x540-block25 $sd 129600 129600 270 64800 16200" \
+    "960x540-text5 $sd 25920 9720 1620 64800 3240" \
+    "960x540-empty $sd 0 0 0 64800 0" \
+    "256x256-full $oc 65536 65536 1 8192 8192" \
+    "256x256-block25 $oc 16384 16384 128 8192 2048" \
+    "256x256-text5 $oc 3360 1260 210 8192 420" \
+    "256x256-empty $oc 0 0 0 8192 0"; do
+    one $facts > "$work/one.txt"
+    python3 -I "$summary" "$work/one.txt" > /dev/null 2> "$work/err" \
+        && ok "$facts accepted" || bad "$facts: $(cat "$work/err")"
+    name=${facts%% *}
+    for key in covered alpha_px ranges range_lines; do
+        # The last digit lost. A lone digit leaves no number: not tried here.
+        grep -q " $key=[0-9][0-9]" "$work/one.txt" || continue
+        sed "s/ $key=\([0-9]*\)[0-9]/ $key=\1/" "$work/one.txt" > "$work/figure.txt"
+        refused figure "contradict each other: $name"
+    done
+done
 
 python3 -I "$summary" "$work/missing.txt" > /dev/null 2>&1; [ $? -eq 2 ] && ok "missing log exits 2" || bad "missing log"
 python3 -I "$summary" > /dev/null 2>&1; [ $? -eq 2 ] && ok "usage exits 2" || bad "usage"

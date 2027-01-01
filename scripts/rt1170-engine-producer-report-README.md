@@ -48,7 +48,7 @@ or number of cases is built into the script.
 Rows are in the order of the log. File names are shown without their directory.
 
 1. **Run facts**, one row per log: board, iterations, core clock used for ns
-   with its source (`not in the log` if the line is missing), cases.
+   with its source, cases.
 2. **Main stack** (engine), one row per log: size and unused, in bytes.
 3. **Time per case**, one table per log.
    - Engine: `case`, `span` (`-` for the whole call), minimum, median and
@@ -73,9 +73,14 @@ Rows are in the order of the log. File names are shown without their directory.
   - a span without its case; a producer case missing its `PRODUCER-CASE`,
     `PRODUCER-CHECK` or `PRODUCER-RESULT` line;
   - a malformed line that is read, or minimum, median and maximum out of order;
+  - no `CLOCK ns_from=` line;
+  - two figures that disagree, as after a digit lost on the console: ns that
+    the app would not compute from those cycles at that clock; engine:
+    `iterations` of the header and of `ENGINE-INFO app=`; producer: a case
+    name that does not match `op`, `size`, `dst` and `path`, or an
+    `ns_per_px_median` that does not follow from `ns_median` and `size`;
+  - a `composed-present` or `composed-present-cold` case that lacks one of its
+    four `ENGINE-SPAN` lines;
   - a repeated line: more than one run in the log. Cut the log to one run;
   - lines of both apps in one log, or logs of different apps in one call.
 - 2: usage error, or a log cannot be read.
-
-A lost `ENGINE-SPAN` line is not noticed: no line of the log says how many
-there are.

@@ -34,7 +34,13 @@ printf '%s\r\n' \
     "xx@@ENGINE-CASE case=composed-present $(stats 400 500 900)" \
     "ENGINE-SPAN case=composed-present span=before_blend $(stats 200 250 300)" \
     "[00:00:45.100,000] <inf> x: ENGINE-SPAN case=composed-present span=rest $(stats 50 60 70)" \
+    "ENGINE-SPAN case=composed-present span=blender $(stats 10 11 12)" \
+    "ENGINE-SPAN case=composed-present span=blend_to_commit $(stats 20 21 22)" \
     "ENGINE-CASE case=composed-present-cold $(stats 4000 5000 9000)" \
+    "ENGINE-SPAN case=composed-present-cold span=before_blend $(stats 2000 2500 3000)" \
+    "ENGINE-SPAN case=composed-present-cold span=blender $(stats 100 110 120)" \
+    "ENGINE-SPAN case=composed-present-cold span=blend_to_commit $(stats 200 210 220)" \
+    "ENGINE-SPAN case=composed-present-cold span=rest $(stats 500 600 700)" \
     'ENGINE-INFO at=end uptime_ms=47012 main_stack_size=24576 main_stack_unused=9368' \
     'ENGINE-DONE status=ok cases=3 errors=0' \
     > "$work/engine.txt"
@@ -79,12 +85,12 @@ has '| producer.txt | mimxrt1170_evk@B/mimxrt1176/cm7 | 20 | 1000000000 Hz, from
 has '| fill-720x1280-sdram-draw | fill | draw | 720x1280 | SDRAM | none | 900000 | 921600 | 950000 | 1.000 |' "fill row"
 has '| memcpy-256x256-ocram-draw+clean | memcpy | draw+clean | 256x256 | OCRAM | SDRAM | 130000 | 131072 | 140000 | 2.000 |' "memcpy row"
 
-sed 's/ns_median=110 /ns_median=121 /' "$work/engine.txt" > "$work/engine2.txt"
+sed '/composed-validate/s/median=110 /median=121 /g' "$work/engine.txt" > "$work/engine2.txt"
 run "$work/engine.txt" "$work/engine2.txt"
 good "two engine logs"
 has '| composed-validate | - | 2 | 110 | 121 | 11 | 10.0 % |' "engine spread"
 has '| composed-present | rest | 2 | 60 | 60 | 0 | 0.0 % |' "span spread"
-tr '\r' '\n' < "$work/producer.txt" | sed 's/ns_median=921600 /ns_median=930000 /' > "$work/producer2.txt"
+tr '\r' '\n' < "$work/producer.txt" | sed 's/median=921600 /median=930000 /g; s/ns_per_px_median=1.000/ns_per_px_median=1.009/' > "$work/producer2.txt"
 run "$work/producer.txt" "$work/producer2.txt" "$work/producer.txt"
 good "three producer logs"
 has '| fill-720x1280-sdram-draw | 3 | 921600 | 930000 | 8400 | 0.9 % |' "producer spread"
@@ -129,6 +135,27 @@ refused engine '/span=rest/s/cycles_min=50/cycles_min=0/' 'span rest: minimum of
 refused engine '/at=end/d' 'main stack figures' "missing stack line"
 refused engine '/ENGINE-CASE case=composed-present /d; s/cases=3/cases=2/' \
     'has no ENGINE-CASE' "span without case"
+# A lost line or digit.
+for app in engine producer; do
+    refused $app '/^CLOCK ns_from=/d' 'no CLOCK ns_from= line' "$app: lost CLOCK line"
+    refused $app 's/hz=1000000000$/hz=100000000/' 'do not agree at 100000000 Hz' \
+        "$app: digit lost from the clock"
+done
+refused engine '/ENGINE-CASE case=composed-validate /s/ns_median=110 /ns_median=11 /; /ENGINE-CASE case=composed-validate /s/ns_min=100 /ns_min=10 /' \
+    'composed-validate: ns and cycles do not agree' "engine: digit lost from ns"
+refused engine '/composed-present span=blender /d' \
+    'case composed-present: no ENGINE-SPAN line for span blender ' "engine: lost span line"
+refused engine '/composed-present-cold span=/d' \
+    'no ENGINE-SPAN line for span before_blend, blender, blend_to_commit, rest' \
+    "engine: case without spans"
+refused engine '/ENGINE-INFO app=/s/iterations=200/iterations=20/' 'iterations differ' \
+    "engine: digit lost from iterations"
+refused producer '/PRODUCER-CASE case=fill/s/size=720x1280/size=72x1280/' \
+    'do not match the case name' "producer: digit lost from size"
+refused producer 's/ns_per_px_median=1.000/ns_per_px_median=1.00/' 'malformed line' \
+    "producer: digit lost from ns/px"
+refused producer 's/ns_per_px_median=2.000/ns_per_px_median=2.001/' 'does not follow' \
+    "producer: wrong ns/px"
 refused producer '/PRODUCER-CHECK case=fill/s/ ok / fail /' 'failed PRODUCER-CHECK' "failed check"
 refused producer '/PRODUCER-CHECK case=fill/d' 'no PRODUCER-CHECK' "missing check"
 refused producer '/PRODUCER-RESULT case=fill/d; s/cases=2/cases=1/' \
