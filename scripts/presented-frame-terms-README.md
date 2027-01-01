@@ -22,6 +22,10 @@ Give the logs of **one configuration** (board, core, mode, options) per call:
 the "over the logs" tables separate composed from uncomposed logs and nothing
 else. Do not pass bench logs.
 
+When the `compose` records name a blend mode (`--blend-mode`), the header names
+it. Composed logs of different modes, or with and without the field, are
+refused (exit 1); control logs have no mode and may be given beside them.
+
 ## Values
 
 For frame *k* (a `frame_times` record) and its predecessor *k-1* of the same

@@ -136,7 +136,8 @@ def control_values(frames):
 
 
 def composed_values(path):
-    """{submission: values} from the FRAME lines of compose-latch-metrics.py."""
+    """({submission: values}, blend mode or None, {path: frames}) from the
+    FRAME and MODE lines of compose-latch-metrics.py."""
     done = subprocess.run(
         [sys.executable, "-I", METRICS_SCRIPT, os.path.abspath(path)],
         stdout=subprocess.PIPE, stderr=subprocess.PIPE,
@@ -146,8 +147,12 @@ def composed_values(path):
         if done.returncode == 1:
             raise Bad(message)
         raise Unreadable(message)
-    out = {}
+    out, mode, paths = {}, None, {}
     for line in done.stdout.splitlines():
+        if line.startswith("MODE "):
+            f = dict(token.split("=", 1) for token in line.split()[1:])
+            mode = f["mode"]
+            paths[f["path"]] = int(f["frames"])
         if not line.startswith("FRAME "):
             continue
         f = dict(token.split("=", 1) for token in line.split()[1:])
@@ -160,7 +165,7 @@ def composed_values(path):
     if not out:
         raise Bad("%s: no composed frame (a run without --precompose needs "
                   "--control)" % path)
-    return out
+    return out, mode, paths
 
 
 def load(path, control):
@@ -169,8 +174,9 @@ def load(path, control):
         if run["composed"]:
             raise Bad("%s: --control, but the log shows a composition" % path)
         run["values"] = control_values(run["frames"])
+        run["blend_mode"], run["paths"] = None, {}
     else:
-        run["values"] = composed_values(path)
+        run["values"], run["blend_mode"], run["paths"] = composed_values(path)
     run["path"] = path
     return run
 
@@ -179,6 +185,7 @@ def check_same(runs):
     first = runs[0]
     for run in runs[1:]:
         for what, get in (
+                ("blend modes", lambda r: r["blend_mode"] or "not named"),
                 ("output modes", lambda r: " ".join(
                     "%s=%s" % pair for pair in zip(MODE, r["mode"]))),
                 ("requested frame counts", lambda r: r["result"]["frames"]),
@@ -230,6 +237,16 @@ def report(runs, control, refresh_us):
         "Control (no --precompose)" if control else "Composed", len(runs),
         " ".join("%s=%s" % pair for pair in zip(MODE, runs[0]["mode"])),
         refresh_us))
+    if runs[0]["blend_mode"]:
+        paths = {}
+        for run in runs:
+            for path, frames in run["paths"].items():
+                paths[path] = paths.get(path, 0) + frames
+        out.append("")
+        out.append("Blend mode: %s. Composed frames of all runs by path "
+                   "(submission 1 included): %s." % (
+                       runs[0]["blend_mode"], ", ".join(
+                           "%s %d" % pair for pair in sorted(paths.items()))))
 
     steady = [{s: v for s, v in r["values"].items() if s != 1} for r in runs]
     table(out, "Runs. Steady frames are those after submission 1.",

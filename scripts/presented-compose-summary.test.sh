@@ -111,6 +111,17 @@ else
 	bad "submission 1 left out of the figures"
 fi
 
+# Blend mode fields (synthetic, not board results).
+mode() { sed "/^compose /s/\$/ mode=$2 path=$2/" "$1"; }
+mode "$tmp/a.log" direct >"$tmp/ma.log"
+mode "$tmp/b.log" direct | sed '/^compose submission=5 /s/path=direct/path=-/' >"$tmp/mb.log"
+run --refresh-us 16667 "$tmp/ma.log" "$tmp/mb.log" >"$tmp/mode" || bad "mode exit"
+has "$tmp/mode" "Blend mode: direct. Composed frames of all runs by path (submission 1 included): - 1, direct 9." "mode and paths"
+if grep -q 'Blend mode' "$tmp/good"; then bad "no mode line without the fields"; else ok "no mode line without the fields"; fi
+mode "$tmp/b.log" in-place >"$tmp/mi.log"
+exits 1 "blend modes differ" "two modes in one call" --refresh-us 16667 "$tmp/ma.log" "$tmp/mi.log"
+exits 1 "blend modes differ" "named and unnamed mode" --refresh-us 16667 "$tmp/ma.log" "$tmp/b.log"
+
 # Control runs: the same frame_times records, no compose records.
 grep -v '^compose ' "$tmp/a.log" >"$tmp/ca.log"
 grep -v '^compose ' "$tmp/b.log" >"$tmp/cb.log"
