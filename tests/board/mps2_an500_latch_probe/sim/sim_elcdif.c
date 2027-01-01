@@ -17,6 +17,9 @@
  *   negative deadline the copy itself happens that long after the flag.
  * - A flag latches whether or not its interrupt is enabled. The interrupt line
  *   is level-sensitive: raised while an enabled flag is set.
+ * - Off by default (Kconfig): a deadline that varies from frame to frame,
+ *   underflow flags, and frames shown only in part. Each follows from the frame
+ *   number alone, so a run repeats exactly.
  *
  * The driver follows Zephyr v4.5.0's drivers/display/display_mcux_elcdif.c as
  * far as the app can see it (mcux_elcdif_write and mcux_elcdif_isr).
@@ -58,6 +61,17 @@
 #define DEADLINE_LINES CONFIG_EMU_LATCH_DEADLINE_LINES
 #define LATCH_AFTER    (DEADLINE_LINES < 0)
 
+/* The faults. With all of them off none of their code is built, so that the
+ * default run keeps its timing. */
+#define VARY_NS     CONFIG_EMU_LATCH_VARY_NS
+#define VARY_PERIOD CONFIG_EMU_LATCH_VARY_PERIOD
+#define FAULTS                                                                                     \
+	(VARY_NS != 0 || CONFIG_EMU_LATCH_UNDERFLOW_EVERY != 0 ||                                  \
+	 CONFIG_EMU_LATCH_PARTIAL_EVERY != 0)
+BUILD_ASSERT(VARY_NS == 0 || !LATCH_AFTER, "A deadline after the flag cannot vary");
+BUILD_ASSERT(VARY_NS >= 0 || -VARY_NS <= LINES_US(DEADLINE_LINES) * NSEC_PER_USEC,
+	     "The varying deadline must not pass the flag");
+
 /* ---- The controller ---- */
 
 static uint32_t store_time;    /* of the last store to NEXT_BUF */
@@ -65,6 +79,8 @@ static uint32_t before_store;  /* what NEXT_BUF held before it, until latched */
 static uint32_t boundary_time; /* of the last frame-done flag */
 static int32_t deadline;       /* cycles before the frame-done flag */
 static int changes;            /* of CUR_BUF */
+static uint32_t frame_no;      /* of the frame being sent; only with FAULTS */
+static uint32_t underflows, partials; /* how many there were */
 
 /* Raises the interrupt if an enabled flag is set. */
 static void update_irq(void)
@@ -132,7 +148,7 @@ static void latch(void)
 
 /* Of 16 pixels on the diagonal, read from the buffer: all quadrants, little
  * emulated time. Not the hardware's CRC. */
-static uint32_t frame_checksum(uint32_t addr)
+static uint32_t frame_checksum(uint32_t addr, uint32_t samples)
 {
 	const volatile uint16_t *px = (const volatile uint16_t *)(uintptr_t)addr;
 	uint32_t sum = 2166136261u;
@@ -140,7 +156,7 @@ static uint32_t frame_checksum(uint32_t addr)
 	if (addr == 0) { /* nothing queued yet */
 		return 0;
 	}
-	for (uint32_t i = 0; i < 16; i++) {
+	for (uint32_t i = 0; i < samples; i++) {
 		sum = (sum ^ px[(i * PANEL_H / 16) * PANEL_W + i * PANEL_W / 16]) * 16777619u;
 	}
 	return sum;
@@ -148,12 +164,45 @@ static uint32_t frame_checksum(uint32_t addr)
 
 static uint32_t frame_sum; /* of the frame being sent */
 
+/* The deadline of frame n, in cycles before the flag that ends it. */
+static int32_t deadline_of(uint32_t n)
+{
+	int64_t vary = (int64_t)VARY_NS * sys_clock_hw_cycles_per_sec() / (int64_t)NSEC_PER_SEC;
+	int32_t base = (int32_t)(DEADLINE_LINES * ((int64_t)LINES_US(VTOTAL) *
+				 sys_clock_hw_cycles_per_sec() / USEC_PER_SEC) / VTOTAL);
+
+	return base + (int32_t)(vary * (n % VARY_PERIOD) / (VARY_PERIOD - 1));
+}
+
+/* Is the frame being sent one of every `every`-th ones? */
+static bool fault_due(uint32_t every)
+{
+	return every != 0 && frame_no >= CONFIG_EMU_LATCH_FAULT_FROM &&
+	       (frame_no - CONFIG_EMU_LATCH_FAULT_FROM) % every == 0;
+}
+
 /* In the middle of the frame, where CUR_BUF cannot change: the time this takes
  * would hide writes if it were spent next to a boundary. */
 static void checksum_expiry(struct k_timer *timer)
 {
+	uint32_t samples = 16;
+
 	ARG_UNUSED(timer);
-	frame_sum = frame_checksum(REGS->CUR_BUF);
+	if (FAULTS) {
+		if (VARY_NS != 0) {
+			deadline = deadline_of(frame_no);
+		}
+		if (fault_due(CONFIG_EMU_LATCH_PARTIAL_EVERY)) {
+			samples = 8;
+			partials++;
+		}
+		if (fault_due(CONFIG_EMU_LATCH_UNDERFLOW_EVERY)) {
+			underflows++;
+			ctrl1_write(0, kELCDIF_TxFifoUnderflow);
+		}
+		frame_no++;
+	}
+	frame_sum = frame_checksum(REGS->CUR_BUF, samples);
 }
 static K_TIMER_DEFINE(checksum_timer, checksum_expiry, NULL);
 
@@ -240,6 +289,20 @@ static void print_delay(void *p1, void *p2, void *p3)
 	printk("EMU-DELAY flag_to_callback_ns_min=%u ns_max=%u\n", delay_min * ns, delay_max * ns);
 }
 K_THREAD_DEFINE(print_delay_thread, 1024, print_delay, NULL, NULL, NULL,
+		K_LOWEST_APPLICATION_THREAD_PRIO, 0, 0);
+#endif
+
+#if FAULTS
+/* What the simulation did, to compare with the app's own counts. */
+static void print_faults(void *p1, void *p2, void *p3)
+{
+	ARG_UNUSED(p1);
+	ARG_UNUSED(p2);
+	ARG_UNUSED(p3);
+	printk("EMU-FAULTS frames=%u underflows=%u partial_frames=%u\n", frame_no, underflows,
+	       partials);
+}
+K_THREAD_DEFINE(print_faults_thread, 1024, print_faults, NULL, NULL, NULL,
 		K_LOWEST_APPLICATION_THREAD_PRIO, 0, 0);
 #endif
 
@@ -355,6 +418,14 @@ static int sim_init(const struct device *dev)
 	printk("EMU-DEADLINE lines=%d ns_before_frame_done=%d max_changes=%d\n", DEADLINE_LINES,
 	       (int)((int64_t)deadline * NSEC_PER_SEC / sys_clock_hw_cycles_per_sec()),
 	       CONFIG_EMU_LATCH_MAX_CHANGES);
+
+	if (VARY_NS != 0) {
+		int64_t hz = sys_clock_hw_cycles_per_sec();
+
+		printk("EMU-VARY period_frames=%d ns_before_frame_done=%d to %d\n", VARY_PERIOD,
+		       (int)(deadline_of(0) * (int64_t)NSEC_PER_SEC / hz),
+		       (int)(deadline_of(VARY_PERIOD - 1) * (int64_t)NSEC_PER_SEC / hz));
+	}
 
 	IRQ_CONNECT(LCDIF_IRQ, DT_IRQ(LCDIF_NODE, priority), sim_isr,
 		    DEVICE_DT_GET(LCDIF_NODE), 0);

@@ -26,5 +26,48 @@ config EMU_LATCH_PRINT_DELAY
 	  One EMU-DELAY line after LATCH-DONE, to compare with the app's own
 	  irq_latency_ns.
 
+config EMU_LATCH_VARY_NS
+	int "Vary the deadline from frame to frame, by up to this many ns"
+	default 0
+	range -500000 500000
+	help
+	  0: every frame has the deadline of EMU_LATCH_DEADLINE_LINES. Otherwise
+	  the deadline steps evenly from that value (frame 0) to that value plus
+	  this one, in EMU_LATCH_VARY_PERIOD frames, and starts again. Positive:
+	  earlier, further before the flag. Not with a negative deadline.
+
+config EMU_LATCH_VARY_PERIOD
+	int "Frames after which the varying deadline repeats"
+	default 5
+	range 2 1000
+	help
+	  The app starts a trial every 6 frames, 26 or 9 offsets in turn. An
+	  offset meets every value only if this number shares no divisor with
+	  6 * 26 and 6 * 9 and is not above the number of repeats.
+
+config EMU_LATCH_UNDERFLOW_EVERY
+	int "Raise an underflow in every n-th frame"
+	default 0
+	range 0 100000
+	help
+	  0: never. The underflow flag is set a quarter of a frame before the
+	  frame-done flag; what the frame shows does not change.
+
+config EMU_LATCH_PARTIAL_EVERY
+	int "Show every n-th frame only in part"
+	default 0
+	range 0 100000
+	help
+	  0: never. The checksum of such a frame covers the upper half of the
+	  buffer only, so it matches neither buffer. No event is raised for it.
+
+config EMU_LATCH_FAULT_FROM
+	int "First frame with an underflow or a partial picture"
+	default 0
+	range 0 1000000
+	help
+	  Counted from the start of the simulation. EMU_LATCH_UNDERFLOW_EVERY and
+	  EMU_LATCH_PARTIAL_EVERY count from this frame on.
+
 # Sources Kconfig.zephyr.
 rsource "../rt1170_latch_probe/Kconfig"
