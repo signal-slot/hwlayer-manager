@@ -8,7 +8,7 @@ The question, its cases A to D and the test design are in §4.1 of
 [`docs/rt1170-lcdifv2-source.md`](../../../docs/rt1170-lcdifv2-source.md)
 ("the page").
 
-**Status: host build only, not run on a board** (2026-12-31). **Nothing is
+**Status: host build only, not run on a board** (2027-01-01). **Nothing is
 measured**; no number in this file is a board figure.
 
 **Portability and timing evidence only.** It never counts toward M1 to M3 and
@@ -40,12 +40,12 @@ builds: `app.overlay` holds this panel's timings.
 | `CONFIG_LCDIFV2_PROBE_PRINT_CALLS` | y | One `LCDIFV2-CALL` line per call |
 | `CONFIG_BOOT_DELAY` | 45000 | ms of uptime before the header, to attach the console again after a power cycle; `main` waits for it itself, as [`../rt1170_latch_probe`](../rt1170_latch_probe/README.md) does. `LCDIFV2-BOOT` and driver messages come before it. |
 
-With the defaults expect about 6 minutes from reset to `LCDIFV2-DONE` and
-about 0.6 MB of log (inferred: 2100 trials of 7 to 9 frames, 115200 baud).
+With the defaults expect 6 to 7 minutes from reset to `LCDIFV2-DONE` and
+about 0.6 MB of log (inferred: 2100 trials of 8 to 9 frames on average, 115200 baud).
 Give the capture script `--done LCDIFV2-DONE --timeout 900`
 ([runbook](../../../docs/rt1170-session-runbook.md), step 6).
 
-### Host build 2026-12-31 (task image)
+### Host build 2027-01-01 (task image)
 
 Zephyr v4.5.0, Zephyr SDK 1.0.1. Both commands exited 0 with no compiler
 warning. Kconfig prints the upstream warning about `LV_Z_VDB_SIZE` that
@@ -53,17 +53,18 @@ warning. Kconfig prints the upstream warning about `LV_Z_VDB_SIZE` that
 
 | Revision | FLASH | RAM (SDRAM) |
 |---|---|---|
-| A | 58056 B of 16 MB | 3700096 B of 64 MB |
-| B | 58256 B of 64 MB | 3700096 B of 64 MB |
+| A | 58104 B of 16 MB | 3700544 B of 64 MB |
+| B | 58304 B of 64 MB | 3700544 B of 64 MB |
 
-Two builds that must fail, revision B, exited 1 with the app's own message:
+On 2026-12-31 two builds that must fail, revision B, exited 1 with the app's own message:
 with an empty `-DDTC_OVERLAY_FILE`, so that the display stays on the eLCDIF
 (`zephyr,display is not the LCDIFv2; app.overlay must move it`), and with
 `--shield rk055hdmipi4m`.
 
-The same day `src/main.c` ran under QEMU against a fake controller, outside
+The same day an earlier `src/main.c` ran under QEMU against a fake controller, outside
 this repository, to check the threads, the sweeps and the watcher. That says
-nothing about the LCDIFv2.
+nothing about the LCDIFv2. The current source runs against a simulated LCDIFv2 in
+[`../mps2_an500_lcdifv2_latch_probe`](../mps2_an500_lcdifv2_latch_probe/README.md).
 
 ## Moving the display to the LCDIFv2
 
@@ -129,12 +130,22 @@ values.
 - **Clean time:** `display_write` cleans the whole buffer from the D-cache
   before it enables the interrupt (`display_mcux_lcdifv2.c:112`, `:125`). So the
   enable comes later than the entry. The app times the same clean on its own.
-- **Period `T`:** the median interval of 120 back-to-back calls. After each
+- **Period `T`:** from the intervals of 120 back-to-back calls. After each
   return the flag has just been cleared, so such a call has to wait for a new
-  blanking start in both readings of case B.
-- **Trial:** four back-to-back calls; if the last interval is `T`, the last
-  return is the **anchor**, else again, up to five times. Then the measured
-  call at the chosen time, then `CTRLDESCL5` is read for two periods.
+  blanking start in both readings of case B. `T` is half the median of the 119
+  sums of two neighbouring intervals. If two frame lengths alternate, that is
+  their mean; the median interval would be one of the two, and the predicted
+  boundaries would drift.
+- **Trial:** four back-to-back calls, five in odd repeats; if the last interval
+  is `T`, the last return is the **anchor**, else four more, up to four times.
+  Then the measured call at the chosen time, then `CTRLDESCL5` is read for two
+  periods.
+- **Frame parity:** the fifth call makes every second repeat one frame longer.
+  The measured calls of a point then meet odd and even frames equally often,
+  whatever the length of a repeat (one exception: Limits). With four calls always, a point whose
+  repeats last an even number of frames would meet one kind only and read 0 or
+  `n` where the truth is half. A retry adds an even number of calls, so it
+  leaves the parity as it is. Use a multiple of 4 as the number of repeats.
 - **Delay sweep (case B):** entry 0, 1, ... 10, 12, 14, 16, 20, 24, 28 and 32
   eighths of `T` after the anchor.
 - **Phase sweep (case A):** entry at `T - clean time + at_ns` after the anchor,
@@ -185,8 +196,9 @@ Header, information and calibration lines:
 | `a`, `b`, `bytes` | Buffer addresses and size |
 | `uptime_ms` | For a check of the clock against the host's arrival times |
 | `clean_ns_*` | D-cache clean of one buffer, 9 runs |
-| `calls`, `t_ns_*` | Back-to-back calls and the interval between their returns |
-| `irregular`, `tol_ns` | Intervals more than `tol_ns` away from the median; more than 12 end the run |
+| `calls`, `t_ns_min`, `t_ns_max` | Back-to-back calls; the shortest and the longest interval between their returns |
+| `t_ns_median` | `T`: half the median sum of two neighbouring intervals (Method), not the median interval |
+| `irregular`, `tol_ns` | Intervals more than `tol_ns` away from `T`; more than 12 end the run |
 
 `LCDIFV2-CALL`, one per measured call:
 
@@ -266,6 +278,27 @@ not say so. Case D is excluded by reading the driver (the page).
 - **The blanking start is not observed**, only the returns that follow it. The
   anchor and all `at` returns contain the interrupt and thread-switch time, and
   `phase_ns` leaves it out. So `at_ns=0` is that much after the real start.
+- **A behaviour that repeats every three frames can be missed at some points.**
+  From one measured call to the next pass `F` + 1 and `F` frames by turns, with
+  `F` the length of a repeat with four lock calls. If `F` leaves the remainder 1
+  when divided by 3, the point meets only two of the three frames (derived, not
+  tried). `F` is not printed; it follows from `ret_cyc` of two `LCDIFV2-CALL`
+  lines and `T`.
+- **Buffer or parity:** a repeat makes five or six calls by turns, so the buffer
+  changes before every even repeat and stays before every odd one. Where `F` is
+  odd, the frame parity does exactly the same, and an effect of the buffer
+  cannot be told from one of the parity. Where `F` is even, four repeats in a
+  row meet all four combinations, and `buf` tells the two apart (derived).
+- **On the blanking start itself** the parity can still lock: if the two kinds
+  of frame move the returns by a fraction of a microsecond, the measured calls
+  of one point can wait one and two boundaries by turns, which cancels the fifth
+  call. `boundary` then alternates with `rep`. The emulator showed it at one
+  point of 105 (simulated).
+- **Two alternating frame lengths** pass the calibration if they differ by up to
+  about 10 us, as each may be `tol_ns` away from their mean; when `T` was the
+  median interval the limit was 5 us. Near that end a correct return can lie
+  just outside 5 us of its predicted boundary and read `off` (34 of 195 with
+  +-5 us, simulated). `t_ns_min` and `t_ns_max` show such a difference.
 - **Within 5 us of a boundary** an early return counts as `at`. Read `phase_ns`
   in the fine part of the phase sweep, not `pos`.
 - **The enable time is an estimate:** entry plus the median clean time.

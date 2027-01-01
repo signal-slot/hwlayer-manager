@@ -35,6 +35,8 @@ NO_TIMES = ("no `frame_times` record for this submission (only `rotate "
             "--frame-records` prints them)")
 FLIP_CLOCKS = ("monotonic", "other", "unknown")
 SEQ_WRAP = 1 << 32  # the kernel's page-flip event has a 32-bit counter
+# `--blend-mode` of the harness: the last two fields of a `compose` record.
+BLEND_MODES = ("in-place", "direct", "shadow-s1", "shadow-s3")
 
 
 class Bad(Exception):
@@ -96,6 +98,32 @@ class Log:
         self.next_seq = 0
         self.has_trace = False
         self.compose_failed = 0
+        self.blend_modes = set()  # None: a compose record without mode=
+        self.blend_mode = None  # the log's one mode, once read
+
+    def blend_fields(self, f, n):
+        """(mode, path) of a compose record, (None, None) without them."""
+        mode, path = f.get("mode"), f.get("path")
+        if (mode is None) != (path is None):
+            raise Bad("line %d: compose record with only one of mode= and path="
+                      % n)
+        if mode is not None:
+            if mode not in BLEND_MODES:
+                raise Bad("line %d: mode= is not one of %s"
+                          % (n, ", ".join(BLEND_MODES)))
+            if path != "-" and not all(p in BLEND_MODES
+                                       for p in path.split("+")):
+                raise Bad("line %d: path=%s is not `-` or a `+` list of %s"
+                          % (n, path, ", ".join(BLEND_MODES)))
+        self.blend_modes.add(mode)
+        if len(self.blend_modes) > 1:
+            if None in self.blend_modes:
+                raise Bad("line %d: mode= and path= on only some compose "
+                          "records" % n)
+            raise Bad("line %d: two blend modes in one log: %s"
+                      % (n, ", ".join(sorted(self.blend_modes))))
+        self.blend_mode = mode
+        return mode, path
 
     def frame(self, key):
         return self.frames.setdefault(key, {})
@@ -106,12 +134,15 @@ class Log:
                 raise Bad("line %d: compose record without result=" % n)
             pixels = number(f, "pixels", n, required=False)
             blend = number(f, "blend_us", n, required=False)
+            mode, path = self.blend_fields(f, n)
             if f["result"] != "ok":
                 self.compose_failed += 1
                 return
             sub = number(f, "submission", n)
             frame = self.frame(self.records.introduce("compose", sub))
             frame["composed_record"] = True
+            if mode is not None:
+                frame["blend_path"] = (mode, path)
             frame["pixels_record"] = pixels
             frame["blend_us"] = blend
             frame["blend_dash"] = f.get("blend_us") == "-"
@@ -365,6 +396,12 @@ def report(log, refresh_us):
                  else (None, None, None))
         out.append("STAT metric=%s n=%d of=%d median=%s p95=%s max=%s"
                    % ((name, len(have), total) + tuple(map(show, stats))))
+
+    pairs = [frame["blend_path"] for _, frame in composed
+             if "blend_path" in frame]
+    for mode, path in sorted(set(pairs)):
+        out.append("MODE mode=%s path=%s frames=%d"
+                   % (mode, path, pairs.count((mode, path))))
 
     frames = [frame for _, frame in composed]
     counts = {"composed": total}

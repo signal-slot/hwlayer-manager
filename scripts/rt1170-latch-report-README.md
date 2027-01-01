@@ -105,9 +105,10 @@ therefore stays the safe-side figure.
 The widened window covers those two delays only; the app's README ("The widened
 window") lists what it leaves out.
 
-There is no widened window, and the reason is printed, if the log has no
-`poll_gap_ns_max` line (the app prints it since 2027-01-01), if it has no
-`store_ns_max`, or if `irq_latency_ns` is unavailable. A missing bound is never
+There is no widened window, and the reason is printed, if `irq_latency_ns` is
+unavailable, or in a log from before the parity lines that has no
+`poll_gap_ns_max` line (the app prints it since 2027-01-01) or no
+`store_ns_max`. A newer log without one of the two lines is refused. A missing bound is never
 taken as 0. Without an interrupt latency the plain window is relative to the
 callback.
 
@@ -118,7 +119,7 @@ callback.
   - no `LATCH-DONE` line, or not `status=ok`, or a `LATCH-ERROR` line;
   - no header, frame period, `irq_latency_ns` or pass 1 result line;
   - a `poll_gap_ns_max` that is not above 0, or one without an `irq_latency_ns`
-    figure (a log without the line is accepted);
+    figure (an older log without the line is accepted, see below);
   - some `LATCH-SETUP` lines but not all four (a log with none is accepted);
   - pass 2 missing after a pass 1 result, or present without one;
   - `LATCH-OFFSET` lines that do not match the header's `coarse=` or `fine=`;
@@ -129,7 +130,23 @@ callback.
     accepted), a `LATCH-SEQ` line whose numbers do not fit together, or a
     `LATCH-PARITY` line that does not follow from it, from the `LATCH-OFFSET`
     line and from the trials;
-  - a malformed line that is read, or a repeated one (more than one run).
+  - a malformed line that is read, or a repeated one (more than one run);
+  - in a log with `LATCH-SEQ` or `LATCH-PARITY` lines (an app that prints the
+    other lines too): no `core_hz` or `underflow_events` line, or an
+    `irq_latency_ns` figure without a `poll_gap_ns_max` line;
+  - `core_hz` more than 1 % from `sys_clock_hw_cycles_per_sec`;
+  - in `LATCH-CAL frames=`: `frames` not 600, `min`, `median`, `max` out of
+    order, or `off_by_a_line` above `frames`; with a `core_hz` line, also
+    `line_ns` that is not `t_ns_median` / `vtotal`, or an `off_by_a_line` that
+    does not go with `min` and `max`;
+  - `LATCH-OFFSET` lines not in ascending offsets, classes that do not add up
+    to `n`, `disagree` or `cur_f1_b` above `n`, `w_ns_min` above `w_ns_max`, or
+    a write time more than 4 lines from its offset times `line_ns`;
+  - a trial whose `class` does not follow from its `crc` (`bad` excepted);
+  - a set-up `wait_ms` that is not 100, or a flag that differs from `ctrl1`.
+
+What still goes unnoticed in a damaged log is listed in
+[rt1170-latch-log-damage-README.md](rt1170-latch-log-damage-README.md).
 - 2: usage error, or a log cannot be read.
 
 A build with `CONFIG_LATCH_PROBE_PRINT_TRIALS=n` has no trial lines; the report

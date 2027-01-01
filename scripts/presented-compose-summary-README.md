@@ -67,6 +67,10 @@ Lines read:
   the number of refresh periods that cover the interval, not a count of
   vertical blanks.
 - **Totals:** `dropped` and `missed_vblanks` of the `rotate_result` records.
+- **Blend mode:** when the `compose` records name one (`--blend-mode`), a line
+  after the first gives the mode and the composed frames of all runs by
+  `path`, submission 1 included. Logs of different modes, or with and without
+  the field, are refused.
 - **Nothing is estimated.** A missing value is `n/a` and counted.
 - **Refused** (exit 1): logs whose output mode, requested frame count, number
   of `frame_times` records or number of composed frames differ. So a run that

@@ -48,7 +48,7 @@ Table 1: blend, heap and shadow time per frame in ms on the i.MX 8M Nano A53 at 
 | overlay kind | blend ms | blend+sync ms | heap ms | shadow-blend ms | shadow-copy ms | shadow ms | shadow : blend+sync | heap : blend+sync |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | 64x64 opaque | 1.209 / 0.68 | 1.212 / 0.22 | 0.232 / 18.17 | 0.677 / 0.28 | 0.005 / 4.91 | 0.682 / 0.31 | 0.563 | 0.191 |
-| 64x64 premul100 | 1.266 / 0.16 | 1.271 / 0.26 | 0.263 / 0.36 | 0.741 / 0.18 | 0.005 / 2.40 | 0.747 / 0.18 | 0.588 | 0.207 |
+| 64x64 premul100 | 1.266 / 0.16 | 1.271 / 0.26 | 0.263 / 0.36 | 0.741 / 0.18 | 0.005 / 2.40 | 0.747 / 0.18 | 0.587 | 0.207 |
 | 64x64 premul25 | 0.646 / 0.31 | 0.649 / 0.22 | 0.083 / 0.64 | 0.523 / 0.14 | 0.006 / 9.06 | 0.528 / 0.27 | 0.814 | 0.128 |
 | 256x256 opaque | 19.271 / 0.16 | 19.280 / 0.14 | 3.887 / 0.41 | 10.949 / 0.15 | 0.266 / 10.83 | 11.215 / 0.37 | 0.582 | 0.202 |
 | 256x256 premul100 | 20.156 / 0.17 | 20.162 / 0.17 | 4.407 / 3.18 | 11.930 / 2.61 | 0.266 / 12.27 | 12.182 / 2.64 | 0.604 | 0.219 |
@@ -70,13 +70,13 @@ Table 2: blend, heap and shadow ns per covered pixel (spread % in brackets), opa
 | 1920x1080 | 2073600 | 351.06 (0.17) | 351.05 (0.10) | 59.21 (0.55) | 168.04 (0.20) | 2.81 (2.66) | 170.86 (0.21) | 0.487 |
 
 Premultiplied rows per pixel are in `runs-table.md`; for `premul25` the copy moves four times as many pixels as are
-`covered`, so its `shadow-copy` ns/px is not comparable across kinds. Each of the three shadow lines has its own median,
+`covered` (read from source), so its `shadow-copy` ns/px is not comparable across kinds. Each of the three shadow lines has its own median,
 so `shadow` is not exactly the sum of the other two.
 
 Run-to-run spread (observed 2026-12-31): under 1 % for every blend, heap and shadow row of the 1920-wide overlays
 except `1920x120-premul100-heap` (1.45 %) and `1920x120-premul25-heap` (1.14 %); up to 3.2 % for the 256x256 rows and under 0.7 % for the 64x64 rows but one;
 2.4-12.3 % for the `shadow-copy` rows (absolute under 0.2 ms). One outlier: `64x64-opaque-heap` 18.17 %, because run 3
-gave a median of 0.274 ms against 0.232 ms in the four other runs (its minimum, 0.2317 ms, is the same in all five).
+gave a median of 0.274 ms against 0.232 ms in the four other runs (its minimum does not move: 0.2315-0.2319 ms over the five).
 
 ### Against the one-run figures of 2026-12-24
 
@@ -84,8 +84,8 @@ Table 3: mapped blend and blend+sync now (median of 5 runs) against the single r
 
 | overlay kind | blend 12-24 | blend 12-31 | ratio | blend+sync 12-24 | blend+sync 12-31 | ratio |
 | --- | --- | --- | --- | --- | --- | --- |
-| 64x64 opaque | 1.583 | 1.209 | 0.764 | 1.251 | 1.212 | 0.969 |
-| 64x64 premul100 | 1.305 | 1.266 | 0.970 | 1.309 | 1.271 | 0.971 |
+| 64x64 opaque | 1.583 | 1.209 | 0.764 | 1.251 | 1.212 | 0.968 |
+| 64x64 premul100 | 1.305 | 1.266 | 0.971 | 1.309 | 1.271 | 0.971 |
 | 64x64 premul25 | 0.665 | 0.646 | 0.972 | 0.667 | 0.649 | 0.972 |
 | 256x256 opaque | 19.928 | 19.271 | 0.967 | 19.930 | 19.280 | 0.967 |
 | 256x256 premul100 | 20.799 | 20.156 | 0.969 | 20.811 | 20.162 | 0.969 |
@@ -98,7 +98,7 @@ Table 3: mapped blend and blend+sync now (median of 5 runs) against the single r
 | 1920x1080 premul25 | 372.299 | 360.978 | 0.970 | 372.280 | 361.058 | 0.970 |
 
 - **The mapped blend is 2.8-3.7 % faster than on 2026-12-24 in every case except `64x64-opaque-blend`** (1920x1080
-  opaque: 351.1 against 364.6 ns per covered pixel; the smallest gain is 2.8 %, `64x64-premul25`, the largest 3.7 %,
+  opaque: 351.1 against 364.5 ns per covered pixel; the smallest gain is 2.8 %, `64x64-premul25`, the largest 3.7 %,
   `1920x120-opaque`), far outside this session's run-to-run spread of 0.1-0.2 % for the 1920x1080 opaque rows. The
   one exception, `64x64-opaque-blend`, is 23.6 % faster (ratio 0.764): that is the earlier run's first-case artefact,
   see below, not a gain of the path. Computed as 1 - (median of the five per-run `ns_median`) / (`ns_median` of
@@ -125,21 +125,21 @@ Table 3: mapped blend and blend+sync now (median of 5 runs) against the single r
   runs: the spread of both rows is under 0.6 % at 1920 wide and under 2.7 % elsewhere. — observed (numbers), inferred
   (ratios).
 - **The copy is cheap: 2.8 ns per covered pixel, 5.8 ms for a full 1920x1080 frame** (1.6 % of the shadow time), so the
-  shadow's cost is nearly all in its blend. — observed.
+  shadow's cost is nearly all in its blend. — observed (times), inferred (share).
 - **The shadow blend is still 2.8 times slower than the heap blend** (348.4 ms against 122.8 ms; 168.0 against
   59.2 ns/px, opaque 1920x1080). The two differ only in where the overlay is read from (a mapped dumb buffer against
   heap), so about 109 ns per pixel is the cost of reading the overlay through the mapping; the remaining 183 ns between
   `shadow-blend` and the in-place `blend` (351.1 ns) is the cost of reading and writing the base through the mapping.
-  — observed (numbers), inferred (attribution to the mapping; the attribute was not read).
+  — observed (numbers), inferred (ratio, differences, attribution to the mapping; the attribute was not read).
 - **The heap blend takes 0.17-0.22 of the mapped blend for opaque and premul100 overlays and 0.12-0.13 for `premul25`**
   (59 ns per covered pixel opaque, 122.8 ms for a full frame). — observed (numbers), inferred (ratios).
-- **Frame budget at 60 Hz (16.7 ms).** In-place mapped: 64x64 fits (1.2 ms), 256x256 does not (19.3 ms). Shadow with
-  the overlay read from a mapped buffer: 256x256 fits (11.2 ms opaque, 12.2 ms premul100), 1920x120 does not (39.2 ms).
-  Heap: 256x256 takes 3.9 ms and 1920x120 13.4 ms (opaque) or 15.4 ms (premul100), a full screen 122.8 ms. No form fits
-  a full-screen overlay. — inferred from Table 1.
+- **Frame budget at 60 Hz (16.7 ms).** In-place mapped: 64x64 fits (1.2 ms), 256x256 opaque and premul100 do not (19.3
+  and 20.2 ms; `premul25`, 10.4 ms, fits). Shadow with the overlay read from a mapped buffer: 256x256 fits (11.2 ms
+  opaque, 12.2 ms premul100), 1920x120 does not (39.2 ms). Heap: 256x256 takes 3.9 ms and 1920x120 13.4 ms (opaque) or
+  15.4 ms (premul100), a full screen 122.8 ms. No form fits a full-screen overlay. — inferred from Table 1.
 - **Against the Armadillo-X2 (i.MX 8M Plus, same core, 1.6 GHz) of
   [`precompose-bench-armadillo-x2-2026-12-26.md`](precompose-bench-armadillo-x2-2026-12-26.md):** opaque 1920x1080 per
-  covered pixel, Nano against X2: `blend+sync` 351.1 against 238.3 ns, `heap` 59.2 against 28.8 ns, `shadow` 170.9
+  covered pixel, Nano against X2: `blend+sync` 351.0 against 238.3 ns, `heap` 59.2 against 28.8 ns, `shadow` 170.9
   against 134.8 ns; shadow : blend+sync 0.487 against 0.566. The Nano is slower in every path, most of all in the heap
   path (2.1 times), which touches no mapped buffer; why is **not measured**. — inferred (two boards, separate sessions).
 - **A CPU blend is not hardware composition**, and nothing here is a display result: nothing was committed or shown, and

@@ -158,5 +158,106 @@ run "$page"; check "11: bench logs are not runs" 1 'no set has 5 runs'
 gen benchframes; cp "$src" "$raw/bench-run1.log"
 run "$page"; check "11: presented run named bench" 1 'bench-run1.log:[0-9]*: .*presented-frame records'
 
+# (12) presented-modes pages. Synthetic logs, not board results: the fixture with
+# the mode=, path= and overlay= fields of the new harness added by sed.
+mname=presented-modes-synthetic-board-2026-12-31
+mgood=$work/mgood
+mkdir -p "$mgood/$mname"
+sets='opinplace opdirect pminplace pmshadows1 pmshadows3'
+modeof() { # set
+    case $1 in
+    opdirect*) mode=direct overlay=opaque ;;
+    opinplace*) mode=in-place overlay=opaque ;;
+    pminplace*) mode=in-place overlay=premultiplied ;;
+    pmshadows1*) mode=shadow-s1 overlay=premultiplied ;;
+    pmshadows3*) mode=shadow-s3 overlay=premultiplied ;;
+    esac
+}
+mkset() { # raw-directory set runs
+    modeof "$2"
+    sed -e "/^compose /s/\$/ mode=$mode path=$mode/" \
+        -e "/^step /s/\$/ overlay=$overlay/" "$src" >"$work/mlog"
+    python3 -I "$here/compose-latch-metrics.py" --refresh-us 16665 "$work/mlog" >"$work/mmetrics" || exit 2
+    i=1
+    while [ "$i" -le "$3" ]; do
+        cp "$work/mlog" "$1/$2-run$i.log"
+        cp "$work/mmetrics" "$1/$2-run$i-metrics.txt"
+        i=$((i + 1))
+    done
+}
+for s in $sets; do mkset "$mgood/$mname" "$s" 5; done
+cp "$good/$name/control-run1.log" "$mgood/$mname/"
+{
+    sed '/^|/,$d' "$good/$name.md"
+    echo 'Sets (synthetic, not board results): opinplace, opdirect, pminplace, pmshadows1, pmshadows3.'
+} >"$mgood/$mname.md"
+mgen() { # case [sed-script]
+    rm -rf "${work:?}/$1"
+    cp -r "$mgood" "$work/$1"
+    page=$work/$1/$mname.md
+    raw=$work/$1/$mname
+    [ $# -lt 2 ] || { sed "$2" "$mgood/$mname.md" >"$page"; }
+}
+edit() { sed "$2" "$1" >"$work/edited" && cp "$work/edited" "$1"; } # file sed-script
+remet() { python3 -I "$here/compose-latch-metrics.py" --refresh-us 16665 "$raw/$1.log" >"$raw/$1-metrics.txt"; }
+
+run "$mgood/$mname.md"; check "12: good modes page, no STAT table" 0 '^ok$'
+mgen mrows
+{
+    printf '\n| log | metric | n | of | median | p95 | max |\n|---|---|---|---|---|---|---|\n'
+    sed -n 's/^STAT metric=blend_us n=\(.*\) of=\(.*\) median=\(.*\) p95=\(.*\) max=\(.*\)$/| opdirect-run1 | blend_us | \1 | \2 | \3 | \4 | \5 |/p' "$raw/opdirect-run1-metrics.txt"
+} >>"$page"
+run "$page"; check "12: some matching rows ok" 0 '^ok$'
+edit "$page" 's/^\(| opdirect-run1 | blend_us | 60 | 60 |\) 9060 /\1 9000 /'
+run "$page"; check "12: wrong row" 1 'table says median=9000'
+mgen mdate '1s/2026-12-31/2026-12-30/'; run "$page"; check "12: title date" 1 'title has no date'
+mgen mname; mv "$page" "$work/mname/presented-modes-x.md"; run "$work/mname/presented-modes-x.md"; check "12: file name" 1 'presented-modes-<board>'
+mgen mgov '/^Governor/d'; run "$page"; check "12: governor" 1 'cpufreq governor'
+mgen mnever 's/never counts toward/counts toward/'; run "$page"; check "12: M1/M2/M3 sentence" 1 'never counts'
+mgen mctl; rm "${raw:?}/control-run1.log"; run "$page"; check "12: control" 1 'no control-run'
+mgen mip "s/^Differences/Board at $ip. Differences/"; run "$page"; check "12: privacy" 1 'privacy: ipv4 found'
+mgen mmet; rm "${raw:?}/pmshadows1-run2-metrics.txt"; run "$page"; check "12: run without metrics" 1 'run has no metrics file'
+mgen medit; edit "$raw/opdirect-run2-metrics.txt" 's/median=9060/median=9061/'; run "$page"; check "12: edited metrics" 1 'opdirect-run2-metrics.txt:[0-9]*: differs'
+
+mgen mfour; rm "${raw:?}"/pmshadows3-run5*; run "$page"; check "12: four runs of a set" 1 'set pmshadows3 has 4 runs'
+check "12: four runs, no full tag" 1 'no core tag has 5 runs'
+mgen mmissing; rm "${raw:?}"/pmshadows3-run*; run "$page"; check "12: set missing" 1 'no core tag has 5 runs'
+mgen mtags; rm "${raw:?}"/*-run[1-5]*
+for s in $sets; do mkset "$raw" "${s}a76" 5; echo "Also ${s}a76." >>"$page"; done
+cp "$good/$name/control-run1.log" "$raw/"
+run "$page"; check "12: tagged sets" 0 '^ok$'
+mkset "$raw" opinplacea55 2
+run "$page"; check "12: short tagged set without line" 1 'set opinplacea55 has 2 runs'
+check "12: tagged set not named" 1 'does not name the set opinplacea55'
+echo 'Short set: opinplacea55' >>"$page"
+run "$page"; check "12: short set line without reason" 1 'set opinplacea55 has 2 runs'
+echo 'Short set: opinplacea55 because the session ended (synthetic).' >>"$page"
+run "$page"; check "12: short set with reason" 0 '^ok$'
+mgen msplit; rm "${raw:?}"/pmshadows3-run*; mkset "$raw" pmshadows3a55 5; echo 'Also pmshadows3a55.' >>"$page"
+run "$page"; check "12: five sets split over tags" 1 'no core tag has 5 runs'
+mgen mother; mkset "$raw" rotate 5; run "$page"; check "12: unknown set" 1 'set rotate is not one of'
+mgen munnamed 's/, pmshadows3\././'; run "$page"; check "12: set not named" 1 'does not name the set pmshadows3'
+
+mgen mmode; edit "$raw/opdirect-run1.log" 's/ mode=direct/ mode=in-place/'; remet opdirect-run1
+run "$page"; check "12: wrong mode" 1 'opdirect-run1.log:[0-9]*: compose record has mode=in-place'
+mgen mnomode; edit "$raw/opinplace-run1.log" 's/ mode=in-place//'; remet opinplace-run1
+run "$page"; check "12: no mode" 1 'has mode=(none)'
+mgen mnopath; edit "$raw/opinplace-run1.log" 's/ path=in-place//'; remet opinplace-run1
+run "$page"; check "12: no path" 1 'no path='
+mgen mover; edit "$raw/pminplace-run1.log" 's/ overlay=premultiplied/ overlay=opaque/'
+run "$page"; check "12: wrong overlay" 1 'step record has overlay=opaque'
+mgen mnoover; edit "$raw/opdirect-run1.log" 's/ overlay=opaque//'
+run "$page"; check "12: no overlay" 1 'has overlay=(none)'
+mgen mnostep; edit "$raw/opdirect-run1.log" '/^step /d'
+run "$page"; check "12: no step record" 1 'run has no step record'
+mgen mfell; edit "$raw/pmshadows1-run1.log" 's/ path=shadow-s1/ path=in-place/'; remet pmshadows1-run1
+run "$page"; check "12: path differs" 1 'fell back'
+echo 'The blender fell back to in place (synthetic).' >>"$page"
+run "$page"; check "12: path differs, page says so" 0 '^ok$'
+
+mgen mout; rm "${raw:?}"/op* "${raw:?}"/pm*; echo 'error: synthetic refusal' >"$raw/opinplace-run1.log"
+echo 'Outcome: not composed (synthetic).' >>"$page"
+run "$page"; check "12: outcome, one log, ok" 0 '^ok$'
+
 echo "$n cases, $fails failed"
 [ "$fails" -eq 0 ]

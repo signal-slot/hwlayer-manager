@@ -71,7 +71,7 @@ def one_pass(p, spec, reps, trials, parity):
         ws = []
         split = {(q, c): 0 for q in (0, 1) for c in CLASSES}
         for rep, cls in enumerate(classes):
-            w = int(o * 1000) + rep
+            w = int(o * 1000) + rep  # line_ns is 1000
             ws.append(w)
             split[(start + rep * frames + 6 * i) % 2, cls] += 1
             if trials:
@@ -111,8 +111,8 @@ def run(latency="1500", trials=True, last=-4, none=False, gap="700", parity=True
         "output=720x1280 vtotal=1312 coarse=3x4 fine=3x2",
         "LATCH-INFO core_hz=996000000 sys_clock_hw_cycles_per_sec=996000000 "
         "lcdif_root_hz=62000000",
-        "LATCH-CAL frames=600 t_ns_min=16600000 t_ns_median=16666000 t_ns_max=16700000 "
-        "off_by_a_line=0 line_ns=12703",
+        "LATCH-CAL frames=600 t_ns_min=1311500 t_ns_median=1312000 t_ns_max=1312500 "
+        "off_by_a_line=0 line_ns=1000",
         "LATCH-CAL crc_a=0x1 crc_b=0x2 crc_stable=1 readback_ok=1",
     ]
     if latency is None:
@@ -149,7 +149,9 @@ write("found.log", run())
 write("second.log", run(last=-8))
 write("nolat.log", run(latency=None))
 write("none.log", run(none=True))
-write("nogap.log", run(gap=None))
+write("nogap.log", run(gap=None, parity=False))
+write("lostgap.log", run(gap=None))
+write("withgap.log", run(parity=False))
 write("zerogap.log", run(gap="0"))
 write("notrials.log", run(trials=False))
 write("lf.log", run(), "\n")
@@ -217,13 +219,15 @@ write("cut.log", good[:-1])
 write("cutmid.log", good[:20])
 edit("fail.log", "LATCH-DONE", "ok", "fail")
 # Counts that differ from the trials: one trial changes class.
-edit("counts.log", "LATCH-TRIAL pass=2", "class=next", "class=later")
+edit("counts.log", "LATCH-TRIAL pass=2", "crc=ABB class=next", "crc=AAB class=later")
 edit("disagree.log", "LATCH-OFFSET pass=1", "disagree=4", "disagree=3")
 drop("losttrial.log", "LATCH-TRIAL pass=1")
 drop("lostoffset.log", "LATCH-OFFSET pass=2")
 drop("lostpass2.log", "LATCH-RESULT pass=2")
 drop("lostlatency.log", "LATCH-CAL irq_latency_ns")
-drop("nostore.log", "LATCH-INFO underflow_events")
+drop("loststore.log", "LATCH-INFO underflow_events")
+write("nostore.log", [s for s in run(parity=False)
+                      if not s.startswith("LATCH-INFO underflow_events")])
 edit("badgap.log", "LATCH-CAL poll_gap_ns_max", "=700", "=-700")
 edit("gaponly.log", "LATCH-CAL irq_latency_ns", "1500", "unavailable (x)")
 i = good.index("LATCH-CAL poll_gap_ns_max=700")
@@ -246,6 +250,30 @@ write("split.log", good[:i] + [" ".join(split.split()[:3] + split.split()[8:13] 
 write("twoseq.log", good[:i] + [next(s for s in good if s.startswith("LATCH-SEQ"))] + good[i:])
 edit("malformed.log", "LATCH-CAL frames", "t_ns_median=1", "t_ns_median=x")
 write("two.log", good + good)
+# Lines that repeat a figure of another, or of the app.
+edit("clock.log", "LATCH-INFO core_hz", "core_hz=996000000", "core_hz=99600000")
+edit("frames.log", "LATCH-CAL frames", "frames=600", "frames=60")
+edit("order.log", "LATCH-CAL frames", "t_ns_max=1312500", "t_ns_max=131250")
+edit("offmany.log", "LATCH-CAL frames", "off_by_a_line=0", "off_by_a_line=601")
+edit("linens.log", "LATCH-CAL frames", "line_ns=1000", "line_ns=100")
+edit("offline.log", "LATCH-CAL frames", "off_by_a_line=0", "off_by_a_line=1")
+edit("crcclass.log", "LATCH-TRIAL pass=2", "class=next", "class=mixed")
+edit("offsetorder.log", "LATCH-OFFSET pass=1 o_lines=-4", "o_lines=-4.000", "o_lines=-40.000")
+
+
+def offsets_only(old, new):
+    """A log without trial lines, one field of its control offset changed."""
+    lines = run(trials=False)
+    i = next(i for i, s in enumerate(lines) if s.startswith("LATCH-OFFSET"))
+    assert old in lines[i], (old, lines[i])
+    lines[i] = lines[i].replace(old, new, 1)
+    return lines
+
+
+write("sum.log", offsets_only("never=0", "never=1"))
+write("disagreemany.log", offsets_only("disagree=4", "disagree=5"))
+write("wrange.log", offsets_only("w_ns_min=-16000", "w_ns_min=-1600"))
+write("wfar.log", offsets_only("w_ns_min=-16000", "w_ns_min=-160000"))
 
 
 def setup(flags="1 0 1 0 0 1"):
@@ -253,7 +281,9 @@ def setup(flags="1 0 1 0 0 1"):
     new = ["LATCH-SETUP write=1 buf=A ns=9000000",
            "LATCH-SETUP write=2 buf=B ns=16660000",
            "LATCH-SETUP write=3 buf=A ns=16670000",
-           "LATCH-SETUP flags wait_ms=100 ctrl1=0x00074300 " +
+           "LATCH-SETUP flags wait_ms=100 ctrl1=0x%08x " % sum(
+               bit for bit, v in zip((0x200, 0x2000, 0x100, 0x1000, 0x400, 0x4000),
+                                     flags.split()) if v == "1") +
            " ".join("%s=%s" % p for p in zip(names, flags.split()))]
     return good[:3] + (from_app(new) if "x" not in flags else new) + good[3:]
 
@@ -266,6 +296,8 @@ write("setuplost.log", [s for s in setup() if "write=2" not in s])
 write("setupnoflags.log", [s for s in setup() if "SETUP flags" not in s])
 write("setupbad.log", setup("x 0 1 0 0 1"))
 write("setuptwice.log", setup()[:4] + setup()[3:])
+write("setupwait.log", [s.replace("wait_ms=100", "wait_ms=10") for s in setup()])
+write("setupctrl.log", [s.replace("frame_done=1", "frame_done=0") for s in setup()])
 EOF
 python3 -I "$dir/gen.py" "$dir" "$here/../tests/board/rt1170_latch_probe/src/main.c" || exit 1
 
@@ -297,7 +329,7 @@ refused() {
 # A latch point: last all-next write of pass 2 is -3999 ns, latency 1500 ns.
 ok found found.log
 has '# RT1170 eLCDIF latch probe, 2026-12-30'
-has '| found.log | 600 | 16666000 | 16600000 | 16700000 | 0 | 12703 |'
+has '| found.log | 600 | 1312000 | 1311500 | 1312500 | 0 | 1000 |'
 has '| 2 | -2.000 | -2000 | -1999 | 2 | 1 | 1 | 0 | 0 | 2 |'
 has '| found.log | 2 | 2499 | 1500 | the frame-done event |'
 has 'checked against the trials'
@@ -315,11 +347,14 @@ has '| nolat.log | 2 | 0 to 3999 | - | 40 | none | irq_latency_ns is unavailable
 ok 'no poll interval' nogap.log
 has '| nogap.log | 2 | 2499 | 1500 | the frame-done event |'
 has '| nogap.log | 2 | -1500 to 2499 | - | 40 | none | no poll_gap_ns_max line in the log |'
-sed -e 's/nogap\.log/found.log/' -e '/^## Window of/,$d' "$dir/out" >"$dir/a"
-sed '/^## Window of/,$d' "$dir/found.out" | cmp -s - "$dir/a" ||
+sed -e 's/nogap\.log/withgap.log/' -e '/^## Window of/,$d' "$dir/out" >"$dir/a"
+ok 'with a poll interval' withgap.log
+sed '/^## Window of/,$d' "$dir/out" | cmp -s - "$dir/a" ||
     fail 'the poll interval changes the rest of the report'
 ok 'no store time' nostore.log
 has '| nostore.log | 2 | -1500 to 2499 | 700 | - | none | no store_ns_max in the log |'
+refused 'lost poll interval' 'no LATCH-CAL poll_gap_ns_max= line' lostgap.log
+refused 'lost store time' 'no LATCH-INFO underflow_events= line' loststore.log
 refused 'poll interval 0' 'malformed line' zerogap.log
 refused 'negative poll interval' 'malformed line' badgap.log
 refused 'poll interval without latency' 'without an irq_latency_ns figure' gaponly.log
@@ -418,6 +453,21 @@ refused 'result differs' 'does not follow' result.log
 refused 'malformed' 'malformed line' malformed.log
 refused 'two runs' 'second' two.log
 refused 'one bad log of two' 'no LATCH-DONE' found.log cut.log
+
+refused 'another clock' 'is not sys_clock_hw_cycles_per_sec' clock.log
+refused 'another frame count' 'the app measures 600' frames.log
+refused 'period out of order' 'out of order' order.log
+refused 'too many off by a line' 'more than the frames' offmany.log
+refused 'another line time' 'is not t_ns_median / vtotal' linens.log
+refused 'off by a line, none far' 'does not go with t_ns_min' offline.log
+refused 'class against CRC' 'does not follow from crc=' crcclass.log
+refused 'offsets out of order' "not in the app's order" offsetorder.log
+refused 'classes do not add up' 'do not add up to n' sum.log
+refused 'disagree above n' 'is more than n' disagreemany.log
+refused 'write times crossed' 'w_ns_min is above w_ns_max' wrange.log
+refused 'write time far from offset' 'not near its offset' wfar.log
+refused 'another set-up wait' 'the app waits 100' setupwait.log
+refused 'flag against ctrl1' 'does not follow from ctrl1' setupctrl.log
 
 # Usage and read errors: exit 2.
 for args in "found.log" "--date 2026-13-01 found.log" "--date 2026-12-30" \

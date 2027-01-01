@@ -150,8 +150,15 @@ v = setline(src["vsync"], "VSYNC-CYCLES", min=15900000, median=17041091, max=171
             core_hz=1000000000)
 v = setline(v, "VSYNC intervals=", us_min=15900, us_median=17041, us_max=17100)
 src["vsync"] = setline(v, "VSYNC-NEAREST", median_ns=17041091)
-src["latch"] = setline(src["latch"], "LATCH-CAL frames=", t_ns_min=17000000,
-                       t_ns_median=17041000, t_ns_max=17060000)
+# The report refuses a line time or write times that do not go with the period.
+l = src["latch"]
+scale = 17041000 / int(re.search(r" t_ns_median=(\d+)", l).group(1))
+l = re.sub(r"\b((?:w_ns|w_ns_min|w_ns_max|last_all_next_w_ns|first_no_next_w_ns)=)(-?\d+)",
+           lambda m: m.group(1) + str(round(int(m.group(2)) * scale)), l)
+line = 17041000 // int(re.search(r" vtotal=(\d+)", l).group(1))
+src["latch"] = setline(l, "LATCH-CAL frames=", t_ns_min=17041000 - line // 2,
+                       t_ns_median=17041000, t_ns_max=17041000 + line // 2,
+                       off_by_a_line=0, line_ns=line)
 logs = {app: write(app + ".log", text) for app, text in src.items()}
 
 
@@ -229,7 +236,8 @@ got, _ = run("window over the event", args_of(variant("latch", latency(g - 1))))
 check(got[OPAQUE]["g"] == obs(DAY["latch"], 0, 1), "window over the event: lower end 0")
 got, err = run("window after the event", args_of(variant("latch", latency(g + 5))))
 check(got[OPAQUE]["g"] == ZERO and "note" in err, "window after the event: g 0, inferred, a note")
-text = re.sub(r"(?m)^LATCH-CAL poll_gap_ns_max=.*\n", "", src["latch"])
+# Only a log from before the parity lines may lack the poll interval.
+text = re.sub(r"(?m)^(LATCH-CAL poll_gap_ns_max=|LATCH-SEQ |LATCH-PARITY ).*\n", "", src["latch"])
 got, err = run("no poll gap", args_of(variant("latch", text)))
 check(got[OPAQUE]["g"] == obs(DAY["latch"], 0, g) and "poll_gap" in err,
       "no widened window: lower end 0, a note")

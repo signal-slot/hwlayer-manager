@@ -10,6 +10,10 @@ Tags: **observed 2027-01-01** (printed on the board in this session, or a statis
 subtraction between records, a ratio or a conclusion), **read from source**, **not measured**. Host names, addresses,
 serial numbers, UART paths and credentials are left out.
 
+Derived figures recomputed from the raw logs on 2027-01-01 with `compose-latch-metrics.py`, `presented-compose-summary.py`,
+`presented-frame-terms.py` and a throwaway calculation over the `frame_times` records; no new measurement. Not checkable,
+as the raw files do not hold them: board model, kernel version, source commit, smoke test.
+
 ## Result in short
 
 - The board composes: 300 of 300 frames in each of the 5 runs, 0 dropped (observed 2027-01-01).
@@ -22,6 +26,8 @@ serial numbers, UART paths and credentials are left out.
 - The blend became about 1.9 ms (3 %) slower at the start of run 3 and stayed so. Cause: not measured.
 - The commit returns 67.4 ms (runs 1 and 2) or 69.3 ms (runs 3 to 5) after the previous flip. That misses 4 periods
   (66.6 ms) by 0.8 or 2.7 ms (inferred).
+- Periods counted from the flip timestamps (flip-to-flip time over R, rounded) equal `flip_seq_diff` in every steady
+  frame (inferred).
 - Uncomposed on two planes, the same scene flips every period, with a 0.06 ms commit (observed 2027-01-01).
 
 ## Set-up
@@ -150,7 +156,8 @@ Where the 5 periods come from (inferred):
   the margins are about 1.2 and 3.1 to 3.2 ms. The exact cut-off: not measured.
 - About 7.1 ms of each composed frame lies between the previous flip and the commit start; in the control it is 1.3 ms.
   With `--precompose` the harness redraws the whole base there before each commit, without it only the bars (read from
-  source). The commit call alone (60.2 to 62.2 ms) is shorter than 4 periods, so **the 5th period is not the blend's
+  source). The median commit call alone (run medians 60.2 to 62.2 ms) is shorter than 4 periods; it is longer in 2 of the 1495
+  steady frames, one in run 3 and one in run 5 (inferred). So **the 5th period is not the blend's
   alone**: redraw and blend together pass 4 periods.
 
 ## First frame (modeset), submission 1
@@ -181,6 +188,10 @@ timestamp, hence the negative values. The first frame has no `flip_seq_diff`.
 | control-run2 | 0 | 299 | 0 | 299 | 0 | 0 | 0 |
 
 `flip_seq_diff` and the last three columns (from `rotate_result`) are observed 2027-01-01; the ceil columns are inferred.
+The rounded flip-to-flip time over R (`flip_ns` of a frame minus that of the one before, over 16647 us) equals
+`flip_seq_diff` in all 1495 steady composed frames (5 periods) and all 598 steady control frames (1 period) (inferred).
+The Armadillo-X2 differs: there the two do not agree.
+
 Submission 1 is not in the frame counts. `missed_vblanks` leaves out the interval after the first frame: 298 x 4 = 1192
 (inferred). Every steady composed frame is 4 periods late against one flip per refresh; none took longer than 5 (inferred).
 

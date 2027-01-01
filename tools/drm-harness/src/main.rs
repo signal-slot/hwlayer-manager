@@ -53,7 +53,7 @@ use crate::provoke::Provoke;
 use crate::record::{blocked_line, verdict_line, Record};
 use crate::recovery::Loss;
 use crate::scenarios::{Outcome, MOVE_FRAMES, REVOKE_FRAMES, ROTATE_FRAMES};
-use crate::session::{Options, ProducerMode};
+use crate::session::{Options, Overlay, ProducerMode};
 use crate::source::Source;
 use crate::stats::Usage;
 
@@ -230,6 +230,12 @@ fn usage() -> String {
          \x20                       is monotonic. A value that is not there is `-`. With\n\
          \x20                       --precompose, commit_us includes the CPU blend, which is not\n\
          \x20                       hardware composition [default: off, nothing printed]\n\
+         \x20 --overlay <KIND>      rotate only, with or without --precompose, and not with\n\
+         \x20                       --producers external: layer 1 is opaque (XRGB8888) or\n\
+         \x20                       premultiplied (ARGB8888, 50 % premultiplied red, its bar\n\
+         \x20                       opaque white, every pixel covered). With the option the\n\
+         \x20                       `step` record ends with overlay=<KIND> [default: opaque,\n\
+         \x20                       no field]\n\
          \x20 --profile <PROFILE>   driver profile: generic, imx95 or imx8mp [default: generic]\n\
          \x20 --palette <NAME>      scene colours: harness or camera (below full scale, for a\n\
          \x20                       camera that clips) [default: harness]\n\
@@ -542,6 +548,7 @@ fn parse(args: &[String]) -> Result<Command, String> {
     let mut precompose = false;
     let mut max_compositions = 1;
     let mut frame_records = false;
+    let mut overlay = None;
     let mut palette = Palette::HARNESS;
     let mut trace = None;
     let mut check_file = None;
@@ -603,6 +610,7 @@ fn parse(args: &[String]) -> Result<Command, String> {
                 }
                 frame_records = true;
             }
+            "--overlay" if mode == "run" => overlay = Some(Overlay::parse(&value(key)?)?),
             "--layer" if mode == "producer" => {
                 let n = number(key, value(key)?)?;
                 layer = Some(u32::try_from(n).map_err(|_| "--layer: too large".to_string())?);
@@ -845,6 +853,16 @@ fn parse(args: &[String]) -> Result<Command, String> {
             "--frame-records is for the rotate scenario, not {scenario}"
         ));
     }
+    if overlay.is_some() {
+        if scenario != "rotate" {
+            return Err(format!(
+                "--overlay is for the rotate scenario, not {scenario}"
+            ));
+        }
+        if matches!(producers, ProducerMode::External { .. }) {
+            return Err("--overlay is not for --producers external".into());
+        }
+    }
     precompose_rows::check_options(&scenario, precompose, max_compositions, &producers, provoke)?;
     if precompose_rows::is_scenario(&scenario) {
         // The fill row is a `--precompose` row of its own.
@@ -869,6 +887,7 @@ fn parse(args: &[String]) -> Result<Command, String> {
         precompose,
         max_compositions,
         frame_records,
+        overlay,
     });
     if fenced {
         let fence_options = fences::FenceOptions::new(
@@ -1661,6 +1680,37 @@ mod tests {
             assert!(parse(&args(bad)).is_err(), "{bad}");
         }
         assert!(usage().contains("--frame-records"));
+    }
+
+    #[test]
+    fn overlay_parses_for_rotate_only_and_is_off_by_default() {
+        for text in ["rotate", "--precompose rotate", "all", "two-planes"] {
+            assert_eq!(options(text).0.overlay, None, "{text}");
+        }
+        let (o, _) = options("--overlay opaque rotate");
+        assert_eq!(o.overlay, Some(Overlay::Opaque));
+        assert!(!o.precompose);
+        let (o, _) = options("--precompose --overlay=premultiplied --frames 30 rotate");
+        assert_eq!(o.overlay, Some(Overlay::Premultiplied));
+        assert!(o.precompose);
+        assert_eq!(o.frames, Some(30));
+        for bad in [
+            "--overlay premultiplied all",
+            "--overlay premultiplied two-planes",
+            "--overlay opaque revoke",
+            "--overlay premultiplied precompose-fill",
+            "--overlay premultiplied fence-hold",
+            "--overlay coverage rotate",
+            "--overlay rotate",
+            "--overlay= rotate",
+            "--overlay premultiplied --producers external rotate",
+            "--overlay opaque --producers external rotate",
+            "trace-check --overlay premultiplied f",
+            "lessor --lease x --dlm-dir d --overlay premultiplied",
+        ] {
+            assert!(parse(&args(bad)).is_err(), "{bad}");
+        }
+        assert!(usage().contains("--overlay"));
     }
 
     #[test]
