@@ -75,6 +75,38 @@ pub struct Options {
     /// `--frame-records` (`rotate` only): one `frame_times` record per
     /// committed frame (see `scenarios::FrameTimes`).
     pub frame_records: bool,
+    /// `--overlay` (`rotate` only): what layer 1 is; `None` without the
+    /// option, which draws as [`Overlay::Opaque`] and records nothing.
+    pub overlay: Option<Overlay>,
+}
+
+/// Layer 1 of `rotate` (`--overlay`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Overlay {
+    /// XRGB8888, [`composition_core::BlendMode::Opaque`].
+    Opaque,
+    /// ARGB8888 at half premultiplied alpha, its bar opaque,
+    /// [`composition_core::BlendMode::Premultiplied`].
+    Premultiplied,
+}
+
+impl Overlay {
+    /// The option's values.
+    pub fn parse(name: &str) -> Result<Self, String> {
+        match name {
+            "opaque" => Ok(Overlay::Opaque),
+            "premultiplied" => Ok(Overlay::Premultiplied),
+            other => Err(format!("--overlay: unknown kind {other}")),
+        }
+    }
+
+    /// Short name, for the records.
+    pub fn name(self) -> &'static str {
+        match self {
+            Overlay::Opaque => "opaque",
+            Overlay::Premultiplied => "premultiplied",
+        }
+    }
 }
 
 /// Who allocates and draws the buffers.
