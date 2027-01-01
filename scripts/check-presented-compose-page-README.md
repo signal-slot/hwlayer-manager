@@ -6,6 +6,7 @@ toward M1, M2 or M3. The script reads files only and runs nothing on a board.
 
 ```
 sh scripts/check-presented-compose-page.sh docs/observed/presented-compose-<board>-<YYYY-MM-DD>.md
+sh scripts/check-presented-compose-page.sh docs/observed/presented-modes-<board>-<YYYY-MM-DD>.md
 sh scripts/check-presented-compose-page.test.sh   # self-test
 ```
 
@@ -27,7 +28,8 @@ virtual device). **Its data are not board results.**
 
 ## File contract
 
-The page is `docs/observed/presented-compose-<board>-<YYYY-MM-DD>.md`, `<board>`
+This section and "What it checks" describe `presented-compose` pages; a
+`presented-modes` page differs as said under "Presented-modes pages" below. The page is `docs/observed/presented-compose-<board>-<YYYY-MM-DD>.md`, `<board>`
 being `[a-z0-9-]+`. Its raw directory has the same name without `.md`:
 
 | File | Contents |
@@ -101,6 +103,39 @@ taken for a presented run.
 
     A metrics file or table row that is there is still checked. All other items
     apply, so such a page also needs item 8's control log or line.
+
+## Presented-modes pages
+
+`docs/observed/presented-modes-<board>-<YYYY-MM-DD>.md` compares the blender
+modes. A file whose name starts `presented-modes-` is checked by these rules.
+Items 1, 3, 4 (rows present), 5 to 9, the metrics files of item 2, the bench
+rule and the `Outcome:` lines of item 10 apply as above.
+
+| Set | `mode=` of each compose record | `overlay=` of each step record |
+| --- | --- | --- |
+| `opinplace` | `in-place` | `opaque` |
+| `opdirect` | `direct` | `opaque` |
+| `pminplace` | `in-place` | `premultiplied` |
+| `pmshadows1` | `shadow-s1` | `premultiplied` |
+| `pmshadows3` | `shadow-s3` | `premultiplied` |
+
+A set name may carry a tag `[a-z0-9]+` naming the core (`opdirecta55`). Besides
+the items above:
+
+- No other set than these five (and `control`, `bench`) is allowed.
+- For at least one tag (or none) all five sets have 5 runs or more.
+- Every set present has 5 runs or more, unless a line starts
+  `Short set: <set>` and gives the reason after the name. This does not lift the
+  rule above.
+- The page names every set it has.
+- Every run has at least one `compose` and one `step` record. A `compose` record
+  with `result=ok` also has `path=`. If any `path=` differs from the set's mode,
+  the page has a line containing `fell back`.
+- `STAT` table rows, and the table itself, are optional; a row that is there
+  must match (item 4).
+
+With an `Outcome:` line the run counts and the presence of `compose` and `step`
+records are not required; records that are there are still checked.
 
 ## What it does not check
 
