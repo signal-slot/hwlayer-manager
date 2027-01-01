@@ -18,7 +18,9 @@
  * - The interrupt line is level-sensitive: raised while an enabled flag is set.
  *
  * The driver follows Zephyr v4.5.0's drivers/display/display_mcux_elcdif.c
- * (mcux_elcdif_write and mcux_elcdif_isr) in the order of its register accesses.
+ * (mcux_elcdif_write and mcux_elcdif_isr) in the order of its register accesses,
+ * and calls an event callback where that handler does, after them. Only the
+ * underflow event is simulated.
  *
  * What really happened is recorded here, apart from what the app can see, and
  * printed as EMU-UF lines after the app has ended.
@@ -200,6 +202,9 @@ static void start_controller(void)
 static const void *active_fb;
 static bool running;
 static K_SEM_DEFINE(frame_sem, 0, 1);
+static K_SEM_DEFINE(cb_sem, 1, 1);
+static display_event_cb_t event_cb;
+static void *event_user_data;
 
 /* Spends the time only. Interrupts stay on, as during the real loop. */
 void DCACHE_CleanByRange(uint32_t address, uint32_t size_byte)
@@ -238,6 +243,54 @@ static void sim_isr(const void *arg)
 	if ((status & VS) != 0) {
 		ctrl1_write(EN(VS), 0);
 	}
+	/* As the driver: no callback while one is being registered or removed. */
+	if (k_sem_take(&cb_sem, K_NO_WAIT) == 0) {
+		if (event_cb != NULL && (status & UF) != 0) {
+			event_cb(DEVICE_DT_GET(LCDIF_NODE), DISPLAY_EVENT_FIFO_UNDERFLOW, NULL,
+				 event_user_data);
+		}
+		k_sem_give(&cb_sem);
+	}
+}
+
+static int sim_register_event_cb(const struct device *dev, display_event_cb_t cb, void *user_data,
+				 uint32_t event_mask, bool in_isr, uint32_t *out_reg_handle)
+{
+	int rc = 0;
+
+	ARG_UNUSED(dev);
+	ARG_UNUSED(event_mask); /* display.h lets only the supported event through */
+	k_sem_take(&cb_sem, K_FOREVER);
+	if (out_reg_handle == NULL) {
+		rc = -EINVAL;
+	} else if (event_cb != NULL) {
+		rc = -EBUSY;
+	} else if (!in_isr) {
+		rc = -ENOTSUP;
+	} else {
+		*out_reg_handle = 1;
+		event_user_data = user_data;
+		event_cb = cb;
+	}
+	k_sem_give(&cb_sem);
+	return rc;
+}
+
+static int sim_unregister_event_cb(const struct device *dev, uint32_t reg_handle)
+{
+	int rc = 0;
+
+	ARG_UNUSED(dev);
+	k_sem_take(&cb_sem, K_FOREVER);
+	if (reg_handle != 1) {
+		rc = -EINVAL;
+	} else if (event_cb == NULL) {
+		rc = -EPERM;
+	} else {
+		event_cb = NULL;
+	}
+	k_sem_give(&cb_sem);
+	return rc;
 }
 
 static int sim_write(const struct device *dev, const uint16_t x, const uint16_t y,
@@ -285,6 +338,7 @@ static void sim_get_capabilities(const struct device *dev, struct display_capabi
 	caps->supported_pixel_formats = PIXEL_FORMAT_RGB_565;
 	caps->current_pixel_format = PIXEL_FORMAT_RGB_565;
 	caps->current_orientation = DISPLAY_ORIENTATION_NORMAL;
+	caps->supported_events = DISPLAY_EVENT_FIFO_UNDERFLOW;
 }
 
 static DEVICE_API(display, sim_api) = {
@@ -292,6 +346,8 @@ static DEVICE_API(display, sim_api) = {
 	.blanking_off = sim_blanking,
 	.write = sim_write,
 	.get_capabilities = sim_get_capabilities,
+	.register_event_cb = sim_register_event_cb,
+	.unregister_event_cb = sim_unregister_event_cb,
 };
 
 static int sim_init(const struct device *dev)

@@ -313,6 +313,24 @@ static bool underflow_seen(uint32_t ctrl1)
 	return (ctrl1 & UF) != 0 || (ctrl1 & UF_EN) == 0;
 }
 
+/* Entries of the driver's handler with the underflow flag set, in part 5. */
+static volatile uint32_t handler_underflows;
+
+/* In the handler, after its register accesses (display_mcux_elcdif.c:418-457).
+ * Only counts. */
+static enum display_event_result count_underflow(const struct device *dev, uint32_t evt,
+						 const struct display_event_data *data,
+						 void *user_data)
+{
+	ARG_UNUSED(dev);
+	ARG_UNUSED(evt);
+	ARG_UNUSED(data);
+	ARG_UNUSED(user_data);
+
+	handler_underflows++;
+	return DISPLAY_EVENT_RESULT_CONTINUE;
+}
+
 static void print_bits(uint32_t v)
 {
 	printk(" fd=%d fd_en=%d vs=%d vs_en=%d uf=%d uf_en=%d", (v & FD) != 0, (v & FD_EN) != 0,
@@ -789,24 +807,40 @@ static bool part_follow(void)
 
 /* Real underflows. Each write is followed by 2 1/4 periods of waiting, so that
  * most of the wait comes after a frame-done event, as the page's path needs. An
- * underflow leaves its trace in CTRL1 until the next write. Lines are printed
- * after the last write, so that there is no gap in which one could be missed. */
+ * underflow leaves its trace in CTRL1 until the next write enables the interrupt
+ * again, which it does after its clean: one during the clean leaves none. The
+ * driver's event callback counts those too. It is registered for this part only,
+ * so that the handler is the same as without it in all the others. Lines are
+ * printed after the last write, so that there is no gap in which one could be
+ * missed. */
 static bool part_natural(void)
 {
 	static struct {
 		struct call c;
 		uint32_t after; /* CTRL1 at the end of the wait */
+		/* handler_underflows at the return and at the end of the wait */
+		uint32_t cb_ret, cb_after;
 	} rec[CONFIG_ELCDIF_UF_NATURAL_WRITES];
 	uint32_t in_call_n = 0, in_wait_n = 0, any = 0, not_latched = 0;
+	uint32_t cb_writes = 0, cb_call_n = 0, cb_wait_n = 0;
 	struct range dur = EMPTY_RANGE;
 	struct call a = {0};
+	uint32_t handle, cb_before;
 	bool locked;
 	int64_t ms;
+	int rc;
 
 	step = "part natural";
+	rc = display_register_event_cb(display, count_underflow, NULL, DISPLAY_EVENT_FIFO_UNDERFLOW,
+				       true, &handle);
+	if (rc != 0) {
+		printk("ELCDIF-UF-ERROR %s: display_register_event_cb returned %d\n", step, rc);
+		return false;
+	}
 	if (!lock(&a, &locked)) {
 		return false;
 	}
+	cb_before = handler_underflows;
 	ms = k_uptime_get();
 	for (uint32_t i = 0; i < ARRAY_SIZE(rec); i++) {
 		struct span s = span_start();
@@ -814,13 +848,20 @@ static bool part_natural(void)
 		if (!write_other(&rec[i].c)) {
 			return false;
 		}
+		rec[i].cb_ret = handler_underflows;
 		wait_until(rec[i].c.ret + eighths(NATURAL_EIGHTHS));
 		rec[i].after = LCDIF_REGS->CTRL1;
+		rec[i].cb_after = handler_underflows;
 		if (!span_ok(s)) {
 			return false;
 		}
 	}
 	ms = k_uptime_get() - ms;
+	rc = display_unregister_event_cb(display, handle);
+	if (rc != 0) {
+		printk("ELCDIF-UF-ERROR %s: display_unregister_event_cb returned %d\n", step, rc);
+		return false;
+	}
 
 	for (uint32_t i = 0; i < ARRAY_SIZE(rec); i++) {
 		const struct call *c = &rec[i].c;
@@ -830,7 +871,14 @@ static bool part_natural(void)
 		bool in_call_uf = underflow_seen(out) && !(in & UF);
 		bool in_wait_uf = underflow_seen(out) ? (after & UF) && !(out & UF)
 						      : underflow_seen(after);
+		/* From the end of the wait before, so that none is left out. */
+		uint32_t cb_call = rec[i].cb_ret - cb_before;
+		uint32_t cb_wait = rec[i].cb_after - rec[i].cb_ret;
 
+		cb_before = rec[i].cb_after;
+		cb_call_n += cb_call;
+		cb_wait_n += cb_wait;
+		cb_writes += cb_call + cb_wait > 0;
 		in_call_n += in_call_uf;
 		in_wait_n += in_wait_uf;
 		any += in_call_uf || in_wait_uf;
@@ -839,15 +887,15 @@ static bool part_natural(void)
 		k_sem_give(&progress);
 		printk("ELCDIF-UF-NATURAL n=%u", i);
 		print_call(c);
-		printk(" ctrl1_after=0x%08x uf_call=%d uf_wait=%d\n", after, in_call_uf,
-		       in_wait_uf);
+		printk(" ctrl1_after=0x%08x uf_call=%d uf_wait=%d cb_call=%u cb_wait=%u\n", after,
+		       in_call_uf, in_wait_uf, cb_call, cb_wait);
 		cases++;
 	}
 	printk("ELCDIF-UF-SUMMARY part=natural n=%u locked=%d ms=%" PRId64
 	       " underflow_writes=%u uf_call=%u uf_wait=%u not_latched=%u",
 	       (uint32_t)ARRAY_SIZE(rec), locked, ms, any, in_call_n, in_wait_n, not_latched);
 	range_print("dur_ns", &dur);
-	printk("\n");
+	printk(" cb_writes=%u cb_call=%u cb_wait=%u\n", cb_writes, cb_call_n, cb_wait_n);
 	return true;
 }
 
