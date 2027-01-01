@@ -807,8 +807,8 @@ same runs (inferred), so the scaling is slightly low for this path. This assumes
 the shadow already holds the base; refreshing it is not in these figures. The
 A35 row was not run with `shadow-heapsrc` (**not measured**). The smaller overlays measured by the pages fit mapped
 (in place, median) at 64x64 on every board of the table, all three kinds,
-`blend` and `blend+sync` (0.19 to 3.4 ms, observed 2026-12-24 to
-2026-12-27), and at 256x256 opaque (`blend+sync`) on the Pi 5 (12.4 ms,
+`blend` and `blend+sync` (0.19 to 3.5 ms, observed 2026-12-24 to
+2026-12-31), and at 256x256 opaque (`blend+sync`) on the Pi 5 (12.4 ms,
 observed 2026-12-26), the Pi 4 (13.2 ms, observed 2026-12-25), the SL1680
 (14.7 ms, observed 2026-12-27), the X2 (15.4 ms, observed 2026-12-25) and the
 T6 (A76 10.2 ms on 2026-12-25 and 16.3 ms on 2026-12-26, narrowly; A55 13.4 to
