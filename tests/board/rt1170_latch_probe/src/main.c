@@ -615,12 +615,18 @@ static int32_t phase(uint64_t total)
 
 /* Step 5, page 5.2: how long the callback runs after the hardware flag. With
  * the interrupt disabled in the NVIC the flag is polled, and its phase is
- * compared with the callback's. Unavailable is not an error. */
+ * compared with the callback's. Unavailable is not an error.
+ *
+ * The poll sees the flag late, so the latency reads low. gap bounds by how
+ * much: the longest time from just before a poll that did not see the flag to
+ * just before the next poll, or to the time taken for the flag if that poll saw
+ * it. The flag set after the first of the two, so no time taken is later than
+ * that. */
 static bool calibrate_latency(void)
 {
 	static int32_t cb[LATENCY_FRAMES], flag[LATENCY_FRAMES];
 	LCDIF_Type *base = LCDIF_BASE_PTR;
-	uint32_t first = frame_count, prev, n = 0;
+	uint32_t first = frame_count, prev, n = 0, gap = 0;
 	uint64_t total = 0;
 	struct span s = span_start();
 
@@ -644,12 +650,22 @@ static bool calibrate_latency(void)
 
 	s = span_start();
 	irq_disable(LCDIF_IRQ);
+
+	uint32_t unset = cycles(); /* the flag was not set yet, or is cleared next */
+
 	ELCDIF_ClearInterruptStatus(base, kELCDIF_CurFrameDone);
 	while (n < LATENCY_FRAMES) {
 		uint32_t ms = k_uptime_get_32();
 		bool seen = true;
 
-		while (!(ELCDIF_GetInterruptStatus(base) & kELCDIF_CurFrameDone)) {
+		while (true) {
+			uint32_t now = cycles();
+
+			if (ELCDIF_GetInterruptStatus(base) & kELCDIF_CurFrameDone) {
+				break;
+			}
+			gap = MAX(gap, now - unset);
+			unset = now;
 			if (k_uptime_get_32() - ms > STALL_MS) {
 				seen = false;
 				break;
@@ -660,6 +676,8 @@ static bool calibrate_latency(void)
 		if (!seen) {
 			break;
 		}
+		gap = MAX(gap, t - unset);
+		unset = t;
 		ELCDIF_ClearInterruptStatus(base, kELCDIF_CurFrameDone);
 		total += t - prev;
 		prev = t;
@@ -679,6 +697,7 @@ static bool calibrate_latency(void)
 		printk("LATCH-CAL irq_latency_ns=%" PRId64 "\n",
 		       to_ns((int64_t)cb[(LATENCY_FRAMES - 1) / 2] -
 			     flag[(LATENCY_FRAMES - 1) / 2]));
+		printk("LATCH-CAL poll_gap_ns_max=%" PRId64 "\n", to_ns(gap));
 	}
 	/* The first callback may come from a flag latched meanwhile. */
 	return wait_frames(2);

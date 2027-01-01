@@ -5,8 +5,8 @@ Usage: rt1170-latch-report.py --date YYYY-MM-DD CONSOLE_LOG...
 
 The logs are of tests/board/rt1170_latch_probe. Prints Markdown: the run facts,
 the set-up lines if the log has them, the frame period, the write offsets with
-their counts, the result lines and the latch window g, with several logs also
-its spread. See rt1170-latch-report-README.md. Exit 0: report printed; 1: a log is refused (the
+their counts, the result lines, the latch window g, with several logs also its
+spread, and the window between the two result writes, as printed and widened. See rt1170-latch-report-README.md. Exit 0: report printed; 1: a log is refused (the
 reason goes to stderr, nothing to stdout); 2: usage or read error.
 """
 import argparse
@@ -55,6 +55,8 @@ PERIOD = re.compile(
     r") off_by_a_line=(?P<off>" + NUM + r") line_ns=(?P<line>" + NUM + r")$")
 LATENCY = re.compile(
     r"LATCH-CAL irq_latency_ns=(?:(?P<ns>" + INT + r")|unavailable \(.*\))$")
+# Longest interval between two polls of the flag. Never 0: a poll takes time.
+POLL_GAP = re.compile(r"LATCH-CAL poll_gap_ns_max=(?P<ns>[1-9][0-9]*)$")
 TRIAL = re.compile(
     r"LATCH-TRIAL pass=(?P<p>[12]) o_lines=(?P<o>" + O_LINES + r") rep=(?P<rep>" + NUM +
     r") w_ns=(?P<w>" + INT + r") cur_lo_ns=" + INT + r" cur_hi_ns=(?:" + INT +
@@ -127,6 +129,9 @@ def parse(data):
             elif line.startswith("LATCH-CAL irq_latency_ns="):
                 once(facts, "latency", match(LATENCY, line, where), where,
                      "irq_latency_ns line")
+            elif line.startswith("LATCH-CAL poll_gap_ns_max="):
+                once(facts, "poll_gap", match(POLL_GAP, line, where), where,
+                     "poll_gap_ns_max line")
         elif key == "LATCH-TRIAL":
             f = match(TRIAL, line, where)
             once(trials, (int(f["p"]), f["o"], int(f["rep"])), f, where,
@@ -206,6 +211,8 @@ def check(run):
                       ("latency", "LATCH-CAL irq_latency_ns=")):
         if key not in facts:
             raise Bad("no %s line" % what)
+    if "poll_gap" in facts and facts["latency"]["ns"] is None:
+        raise Bad("poll_gap_ns_max without an irq_latency_ns figure")
     # Logs from before the set-up lines existed have none of them.
     if (run["writes"] or "flags" in facts) and (
             sorted(run["writes"]) != [1, 2, 3] or "flags" not in facts):
@@ -247,6 +254,22 @@ def window(run):
     if latency is None:
         return -int(r["last"]), None, p
     return -(int(r["last"]) + int(latency)), int(latency), p
+
+
+def widened(run):
+    """(how far the near end of the window moves, None) or (None, reason).
+    The write that missed came up to these two delays later than w_ns +
+    irq_latency_ns says: the store comes after w_ns, and the poll that gave
+    irq_latency_ns saw the flag late. Both move it towards the event and past it,
+    so the end given by first_no_next_w_ns moves down."""
+    facts = run["facts"]
+    if facts["latency"]["ns"] is None:
+        return None, "irq_latency_ns is unavailable"
+    if "poll_gap" not in facts:
+        return None, "no poll_gap_ns_max line in the log"
+    if "underflow" not in facts:
+        return None, "no store_ns_max in the log"
+    return int(facts["poll_gap"]["ns"]) + int(facts["underflow"]["store"]), None
 
 
 def flag_reading(f):
@@ -351,6 +374,27 @@ def report(date, names, runs):
                           "difference ns"], rows)
         else:
             out += ["No log gives a figure.", ""]
+    out += ["## Window of the latch point", "",
+            "In ns before the frame-done event (before the callback without an irq "
+            "latency), negative after it. From the earliest write of the first offset that "
+            "was never taken at that boundary to g. Widened: the first end moved down by the "
+            "longest poll interval plus the longest store, which the times do not "
+            "contain. g stays: both would only make it smaller.", ""]
+    rows = []
+    for name, run in zip(names, runs):
+        g, latency, p = window(run)
+        if g is None:
+            rows.append([name, p, "-", "-", "-", "-", "no figure: " + latency])
+            continue
+        near = -(int(run["results"][p]["first"]) + (latency or 0))
+        by, reason = widened(run)
+        facts = run["facts"]
+        rows.append([name, p, "%d to %d" % (near, g),
+                     facts.get("poll_gap", {}).get("ns", "-"),
+                     facts.get("underflow", {}).get("store", "-"),
+                     "none" if by is None else "%d to %d" % (near - by, g), reason or "-"])
+    out += table(["log", "pass", "window ns", "poll interval max ns", "store max ns",
+                  "widened window ns", "why none"], rows)
     return "\n".join(out)
 
 
