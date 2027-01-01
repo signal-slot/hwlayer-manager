@@ -248,6 +248,9 @@ without `ELCDIF-UF-DONE`, look for a Zephyr fault report.
 The app prints no verdict. The conclusions below are inferred from the driver
 source. (a) is the page's condition: the frame-done flag sets while its
 interrupt is off.
+[`scripts/rt1170-elcdif-underflow-report.py`](../../../scripts/rt1170-elcdif-underflow-report-README.md)
+`--date YYYY-MM-DD console.log` checks a run's log and prints its tables with
+these readings (portability and timing evidence only).
 
 **Part 1, flag**
 
