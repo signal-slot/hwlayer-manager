@@ -176,6 +176,13 @@ Data that tests read is under [`testdata/`](testdata/).
 
 - [`build-rt1170-apps`](build-rt1170-apps-README.md)
 - [`rt1170-blend-bench-report`](rt1170-blend-bench-report-README.md)
+- [`rt1170-blend-page.py`](rt1170-blend-page-README.md): drafts the dated blend-bench page from a captured console log.
+- [`rt1170-blend-check-report.py`](rt1170-blend-check-report-README.md): reads a blend-check console log and reports its vector results.
+- [`rt1170-vsync-report.py`](rt1170-vsync-report-README.md): frame interval figures from a vsync-probe console log.
+- [`rt1170-budget-scenarios.py`](rt1170-budget-scenarios-README.md): latch-budget scenario JSON built from board logs.
+- [`rt1170-bench-log-damage.py`](rt1170-bench-log-damage-README.md): damages every line of the bench logs and checks that their readers print no wrong figure.
+- [`rt1170-lcdifv2-log-damage.py`](rt1170-lcdifv2-log-damage-README.md): the same for the LCDIFv2 latch-probe log and its reader.
+- [`rt1170-elcdif-underflow-log-damage.py`](rt1170-elcdif-underflow-log-damage-README.md): the same for the eLCDIF underflow-probe log and its reader.
 - [`rt1170-engine-producer-report.py`](rt1170-engine-producer-report-README.md): tables from engine-bench and producer-bench console logs.
 - [`rt1170-blend-vs-memory.py`](rt1170-blend-vs-memory-README.md): RT1170 blend cycles per pixel next to the mem-bench cycles per word; the ratio is inferred.
 - [`rt1170-latch-report.py`](rt1170-latch-report-README.md): frame period, write offsets and latch window g from latch-probe console logs.
@@ -290,6 +297,7 @@ Data that tests read is under [`testdata/`](testdata/).
 - [`plane-count-expect`](plane-count-expect-README.md)
 - [`plane-props-expect`](plane-props-expect-README.md)
 - [`precomposition-budget`](precomposition-budget-README.md): pre-composition latch budget from its terms; a term not measured gives an upper bound only.
+- [`precomposition-max-covered.py`](precomposition-max-covered-README.md): how many covered pixels can be blended before the next latch, as bounds.
 - [`prepare-libdrm`](prepare-libdrm-README.md)
 - [`prepare-zephyr`](prepare-zephyr-README.md)
 - [`proc-sample`](proc-sample-README.md)
