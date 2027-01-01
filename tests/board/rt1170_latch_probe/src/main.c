@@ -74,6 +74,20 @@ static const int16_t coarse_lines[] = {-656, -256, -64, -32, -16, -8, -4, -2, -1
 /* Offsets are kept in 1/8 line, the step of pass 2 between adjacent lines. */
 #define O_UNIT 8
 
+/* A trial lasts 6 frames, so without more every offset would meet the same one
+ * of two alternating deadlines in every repeat. In each round over the offsets
+ * EXTRA_FRAMES trials, picked with SEQ_SEED, therefore start one frame later.
+ * The pick is the same in every round of a pass: then an offset comes again
+ * after exactly one round, and because a round is a prime number of frames it
+ * meets the frames of any shorter period in turn, as often each (README.md,
+ * "Which frames a trial meets"). A new pick per round would spoil that. */
+#define TRIAL_FRAMES 6u
+#define EXTRA_FRAMES 7u
+#define SEQ_SEED     1u
+#define ROUND_FRAMES(n_off) (TRIAL_FRAMES * (n_off) + EXTRA_FRAMES)
+BUILD_ASSERT(ROUND_FRAMES(COARSE_OFFSETS) == 163 && ROUND_FRAMES(FINE_OFFSETS) == 61,
+	     "Choose EXTRA_FRAMES again: both rounds must be a prime number of frames");
+
 /* SDRAM (zephyr,sram), full-size: the driver scans them directly and cleans
  * them from the D-cache. Written once, before the first display_write. */
 static uint16_t buf_a[PANEL_W * PANEL_H] __noinit __aligned(64);
@@ -107,6 +121,7 @@ struct trial {
 	int32_t cur_hi;  /* first read that gave B, if cur_seen */
 	uint8_t cur_seen;
 	uint8_t class;
+	uint32_t f1; /* number of the frame that ended at F1 */
 	char crc[4]; /* at F1, F2, F3: 'A', 'B' or '?' */
 	char cur[4];
 };
@@ -114,6 +129,7 @@ struct trial {
 struct offset_sum {
 	int32_t o; /* 1/8 lines */
 	uint32_t count[ARRAY_SIZE(class_name)];
+	uint32_t parity[2][ARRAY_SIZE(class_name)]; /* the same for even and odd f1 */
 	uint32_t disagree;
 	uint32_t cur_f1_b;
 	int32_t w_min, w_max;
@@ -123,6 +139,8 @@ struct offset_sum {
 	MAX(COARSE_OFFSETS * COARSE_REPEATS, FINE_OFFSETS * FINE_REPEATS)
 static struct trial trials[MAX_TRIALS];
 static struct offset_sum sums[MAX(COARSE_OFFSETS, FINE_OFFSETS)];
+/* '1': the trial of this offset starts one frame later. A string, to print. */
+static char extra[MAX(COARSE_OFFSETS, FINE_OFFSETS) + 1];
 
 static uint32_t core_hz;
 static uint32_t period;      /* T: median interval, cycles */
@@ -801,6 +819,7 @@ static bool run_trial(int32_t o, struct trial *tr)
 		tr->crc[i] = crc_letter(r.crc);
 		tr->cur[i] = addr_letter(r.cur_buf);
 	}
+	tr->f1 = f0 + 1;
 	tr->crc[3] = '\0';
 	tr->cur[3] = '\0';
 	tr->w = (int32_t)(w0 - f1);
@@ -816,11 +835,75 @@ static bool all_next(const struct offset_sum *s, uint32_t reps)
 	return s->count[CLASS_NEXT] == reps;
 }
 
+/* Picks EXTRA_FRAMES of the n_off offsets, each choice equally likely. */
+static void pick_extra(size_t n_off)
+{
+	uint32_t x = SEQ_SEED, need = EXTRA_FRAMES;
+
+	for (size_t i = 0; i < n_off; i++) {
+		x = x * 1103515245u + 12345u;
+		bool take = (x >> 16) % (n_off - i) < need;
+
+		extra[i] = take ? '1' : '0';
+		need -= take;
+	}
+	extra[n_off] = '\0';
+}
+
+/* Do the classes depend on whether the frame number is even? Yes if the share
+ * of a class differs by 3/4 or more between the two. */
+static bool parity_matters(const struct offset_sum *s)
+{
+	uint32_t n[2] = {0, 0};
+
+	for (size_t c = 0; c < ARRAY_SIZE(class_name); c++) {
+		n[0] += s->parity[0][c];
+		n[1] += s->parity[1][c];
+	}
+	if (n[0] < 2 || n[1] < 2) {
+		return false;
+	}
+	for (size_t c = 0; c < ARRAY_SIZE(class_name); c++) {
+		uint32_t a = s->parity[0][c] * n[1], b = s->parity[1][c] * n[0];
+
+		if (4u * (a > b ? a - b : b - a) >= 3u * n[0] * n[1]) {
+			return true;
+		}
+	}
+	return false;
+}
+
+/* One line per offset, then how many of them depend on the parity. */
+static void print_parity(int pass, size_t n_off)
+{
+	static const char *const name[] = {"even", "odd"};
+	uint32_t dependent = 0;
+
+	for (size_t i = 0; i < n_off; i++) {
+		const struct offset_sum *s = &sums[i];
+		bool matters = parity_matters(s);
+
+		printk("LATCH-PARITY pass=%d o_lines=%s", pass, lines_str(s->o));
+		for (int p = 0; p < 2; p++) {
+			for (size_t c = 0; c < ARRAY_SIZE(class_name); c++) {
+				printk(" %s_%s=%u", name[p], class_name[c], s->parity[p][c]);
+			}
+		}
+		printk(" depends=%d\n", matters);
+		dependent += matters;
+	}
+	printk("LATCH-PARITY pass=%d dependent_offsets=%u\n", pass, dependent);
+}
+
 /* Runs one pass round-robin (page 5.5), then prints it. sums[].o is set. */
 static bool run_pass(int pass, size_t n_off, uint32_t reps)
 {
+	pick_extra(n_off);
 	for (uint32_t rep = 0; rep < reps; rep++) {
 		for (size_t i = 0; i < n_off; i++) {
+			if (extra[i] == '1' && !wait_frames(1)) {
+				return false;
+			}
 			if (!run_trial(sums[i].o, &trials[rep * n_off + i])) {
 				printk("LATCH-ERROR pass=%d stopped at o_lines=%s rep=%u\n", pass,
 				       lines_str(sums[i].o), rep);
@@ -841,6 +924,7 @@ static bool run_pass(int pass, size_t n_off, uint32_t reps)
 				disagree = disagree || (t->cur[f] == 'B' && t->crc[f] == 'A');
 			}
 			s->count[t->class]++;
+			s->parity[t->f1 % 2u][t->class]++;
 			s->disagree += disagree;
 			s->cur_f1_b += t->cur[0] == 'B';
 			s->w_min = MIN(s->w_min, t->w);
@@ -865,6 +949,10 @@ static bool run_pass(int pass, size_t n_off, uint32_t reps)
 			printk(" cur=%s crc=%s class=%s\n", t->cur, t->crc, class_name[t->class]);
 		}
 	}
+	printk("LATCH-SEQ pass=%d seed=%u trial_frames=%u extra=%s round_frames=%u f1_first=%u "
+	       "f1_last=%u\n",
+	       pass, SEQ_SEED, TRIAL_FRAMES, extra, (uint32_t)ROUND_FRAMES(n_off), trials[0].f1,
+	       trials[reps * n_off - 1].f1);
 	for (size_t i = 0; i < n_off; i++) {
 		const struct offset_sum *s = &sums[i];
 
@@ -875,6 +963,7 @@ static bool run_pass(int pass, size_t n_off, uint32_t reps)
 		       s->count[CLASS_NEVER], s->count[CLASS_MIXED], s->count[CLASS_BAD],
 		       s->disagree, s->cur_f1_b, to_ns(s->w_min), to_ns(s->w_max));
 	}
+	print_parity(pass, n_off);
 	return true;
 }
 
@@ -898,14 +987,17 @@ static void print_cur_change(size_t n_off, uint32_t reps)
 	       to_ns(hi));
 }
 
-/* The last offset where every trial was next and the first where none was.
+/* The last offset where every trial was next and the first where none was. An
+ * offset with mixed trials is never that first one: a mixed trial does not say
+ * that the write came too late. The next offset without any is taken, which can
+ * only widen the window.
  * Prints their write times only if the page's method gives them; otherwise a
  * reason and no figure. */
 static bool print_result(int pass, size_t n_off, uint32_t reps, size_t *last_all,
 			 size_t *first_none)
 {
 	size_t la = n_off, fn = n_off; /* n_off: not found */
-	bool monotonic = true, bad = false;
+	bool monotonic = true, bad = false, skipped = false;
 	const char *why = NULL;
 
 	for (size_t i = 0; i < n_off; i++) {
@@ -916,6 +1008,8 @@ static bool print_result(int pass, size_t n_off, uint32_t reps, size_t *last_all
 			/* All next again after an offset that was not. */
 			monotonic = monotonic && (i == 0 || la == i - 1);
 			la = i;
+		} else if (s->count[CLASS_NEXT] == 0 && s->count[CLASS_MIXED] != 0) {
+			skipped = true;
 		} else if (s->count[CLASS_NEXT] == 0) {
 			fn = MIN(fn, i);
 		} else {
@@ -931,7 +1025,7 @@ static bool print_result(int pass, size_t n_off, uint32_t reps, size_t *last_all
 	} else if (la == n_off) {
 		why = "no_offset_all_next";
 	} else if (fn == n_off) {
-		why = "no_offset_without_next";
+		why = skipped ? "only_mixed_without_next" : "no_offset_without_next";
 	} else if (sums[la].w_max >= sums[fn].w_min) {
 		why = "write_times_overlap";
 	}

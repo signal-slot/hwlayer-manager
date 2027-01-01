@@ -37,13 +37,29 @@ File names are shown without their directory.
 4. **Write offsets**, one table per log: nominal offset, real write times, and
    the counts `next boundary` (`next`), `one later` (`later`), `never`, `mixed`
    and `disagree`.
-5. **Result lines** of each pass. `none reason=...` gives no figure; the reason
+5. **Even and odd frames:** the offsets that were `next` only some of the time,
+   and those whose classes depend on the parity of the frame number, with the
+   `next` trials in even and in odd frames (below).
+6. **Result lines** of each pass. `none reason=...` gives no figure; the reason
    is printed.
-6. **Latch window g**, one row per log.
-7. **Spread of g**, only with several logs: lowest, highest and difference.
+7. **Latch window g**, one row per log.
+8. **Spread of g**, only with several logs: lowest, highest and difference.
    Figures from the event and figures relative to the callback are not mixed.
-8. **Window of the latch point**, one row per log: the window between the two
+9. **Window of the latch point**, one row per log: the window between the two
    result writes, and the same window widened (below).
+
+## Even and odd frames
+
+The app prints the `LATCH-SEQ` and `LATCH-PARITY` lines since 2027-01-01. They
+show whether the latch point alternates between frames: an offset between two
+alternating latch points is `next` in all frames of one parity and in none of
+the other, `depends on parity` is then **yes**, and the offset lies inside the
+window. The app's README ("Which frames a trial meets") lists the periods that
+stay hidden.
+
+**A log without these lines is accepted, with a warning in this section:** all
+its trials may have met the same one of two alternating latch points, and `g`
+can then be too short.
 
 ## The latch window
 
@@ -63,7 +79,8 @@ with `print_result` and `calibrate_latency` in `src/main.c`, and with
 §5.6 (which uses microseconds).
 
 `g` is the latest write that was **seen** to be always taken. The latch point
-lies between it and `first_no_next_w_ns`, so the `g` given errs on the long
+lies between it and `first_no_next_w_ns`, which never comes from an offset with
+`mixed` trials (the app's README, "An offset with mixed trials"), so the `g` given errs on the long
 side, by at most that gap and the two delays below. The limits of the app's README apply: idle core and
 bus, registers and not the glass.
 
@@ -108,6 +125,10 @@ callback.
   - a result line that does not follow from the `LATCH-OFFSET` lines;
   - with trial lines: `next`, `later`, `never`, `mixed`, `bad`, `disagree`,
     `cur_f1_b` or a write time that differs from the trials', or a lost trial;
+  - some `LATCH-SEQ` and `LATCH-PARITY` lines but not all (a log with none is
+    accepted), a `LATCH-SEQ` line whose numbers do not fit together, or a
+    `LATCH-PARITY` line that does not follow from it, from the `LATCH-OFFSET`
+    line and from the trials;
   - a malformed line that is read, or a repeated one (more than one run).
 - 2: usage error, or a log cannot be read.
 
