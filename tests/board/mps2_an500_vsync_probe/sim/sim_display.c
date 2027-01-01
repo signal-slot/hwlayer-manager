@@ -6,7 +6,8 @@
  *
  * - The display runs from its init. Once per frame period of the devicetree
  *   timing it latches the queued buffer and sets the frame-done flag; the
- *   VSYNC flag follows after the vertical front porch.
+ *   VSYNC flag follows after the vertical front porch. With
+ *   CONFIG_EMU_VSYNC_ALTERNATE_US, every second frame is that much longer.
  * - A flag latches whether or not its interrupt is enabled.
  * - display_write queues the buffer, enables the interrupts and blocks until a
  *   frame-done with that buffer latched. The handler turns each interrupt off
@@ -80,6 +81,14 @@ static void frame_expiry(struct k_timer *timer)
 	    frames_reported >= FAULT_AFTER_FRAMES) {
 		k_timer_stop(timer);
 		return;
+	}
+	if (CONFIG_EMU_VSYNC_ALTERNATE_US > 0) {
+		static bool longer;
+
+		longer = !longer;
+		k_timer_start(timer,
+			      K_USEC(LINES_US(VTOTAL) + (longer ? CONFIG_EMU_VSYNC_ALTERNATE_US : 0)),
+			      K_NO_WAIT);
 	}
 	scanned = queued;
 	flags |= DISPLAY_EVENT_FRAME_DONE;

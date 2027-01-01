@@ -48,7 +48,7 @@ a figure of the other family.
 
 | Term | `frame bench` scenarios | `separate benches` scenarios | Why this source |
 |---|---|---|---|
-| `T` | vsync probe, `VSYNC-NEAREST median_ns` (or `--period-from latch`: `LATCH-CAL t_ns_median`) | the same | The probe made for it. The median, because interrupt latency moves single intervals and a missed event doubles one. `median_ns` is checked against `VSYNC-CYCLES` and `VSYNC`, which has whole µs only |
+| `T` | vsync probe, `mean_ns` (or `--period-from latch`: `LATCH-CAL t_ns_median`) | the same | The probe made for it. The mean, because the median is one of the two lengths when the interval alternates. `mean_ns` of `VSYNC-NEAREST` is checked against `VSYNC-PARITY`, and that line against `VSYNC-CYCLES`. The latch probe's log has no such mean: **its median can be one of two alternating lengths** |
 | `g` | latch probe, `LATCH-RESULT` of the finest pass, `LATCH-CAL irq_latency_ns`, `poll_gap_ns_max`, `LATCH-INFO store_ns_max` | the same | The only app that looks for the latch point. Maximum: `g` of [`rt1170-latch-report.py`](rt1170-latch-report-README.md), the safe side. Minimum: the near end of its widened window |
 | `d` | not measured | not measured | No app times latch to engine. `irq_latency_ns` is only its first part, and the polls in the span `rest` of the frame bench follow a fake latch |
 | `r` | not given | not given | `released` means `r = d + p` |
@@ -80,7 +80,9 @@ the producer and again after the blend. Both happen, as in the frame bench.
 - **Costs** go from the lowest minimum to the highest maximum over all runs, so
   one log already gives a range. Where a term is a sum or joins warm and cold, the
   ends are added or joined, which can only widen it.
-- **`T`** is a range only if the medians of several runs differ.
+- **`T`** is a range only if the periods of several runs differ. If a vsync log
+  shows an alternation, `T` is still the mean and a note gives the shorter
+  length: a frame may have only that much time.
 - **`g`** with several runs goes from the lowest near end to the highest `g`.
   - The budget takes no negative time, so an end after the frame-done event
     becomes 0. If the whole window lies after the event, `g` is 0, `inferred`: no
@@ -94,7 +96,8 @@ the producer and again after the blend. Both happen, as in the frame bench.
   the script added two spans or took the ends of a window. The zeros are
   `inferred`, and appear only with the log they rest on.
 - Notes go to stderr: an unused log, a `g` without a full window,
-  `underflow_events` above 0. **Read them before quoting a figure.**
+  `underflow_events` above 0, a frame interval that alternates, late intervals
+  that move the mean. **Read them before quoting a figure.**
 
 ## Refusals
 
@@ -104,16 +107,16 @@ Exit 1, reason on stderr, nothing on stdout:
   ([blend](rt1170-blend-bench-report-README.md),
   [engine and producer](rt1170-engine-producer-report-README.md),
   [frame](rt1170-frame-bench-report-README.md),
-  [latch](rt1170-latch-report-README.md)): the same parse and check functions run
-  here;
-- a vsync log (it has no report script) that is cut, not `status=ok`, has a
-  `VSYNC-ERROR`, a second run or a malformed line, or whose lines disagree;
+  [latch](rt1170-latch-report-README.md),
+  [vsync](rt1170-vsync-report-README.md)): the same parse and check functions run
+  here. So a vsync log without the `VSYNC-PARITY` line is refused;
 - a board that is not `mimxrt1170_evk[@<rev>]/mimxrt1176/cm7`, unless
   `--test-logs` is given; a log that names no board, always;
 - logs of two boards or revisions in one call, with `--test-logs` too;
 - latch and vsync logs of different panels, or not 720x1280, or with frame
   periods more than 1 % apart;
 - a log for `T` in which more than 1 % of the intervals are far from the median;
+  in a vsync log that alternates, the intervals of the other parity do not count;
 - runs of one app on different days;
 - a case or span that a term needs and the log lacks.
 

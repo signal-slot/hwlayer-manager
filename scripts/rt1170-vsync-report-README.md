@@ -15,11 +15,23 @@ does not choose the M3-06 third target.
 
 ## What the report does not say
 
-The app reports summary intervals only: minimum, median, maximum, the count
-more than 1 % from the median and the total span. Their order is not in the
-log, so **the report claims nothing about behaviour that alternates between
-frames**: long and short intervals in turn give the same figures as the same
-values in any other order. It also says nothing about the panel's own refresh.
+- **Why an interval alternates.** A frame length that changes and an event
+  callback that is delayed on every second frame give the same log.
+- **Patterns over three or more frames.** The app reports the minimum, median and
+  maximum, the count more than 1 % from the median, the total span and the means
+  of the even and the odd intervals. The order is otherwise not in the log.
+- The panel's own refresh.
+
+## Alternating intervals
+
+The report says in words that the interval alternates when the two parity means
+differ by more than jitter explains. The log has no single interval, but it
+bounds their variance: at most (max - mean) x (mean - min). Jitter that does not
+follow the parity then gives a difference with a standard deviation of at most
+sqrt(variance x (1/even count + 1/odd count)). The limit is five times that, plus
+1 ns for rounding. A small alternation inside large jitter, or next to a very
+late event, stays below it: the report then says that the log does not show an
+alternation, not that there is none.
 
 ## Input
 
@@ -37,8 +49,9 @@ before the 45 s wait and can be lost), as is the
   and divider, clocks per frame, the period computed from the root;
 - minimum, median and maximum interval in microseconds and cycles, each with its
   refresh rate (`core_hz` / cycles), and the mean over the whole span;
-- the two candidate periods from source, the nearest one and the median minus
-  it;
+- the mean of all measured intervals, of the even and of the odd ones, and
+  whether they alternate;
+- the two candidate periods from source, the nearest one and the mean minus it;
 - the counts of writes, frame-done events, vsync events and underflow events.
 
 **A board other than `mimxrt1170_evk[@rev]/mimxrt1176/cm7`** is reported with
@@ -66,14 +79,17 @@ figures.
 | `VSYNC-INFO writes=` | `writes`, `vsync_events`, `underflow_events` | without underflows `writes` = `frames` or `frames` - 1; `underflow_events` at most `writes` + 1 |
 | `VSYNC-CYCLES` | `min`, `median`, `max`, `core_hz`, `off_median_1pct` | ordered and not 0; `core_hz` as above; `off_median_1pct` below `intervals`, and above 0 exactly when `min` or `max` is more than 1 % from the median |
 | `VSYNC intervals=` | `intervals`, `us_min`, `us_median`, `us_max` | `intervals` as the header; each `us` = its cycles / `core_hz` |
-| `VSYNC-NEAREST` | `candidate`, `candidate_ns`, `median_ns`, `distance_ppm` | all four recomputed from the median cycles, `core_hz` and the candidates |
+| `VSYNC-PARITY` | `even_ns`, `odd_ns`, `mean_ns` | `even_ns` and `odd_ns` between `min` and `max`; `mean_ns` is their mean, weighted by their counts, and in the range that `min`, `median` and `max` allow |
+| `VSYNC-NEAREST` | `candidate`, `candidate_ns`, `mean_ns`, `distance_ppm` | `mean_ns` as in `VSYNC-PARITY`; the others recomputed from it and the candidates |
 | `VSYNC-DONE` | `status` | `ok` |
 
 Recomputed values are rounded as the app's `scale()` does and must be equal.
 
+**A log without the `VSYNC-PARITY` line is refused.** So is one of the app before
+2027-01-01, as malformed: its `VSYNC-NEAREST` line has `median_ns`.
+
 The **span** is not determined by other lines, only bounded: it holds the
-measured intervals, which the minimum, median and maximum bound, and the 8
-warm-up intervals, which the app does not report. Each of those is taken as
+measured intervals, whose mean is known, and the 8 warm-up intervals, which the app does not report. Each of those is taken as
 0 to 1.001 s (the app gives up after 1 s without a frame). So a damaged digit
 that moves `span_us` by less than a few seconds upwards is not noticed; compare
 the mean with the median. The same holds for `vsync_events`, `mux`, `div` and
@@ -99,5 +115,5 @@ sh scripts/rt1170-vsync-report.test.sh
 made up. The test reads the `printk` formats from the app's `src/main.c`, fails
 if one differs from those the report was written for, and writes its logs
 through them. Its one real input is the committed log of an **emulated** run,
-`tests/board/mps2_an500_vsync_probe/qemu-run-2026-12-31.txt` (QEMU, simulated
+`tests/board/mps2_an500_vsync_probe/qemu-run-2027-01-01.txt` (QEMU, simulated
 clocks and display: not a board figure).
