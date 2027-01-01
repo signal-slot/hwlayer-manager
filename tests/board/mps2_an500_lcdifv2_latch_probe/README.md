@@ -38,9 +38,9 @@ behaviours.** "Early" means that the update had not been taken when
 |---|---|---|---|---|---|---|
 | **1. Returns only after the latch:** load at the blanking start, before the flag (the committed log) | none | 0 | 0 | yes | 54 of 54 delay calls "cleared before the return"; B "did not occur"; 0 calls to look at for A | yes |
 | **2. Early, case B:** the flag also sets while its interrupt is disabled | `FLAG_WHEN_DISABLED=y` | 135: the 30 delay calls of one period and more, and the 105 phase calls from -11 us on | 135 | yes | B: 30 of 30 returned without waiting with the load pending; for the phase sweep "every call enabled just after the blanking start also returns at once (that is B)", without a count | yes |
-| **2. Early, case C:** load at VSYNC, 196 us after the flag | `LOAD_AT_VSYNC=y` | 96: all 54 delay calls, and the 42 phase calls enabled before the blanking start or after the VSYNC | 96 | yes | 54 of 54 delay calls "returned before the bit cleared", 187840 to 195320 ns after the return (true: 193200) | yes |
+| **2. Early, case C:** load at VSYNC, 196 us after the flag | `LOAD_AT_VSYNC=y` | 96: all 54 delay calls, and the 42 phase calls enabled before the blanking start or after the VSYNC | 96 | yes | 54 of 54 delay calls "returned before the bit cleared", 185520 to 193000 ns after the return (true: 190160) | yes |
 | **2. Early, cases B and C together** | `LOAD_AT_VSYNC=y`, `FLAG_WHEN_DISABLED=y` | 195: 135 B, 60 C | 195 | yes | B: 30 of 30; C: 24 of 24 | yes |
-| **2. Early, case A:** 5 us between the interrupt enable and the trigger | `WINDOW_US=5` | 18: the phase calls at -17 to -12 us | 18 | yes | 0 calls to look at for A | **no** (fault 1) |
+| **2. Early, case A:** 5 us between the interrupt enable and the trigger | `WINDOW_US=5` | 21: the phase calls at -18 to -12 us | 21 | yes | 0 calls to look at for A | **no** (fault 1) |
 | **2. Early, case A**, with only the time the driver's code takes there | `WINDOW_US=0` | 3: the phase calls at -12 us | 3 | yes | 0 calls to look at for A | **no** (fault 1) |
 | **3. Never latches** | `LOAD_NEVER=y` | 195, and none was ever taken | 195, and the bit never cleared (`set_last_ns=end`) | yes | 54 of 54 delay calls "set to the end: [...] the bit does not show the load" | **no** (fault 2) |
 
@@ -53,9 +53,9 @@ thread-switch time, as its README says.
 
 It prints "Calls with clear_first_ns within T/4 of T while the median of the
 other calls of this and the neighbouring points is under T/2: **0**", although
-the log holds 18 (or 3) calls with `clear_first_ns` of about one period.
+the log holds 21 (or 3) calls with `clear_first_ns` of about one period.
 
-- **Cause:** `case_a()` (`scripts/rt1170-lcdifv2-report.py:443-445`) leaves out of
+- **Cause:** `case_a()` (in `scripts/rt1170-lcdifv2-report.py`) leaves out of
   that median every call with `clear_first_ns=none`. A call that waited correctly
   has just that, because its bit was clear before it returned. So where the load
   is at the blanking start, the only place where the app's README says case A can
@@ -64,8 +64,9 @@ the log holds 18 (or 3) calls with `clear_first_ns` of about one period.
   cause gone.
 - **Proposed fix:** compare with the `at` returns of the delay sweep instead of
   the neighbouring points, and count a call whose bit was set in `l5_wait` and
-  clear in `l5_ret` as 0. A scratch copy of the script with this change found 18
-  of 18 and 3 of 3, and 0 in the runs 1, C and "never". Where the flag sets while
+  clear in `l5_ret` as 0. A scratch copy of the script with this change, tried on the
+  logs of the app as it was before the parity change below, found 18 of 18 and
+  3 of 3, and 0 in the runs 1, C and "never". Where the flag sets while
   disabled it lists B calls too (105 in run B), so the report's sentence that the
   two cannot be told apart has to stay. The app's README ("near `T` where the
   neighbouring calls have a much smaller value") needs the same change: they have
@@ -73,7 +74,7 @@ the log holds 18 (or 3) calls with `clear_first_ns` of about one period.
 
 ### Fault 2: "never loaded" is read as "the bit does not show the load"
 
-- **Cause:** the reader (`C_ROWS`, `:519`) and the app's README ("Bit 30 set to
+- **Cause:** the reader (`C_ROWS`) and the app's README ("Bit 30 set to
   the `end`") state one explanation as a fact. The log cannot separate it from
   the other one: the controller never took the update, and every call returned
   early. Nothing else in the report points to that, and `status=ok` stands.
@@ -85,6 +86,47 @@ the log holds 18 (or 3) calls with `clear_first_ns` of about one period.
 The app's line `off_returns=0 does not exclude case A` is true but too narrow:
 runs C and "never" printed `off_returns=0` with 96 and 195 early returns. It
 should name case C as well.
+
+## Two behaviours that alternate between frames, 2027-01-01
+
+Two options make the simulated controller alternate. They showed two faults of
+the app, now fixed: every trial made the same number of calls, so a point could
+meet one frame parity only, and `T` was the median interval, which is one of the
+two lengths. "Before" is the app of commit `cfb1308c`, built against the same
+simulation. In all these runs `sle_ret` was equal to the `EMU-TRUTH` number at
+every point, and the reader accepted the log. **All figures are simulated; whether
+a real LCDIFv2 does either is not known.**
+
+**`LOAD_ALTERNATES=y`:** half of the calls return before the load. An app whose
+calls lock to one kind of frame reads 0 or `n` instead.
+
+| App | Sweep | Points that read half of `n` | 0 of `n` | `n` of `n` |
+|---|---|---|---|---|
+| Before | 4 repeats, 5 fine steps (35 points) | 14 | **21** | 0 |
+| Now | the same | 35 | 0 | 0 |
+| Now | the same, without `LCDIFV2-CALL` lines | 35 | 0 | 0 |
+| Now | 4 repeats, 20 fine steps (65 points) | 65 | 0 | 0 |
+| Now | the app's own settings: 20 repeats, 40 steps of 500 ns (105 points) | 104 | **1** | 0 |
+
+The exception is the phase point at -11.5 us, on the blanking start itself. The
+simulated load at the blanking start takes time in the interrupt, so the two
+kinds of frame move the returns by about half a microsecond. There the even
+repeats just miss the blanking start and wait for the next (`boundary=2`), and
+the odd ones catch it (`boundary=1`). That one frame cancels the additional lock
+call of the odd repeats, and all 20 calls meet the same kind of frame. A point
+next to it reads 10 of 20.
+
+**`FRAME_ALTERNATE_US=2`:** frames of 16037 and 16033 us; the mean is 16035 us.
+
+| App | `t_ns_min` | `t_ns_median` | `t_ns_max` | `off_returns` (true: 0) | `status` |
+|---|---|---|---|---|---|
+| Before | 16032960 | **16037000** | 16037040 | **14** | ok |
+| Now | 16033000 | 16035000 | 16037000 | 0 | ok |
+
+With both options at once (35 points) every point read 2 of 4, with
+`t_ns_median=16035000` and `off_returns=0`. In a scratch copy of the simulation
+that made every 29th blanking 20 us late, the app had to retry its lock calls 17
+times, and every point still read 2 of 4.
 
 ## Build
 
@@ -101,6 +143,8 @@ Options go after `--`, for example `-- -DCONFIG_EMU_LCDIFV2_LOAD_AT_VSYNC=y`:
 | Option | Default | Meaning |
 |---|---|---|
 | `CONFIG_EMU_LCDIFV2_LOAD_AT_BLANKING`, `..._LOAD_AT_VSYNC`, `..._LOAD_NEVER` | the first | When a triggered update is taken |
+| `CONFIG_EMU_LCDIFV2_LOAD_ALTERNATES` | n | Every second frame takes the update at the VSYNC, the others at the blanking start (needs `..._LOAD_AT_BLANKING`) |
+| `CONFIG_EMU_LCDIFV2_FRAME_ALTERNATE_US` | 0 | Odd frames are this many us longer, even ones shorter, 0 to 100; above 5 the app refuses the calibration |
 | `CONFIG_EMU_LCDIFV2_FLAG_WHEN_DISABLED` | n | A flag sets while its interrupt is disabled |
 | `CONFIG_EMU_LCDIFV2_WINDOW_US` | -1 | Time added between the interrupt enable and the trigger; 0: only what the code takes; -1: a blanking start there is held back until the trigger, so that case A cannot occur |
 | `CONFIG_EMU_LCDIFV2_CLEAN_US` | 300 | Length of the simulated D-cache clean, a made-up figure |
@@ -144,12 +188,16 @@ Zephyr v4.5.0.
 | The flag sets only while enabled / always | Case B of the page: not stated by the sources, so both are options |
 | Added time between D:125 and D:131 | Case A of the page: a higher-priority thread or interrupt can stretch the window. It is spent in `LCDIFV2_EnableDisplay` (D:128) |
 | No blanking, flag or load before the display is switched on | A choice; the page leaves it open ("First call after init") |
+| The load or the frame length alternates between frames | A choice, to try the method; no source suggests it |
 | The controller never takes an update | A choice, to try the method; no source suggests it |
 
 ## What this directory adds
 
 - `sim/sim_lcdifv2.c`: the controller, the HAL functions that write its
-  registers, and the record of the true answers.
+  registers, and the record of the true answers. It finds the measured call of
+  a trial by counting: the 5th after the last measured one, the 6th in odd
+  repeats, 4 later for each retry, with no call for 1.5 periods after it. It has
+  to change with the app's `LOCK_CALLS`.
 - `shim/fsl_lcdifv2.h`, `shim/fsl_clock.h`, `shim/fsl_cache.h`: in place of the
   NXP headers, for the app and the driver. The M7 clock is the 25 MHz of the
   counter below, and the pixel clock is the devicetree's.
@@ -181,5 +229,6 @@ runs can need more than the 150 s above.
 - A `SHADOW_LOAD_EN` that clears at another moment than the load, or does not
   read back: the app's figures rest on that bit, and here it is right by design.
 - Blanking interrupts that stop (the app's watcher), an underrun, a cycle counter
-  that stops, and a frame period that varies.
-- A log without `LCDIFV2-CALL` lines, and the 45 s boot wait.
+  that stops, and a frame period that varies other than by turns.
+- A behaviour that repeats every three frames (the app's README, Limits).
+- The 45 s boot wait.

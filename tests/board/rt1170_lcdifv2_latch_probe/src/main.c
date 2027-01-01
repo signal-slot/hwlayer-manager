@@ -91,7 +91,7 @@ SAME_TIMING(clock_frequency);
 #define SETTLE_CALLS 8
 #define CAL_CALLS 120
 #define CLEAN_RUNS 9
-#define LOCK_CALLS 4 /* back-to-back calls before each trial */
+#define LOCK_CALLS 4 /* back-to-back calls before each trial; one more in odd repeats */
 #define LOCK_TRIES 5
 #define TOL_NS 5000 /* a return this close to a predicted boundary is "at" it */
 
@@ -127,7 +127,7 @@ struct range {
 
 static uint32_t core_hz;
 static uint32_t dsi_root_hz_before;
-static uint32_t period;       /* T: median interval of back-to-back returns, cycles */
+static uint32_t period;       /* T: mean frame period, see calibrate_period(), cycles */
 static uint32_t clean_cycles; /* D-cache clean of one buffer, as in display_write */
 static volatile uint32_t calls; /* calls made; also picks the buffer */
 static unsigned int cases, off_returns;
@@ -404,10 +404,14 @@ static void calibrate_clean(void)
 
 /* The interval between returns of back-to-back calls. The handler has cleared
  * the blanking flag at each return, so the next call has to wait for a new
- * blanking start whether or not the flag sets while its interrupt is off. */
+ * blanking start whether or not the flag sets while its interrupt is off.
+ *
+ * T is half the median of the sums of two neighbouring intervals. If two frame
+ * lengths alternate, the median interval is one of them, and boundary * T would
+ * drift away from the real boundaries; each such sum holds one of each. */
 static bool calibrate_period(void)
 {
-	static uint32_t v[CAL_CALLS];
+	static uint32_t v[CAL_CALLS], pair[CAL_CALLS - 1];
 	struct call c;
 	struct span s;
 	uint32_t prev, irregular = 0;
@@ -431,8 +435,12 @@ static bool calibrate_period(void)
 	if (!span_ok(s)) {
 		return false;
 	}
+	for (int i = 0; i < CAL_CALLS - 1; i++) {
+		pair[i] = v[i] + v[i + 1];
+	}
+	sort_u32(pair, CAL_CALLS - 1);
+	period = pair[(CAL_CALLS - 1) / 2] / 2u;
 	sort_u32(v, CAL_CALLS);
-	period = v[CAL_CALLS / 2];
 	for (int i = 0; i < CAL_CALLS; i++) {
 		irregular += distance(v[i], period) > to_cycles(TOL_NS);
 	}
@@ -453,16 +461,19 @@ static bool calibrate_period(void)
 /* ---- Trials ---- */
 
 /* Back-to-back calls until the last interval is one period. The last return,
- * the anchor, then marks a blanking start, with the flag just cleared. */
-static bool find_anchor(uint32_t *anchor)
+ * the anchor, then marks a blanking start, with the flag just cleared.
+ *
+ * lock_calls sets on which frame parity the trial falls. A retry therefore
+ * makes LOCK_CALLS calls, an even number, and leaves that parity as it is. */
+static bool find_anchor(uint32_t lock_calls, uint32_t *anchor)
 {
 	struct call c = {0};
 
 	for (int try = 0; try < LOCK_TRIES; try++) {
-		uint32_t prev = 0;
+		uint32_t prev = 0, n = try == 0 ? lock_calls : LOCK_CALLS;
 
 		k_sem_give(&progress);
-		for (int i = 0; i < LOCK_CALLS; i++) {
+		for (uint32_t i = 0; i < n; i++) {
 			prev = c.ret;
 			if (!write_frame(&c)) {
 				return false;
@@ -476,6 +487,8 @@ static bool find_anchor(uint32_t *anchor)
 	printk("LCDIFV2-ERROR %s: calls did not settle on the frame period\n", step);
 	return false;
 }
+
+BUILD_ASSERT(LOCK_CALLS % 2 == 0, "a retry would change the frame parity of a trial");
 
 struct point_sum {
 	uint32_t at, off, vs_blank, ret_set, frame_set, cleared;
@@ -491,7 +504,10 @@ static bool run_trial(const char *sweep, int64_t at_ns, uint32_t rep, uint32_t a
 	struct call c;
 	uint32_t anchor;
 
-	if (!find_anchor(&anchor)) {
+	/* One more call in every second repeat: with the same number, a point
+	 * whose repeats last an even number of frames would meet only one of two
+	 * alternating kinds of frame. */
+	if (!find_anchor(LOCK_CALLS + (rep & 1u), &anchor)) {
 		return false;
 	}
 	while (cycles() - anchor < after) {
