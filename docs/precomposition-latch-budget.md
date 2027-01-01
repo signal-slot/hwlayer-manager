@@ -5,7 +5,7 @@ repository. No board was run and no new timing is claimed. Section 4 was updated
 with the one-frame figures of the 2026-12-30 and 2026-12-31 bench pages it links.
 
 [`precomposition-design.md`](precomposition-design.md) §9.4 compares the blend
-with a whole 60 Hz frame and leaves out the latch window, the producer's frame
+with a whole 60 Hz frame (read from source, that section) and leaves out the latch window, the producer's frame
 time and the time before the next latch. This page sets out that budget. The
 blend figures are not repeated in full; see §9.1 to §9.4 there. The nearest
 existing analysis is [`imx95-m7-frame-budget.md`](imx95-m7-frame-budget.md)
@@ -107,8 +107,8 @@ screen (inferred; the drop and timeout events are in
 | `m`, MCU clean and invalidate | the bench times the clean as `blend+sync`; no board run | **not measured** |
 | `c` | `commit` call, median: OK3572-C 107.3 to 110.7 µs, STM32MP257F-DK 123.7 to 126.8 µs, NanoPC-T6 113.2 µs, AM62P 167.1 µs (same scene and pages as `e`). This is the call of `Engine::commit` in a scene without a blend | observed (dates as for `e`); the kernel's work after a nonblocking commit returns, and a composed frame: not measured |
 
-The "commit to latched" figures (about 16 to 17 ms,
-[`board-metrics.md`](board-metrics.md)) are **not** `c` or `g`: they include
+The "commit to latched" figures (about 16 to 17 ms, observed 2026-11-28 to
+2026-12-30, [`board-metrics.md`](board-metrics.md)) are **not** `c` or `g`: they include
 the wait for the boundary (inferred).
 
 ## 4. Applied to the boards of §9.4: A1-A6 overlay, 518400 covered pixels
@@ -190,16 +190,8 @@ and `p`, which are not measured. (inferred)
 - **Mapped overlay:** the blend alone does not fit on any of the nine cores; it
   takes 2.1 to 7.6 times the period.
 - **Heap overlay:** the blend alone fits by median on five of the nine cores. The
-  T6 A76 (8.9 ms left) and the Pi 5 (10.6 ms) are the only ones with more than
-  2.3 ms left.
-- **The other three fits are narrow.** The SL1680 has 0.95 ms left, and 0.036 ms
-  in its largest iteration; in the repeat 0.79 ms is left by median and the
-  largest iteration misses the period in two of five runs. The OK3572-C A73 has
-  1.7 ms, and 1.1 ms in the repeat. The Pi 4 has 2.1 ms at 1080x1080, and
-  0.012 ms in its largest iteration, which comes from one of five runs (the
-  other four leave more than 0.9 ms); with the full-size buffers its largest
-  iteration misses the period in one of five runs of the first session and in
-  none of the five of the repeat (16.485 ms).
+  T6 A76 (8.9 ms left) and the Pi 5 (10.6 ms) are the only ones with more than 2.3 ms left (inferred).
+- **The other three fits are narrow.** The SL1680 has 0.95 ms left, and 0.036 ms in its largest iteration; in the repeat 0.79 ms is left by median and the largest iteration misses the period in two of five runs. The OK3572-C A73 has 1.7 ms, and 1.1 ms in the repeat. The Pi 4 has 2.1 ms at 1080x1080, and 0.012 ms in its largest iteration, which comes from one of five runs (the other four leave more than 0.9 ms); with the full-size buffers its largest iteration misses the period in one of five runs of the first session and in none of the five of the repeat (16.485 ms; all remainders and run counts here inferred from the observed runs of 2026-12-30).
 - The X2, the T6 A55, the OK3572-C A53 and the AM62P do not fit with either
   overlay source.
 
@@ -234,43 +226,33 @@ iteration (observed 2026-12-30); "left" is 16.667 ms minus each of them
 
 - **By median, the same five cores fit when paced as in the table above:** the
   Pi 5, the T6 A76 and the Pi 4 (all `ondemand`), and the OK3572-C A73 and the
-  SL1680 (both `schedutil`). The OK3572-C A73 keeps only 0.20 ms. Its later
-  session under `schedutil` has 15.551 ms back to back and 16.593 ms paced, which
-  leaves 1.1 and 0.07 ms
-  ([observed 2026-12-30](observed/precompose-bench-gap-sweep-ok3572-c-2026-12-30.md)).
+  SL1680 (both `schedutil`). The OK3572-C A73 keeps only 0.20 ms (inferred). Its
+  later session under `schedutil` has 15.551 ms back to back and 16.593 ms paced ([observed 2026-12-30](observed/precompose-bench-gap-sweep-ok3572-c-2026-12-30.md)), which leaves 1.1 and 0.07 ms (inferred).
 - **By largest iteration, only the Pi 5 and the T6 A76 (both `ondemand`) fit
   when paced.** The OK3572-C A73 (`schedutil`) goes from fitting to missing. The
   Pi 4 (`ondemand`) and the SL1680 (`schedutil`) miss back to back as well in
-  these sessions.
+  these sessions: the largest back-to-back iteration misses the period in two of
+  five runs on the Pi 4 and in four of five runs on the SL1680 (inferred from the
+  observed runs of 2026-12-30).
 - The Pi 5 rise of the first session did not recur in the later one, so it is not
   a fixed cost of the gap; both are `ondemand`.
 - Mapped overlay: paced, under the governors as found, the blend alone still does
   not fit by median on any of the nine cores (the same paced pages).
 
 With shorter gaps (the same size, kind, source and governors as found; gap
-sweeps, observed 2026-12-30, the X2 one 2026-12-31): the Pi 5 (`ondemand`) median
-stays at 6.093 to 6.111 ms up to 8000 us
-([observed 2026-12-30](observed/precompose-bench-gap-sweep-rpi5-2026-12-30.md));
-the OK3572-C A73 (`schedutil`) stays at 15.568 to 15.611 ms up to 8000 us and
-rises only at 16667 us
-([observed 2026-12-30](observed/precompose-bench-gap-sweep-ok3572-c-2026-12-30.md));
-the T6 A76 (`ondemand`) is at 7.571 to 7.673 ms from 1000 to 16667 us against
-7.678 ms back to back
-([observed 2026-12-30](observed/precompose-bench-gap-sweep-nanopc-t6-2026-12-30.md));
-the Pi 4 (`ondemand`) is at 14.543 to 14.618 ms from 1000 to 16667 us against
-14.504 ms
-([observed 2026-12-30](observed/precompose-bench-gap-sweep-rpi4-2026-12-30.md));
-the X2 (`ondemand`, unpinned) is at 30.874 to 30.894 ms back to back and at 1000
-and 4000 us, then 31.827 ms at 8000 us, 31.397 ms at 12000 us and 31.219 ms at
-16667 us, so it does not rise steadily with the gap and misses the period at
-every one
-([observed 2026-12-31](observed/precompose-bench-gap-sweep-armadillo-x2-2026-12-31.md)).
-For the SL1680 and the AM62P this page has the 16667 us gap only.
+sweeps, observed 2026-12-30, the X2 one 2026-12-31):
+the Pi 5 (`ondemand`) median stays at 6.093 to 6.111 ms up to 8000 us ([observed 2026-12-30](observed/precompose-bench-gap-sweep-rpi5-2026-12-30.md));
+the OK3572-C A73 (`schedutil`) stays at 15.568 to 15.611 ms up to 8000 us and rises only at 16667 us ([observed 2026-12-30](observed/precompose-bench-gap-sweep-ok3572-c-2026-12-30.md));
+the T6 A76 (`ondemand`) is at 7.571 to 7.673 ms from 1000 to 16667 us against 7.678 ms back to back ([observed 2026-12-30](observed/precompose-bench-gap-sweep-nanopc-t6-2026-12-30.md));
+the Pi 4 (`ondemand`) is at 14.543 to 14.618 ms from 1000 to 16667 us against 14.504 ms ([observed 2026-12-30](observed/precompose-bench-gap-sweep-rpi4-2026-12-30.md));
+the X2 (`ondemand`, unpinned) is at 30.874 to 30.894 ms back to back and at 1000 and 4000 us, then 31.827 ms at 8000 us, 31.397 ms at 12000 us and 31.219 ms at 16667 us ([observed 2026-12-31](observed/precompose-bench-gap-sweep-armadillo-x2-2026-12-31.md)),
+so it does not rise steadily with the gap and misses the period at every one.
+For the SL1680 and the AM62P this page has the 16667 us gap only (observed 2026-12-30).
 
 Before these runs, this page added `shadow-heapsrc` and `shadow-refresh`, each
 scaled from 1920x1080, for four cores. The measured heap totals differ from those
-sums by +0.9 % on the X2 (30.7 ms before), +3.2 % on the T6 A76 (7.5), +2.3 % on
-the T6 A55 (24.6) and -1.2 % on the SL1680 (15.9) (inferred). The verdicts for
+sums as follows (all inferred): +0.9 % on the X2 (30.7 ms before), +3.2 % on the
+T6 A76 (7.5), +2.3 % on the T6 A55 (24.6) and -1.2 % on the SL1680 (15.9). The verdicts for
 these four stay; the T6 A76 is no longer the only board of the first table with
 room, because the Pi 5, the OK3572-C A73 and the Pi 4 had not been run.
 
@@ -322,12 +304,13 @@ The order is a judgement (inferred). Item 2 has been measured as a CPU timing
    "What is timed"); its timing is **not measured**.
 2. **A one-frame pipeline on a Linux board: shadow refresh, blend into the
    shadow with a cacheable overlay, copy**, timed together. Done on seven boards
-   (observed 2026-12-30, §4): the blend alone fits on five of nine cores, with
-   more than 2.3 ms left only on the Pi 5 and the T6 A76. Also timed after an
-   idle gap of at least 16667 us, under the governor as found, on those seven
+   (§4; timed 2026-12-30): the blend alone fits on five of nine cores, with
+   more than 2.3 ms left only on the Pi 5 and the T6 A76 (fits and remainders inferred from the observed runs of 2026-12-30).
+   Also timed after an
+   idle gap of at least 16667 us (observed 2026-12-30), under the governor as found, on those seven
    boards, and after shorter gaps on five of them (observed 2026-12-30 and
    2026-12-31, §4, which links the pages): at 16667 us by median the same five
-   cores fit (`ondemand` or `schedutil`, named per core in §4), and by largest
+   cores fit (inferred; `ondemand` or `schedutil`, named per core in §4), and by largest
    iteration only the Pi 5 (`ondemand`) and the T6 A76 (`ondemand`). The gap is a
    minimum sleep and not a display-locked schedule, and the bench does not prove
    that the core was idle. Still **not measured**: the same frame presented, with
@@ -338,7 +321,7 @@ The order is a judgement (inferred). Item 2 has been measured as a CPU timing
 4. **`g`: the latch window.** On one target, issue a commit at known offsets
    before the boundary and record which boundary latches it (from the page-flip
    time, or on an MCU the vsync interrupt and DWT). On the RT1170 the same run
-   gives `T`, settling 16.035 against 17.041 ms.
+   gives `T`, settling 16.035 against 17.041 ms (both inferred from source, §3).
 5. **`c` for a composed one-plane frame**, including the time from the commit
    call to the hardware write (a kernel trace on Linux).
 6. **`d`**: from the flip time (`tev`) to the client's `commit` call for the
@@ -358,13 +341,13 @@ The order is a judgement (inferred). Item 2 has been measured as a CPU timing
    [X2](observed/precompose-bench-map-direct-armadillo-x2-2026-12-30.md),
    [T6](observed/precompose-bench-map-direct-nanopc-t6-2026-12-30.md),
    [SL1680](observed/precompose-bench-map-direct-sl1680-2026-12-30.md)). Over the
-   nine cores and three overlay kinds (ranges and shares of a 16.667 ms period
-   inferred from the pages' medians):
+   nine cores and three overlay kinds
+   (ranges and shares of a 16.667 ms period inferred from the pages' medians):
 
-   | overlay | `map-unmap` | of the period | smallest | largest | next largest |
-   |---|---|---|---|---|---|
-   | 960x540 | 0.095 to 2.47 ms | 0.6 to 14.8 % | SL1680, A73 | T6, A55 | 1.05 ms (OK3572-C, A53) |
-   | 1920x1080 | 0.127 to 3.92 ms | 0.8 to 23.5 % | SL1680, A73 | T6, A55 | 1.79 ms (OK3572-C, A53) |
+   | overlay | `map-unmap` | of the period | smallest | largest | next largest | tag |
+   |---|---|---|---|---|---|---|
+   | 960x540 | 0.095 to 2.47 ms | 0.6 to 14.8 % | SL1680, A73 | T6, A55 | 1.05 ms (OK3572-C, A53) | inferred from medians observed 2026-12-30 |
+   | 1920x1080 | 0.127 to 3.92 ms | 0.8 to 23.5 % | SL1680, A73 | T6, A55 | 1.79 ms (OK3572-C, A53) | inferred from medians observed 2026-12-30 |
 
    The governor was `performance`, except on the Pi 4 (`ondemand`) and the
    SL1680 (`schedutil`); the X2 runs were not pinned to a core. Limits of these
@@ -381,14 +364,13 @@ The order is a judgement (inferred). Item 2 has been measured as a CPU timing
      (§1.1), and not to DMA-BUFs, which are mapped once. The `blend+sync` figures
      and the totals of §4 do not contain it.
 
-   **The X2 difference** (§3): 123.7 to 124.3 ms through the harness path against
-   122.9 ms scaled from the bench (observed 2026-12-24, design §9.4) is 0.8 to
+   **The X2 difference** (§3): 123.7 to 124.3 ms through the harness path (observed 2026-12-24, design §9.4) against 122.9 ms scaled from the bench (inferred) is 0.8 to
    1.4 ms. The X2 `map-unmap` at 960x540, 0.20 ms (observed 2026-12-30), is not
-   large enough to explain it. The whole `map` line, with the touch, is 1.29 ms,
+   large enough to explain it. The whole `map` line, with the touch, is 1.29 ms (observed 2026-12-30),
    within that range, so mapping with its page faults is not ruled out. It is not
-   established either: the sessions differ, and against the 122.012 ms timed
-   directly at 960x540 on 2026-12-30 (§4) the difference is 1.7 to 2.3 ms, more
-   than the `map` line. (All inferred.)
+   established either: the sessions differ, and
+   against the 122.012 ms timed directly at 960x540 on 2026-12-30 (§4) the difference is 1.7 to 2.3 ms,
+   more than the `map` line. (All inferred.)
 
 Where the mapped or shadow remainder is already negative, items 3 to 7 do not
 change the verdict for one refresh; they matter for heap-like or cacheable
