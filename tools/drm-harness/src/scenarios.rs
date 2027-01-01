@@ -17,7 +17,7 @@ use crate::draw::{colour, Op, Palette};
 use crate::provoke::Provoke;
 use crate::record::{list, Record};
 use crate::revoke_drain::{drain_then_revoke, hold_committing, releases};
-use crate::session::{describe, planes_of, rect, Options, Session, Shown, LATCH_TIMEOUT};
+use crate::session::{describe, planes_of, rect, Options, Overlay, Session, Shown, LATCH_TIMEOUT};
 use crate::stats::{micros, missed_vblanks, period_us, summary_fields, Usage};
 use crate::trace::now_ns;
 
@@ -1187,6 +1187,44 @@ impl FrameTimes {
     }
 }
 
+/// The format and background colour of `rotate`'s layer 1.
+fn overlay_content(p: Palette, overlay: Option<Overlay>) -> (PixelFormat, u32) {
+    match overlay {
+        None | Some(Overlay::Opaque) => (XRGB, p.red),
+        Some(Overlay::Premultiplied) => (ARGB, p.red_half_premultiplied),
+    }
+}
+
+/// `rotate`'s layers: `current[0]` over the whole output, `current[1]` on top
+/// of it at `top_at`.
+fn rotate_layers(
+    current: [BufferId; 2],
+    size: Size,
+    top_at: Rect,
+    overlay: Option<Overlay>,
+) -> [Layer; 2] {
+    let top_size = Size::new(top_at.width, top_at.height);
+    let mut top = Layer::new(current[1], whole(top_size), top_at, 1);
+    if overlay == Some(Overlay::Premultiplied) {
+        top.blend = BlendMode::Premultiplied;
+    }
+    [Layer::new(current[0], whole(size), whole(size), 0), top]
+}
+
+/// `rotate`'s `step` record; `overlay=` only when `--overlay` was given.
+fn rotate_step(frames: u32, buffers: usize, period: u64, overlay: Option<Overlay>) -> Record {
+    Record::new("step")
+        .field("label", "rotate")
+        .field("frames", frames)
+        .field("buffers_per_plane", buffers)
+        .field("period_us", period)
+        .field(
+            "expect",
+            "white bars sweep across the blue background and the red rectangle",
+        )
+        .field_opt("overlay", overlay.map(Overlay::name))
+}
+
 /// `rotate`: K buffers per plane, redrawn only after their release.
 pub fn rotate(o: &Options) -> Result<Outcome, String> {
     let mut s = Session::open(o, "rotate")?;
@@ -1199,8 +1237,9 @@ pub fn rotate(o: &Options) -> Result<Outcome, String> {
     let top_size = Size::new(w / 2, h / 2);
     let top_at = at(w / 4, h / 4, top_size);
     let sizes = [size, top_size];
-    let bases = [p.blue, p.red];
-    let formats = [XRGB, XRGB];
+    let (top_format, top_base) = overlay_content(p, o.overlay);
+    let bases = [p.blue, top_base];
+    let formats = [XRGB, top_format];
     let period = period_us(s.refresh_mhz).unwrap_or(0);
 
     let mut state = RotateState::default();
@@ -1217,16 +1256,7 @@ pub fn rotate(o: &Options) -> Result<Outcome, String> {
             });
         }
     }
-    Record::new("step")
-        .field("label", "rotate")
-        .field("frames", frames)
-        .field("buffers_per_plane", k)
-        .field("period_us", period)
-        .field(
-            "expect",
-            "white bars sweep across the blue background and the red rectangle",
-        )
-        .emit();
+    rotate_step(frames, k, period, o.overlay).emit();
 
     let mut validate_us = Vec::new();
     let mut commit_us = Vec::new();
@@ -1292,10 +1322,7 @@ pub fn rotate(o: &Options) -> Result<Outcome, String> {
             chains[c][i].band = Some(band);
             current[c] = id;
         }
-        let layers = [
-            Layer::new(current[0], whole(size), whole(size), 0),
-            Layer::new(current[1], whole(top_size), top_at, 1),
-        ];
+        let layers = rotate_layers(current, size, top_at, o.overlay);
         s.tick();
         let frame = s.frame(&layers);
         let start = Instant::now();
@@ -2760,6 +2787,54 @@ mod tests {
         );
         assert_eq!(state.violations, 1);
         assert_eq!(state.blend_releases, 0);
+    }
+
+    #[test]
+    fn rotate_without_the_overlay_option_is_as_before() {
+        let (size, top_at) = (Size::new(64, 32), at(16, 8, Size::new(32, 16)));
+        let ids = [BufferId(1), BufferId(2)];
+        let old = [
+            Layer::new(ids[0], whole(size), whole(size), 0),
+            Layer::new(ids[1], whole(Size::new(32, 16)), top_at, 1),
+        ];
+        for p in [Palette::HARNESS, Palette::CAMERA] {
+            for overlay in [None, Some(Overlay::Opaque)] {
+                assert_eq!(overlay_content(p, overlay), (XRGB, p.red));
+                assert_eq!(rotate_layers(ids, size, top_at, overlay), old);
+            }
+        }
+        // No `overlay=` field: the line ends with `expect`, as it did.
+        assert_eq!(
+            rotate_step(600, 3, 16_667, None).to_string(),
+            "step label=rotate frames=600 buffers_per_plane=3 period_us=16667 \
+             expect=\"white bars sweep across the blue background and the red rectangle\""
+        );
+    }
+
+    #[test]
+    fn rotate_overlay_option_names_the_kind_last() {
+        let plain = rotate_step(600, 3, 16_667, None).to_string();
+        for overlay in [Overlay::Opaque, Overlay::Premultiplied] {
+            assert_eq!(
+                rotate_step(600, 3, 16_667, Some(overlay)).to_string(),
+                format!("{plain} overlay={}", overlay.name())
+            );
+        }
+    }
+
+    #[test]
+    fn rotate_premultiplied_overlay_is_argb_and_blended() {
+        for p in [Palette::HARNESS, Palette::CAMERA] {
+            let content = overlay_content(p, Some(Overlay::Premultiplied));
+            assert_eq!(content, (ARGB, p.red_half_premultiplied));
+            // The bar is `white`: opaque in both palettes.
+            assert_eq!(p.white >> 24, 0xFF);
+        }
+        let top_at = at(16, 8, Size::new(32, 16));
+        let ids = [BufferId(1), BufferId(2)];
+        let layers = rotate_layers(ids, Size::new(64, 32), top_at, Some(Overlay::Premultiplied));
+        assert_eq!(layers[0].blend, BlendMode::Opaque);
+        assert_eq!(layers[1].blend, BlendMode::Premultiplied);
     }
 
     #[test]

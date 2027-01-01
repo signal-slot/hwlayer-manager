@@ -79,6 +79,7 @@ drm-harness [OPTIONS] <SCENARIO>
 | `--max-compositions 1\|2` | 1 | with `--precompose` or `precompose-fill` only: how many compositions the engine may plan for one frame (`Engine::set_max_compositions`); with 2 the `VERDICT` reason adds the per-frame counts. See [Stopped producer and two compositions](#stopped-producer-and-two-compositions-cpu-pre-composition) |
 | `--trace <FILE>` | off | write the engine's structured trace to FILE, see [Trace](#trace) |
 | `--frame-records` | off | `rotate` only: print one `frame_times` record per committed frame, see [Frame records](#frame-records) |
+| `--overlay opaque\|premultiplied` | `opaque` | `rotate` only, with or without `--precompose`; refused with any other scenario (also `all`) and with `--producers external`: what the top layer is, see [Rotate overlay](#rotate-overlay) |
 | `--fence-source auto\|sw_sync\|vgem\|panthor\|v3d\|kbase-kcpu\|pvr-sw\|galcore\|none` | `auto` | fence scenarios: where fences come from, see [In-fence scenarios](#in-fence-scenarios) |
 | `--hold-ms <N>` | 5000 | `fence-hold`, `fence-timeout`: how long the fence stays unsignalled (1 to 86400000) |
 | `--repeats <N>` | 20 | `fence-signal`: repetitions (1 to 1000) |
@@ -117,6 +118,25 @@ prints `TRACE <type> <count>` lines in a fixed order, zeros included: `lines`
 with the line number and reason (nothing is counted around a bad line) for a
 malformed line or a file without trace lines, 2 if it cannot be read.
 `scripts/board-scenarios.sh --trace` uses both.
+
+## Rotate overlay
+
+`rotate` draws a full-screen layer 0 (XRGB8888) and a half-size layer 1 on
+top of it. `--overlay` selects what layer 1 is:
+
+| `--overlay` | Format | Fill | Bar | Layer blend mode |
+|-------------|--------|------|-----|------------------|
+| `opaque` | XRGB8888 | the palette's red | white | `Opaque` |
+| `premultiplied` | ARGB8888 | the palette's `red_half_premultiplied` (50 % premultiplied red) | opaque white | `Premultiplied` |
+
+With `premultiplied` every pixel of layer 1 is covered, so a composed frame
+blends it over the whole rectangle; this corresponds to the `premul100` kind
+of `precompose-bench`. Layer 0 and the redraw rules are the same for both.
+
+When the option is given, with either value, the `step` record of `rotate` has
+one more, last field, `overlay=opaque` or `overlay=premultiplied`. Without the
+option the layers, pixels and output lines are those of `opaque` and there is
+no such field.
 
 ## Frame records
 
