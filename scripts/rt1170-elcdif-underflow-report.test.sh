@@ -146,7 +146,7 @@ def make(flag="set", control="waits", inj="ran", path="exists", follow="stays",
            PROBE % ("SYNTHETIC-not-a-board", "synthetic,panel", 720, 1280, 0, reps["flag"], 5,
                     len(EIGHTHS), reps["delay"], reps["follow"], 5, reps["natural"]),
            DISPLAY % ("synthetic-display", 1, "synthetic-panel", 1),
-           CORE % (996000000, 1000000, T),
+           CORE % (996000000, 62000000, T),
            DWT % (1, 1, 1, 100),
            BUFFERS % (A, B, 1843200),
            START % 45001,
@@ -255,7 +255,7 @@ def make(flag="set", control="waits", inj="ran", path="exists", follow="stays",
         out.append(NATURAL % n + text_of(c) +
                    NATURAL2 % (UF_EN | (UF if uf_wait else 0), 0, uf_wait, cb_call, cb_wait))
     durs = [r[0]["dur"] for r in records]
-    out.append(SNATURAL % (len(records), nat_locked, 250,
+    out.append(SNATURAL % (len(records), nat_locked, 400,
                            sum(r[2] or r[3] for r in records), sum(r[2] for r in records),
                            sum(r[3] for r in records), sum(not r[1] for r in records)) +
                range_of("dur_ns", durs) +
@@ -284,15 +284,20 @@ def make(flag="set", control="waits", inj="ran", path="exists", follow="stays",
                     oks[1] = True
             counted = locked and kind == "ran" and not oks[0]
             early += counted
+            entry, prev = 18 * T // 8, 0  # after the anchor, and the return before
             for seq in range(5):
                 by_seq[seq] += bool(counted and not oks[seq])
-                c = call(seq, oks[seq], 7 * T // 8)
+                if seq:
+                    entry = entry + 2 * T if gap == "long" else prev + T // 8
+                left = T - entry % T
+                c = call(seq, oks[seq], left)
                 if gap == "short" and seq == 1 and oks[seq]:
                     # CUR_BUF already holds the queued buffer.
                     c.update(cur_in=c["buf"])
                     if follow == "short-early":
                         c["dur"] = C + 20
-                line = FOLLOW % (gap, rep, seq, locked, T // 8, 7 * T // 8) + text_of(c)
+                line = FOLLOW % (gap, rep, seq, locked, entry - prev, left) + text_of(c)
+                prev = entry + c["dur"]
                 if seq == 0:
                     line += INJ % (kind, ib, ia, 500)
                 out.append(line + NL)
@@ -383,6 +388,41 @@ def cut(name, prefix, keep, nth=0):
 
 drop("noheader", "ELCDIF-UF-PROBE")
 drop("nodone", "ELCDIF-UF-DONE")
+def put(name, *changes):
+    """good with fields replaced: (prefix of the line, field, value) each."""
+    lines = list(good)
+    for prefix, field, value in changes:
+        i = index(prefix, lines)
+        lines[i], n = re.subn(r"(?<= %s=)[^ ]+" % field, str(value), lines[i])
+        assert n == 1, (name, field, lines[i])
+    write(name, lines)
+
+
+# One figure each that cannot be what the app printed.
+SAME, CONTROL1 = "ELCDIF-UF-CAL buffers=same", "ELCDIF-UF-DELAY part=control"
+put("bad-ready", ("ELCDIF-UF-INFO display=", "display", "synthetic-display"))
+edit("bad-ready", "ELCDIF-UF-INFO display=", "ready=1", "ready=0")
+put("bad-bytes", ("ELCDIF-UF-INFO buffers", "bytes", 184320))
+put("bad-pixels", ("ELCDIF-UF-INFO core_hz=", "period_ns_from_root", 1600000))
+put("bad-settled", ("ELCDIF-UF-INFO settled", "calls", 7))
+put("bad-clean", ("ELCDIF-UF-CAL clean", "clean_ns_min", 900000))
+put("bad-calcalls", (SAME, "calls", 12))
+put("bad-order", (SAME, "ns_max", 1600010), (SAME, "irregular", 1))
+put("bad-irregular", (SAME, "irregular", 2))
+put("bad-extreme", (SAME, "ns_min", 1599990))
+put("bad-many", (SAME, "irregular", 13), (SAME, "ns_max", 32000000))
+put("bad-median", ("ELCDIF-UF-CAL period_ns=", "period_ns", 16000001))
+put("bad-latch", ("ELCDIF-UF-CAL period_ns=", "latch_frames", 2))
+put("bad-period", ("ELCDIF-UF-CAL period_ns=", "period_ns", 0))
+put("bad-wait", ("ELCDIF-UF-FLAG", "wait_ns", 8800000))
+put("bad-dur", ("ELCDIF-UF-NATURAL", "dur_ns", 2000), ("ELCDIF-UF-SUMMARY part=natural", "dur_ns_min", 2000))
+put("bad-entry", (CONTROL1, "entry_ns", 3000000), (CONTROL1, "to_boundary_ns", 13000000))
+put("bad-boundary", (CONTROL1, "to_boundary_ns", 1400000))
+put("bad-gap", ("ELCDIF-UF-FOLLOW", "gap_ns", 3600000))
+put("bad-ms", ("ELCDIF-UF-SUMMARY part=natural", "ms", 40))
+put("bad-uptime", ("ELCDIF-UF-INFO at=end", "uptime_ms", 46000))
+put("bad-calls", ("ELCDIF-UF-INFO at=end", "calls", 9))
+
 edit("fail", "ELCDIF-UF-DONE", "status=ok", "status=fail")
 edit("errors", "ELCDIF-UF-DONE", "errors=0", "errors=1")
 write("error", good[:-1] + ["ELCDIF-UF-ERROR synthetic", good[-1]])
@@ -503,7 +543,7 @@ has "$exists"
 has 'in all 12 such trials'
 has 'follow-long: not_latched_by_seq=2,2,2,2,2, all equal'
 has 'follow-short: not_latched_by_seq=2,0,0,0,0: the second write waited'
-has 'Whether real underflows trigger the path by themselves: **Not settled.** No underflow was seen in 250 ms (6 writes): the driver'"'"'s handler reported none, during the D-cache cleans either. That is a result'
+has 'Whether real underflows trigger the path by themselves: **Not settled.** No underflow was seen in 400 ms (6 writes): the driver'"'"'s handler reported none, during the D-cache cleans either. That is a result'
 lacks "$natexists"
 lacks '## Both routes'
 
@@ -560,7 +600,7 @@ ok nonatural
 has 'Whether real underflows trigger the path by themselves: **Not settled.**'
 lacks "$natexists"
 ok underflows
-has 'handler reported 1, in 1 of 6 writes, in 250 ms.'
+has 'handler reported 1, in 1 of 6 writes, in 400 ms.'
 has '**Not settled.** No write returned before its latch.'
 lacks "$natexists"
 ok natpath
@@ -568,8 +608,8 @@ has "$natexists"
 has 'the first at n=3, after an underflow in the wait of n=2.'
 # Underflows during the clean: only the handler's count shows them.
 ok natclean
-has '| 6 | 1 | 250 | 2 | 3 | 0 | 0 | 0 | 0 | 0 |'
-has 'handler reported 3, in 2 of 6 writes, in 250 ms.'
+has '| 6 | 1 | 400 | 2 | 3 | 0 | 0 | 0 | 0 | 0 |'
+has 'handler reported 3, in 2 of 6 writes, in 400 ms.'
 has 'CTRL1 alone shows them in 0 writes'
 has '**Not settled.** No write returned before its latch.'
 lacks 'No underflow was seen'
@@ -687,6 +727,28 @@ refused sum-injline 'give ran=16'
 refused sum-text 'give text=the handler ran'
 refused no-period "no 'ELCDIF-UF-CAL period_ns=' line"
 refused no-end "no 'ELCDIF-UF-INFO at=end' line"
+
+refused bad-ready 'not ready, but status=ok'
+refused bad-bytes 'is not two per pixel'
+refused bad-pixels 'do not go together'
+refused bad-settled 'settled calls=7'
+refused bad-clean 'clean_ns min, median, max'
+refused bad-calcalls 'calls is not 120'
+refused bad-order 'min, median, max'
+refused bad-irregular 'irregular=2 does not go'
+refused bad-extreme 'irregular=0 does not go'
+refused bad-many 'more irregular intervals than the app accepts'
+refused bad-median 'period_ns is not the ns_median'
+refused bad-latch 'latch_frames=2 does not go'
+refused bad-period 'period_ns is 0'
+refused bad-wait 'wait_ns is shorter'
+refused bad-dur 'dur_ns is below half'
+refused bad-entry 'entry_ns is before delay8'
+refused bad-boundary 'entry_ns and to_boundary_ns'
+refused bad-gap 'gap_ns, dur_ns before it'
+refused bad-ms 'part natural: ms=40 is shorter'
+refused bad-uptime 'too soon after'
+refused bad-calls 'calls=9 is below'
 
 # Usage and read errors: exit 2.
 for args in "synthetic-good.log" "--date 2026-13-01 synthetic-good.log" "--date 2026-12-31" \
