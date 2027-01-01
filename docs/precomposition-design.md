@@ -1023,7 +1023,7 @@ on the NanoPC-T6, the Pi 4 and the X2. On the Pi 5 (`ondemand`, five sizes) no m
 2 % above back to back at 2000 us, one of 30 cases at 4000 us (64x64), seven at
 8000 us (64x64 and 256x256) and none at 960x540 or 1920x1080 at any gap; by
 median no fit changes, by largest iteration some do from 2000 us on (at 2000
-and 4000 us each on one run of five)
+and 4000 us each on one run of five, counted from the raw logs)
 ([observed 2026-12-30](observed/precompose-bench-gap-sweep-rpi5-2026-12-30.md)).
 On the OK3572-C (`schedutil`, 960x540 and 1920x1080) the A53 shows no rise at
 any gap; the A73 shows none at 2000 or 4000 us, one at 8000 us (960x540
@@ -1036,7 +1036,7 @@ above back to back at 1000 us, one at 4000 us, three at 8000 us, three at
 12000 us and three at 16667 us, all at 64x64; no fit changes by median, and by
 largest iteration 256x256 `opaque`, mapped, no longer fits from 8000 us
 (16.830 to 16.898 ms; one run of five at 8000 and at 12000 us, four at
-16667 us) and one 1920x120 `premul100`, heap, iteration at 1000 us
+16667 us, counted from the raw logs) and one 1920x120 `premul100`, heap, iteration at 1000 us
 is over (16.832 ms). The A76 has 6, 11, 12, 13 and 15 such cases at the five
 gaps, with 256x256 cases up to 1.37 times already at 1000 us. Its runs land on
 several speed levels for the same work (cause **not measured**), so these onsets
