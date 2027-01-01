@@ -780,3 +780,331 @@ of 11.3 come from replaying the cached data accesses of a pass, after a warm-up
 pass for the LRU column, for the stack pointers of 40 to 96 bytes below the top of
 the stack in steps of 8. The constants of 11.4 were counted in both images. The
 scripts are not committed.
+
+## 12. What the producer, engine and frame benches should show
+
+Written 2027-01-01, **before any board run** of
+[`rt1170_producer_bench`](../tests/board/rt1170_producer_bench/README.md),
+[`rt1170_engine_bench`](../tests/board/rt1170_engine_bench/README.md) and
+[`rt1170_frame_bench`](../tests/board/rt1170_frame_bench/README.md). Nothing here
+is measured. **It is never M1 to M3 evidence and not the choice of the M3-06
+third target**, which stays with the owner.
+
+Tags as in section 11: **[S]** read from source, that is from the app, the
+linked image or a cited page. **[I]** inferred: counted, calculated or assumed.
+Every time in this section, and every statement without a tag, is **[I]**.
+
+### 12.1 The answer for one composed frame
+
+360x640 overlay on 720x1280, D in SDRAM, against the two inferred RK055 periods,
+16.035 ms and 17.041 ms (section 8):
+
+- **`memcpy` redraw with an `opaque` or `premul100` overlay:** cannot fit in
+  16.035 ms, even at the floor. `premul100` cannot fit in 17.041 ms either.
+  `opaque` has at most 0.05 ms left there, and none with the cleans the benches use.
+- **`fill` or `gradient` redraw:** not excluded at either period, for any overlay
+  kind. This is not a statement that they fit.
+- **Any redraw with `premul25`:** not excluded.
+- **The redraw figure decides first.** If the core reads each line of D from
+  SDRAM before it overwrites it, a `fill` or `gradient` redraw costs as much as
+  `memcpy`, and the first line applies to it too (12.6).
+
+### 12.2 Rules used
+
+The core rules and both formulas of section 4, the peak rates of section 5, its
+line transfers (151.5 ns SDRAM, 83.3 ns OCRAM) and the clean terms of section 7
+are used unchanged. What they need here in addition:
+
+- **Writing a buffer costs its bytes.** Every line of D has to leave the cache,
+  except those still in it at the end. So a redraw of *N* lines moves at least
+  *N* - 1040 lines: 1024 for the D-cache (32 KiB, assumed as in section 7) and 16
+  for write buffers (assumed). At peak a line takes 40.4 ns in SDRAM and 16.7 ns
+  in OCRAM. The floor is the larger of this and the core time, as in section 5.
+- **A clean by address comes after the redraw**, so its core time is added.
+- **Question above, redraw:** every line of D is read once and written once.
+- **Loads and stores of several words** (`ldm`, `stm`, `ldrd`, `push`) cost 3
+  cycles more per extra word loaded and 1 per extra word stored, as in 11.4.
+- **Flash line:** at least 0.48 us (66.5 MB/s, section 9). For the question
+  figure 0.75 us: command, address, dummy cycles and data take 88 clocks of
+  133 MHz (from the read sequence in `xip/evkbmimxrt1170_flexspi_nor_config.c`),
+  taken as 100 with the gaps between reads.
+- **Cache misses of the engine** come from replaying its code and data accesses.
+  The question figure counts every use that could miss under any replacement
+  policy. I-cache: 32 KiB, 2 ways (assumed, 11.5). A data line costs 2 x 151.5 ns.
+
+Interrupts and SDRAM refresh are in no figure.
+
+### 12.3 Producer bench
+
+The timed loops, in the image of `rt1170_producer_bench` **[S]**:
+
+```asm
+@ draw_fill: 3 instructions per pixel
+30003024: str.w r3, [r0, #4]! ; cmp r0, r1 ; bne.n 30003024
+@ draw_gradient: 7 per pixel
+30003048: orr.w r0, r3, ip ; add.w ip, ip, #1 ; orr.w r0, r0, #0xff000000 ; cmp r1, ip
+30003056: eor.w r0, r0, r4 ; str.w r0, [lr], #4 ; bne.n 30003048
+@ memcpy (fsl_memcpy.S): 5 per 4 pixels
+300023dc: subs r2, #16 ; ldmia r1!, {r4-r7} ; cmp r2, #16 ; stmia r0!, {r4-r7} ; bcs.n 300023dc
+```
+
+`draw+clean` adds `arch_dcache_flush_range` (5 per line, section 7), and
+`draw+clean-all` adds `arch_dcache_flush_all`: 4 per way and 5 per set, 5394 in
+all if the cache has 256 sets of 4 ways. The question figure charges each of its
+1024 operations like a line in section 7. Counts of the timed span at 720x1280:
+
+| span | I | B | T | L | M |
+|---|---|---|---|---|---|
+| `fill` `draw` | 2764840 | 921607 | 0 | 8 | 4 |
+| `gradient` `draw` | 6460205 | 922889 | 0 | 8 | 3 |
+| `memcpy` `draw` (each `ldmia` is one load here) | 1152067 | 230413 | 4 | 230413 | 4 |
+| more with `draw+clean` | 576015 | 115202 | 0 | 4 | 0 |
+| more with `draw+clean-all` | 5394 | 1283 | 0 | 3 | 0 |
+
+Bounds, ms per redraw and ns per pixel (`ns_per_px_median`):
+
+| D in | redraw | path | floor, ms | floor, ns/pixel | question above, ms | question above, ns/pixel | floor set by |
+|---|---|---|---|---|---|---|---|
+| SDRAM, 720x1280 | `fill` | `draw` | 4.612 | 5.00 | 38.7 | 41.9 | memory |
+| | | `draw+clean` | 4.843 | 5.25 | 41.1 | 44.6 | memory, then core |
+| | | `draw+clean-all` | 4.654 | 5.05 | 38.8 | 42.1 | memory |
+| | `gradient` | `draw` | 4.612 | 5.00 | 42.4 | 46.0 | memory |
+| | | `draw+clean` | 4.843 | 5.25 | 44.8 | 48.7 | memory, then core |
+| | | `draw+clean-all` | 4.654 | 5.05 | 42.5 | 46.2 | memory |
+| | `memcpy`, source in SDRAM | `draw` | 9.225 | 10.00 | 57.0 | 61.9 | memory |
+| | | `draw+clean` | 9.456 | 10.26 | 59.5 | 64.6 | memory, then core |
+| | | `draw+clean-all` | 9.267 | 10.05 | 57.2 | 62.1 | memory |
+| SDRAM, 1920x1080 | `fill` | `draw` | 10.430 | 5.03 | 86.9 | 41.9 | memory |
+| | | `draw+clean` | 10.951 | 5.28 | 92.3 | 44.5 | memory, then core |
+| | | `draw+clean-all` | 10.472 | 5.05 | 87.1 | 42.0 | memory |
+| | `gradient` | `draw` | 10.430 | 5.03 | 95.3 | 46.0 | memory |
+| | | `draw+clean` | 10.951 | 5.28 | 100.6 | 48.6 | memory, then core |
+| | | `draw+clean-all` | 10.472 | 5.05 | 95.4 | 46.0 | memory |
+| | `memcpy`, source in SDRAM | `draw` | 20.861 | 10.06 | 128.3 | 61.9 | memory |
+| | | `draw+clean` | 21.381 | 10.31 | 133.6 | 64.5 | memory, then core |
+| | | `draw+clean-all` | 20.903 | 10.08 | 128.5 | 62.0 | memory |
+| OCRAM1, 256x256 | `fill` | `draw` | 0.119 | 1.81 | 1.7 | 24.9 | memory |
+| | | `draw+clean` | 0.136 | 2.08 | 1.9 | 28.7 | memory |
+| | `gradient` | `draw` | 0.198 | 3.02 | 1.9 | 28.9 | core |
+| | | `draw+clean` | 0.214 | 3.27 | 2.2 | 32.8 | core |
+| | `memcpy`, source in SDRAM | `draw` | 0.288 | 4.40 | 3.0 | 44.8 | reading the source |
+| | | `draw+clean` | 0.305 | 4.66 | 3.2 | 48.7 | the source, then core |
+
+- **The ranges are wide, 6 to 15 times.** Unlike the blend, a redraw waits for
+  memory most of the time, and the line transfer is an assumption.
+- **A line in the middle:** a `fill` or `gradient` that first reads each line of
+  D cannot be faster than 9.225 ms at 720x1280 (10.0 ns per pixel). A figure
+  below that shows that most lines were not read. The core may stop allocating
+  on long runs of stores
+  ([`rt1170-blend-cache-clean-source.md`](rt1170-blend-cache-clean-source.md),
+  section 2); whether it does here is not known.
+- In SDRAM, `gradient` should be no faster than `fill`, and close to it if
+  memory is the limit.
+
+### 12.4 Engine bench
+
+There is no loop to read: a call runs through many functions of
+`libcomposition_engine.a`, and `memcpy` and `memset`. So whole calls were
+counted, in the image of `rt1170_engine_bench`. The entry points are
+`ce_validate_multi`, `ce_present_multi` and `ce_poll_event`. The engine's state
+and the stack are in SDRAM, the code in flash **[S]**. I is the range over 100
+timed frames; the floor uses the lowest count, the question figure the highest.
+
+Warm cases:
+
+| case or span | I | floor, us | question above, us |
+|---|---|---|---|
+| `one-plane-validate` | 5431 to 5439 | 2.13 | 34.1 |
+| `one-plane-present` | 7266 to 7290 | 2.89 | 58.1 |
+| `one-plane-poll` | 770 | 0.29 | 8.8 |
+| `two-planes-validate` | 6564 to 6576 | 2.62 | 38.7 |
+| `two-planes-present` | 8817 to 8855 | 3.56 | 65.7 |
+| `two-planes-poll` | 926 | 0.35 | 11.4 |
+| `composed-validate` | 10461 to 10505 | 4.20 | 109.6 |
+| `composed-present` | 14604 to 14712 | 5.89 | 144.2 |
+| its `before_blend` | 12410 to 12497 | 5.02 | 123.1 |
+| its `blend_to_commit` | 1006 to 1019 | 0.41 | 13.4 |
+| its `rest` | 1182 to 1190 | 0.46 | 7.8 |
+| `composed-poll` | 770 | 0.29 | 5.8 |
+
+Most of a warm question figure is I-cache misses that could happen, not ones that
+are expected: 148 of them in `composed-present`, 68 with LRU. Without any miss
+`composed-present` stays below 33.2 us by the pessimistic core formula.
+
+Cold cases. Each line of code or constants has to come from flash once, so the
+flash sets the floor. 4096 bytes are taken off for the flash controller's receive
+buffers **[S]** (`FSL_FEATURE_FLEXSPI_AHB_RX_BUFFER_SIZEn`), which the app does
+not empty.
+
+| case or span | flash lines, at least | SDRAM lines | floor, us | question above, us |
+|---|---|---|---|---|
+| `one-plane-validate-cold` | 228 | 392 | 48.1 | 303.6 |
+| `two-planes-validate-cold` | 242 | 408 | 54.8 | 321.3 |
+| `composed-validate-cold` | 327 | 460 | 95.7 | 428.3 |
+| `composed-present-cold` | 548 | 476 | 202.1 | 619.2 |
+| its `before_blend` | 453 | 421 | 156.3 | 522.2 |
+| its `blend_to_commit` | 54 | 1 | 0.41 (core) | 43.0 |
+| its `rest` | 41 | 53 | 0.46 (core) | 53.9 |
+
+**No bound for the span `blender`**, warm or cold. It is 6 instructions between
+two reads of `CYCCNT`, and the cost of such a read is not in the sources. Compare
+it with `read_overhead_cycles` in the `DWT` line.
+
+### 12.5 Frame bench
+
+Both D, the overlay, the coverage map, the engine and the stack are in SDRAM; the
+list of ranges is in DTCM **[S]**. The redraw is the `gradient`, in the image as
+`draw_gradient.constprop.0` at 0x300031e4, with the same 7 instructions per
+pixel **[S]**. The blend's counts are those of section 3 plus 66 to 84
+instructions of the callback.
+
+Floor / question above per span, in ms:
+
+| span | `360x640-opaque` | `360x640-premul` | `64x64-opaque` | `64x64-premul` | `no-overlay` |
+|---|---|---|---|---|---|
+| `draw` | 4.612 / 42.4 | 4.612 / 42.4 | 4.612 / 42.4 | 4.612 / 42.4 | 4.612 / 42.4 |
+| `before_blend` | 0.005 / 0.37 | 0.005 / 0.37 | 0.005 / 0.37 | 0.005 / 0.37 | none |
+| `blend` | 7.766 / 42.1 | 8.037 / 47.5 | 0.139 / 0.91 | 0.145 / 1.01 | none |
+| `clean` | 0.129 / 1.35 | **1.578 / 7.23** | 0.008 / 0.15 | 0.028 / 0.24 | none |
+| `after_blend` | 0.0008 / 0.09 | 0.0008 / 0.08 | 0.0008 / 0.08 | 0.0008 / 0.08 | none |
+| `engine` | none | none | none | none | 0.002 / 0.23 |
+| `rest` | 0.0004 / 0.04 | 0.0004 / 0.04 | 0.0004 / 0.03 | 0.0004 / 0.03 | 0.0004 / 0.03 |
+| **whole frame** (`FRAME-CASE`) | **12.51 / 86.3** | **14.23 / 97.5** | **4.76 / 43.9** | **4.79 / 44.1** | **4.61 / 42.6** |
+| `draw_clean`, only with `+draw_clean` | 0.231 / 2.47 | 0.231 / 2.47 | 0.231 / 2.47 | 0.231 / 2.47 | 0.231 / 2.47 |
+| **whole frame, `+draw_clean`** | **12.74 / 88.7** | **14.46 / 100.0** | **4.99 / 46.4** | **5.02 / 46.5** | **4.84 / 45.1** |
+
+The frame rows are sums of unrounded spans. The `blend` question figure is that
+of section 6 plus 0.155 ms, for up to 1024 dirty lines that the redraw leaves.
+The engine spans follow a redraw or a blend that has emptied the D-cache of their
+data, so their data counts as missing; their instruction counts are close to
+12.4.
+
+- **`clean` is not small in `360x640-premul`.** It runs 3754598 instructions,
+  against 313259 in `360x640-opaque`, although both clean the same 29440 lines.
+  The difference is `ce_blend_touched_ranges`: with a coverage map it visits all
+  14720 runs of 16 pixels (`touched_ranges` and `write_ranges`, 1.44 ms more at
+  the floor) and ends with the same 640 ranges. The `blend+sync` cases of section 7 do
+  not make this call, so the two benches differ here.
+- **No bound for the difference between a case and its `+draw_clean` twin.** The
+  clean itself takes at least 0.231 ms, but the other spans can become shorter,
+  because fewer dirty lines are left for them.
+
+### 12.6 One composed frame against the panel
+
+Floors in ms, for the 360x640 overlay on the 720x1280 output. Terms: redraw
+(12.3), producer's clean of D, blend (section 6), clean after the blend, and
+engine calls (12.5: `before_blend`, `after_blend` and `rest`, 0.006 in all).
+Two ways to clean:
+
+- **bench**: as `+draw_clean` does, the whole of D by address after the redraw
+  (0.231), then the touched ranges. The frame bench has no `premul25` case, so
+  that row uses the clean by rows of section 7 and leaves the list out.
+- **cheapest**: one clean of the whole D-cache after the blend, 0.002.
+
+| redraw | overlay | redraw | producer's clean | blend | clean after blend | engine | sum, bench | sum, cheapest | 16.035 ms | 17.041 ms |
+|---|---|---|---|---|---|---|---|---|---|---|
+| `fill`, `gradient` | `opaque` | 4.612 | 0.231 | 7.766 | 0.129 | 0.006 | 12.74 | 12.38 | not excluded | not excluded |
+| | `premul100` | 4.612 | 0.231 | 8.038 | 1.578 | 0.006 | 14.46 | 12.65 | not excluded | not excluded |
+| | `premul25` | 4.612 | 0.231 | 2.538 | 0.014 | 0.006 | 7.40 | 7.15 | not excluded | not excluded |
+| `memcpy` | `opaque` | 9.225 | 0.231 | 7.766 | 0.129 | 0.006 | 17.35 | 17.00 | **cannot fit** | **cannot fit** as in the bench; 0.04 left with the cheapest clean |
+| | `premul100` | 9.225 | 0.231 | 8.038 | 1.578 | 0.006 | 19.07 | 17.27 | **cannot fit** | **cannot fit** |
+| | `premul25` | 9.225 | 0.231 | 2.538 | 0.014 | 0.006 | 12.01 | 11.77 | not excluded | not excluded |
+
+Only the `gradient` rows with `opaque` and `premul100` are cases of the frame
+bench (its `premul` is `premul100` in this table). The others put terms of
+separate benches together.
+
+**Which figure decides.** With the bench's cleans and every other term at its
+floor, a frame is excluded as soon as one of these is exceeded:
+
+| overlay | period, ms | redraw (`draw`), at most ms | blend, at most ns per covered pixel |
+|---|---|---|---|
+| `opaque` | 16.035 | 7.91 | 48.0 |
+| | 17.041 | 8.91 | 52.4 |
+| `premul100` | 16.035 | 6.19 | 41.7 |
+| | 17.041 | 7.19 | 46.1 |
+| `premul25` | 16.035 | 13.25 | 194.0 |
+| | 17.041 | 14.26 | 211.4 |
+
+- **First the redraw.** A `gradient` that reads each line first takes at least
+  9.225 ms (12.3). That is over all four limits of `opaque` and `premul100`.
+- **Then the blend.** Its floor is 33.7 to 34.8 ns, so the limits leave it only
+  1.2 to 1.6 times the floor. Section 4 expects a real figure clearly above it.
+- **The engine does not decide.** Its question figure is about 0.5 ms per frame.
+- The frame bench answers the sum directly: `ns_median` and `ns_max` of
+  `360x640-opaque+draw_clean` and `360x640-premul+draw_clean` against the period.
+
+**What the sums leave out.** All of it makes a frame longer or the period
+shorter:
+
+- **The display reading D.** No bench has a display. Reading 720x1280 with 32
+  bits per pixel from SDRAM takes 4.65 ms of bus time per period at peak. It can
+  overlap the blend's computing, so it is not added above. Counting bus time
+  alone, scan-out, redraw and `opaque` blend need 12.7 ms with `fill` or
+  `gradient`, and 17.3 ms with `memcpy`. So `memcpy` with `opaque` is then
+  excluded at 17.041 ms too, whatever the clean.
+- **The latch.** The terms `g` and `d` of
+  [`precomposition-latch-budget.md`](precomposition-latch-budget.md), and a real
+  backend's commit.
+- **Drawing the overlay**, which the frame bench does once per case.
+
+A producer on another core or engine, or a buffer drawn in advance, takes the
+redraw out of the latch window; the blend's limits above do not apply then.
+
+### 12.7 When a figure falls outside its bounds
+
+Check in this order:
+
+1. **The run itself:** the last line says `status=ok`, and there is no
+   `PRODUCER-ERROR`, `ENGINE-ERROR` or `FRAME-ERROR`.
+2. **The `CACHE` line:** both caches on. With the D-cache off the redraw has no
+   lines to gather its stores; with the I-cache off every instruction comes from
+   flash (section 9).
+3. **The clock:** `hz=` in the `CLOCK` line is 996000000, and host time agrees
+   ([`rt1170-clock-check.py`](../scripts/rt1170-clock-check-README.md)). A wrong
+   clock moves the core floors, but not the time a memory transfer takes.
+4. **The image:** revision B and the same loops. A different compiler or library
+   changes the counts. Disassemble and count again before doubting the board.
+5. **The spread:** `ns_min` against `ns_max`. An outlier in the maximum alone is
+   probably an interrupt.
+
+Then by figure:
+
+| figure | most likely meaning | look at |
+|---|---|---|
+| a redraw **below** its floor | the SDRAM is faster than 792 MB/s, or the D-cache is larger than 32 KiB. The core floors are lower still, so the counter need not be wrong | the write cost of [`rt1170_mem_bench`](../tests/board/rt1170_mem_bench/README.md); the SDRAM clock. If this is so, 12.6 has to be calculated again |
+| a redraw **above** its question figure | stores reach SDRAM one by one, or a line costs more than 151.5 ns | `fill` against `gradient`, SDRAM against OCRAM per pixel, then `rt1170_mem_bench` |
+| a warm engine case **below** its floor | the counter or the clock: no memory assumption is in that floor | the `DWT` line |
+| a cold case **below** its floor | the flash is faster than 66.5 MB/s, or the caches were not empty | the same case warm. If both are equal, the maintenance did nothing |
+| a warm engine case near its cold twin | the code does not stay in the I-cache | the `CACHE` line, then the address of `ce_present_multi` |
+| `blend` of the frame bench away from `360x640-*` of `rt1170_blend_bench` (720x1280 build) | dirty lines of the redraw explain up to 0.155 ms more. Anything beyond that is a question | the same case with `+draw_clean`, which leaves no dirty line of D |
+| `clean` of `360x640-premul` close to that of `360x640-opaque` | the list of ranges was not built from the map | `FRAME-SCENE`, then `be_blend` in the image |
+| a whole frame far from the sum of the single benches | the steps change each other's cache state, which is what the frame bench is for | the spans, one by one, against 12.5 |
+
+### 12.8 Method
+
+Repository commit `48649527bc15`, board revision B, the toolchain of section 10.
+Revision A was not counted.
+
+```sh
+cd $ZEPHYR_WORKSPACE
+west build -p always -b mimxrt1170_evk@B/mimxrt1176/cm7 -d <build>/producer <repo>/tests/board/rt1170_producer_bench
+west build -p always -b mimxrt1170_evk@B/mimxrt1176/cm7 -d <build>/engine <repo>/tests/board/rt1170_engine_bench
+west build -p always -b mimxrt1170_evk@B/mimxrt1176/cm7 -d <build>/frame <repo>/tests/board/rt1170_frame_bench
+arm-zephyr-eabi-objdump -d --no-show-raw-insn <build>/producer/zephyr/zephyr.elf
+```
+
+- Each image ran in the emulator of section 10 from `run_case` (producer),
+  `run_pass` (engine) or `main` (frame). `printk`, the uptime and the clock query
+  were replaced. Instructions were counted between the app's own reads of
+  `CYCCNT`, so a span here is the span the app times. The runs stopped
+  before the pixel checks at the end of a case; no app reported an error up to
+  there. The emulator has no timing.
+- All 24 producer cases and 10 frame cases were run. For the frame cases the
+  third frame is used, the first timed one; 12.5 allows for no variation between
+  frames (under 1 % of the engine's instructions in 12.4).
+- The cache replay used unicorn 2.1.3, because 2.1.4 went wrong with memory
+  tracing. Both versions agree on the counts to within 6 instructions. The
+  replay was made for the 64x64 and `no-overlay` frames. The 360x640 frames use
+  its code misses, and for data every line the span touches.
+- The scripts are not committed.
