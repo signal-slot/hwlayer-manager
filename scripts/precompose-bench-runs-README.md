@@ -5,11 +5,11 @@ Median and spread over repeated `drm-harness precompose-bench` runs
 the PRECOMPOSE-BENCH v1 format described in `precompose-bench-summary-README.md`.
 
 ```
-python3 -I scripts/precompose-bench-runs.py RUN1.log RUN2.log [RUN3.log ...]
+python3 -I scripts/precompose-bench-runs.py [--pair-cases] RUN1.log RUN2.log [RUN3.log ...]
 ```
 
 Exit 0: table printed. 1: input refused, reason on stderr, nothing on stdout.
-2: usage (fewer than 2 logs, an option argument) or read error. Test:
+2: usage (fewer than 2 logs, an option argument other than `--pair-cases`) or read error. Test:
 `sh scripts/precompose-bench-runs.test.sh`. The fixtures in
 `precompose-bench-runs-fixtures/` are SYNTHETIC (`soc=synthetic`, made-up
 numbers), not a board run.
@@ -54,8 +54,26 @@ Per row, over the per-run `ns_median` values: `median ms` is their median,
 `min-max ms` their range, `spread %` is `(max-min)/median`, `ns/covered px` is
 the median over `covered`. The two ratio columns are the medians of the case's
 `shadow` and `heap` rows divided by its `blend+sync` median (same for all rows
-of the case); `n/a` when either path is missing for that case. They only fill in
-when the paths share a case name. For paced logs the caption ends with
+of the case); `n/a` when either path is missing for that case. Without
+`--pair-cases` they only fill in when the paths share a case name. For paced logs the caption ends with
 `, paced: gap_us=<n> (idle sleep before each iteration)`; without it the runs
 were back to back. Dates are the header dates, one value when all
 are equal.
+
+## `--pair-cases`
+
+`drm-harness precompose-bench` puts the path into the case name
+(`case=64x64-opaque-heap path=heap`, `case=64x64-opaque-shadow path=shadow`,
+`case=64x64-opaque-blend+sync path=blend+sync`), so no two paths of a real log
+share a case name and both ratio columns are `n/a`. With `--pair-cases` each row
+gets a pairing key: its case name without the suffix `-<path>`, where `<path>` is
+that row's own `path=` value, or the whole case name if it does not end so. Both
+ratios are then taken from the medians that share the key, and every row with
+that key shows them (`64x64-opaque` above). A missing partner is still `n/a`.
+Two rows with the same key and path (for example `case=a path=heap` and
+`case=a-heap path=heap`) are refused (exit 1).
+
+Only the two ratio columns change: the `case` column and the verdict's case count
+keep the names as printed. The flag is opt-in so that the `runs-table.md` files
+committed under `docs/observed/`, made without it, can be reproduced byte for
+byte.

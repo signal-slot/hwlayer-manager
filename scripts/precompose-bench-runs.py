@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Median and spread over repeated drm-harness precompose-bench runs.
 
-Usage: precompose-bench-runs.py LOG LOG [LOG ...]
+Usage: precompose-bench-runs.py [--pair-cases] LOG LOG [LOG ...]
 
 See precompose-bench-runs-README.md. Exit 0: table printed; 1: the logs are
 malformed or disagree (reason on stderr, nothing on stdout); 2: usage or read
@@ -117,7 +117,13 @@ def ratio(med, case, num, den):
     return "%.2f" % (a / b)
 
 
-def summarise(logs):
+def pair_key(case, path):
+    """The case name without the '-<path>' the harness appends to it, if it has it."""
+    suffix = "-" + path
+    return case[:-len(suffix)] if case.endswith(suffix) else case
+
+
+def summarise(logs, pair_cases=False):
     """logs: list of (name, header, rows). Returns output lines."""
     first_name, first_head, first_rows = logs[0]
     keys = [(r[0], r[1]) for r in first_rows]
@@ -142,6 +148,15 @@ def summarise(logs):
         for c, p, _, med in rows:
             per[(c, p)].append(med)
     med = {k: statistics.median(v) for k, v in per.items()}
+    # What each row's ratios are looked up under; paired medians share that key.
+    group = {(c, p): pair_key(c, p) if pair_cases else c for c, p in keys}
+    paired, owner = {}, {}
+    for c, p in keys:
+        g = (group[(c, p)], p)
+        if g in paired:
+            raise Bad("%s: duplicate pairing key %s path %s (cases %s and %s)"
+                      % (first_name, g[0], p, owner[g], c))
+        paired[g], owner[g] = med[(c, p)], c
     dates = sorted(h[0] for _, h, _ in logs)
     span = dates[0] if dates[0] == dates[-1] else "%s to %s" % (dates[0], dates[-1])
     n = len(logs)
@@ -161,16 +176,18 @@ def summarise(logs):
         out.append("| %s | %s | %d | %d | %.3f | %.3f-%.3f | %.2f | %.2f | %s | %s |"
                    % (c, p, cover[(c, p)], n, m / 1e6, min(v) / 1e6, max(v) / 1e6,
                       (max(v) - min(v)) / m * 100, m / cover[(c, p)],
-                      ratio(med, c, "shadow", "blend+sync"),
-                      ratio(med, c, "heap", "blend+sync")))
+                      ratio(paired, group[(c, p)], "shadow", "blend+sync"),
+                      ratio(paired, group[(c, p)], "heap", "blend+sync")))
     out.append("")
     out.append("Verdict: OK, %d runs, %d cases" % (n, len(cases)))
     return out
 
 
 def main(argv):
+    pair_cases = "--pair-cases" in argv
+    argv = [a for a in argv if a != "--pair-cases"]
     if len(argv) < 2 or any(a.startswith("-") for a in argv):
-        print("usage: precompose-bench-runs.py LOG LOG [LOG ...]  (2 or more logs)",
+        print("usage: precompose-bench-runs.py [--pair-cases] LOG LOG [LOG ...]  (2 or more logs)",
               file=sys.stderr)
         return 2
     texts = []
@@ -190,7 +207,7 @@ def main(argv):
             except Bad as e:
                 raise Bad("%s: %s" % (path, e))
             logs.append((path, head, rows))
-        out = summarise(logs)
+        out = summarise(logs, pair_cases)
     except Bad as e:
         print("precompose-bench-runs: %s" % e, file=sys.stderr)
         return 1
