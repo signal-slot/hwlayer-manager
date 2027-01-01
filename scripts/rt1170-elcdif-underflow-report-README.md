@@ -47,7 +47,8 @@ The app's README gives the readings in words. These are the script's:
 | Parts 1 and 3, "the path does not exist" | part 1 reads "(a) does not hold", an injection of part 3 ran, no trial line of parts 3, 4 or 5 (counted in the summaries or not) has an early return, and no injection of part 3 or 4 that ran found the frame-done flag pending; part 3 also needs `used` above 0 and part 2 without early returns |
 | Part 3, "the path exists" | `fd1` above 0, all of them not latched, `fd0_not_latched` = 0, part 2 without early returns, and part 1 not "(a) does not hold"; a flag pending against that reading of part 1 is reported as a contradiction |
 | Part 4, `follow-short`, second write judged by its duration | it returned early if `dur_ns` + `T`/16 is below `to_boundary_ns` |
-| Part 5, "the path exists on real hardware events" | an early return, a `uf_wait=1` line before the first one, part 2 without early returns, `locked=1`, and part 1 not "(a) does not hold" |
+| Part 5, "No underflow was seen" | `cb_writes=0`, the count of the driver's handler, and `underflow_writes=0`. The second alone would miss underflows during the D-cache clean of `display_write`. Only the second above 0 is a contradiction: not settled |
+| Part 5, "the path exists on real hardware events" | an early return, a line with `cb_wait` above 0 before the first one, part 2 without early returns, `locked=1`, and part 1 not "(a) does not hold" |
 
 ## Checks and exit codes
 
@@ -72,6 +73,9 @@ natural part. `before_boundary` is checked to within 3 ns per call, because the
 times in the lines are rounded. A line cut inside its last number can still look
 complete: a `SUMMARY` value then no longer agrees and is refused, but a cut
 calibration value or `inj_ns` goes unnoticed.
+
+A log of the app from before it had the callback (no `cb_...` fields) is refused
+as malformed: it cannot show an underflow during the clean.
 
 ## Test
 

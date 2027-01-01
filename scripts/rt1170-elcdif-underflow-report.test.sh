@@ -67,10 +67,10 @@ EXPECTED = [
     "%s%u",
     "\n",
     "ELCDIF-UF-NATURAL n=%u",
-    " ctrl1_after=0x%08x uf_call=%d uf_wait=%d\n",
+    " ctrl1_after=0x%08x uf_call=%d uf_wait=%d cb_call=%u cb_wait=%u\n",
     "ELCDIF-UF-SUMMARY part=natural n=%u locked=%d ms=%d underflow_writes=%u uf_call=%u "
     "uf_wait=%u not_latched=%u",
-    "\n",
+    " cb_writes=%u cb_call=%u cb_wait=%u\n",
     "ELCDIF-UF-DONE status=%s cases=%u errors=%d\n",
     "ELCDIF-UF-PROBE v1 board=%s panel=%s output=%ux%u fb_num=%d flag=%ux%u_frames "
     "delay=%ux%u follow=2x%ux%u natural=%u\n",
@@ -99,13 +99,19 @@ for needed in ("delay_eighths[] = {2, 6, 10, 14, 18, 22, 28, 36};",
                "return c->cur_out == address(c->buf);",
                "return (ctrl1 & UF) != 0 || (ctrl1 & UF_EN) == 0;",
                "(uint64_t)dur + period / 16u < left",
-               "any += in_call_uf || in_wait_uf;"):
+               "any += in_call_uf || in_wait_uf;",
+               "handler_underflows++;",
+               "display_register_event_cb(display, count_underflow, NULL, "
+               "DISPLAY_EVENT_FIFO_UNDERFLOW, true, &handle);",
+               "uint32_t cb_call = rec[i].cb_ret - cb_before;",
+               "uint32_t cb_wait = rec[i].cb_after - rec[i].cb_ret;",
+               "cb_writes += cb_call + cb_wait > 0;"):
     if needed not in squeezed:
         sys.exit("src/main.c no longer has: " + needed)
 
 (BOOT, DWT, NONE_R, RANGE, BITS, CALL, INJ, INJLINE, CLEAN, CAL, SETTLED, PERIOD, FLAG, NL, SFLAG,
  DELAY, UFSEEN, _, SDELAY, NA, NUMBER, SDELAY2, _, FOLLOW, _, SFOLLOW, SEQ, _, NATURAL,
- NATURAL2, SNATURAL, _, DONE, PROBE, DISPLAY, CORE, BUFFERS, BLANKING, START, END) = found
+ NATURAL2, SNATURAL, SNATURAL2, DONE, PROBE, DISPLAY, CORE, BUFFERS, BLANKING, START, END) = found
 
 T, C = 16000000, 800000          # synthetic period and clean time, ns
 FD, UF, FD_EN, UF_EN = 1 << 9, 1 << 10, 1 << 13, 1 << 14
@@ -236,15 +242,25 @@ def make(flag="set", control="waits", inj="ran", path="exists", follow="stays",
         ok = not (natural == "path" and n == 3 or natural in ("early", "unexplained") and n == 3)
         if natural == "unexplained":
             uf_wait = int(n == 4)
-        records.append((call(n, ok, 3 * T // 4), ok, 0, uf_wait))
+        # In the clean the handler sees it and CTRL1 keeps no trace.
+        cb_call = {"clean": (0, 1, 2, 0, 0, 0), "clean-early": (0, 0, 1, 0, 0, 0)}.get(
+            natural, (0,) * 6)[n]
+        if natural == "clean-early":
+            ok = n != 3
+        cb_wait = 0 if natural == "trace-only" else uf_wait
+        if natural == "trace-only":
+            uf_wait = int(n == 2)
+        records.append((call(n, ok, 3 * T // 4), ok, 0, uf_wait, cb_call, cb_wait))
         c = records[-1][0]
         out.append(NATURAL % n + text_of(c) +
-                   NATURAL2 % (UF_EN | (UF if uf_wait else 0), 0, uf_wait))
+                   NATURAL2 % (UF_EN | (UF if uf_wait else 0), 0, uf_wait, cb_call, cb_wait))
     durs = [r[0]["dur"] for r in records]
     out.append(SNATURAL % (len(records), nat_locked, 250,
                            sum(r[2] or r[3] for r in records), sum(r[2] for r in records),
                            sum(r[3] for r in records), sum(not r[1] for r in records)) +
-               range_of("dur_ns", durs) + NL)
+               range_of("dur_ns", durs) +
+               SNATURAL2 % (sum(bool(r[4] or r[5]) for r in records), sum(r[4] for r in records),
+                            sum(r[5] for r in records)))
     cases += len(records) + delay("injected")
 
     # Part 4
@@ -316,6 +332,10 @@ write("somenoeffect", make(inj="mixed"))
 write("nonatural", make(natural="none"))
 write("underflows", make(natural="underflow"))
 write("natpath", make(natural="path"))
+write("natclean", make(natural="clean"))
+write("natclean-early", make(natural="clean-early"))
+write("nattrace", make(natural="trace-only"))
+write("noeffect-natclean", make(inj="none", natural="clean"))
 write("natearly", make(natural="early"))
 write("natunexplained", make(natural="unexplained"))
 write("natstale", make(natural="path", nat_locked=0))
@@ -406,6 +426,10 @@ edit("sum-range", "ELCDIF-UF-SUMMARY part=injected", "not_latched_dur_ns_max=800
 edit("sum-follow", "ELCDIF-UF-SUMMARY part=follow-long", "by_seq=2,2,2,2,2", "by_seq=2,2,2,2,1")
 edit("sum-natural", "ELCDIF-UF-SUMMARY part=natural", "underflow_writes=0",
      "underflow_writes=1")
+for field in ("cb_writes", "cb_call", "cb_wait"):
+    edit("sum-" + field, "ELCDIF-UF-SUMMARY part=natural", field + "=0", field + "=1")
+edit("old-trial", "ELCDIF-UF-NATURAL", " cb_call=0 cb_wait=0", "")
+edit("old-summary", "ELCDIF-UF-SUMMARY part=natural", " cb_writes=0 cb_call=0 cb_wait=0", "")
 edit("sum-injline", "ELCDIF-UF-INJECTION", "ran=16", "ran=15")
 edit("sum-text", "ELCDIF-UF-INJECTION", "the handler ran", "injection had no effect")
 drop("no-period", "ELCDIF-UF-CAL period_ns=")
@@ -479,7 +503,7 @@ has "$exists"
 has 'in all 12 such trials'
 has 'follow-long: not_latched_by_seq=2,2,2,2,2, all equal'
 has 'follow-short: not_latched_by_seq=2,0,0,0,0: the second write waited'
-has 'Whether real underflows trigger the path by themselves: **Not settled.** No underflow was seen in 250 ms (6 writes).'
+has 'Whether real underflows trigger the path by themselves: **Not settled.** No underflow was seen in 250 ms (6 writes): the driver'"'"'s handler reported none, during the D-cache cleans either. That is a result'
 lacks "$natexists"
 lacks '## Both routes'
 
@@ -536,21 +560,40 @@ ok nonatural
 has 'Whether real underflows trigger the path by themselves: **Not settled.**'
 lacks "$natexists"
 ok underflows
-has 'Underflows happen: 1 of 6 writes'
+has 'handler reported 1, in 1 of 6 writes, in 250 ms.'
 has '**Not settled.** No write returned before its latch.'
 lacks "$natexists"
 ok natpath
 has "$natexists"
-has 'the first at n=3, after a uf_wait=1 line at n=2.'
+has 'the first at n=3, after an underflow in the wait of n=2.'
+# Underflows during the clean: only the handler's count shows them.
+ok natclean
+has '| 6 | 1 | 250 | 2 | 3 | 0 | 0 | 0 | 0 | 0 |'
+has 'handler reported 3, in 2 of 6 writes, in 250 ms.'
+has 'CTRL1 alone shows them in 0 writes'
+has '**Not settled.** No write returned before its latch.'
+lacks 'No underflow was seen'
+lacks 'That is a result'
+lacks "$natexists"
+ok natclean-early
+has 'no line with cb_wait above 0 comes before the first early return (n=3)'
+lacks 'That is a result'
+lacks "$natexists"
+ok nattrace
+has 'CTRL1 shows an underflow in 1 of 6 writes'
+has 'the two contradict each other.'
+lacks 'That is a result'
+ok noeffect-natclean
+lacks '## Both routes'
 ok noeffect-natpath
 has "$natexists"
 lacks "$exists"
 lacks '## Both routes'
 ok natearly
-has 'not_latched=1 without an underflow seen'
+has 'not_latched=1 without an underflow reported'
 lacks "$natexists"
 ok natunexplained
-has 'no uf_wait=1 line comes before the first early return (n=3)'
+has 'no line with cb_wait above 0 comes before the first early return (n=3)'
 lacks "$natexists"
 ok natstale
 has 'the part started with locked=0'
@@ -613,7 +656,6 @@ for name in cut-flag cut-control cut-injected cut-follow cut-natural cut-sum-fla
     # A SUMMARY line cut inside its last number is still a line: the recomputed
     # value catches it.
     case $name in
-    cut-sum-natural) refused "$name" 'the ELCDIF-UF-NATURAL lines give dur_ns_max=' ;;
     cut-sum-injected) refused "$name" 'lines give not_latched_dur_ns_max=' ;;
     *) refused "$name" 'malformed or cut line' ;;
     esac
@@ -635,6 +677,12 @@ refused sum-before 'the ELCDIF-UF-DELAY lines give before_boundary=12 to 12'
 refused sum-range 'the ELCDIF-UF-DELAY lines give not_latched_dur_ns_max=800020'
 refused sum-follow 'the ELCDIF-UF-FOLLOW lines give by_seq=2,2,2,2,2'
 refused sum-natural 'the ELCDIF-UF-NATURAL lines give underflow_writes=0'
+refused sum-cb_writes 'the ELCDIF-UF-NATURAL lines give cb_writes=0'
+refused sum-cb_call 'the ELCDIF-UF-NATURAL lines give cb_call=0'
+refused sum-cb_wait 'the ELCDIF-UF-NATURAL lines give cb_wait=0'
+# A log of the app before it had the callback cannot show such an underflow.
+refused old-trial 'malformed or cut line'
+refused old-summary 'malformed or cut line'
 refused sum-injline 'give ran=16'
 refused sum-text 'give text=the handler ran'
 refused no-period "no 'ELCDIF-UF-CAL period_ns=' line"

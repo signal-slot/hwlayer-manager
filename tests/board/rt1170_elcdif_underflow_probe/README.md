@@ -45,7 +45,7 @@ and about 0.25 MB of log (inferred, 115200 baud). Give the capture script
 `--done ELCDIF-UF-DONE --timeout 600`
 ([runbook](../../../docs/rt1170-session-runbook.md)).
 
-### Host build 2026-12-31 (task image)
+### Host build 2027-01-01 (task image)
 
 Zephyr v4.5.0, Zephyr SDK 1.0.1. Both commands exited 0 with no compiler
 warning. Kconfig prints the upstream warning about `LV_Z_VDB_SIZE` that
@@ -53,14 +53,15 @@ warning. Kconfig prints the upstream warning about `LV_Z_VDB_SIZE` that
 
 | Revision | FLASH | RAM (SDRAM) |
 |---|---|---|
-| A | 61240 B of 16 MB | 3724160 B of 64 MB |
-| B | 61436 B of 64 MB | 3724160 B of 64 MB |
+| A | 61720 B of 16 MB | 3728960 B of 64 MB |
+| B | 61916 B of 64 MB | 3728960 B of 64 MB |
 
-The same day `src/main.c` ran on the host against a small model of the
-controller and the driver, outside this repository. The model was set each way
-the hardware might behave, and each setting gave a different log; a write that
-hangs ended in `status=fail`. That checks the app's logic and says nothing about
-the RT1170.
+On 2026-12-31 `src/main.c`, still without the event callback of part 5, ran on
+the host against a small model of the controller and the driver, outside this
+repository. The model was set each way the hardware might behave, and each
+setting gave a different log; a write that hangs ended in `status=fail`. On 2027-01-01 the source with the callback ran
+[in an emulator](../mps2_an500_elcdif_underflow_probe/README.md) against a
+simulated eLCDIF. Both check the app's logic and say nothing about the RT1170.
 
 ## Buffers and `CONFIG_MCUX_ELCDIF_FB_NUM`
 
@@ -94,8 +95,8 @@ the controller runs from init on a valid buffer. That variant also builds
 | `SCB->DCCMVAC` | calibration, through the HAL's `DCACHE_CleanByRange` | D-cache clean of the two buffers |
 
 **That one `CTRL1_SET` store is the only write the app itself makes to the
-eLCDIF.** Its flags are never cleared by the app, no interrupt is enabled
-through the HAL and no driver event callback is registered, in any part.
+eLCDIF.** Its flags are never cleared by the app, and no interrupt is enabled
+through the HAL, in any part. The event callback of part 5 writes no register.
 Everything else is written by upstream code: the display drivers (init,
 `display_write`, their handler, `display_blanking_off` for the backlight pin),
 the kernel and the console.
@@ -122,6 +123,17 @@ the kernel and the console.
 - **Underflow seen:** the underflow flag is set, or its enable is clear. Every
   `display_write` sets the enable and only the handler clears it, after an
   underflow.
+- **Underflows counted by the handler (part 5 only):** the driver's event
+  callback for `DISPLAY_EVENT_FIFO_UNDERFLOW` adds 1 to a counter. The driver
+  calls it in each run of its handler that finds the underflow flag set, after it
+  has cleared the flag and the enable (`display_mcux_elcdif.c:418-457`).
+  `display_write` sets the enable again after its D-cache clean, so an underflow
+  during the clean leaves no trace in `CTRL1`; the counter has it.
+- **The callback is registered before part 5 and removed after it.**
+  Registering changes no register and no interrupt enable
+  (`display_mcux_elcdif.c:350-410`), but a handler that calls it takes longer, and
+  parts 3 and 4 time the handler (`inj_ns`). They and parts 1 and 2 run without
+  it.
 - **Injection:** read `CTRL1`; if no underflow was seen, set the flag and read
   `CTRL1` for up to 100 us. The handler ran if the enable went from set to
   clear.
@@ -132,7 +144,7 @@ the kernel and the console.
 | 2 `control` | In step, then one write 2, 6, 10, 14, 18, 22, 28 or 36 eighths of `T` after the anchor |
 | 3 `injected` | The same, with the injection 1/8 `T` before the write. At 2 and 6 eighths no frame-done event has come since the anchor, so these are a second control |
 | 4 `follow-long`, `follow-short` | In step, injection at 17/8 `T`, a write at 18/8 `T`, then four more. Long: entries `latch_frames + 1` periods apart. Short: 1/8 `T` after the previous return |
-| 5 `natural` | 600 writes, each followed by 2 1/4 `T` of waiting and a read of `CTRL1` |
+| 5 `natural` | 600 writes, each followed by 2 1/4 `T` of waiting and a read of `CTRL1` and of the callback's counter |
 
 **The parts run in the order 1, 2, 5, 3, 4**, so that part 5 comes before the
 first injected flag.
@@ -161,12 +173,12 @@ ELCDIF-UF-CAL period_ns=<n> latch_frames=<n>
 ELCDIF-UF-FLAG rep=<n> locked=<0|1> wait_ns=<n> ctrl1_out=<hex> ctrl1=<hex> fd=<0|1> fd_en=<0|1> vs=<0|1> vs_en=<0|1> uf=<0|1> uf_en=<0|1>
 ELCDIF-UF-DELAY part=<control|injected> delay8=<n> rep=<n> locked=<0|1> entry_ns=<n> to_boundary_ns=<n> <call> <uf_seen=<0|1> | injection>
 ELCDIF-UF-FOLLOW gap=<long|short> rep=<n> seq=<0..4> locked=<0|1> gap_ns=<n> to_boundary_ns=<n> <call> [<injection>, seq=0 only]
-ELCDIF-UF-NATURAL n=<n> <call> ctrl1_after=<hex> uf_call=<0|1> uf_wait=<0|1>
+ELCDIF-UF-NATURAL n=<n> <call> ctrl1_after=<hex> uf_call=<0|1> uf_wait=<0|1> cb_call=<n> cb_wait=<n>
 ELCDIF-UF-INJECTION part=<injected|follow-long|follow-short> n=<n> ran=<n> no_effect=<n> not_armed=<n>: <text>
 ELCDIF-UF-SUMMARY part=flag n=<n> unlocked=<n> uf_seen=<n> fd_set_en_clear=<n> fd_clear_en_clear=<n> fd_en_set=<n>
 ELCDIF-UF-SUMMARY part=<control|injected> n=<n> unlocked=<n> uf_seen=<n|na> used=<n> latched=<n> not_latched=<n> before_boundary=<n> fd1=<n> fd1_not_latched=<n> fd0=<n> fd0_not_latched=<n> latched_dur_ns_min=<n|none> latched_dur_ns_max=<n|none> not_latched_dur_ns_min=<n|none> not_latched_dur_ns_max=<n|none>
 ELCDIF-UF-SUMMARY part=<follow-long|follow-short> n=<n> first_not_latched=<n> not_latched_by_seq=<n>,<n>,<n>,<n>,<n>
-ELCDIF-UF-SUMMARY part=natural n=<n> locked=<0|1> ms=<n> underflow_writes=<n> uf_call=<n> uf_wait=<n> not_latched=<n> dur_ns_min=<n> dur_ns_max=<n>
+ELCDIF-UF-SUMMARY part=natural n=<n> locked=<0|1> ms=<n> underflow_writes=<n> uf_call=<n> uf_wait=<n> not_latched=<n> dur_ns_min=<n> dur_ns_max=<n> cb_writes=<n> cb_call=<n> cb_wait=<n>
 ELCDIF-UF-ERROR <what went wrong>
 ELCDIF-UF-INFO at=end uptime_ms=<n> calls=<n>
 ELCDIF-UF-DONE status=<ok|fail> cases=<n> errors=<0|1>
@@ -215,7 +227,8 @@ Trial lines:
 | `inj` | `ran`: the handler ran. `no_effect`: the enable stayed set for 100 us. `not_armed`: a real underflow came first, so nothing was injected |
 | `inj_before`, `inj_after`, `inj_ns` | `CTRL1` before the store and at the last read; time between store and last read |
 | `ctrl1_after` | `CTRL1` at the end of the wait |
-| `uf_call`, `uf_wait` | An underflow was first seen at the return, or in the wait |
+| `uf_call`, `uf_wait` | `CTRL1` first showed an underflow at the return, or in the wait. Blind during the D-cache clean |
+| `cb_call`, `cb_wait` | Underflows the driver's handler reported from the end of the wait before to the return, and in the wait |
 
 Bits of `CTRL1`: flags 8 VSYNC edge, 9 frame done, 10 underflow; enables 12, 13
 and 14 in the same order; 25 bus master error.
@@ -235,7 +248,8 @@ Summary lines:
 | `first_not_latched` | Sequences, locked and with `inj=ran`, whose first write was not latched |
 | `not_latched_by_seq` | Of those sequences, how many were not latched at each position |
 | `ms` | Length of part 5 |
-| `underflow_writes` | Writes with at least one underflow in the call or the wait |
+| `underflow_writes` | Writes with `uf_call` or `uf_wait` set. **0 does not mean that there was none**: read `cb_writes` |
+| `cb_writes` | Writes with `cb_call` or `cb_wait` above 0. In this line `cb_call` and `cb_wait` are sums of underflows, `uf_call` and `uf_wait` numbers of writes |
 
 `cases` counts finished trials: one per `FLAG`, `DELAY` and `NATURAL` line and
 one per follow-on sequence, 980 with the defaults. **`status=ok` means only that
@@ -299,15 +313,21 @@ last past the boundary.
 
 **Part 5, natural**
 
-- `underflow_writes=0`: no underflow seen in `ms`. **That is a result**, for this
-  panel, format and an idle core only. The path, if part 3 shows it, was then
-  not triggered by itself.
-- Above 0: underflows happen. The count is of writes, not of underflows, and is a
-  lower bound: several in one wait count once, and one that comes in a call that
-  started with the flag already set is not seen.
+- `cb_writes=0`: the driver's handler reported no underflow in `ms`, during the
+  D-cache cleans either. **That is a result**, for this panel, format and an idle
+  core only. The path, if part 3 shows it, was then not triggered by itself.
+  (If `underflow_writes` is above 0 all the same, the two contradict each other
+  and nothing is settled.)
+- Above 0: underflows happen. The count is a lower bound: the handler switches
+  its interrupt off until the next write has done its clean, and several
+  underflows in that time are reported once, in `cb_call` of that write.
+- `cb_writes` above `underflow_writes`: the difference is writes whose
+  underflows `CTRL1` did not show, such as those during the clean. One during the
+  clean comes after the driver has taken the new buffer as the active one, so it
+  cannot cause an early return by the page's path.
 - `not_latched` above 0 here is an early return without any injection: the whole
-  path on real hardware events. Look for an `uf_wait=1` line before the first
-  one.
+  path on real hardware events. Look for a line with `cb_wait` above 0 before the
+  first one.
 
 **No injection effect and no natural underflow** leaves the question open. Part 1
 still says whether condition (a) holds.

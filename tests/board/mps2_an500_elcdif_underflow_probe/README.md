@@ -22,10 +22,9 @@ decision). It is not part of CI.
 ## Result, 2027-01-01
 
 **The app and the reader gave the known answer for each of the four simulated
-behaviours, with one exception: an underflow during the D-cache clean at the
-start of `display_write` leaves no trace.** With 20 such underflows in 60 writes
-the app printed `underflow_writes=0` and the reader "No underflow was seen ...
-That is a result". See [Fault](#fault-underflows-during-the-clean-are-not-seen).
+behaviours, also for underflows during the D-cache clean at the start of
+`display_write`.** An earlier run the same day found that the app missed those;
+see [Fixed](#fixed-underflows-during-the-clean-were-not-seen).
 
 "The path" is the one of
 [`docs/rt1170-elcdif-latch-source.md`](../../../docs/rt1170-elcdif-latch-source.md)
@@ -36,19 +35,19 @@ accepted every log. Counts are for the sizes in `prj.conf`.
 
 | Simulated behaviour | Build options | Known answer | The app's lines | The reader's answer | Agree? |
 |---|---|---|---|---|---|
-| **1.** The flag sets while its interrupt is off; injections work (the committed log) | none | Path exists. 40 of 50 injections leave an old count: all but the 10 of part 3 made before the next frame-done event. 60 early writes | `fd_set_en_clear=5`; control `not_latched=0`; injected `fd1=30 fd1_not_latched=30 fd0=10 fd0_not_latched=0`; follow-long `5,5,5,5,5`, follow-short `5,0,0,0,0`; 60 early returns in all | "(a) holds"; "The path exists"; out of step for at least four more writes (long), in step again (short); part 5 not settled, no underflow seen | yes |
+| **1.** The flag sets while its interrupt is off; injections work (the committed log) | none | Path exists. 40 of 50 injections leave an old count: all but the 10 of part 3 made before the next frame-done event. 60 early writes | `fd_set_en_clear=5`; control `not_latched=0`; injected `fd1=30 fd1_not_latched=30 fd0=10 fd0_not_latched=0`; follow-long `5,5,5,5,5`, follow-short `5,0,0,0,0`; 60 early returns in all | "(a) holds"; "The path exists"; out of step for at least four more writes (long), in step again (short); part 5 (`cb_writes=0`) not settled, no underflow seen | yes |
 | **2.** The flag does not set while its interrupt is off | `FLAG_WHILE_OFF=n` | No path. 50 injections run the handler, none leaves a count; no early write | `fd_clear_en_clear=5`; injected `ran=40 fd1=0 not_latched=0`; `first_not_latched=0` twice | "(a) does not hold"; "The path does not exist" | yes |
 | **3a.** Injections set the flag, no interrupt follows | `INJECTION_FLAG_ONLY=y` | The path exists, but injections cannot show it: the right answer is "open" | `fd_set_en_clear=5`; `injection had no effect`, `no_effect=40`; `used=0` | "(a) holds"; parts 3 and 4 not settled; bit 10 set in 40 of 40; "leaves the question open" | yes |
 | **3b.** Injections do nothing at all | `INJECTION_IGNORED=y` | As 3a | As 3a | As 3a, but bit 10 set in 0 of 40 | yes |
 | **3c.** As 3b, and the flag does not set while off | `INJECTION_IGNORED=y`, `FLAG_WHILE_OFF=n` | No path, but no injection to confirm it | `fd_clear_en_clear=5`; `no_effect=40` | "(a) does not hold"; path left open without an injection that ran | yes, the cautious answer |
-| **4a.** One natural underflow in frame 501: after write `n=9`, frame-done pending | `FIRST=501` | It leaves a count; `n=10` and all later writes of part 5 are early | `underflow_writes=1 uf_wait=1 not_latched=50`; `uf_wait=1` at `n=9`, first early return at `n=10` | "The path exists on real hardware events", first at `n=10`, after `n=9` | yes |
-| **4b.** One in frame 500: after `n=9`, before the next frame-done event | `FIRST=500` | Underflow, no count left, no early write in part 5 | `underflow_writes=1 uf_wait=1 not_latched=0` | "Underflows happen: 1 of 60"; no early return, not settled | yes |
-| **4c.** One in frame 502 while `n=10` waits for its latch | `FIRST=502` | As 4b | `underflow_writes=1 uf_call=1 not_latched=0` | As 4b | yes |
-| **4d.** As 4a, and the flag does not set while off | `FIRST=501`, `FLAG_WHILE_OFF=n` | Underflow, no path | `underflow_writes=1 not_latched=0`; `fd_clear_en_clear=5` | "The path does not exist"; part 5: 1 underflow, no early return | yes |
-| **4e.** As 4a, and injections set the flag only | `FIRST=501`, `INJECTION_FLAG_ONLY=y` | The path exists, shown by part 5 alone | `no_effect=40`; `uf_wait=1 not_latched=50` | Parts 3 and 4 not settled; part 5: "The path exists on real hardware events" | yes |
-| **4f.** One in frame 502 during the D-cache clean of `n=10` | `FIRST=502`, `US=4500` | 1 underflow, no count left | **`underflow_writes=0`** | **"No underflow was seen ... That is a result for this panel, format and an idle core only"** | **no** |
-| **4g.** As 4f, in 20 writes | `COUNT=20`, `FIRST=502`, `EVERY=3`, `US=4500` | 20 underflows in 20 of 60 writes | **`underflow_writes=0`** | **As 4f** | **no** |
-| **4h.** 64 underflows, one every 13 frames from frame 5, through all parts | `COUNT=64`, `FIRST=5`, `EVERY=13` | Path exists. 12 underflows in part 5, one of them in the clean | `uf_seen=2` (flag) and `5` (control), `not_armed=10`; control `not_latched=0`; `fd1=20 fd1_not_latched=20`; `underflow_writes=11 not_latched=51` | "The path exists", from part 3 and from part 5 | yes for the path; the count is one short (the clean) |
+| **4a.** One natural underflow in frame 501: after write `n=9`, frame-done pending | `FIRST=501` | It leaves a count; `n=10` and all later writes of part 5 are early | `cb_writes=1 cb_wait=1 underflow_writes=1 uf_wait=1 not_latched=50`; `cb_wait=1` at `n=9`, first early return at `n=10` | "The path exists on real hardware events", first at `n=10`, after `n=9` | yes |
+| **4b.** One in frame 500: after `n=9`, before the next frame-done event | `FIRST=500` | Underflow, no count left, no early write in part 5 | `cb_writes=1 cb_wait=1 underflow_writes=1 uf_wait=1 not_latched=0` | "reported 1, in 1 of 60 writes"; no early return, not settled | yes |
+| **4c.** One in frame 502 while `n=10` waits for its latch | `FIRST=502` | As 4b | `cb_writes=1 cb_call=1 underflow_writes=1 uf_call=1 not_latched=0` | As 4b | yes |
+| **4d.** As 4a, and the flag does not set while off | `FIRST=501`, `FLAG_WHILE_OFF=n` | Underflow, no path | `cb_writes=1 underflow_writes=1 not_latched=0`; `fd_clear_en_clear=5` | "The path does not exist"; part 5: 1 underflow, no early return | yes |
+| **4e.** As 4a, and injections set the flag only | `FIRST=501`, `INJECTION_FLAG_ONLY=y` | The path exists, shown by part 5 alone | `no_effect=40`; `cb_wait=1 uf_wait=1 not_latched=50` | Parts 3 and 4 not settled; part 5: "The path exists on real hardware events" | yes |
+| **4f.** One in frame 502 during the D-cache clean of `n=10` | `FIRST=502`, `US=4500` | 1 underflow, no count left | `cb_writes=1 cb_call=1`; `underflow_writes=0 not_latched=0` | "reported 1, in 1 of 60 writes", "CTRL1 alone shows them in 0 writes"; no early return, not settled | yes |
+| **4g.** As 4f, in 20 writes | `COUNT=20`, `FIRST=502`, `EVERY=3`, `US=4500` | 20 underflows in 20 of 60 writes | `cb_writes=20 cb_call=20`; `underflow_writes=0 not_latched=0` | "reported 20, in 20 of 60 writes"; otherwise as 4f | yes |
+| **4h.** 64 underflows, one every 13 frames from frame 5, through all parts | `COUNT=64`, `FIRST=5`, `EVERY=13` | Path exists. 12 underflows in part 5, one of them in the clean | `uf_seen=2` (flag) and `5` (control), `not_armed=10`; control `not_latched=0`; `fd1=20 fd1_not_latched=20`; `cb_writes=12 cb_call=2 cb_wait=10`; `underflow_writes=11 not_latched=51` | "The path exists", from part 3 and from part 5; "reported 12, in 12 of 60 writes" | yes |
 
 Options are short for `CONFIG_EMU_UF_...`, and `COUNT`, `FIRST`, `EVERY` and `US`
 for `CONFIG_EMU_UF_NATURAL_...`. 4a to 4f have `COUNT=1`. In rows 4a to 4g the
@@ -64,32 +63,29 @@ trial lines equals `old_count_writes` of the simulation. In 4a and 4e the
 simulation has one more and in 4h two more: writes made by the app to get in
 step again, which it does not print.
 
-### Fault: underflows during the clean are not seen
+### Fixed: underflows during the clean were not seen
 
-- **What:** an underflow while `display_write` cleans the D-cache is not counted
-  in part 5 (4f, 4g). It also gives no early return, because the driver has
-  already set `active_fb` to the new buffer, so the answer about the path is not
-  affected.
-- **Cause:** the app finds underflows by their trace in `CTRL1`, the cleared
+- **What it was:** the first run, with the app as it was then, printed
+  `underflow_writes=0` for 4f and 4g, and the reader called that a result.
+- **Cause:** the app found underflows by their trace in `CTRL1`, the cleared
   enable bit. The handler clears the flag and the enable, and the same
-  `display_write` then sets the enable again (after the clean), before the app
-  reads `CTRL1`.
-- **Overconfident text:** the reader's "No underflow was seen ... That is a
-  result". The app's README calls the count a lower bound, but does not name the
-  clean. How long the clean is on the board, and whether underflows come then, is
-  not known here.
-- **Proposed fix (not made, not tried):** the app registers the driver's event
-  callback for `DISPLAY_EVENT_FIFO_UNDERFLOW`, only counts in it, and prints the
-  count for each write of part 5; the reader uses that count. Until then the
-  reader and the app's README should say that underflows during the clean are not
-  seen, and give the share of part 5 that this covers (`n` times the median clean
-  over `ms`).
+  `display_write` sets the enable again (after the clean), before the app reads
+  `CTRL1`. The fields `underflow_writes`, `uf_call` and `uf_wait` still work that
+  way and still read 0 in 4f and 4g.
+- **Fix:** in part 5 the app registers the driver's event callback for
+  `DISPLAY_EVENT_FIFO_UNDERFLOW`, which only counts, and prints the counts as
+  `cb_writes`, `cb_call` and `cb_wait`. The reader judges part 5 by these.
+- **Parts 1 to 4 run without the callback.** Their counts and readings in row 1
+  are those of the first run; only times differ, by less than 1 us.
+- **The path's answer was not affected:** an underflow during the clean gives no
+  early return, because the driver has already set `active_fb` to the new buffer.
 
 Two smaller points about wording, not wrong answers:
 
 - In 4a one underflow gives "50 early return(s)". The reader does not say that
   they may all follow from a single underflow, although part 4 shows it. It could
-  print the number of `uf_wait=1` writes beside the number of early returns.
+  print the number of writes with `cb_wait` above 0 beside the number of early
+  returns.
 - "The path does not exist on this hardware" (2) rests on the trials of one run.
   "In this run" would be the safer wording.
 
@@ -128,9 +124,10 @@ python3 -I <repo>/scripts/rt1170-elcdif-underflow-report.py --date <YYYY-MM-DD> 
 
 The app returns from `main` and the emulator then idles, so `timeout` ends it:
 exit status 124 is expected. The log is complete when it has `EMU-UF-END`, after
-25 to 35 s here; the run with the app's own sizes took 106 s with five others
-beside it. `-icount` ties the emulated time to the executed instructions: two
-runs of the same image printed the same bytes.
+25 to 60 s here; the run with the app's own sizes took 106 s in one run and
+157 s in another, so give that one a longer `timeout`. `-icount` ties the
+emulated time to the executed instructions: two runs of the same image printed
+the same bytes.
 
 The simulation adds these lines, which the reader ignores:
 
@@ -149,7 +146,8 @@ The simulation adds these lines, which the reader ignores:
   driver part follows Zephyr's `display_mcux_elcdif.c` in the order of its
   register accesses, with no driver buffers: it sets `active_fb`, cleans, stores
   `NEXT_BUF`, starts the controller at the first write, enables the interrupts
-  and waits.
+  and waits. Its handler calls a registered event callback where the real one
+  does, after it has cleared the flags and enables; the underflow event only.
 - `shim/fsl_elcdif.h`: the registers and bits the source uses, at the offsets of
   hal_nxp's `PERI_LCDIF.h`. The registers are RAM, so a store to `CTRL1_SET` acts
   at the next read of `CTRL1`, which in the source follows at once.

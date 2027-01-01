@@ -125,7 +125,8 @@ FOLLOW = ("ELCDIF-UF-FOLLOW gap=<gap> rep=<rep> seq=<seq> locked=<locked> gap_ns
 FOLLOW_FIRST = line_re(FOLLOW + " " + INJ, gap="long|short")
 FOLLOW_NEXT = line_re(FOLLOW, gap="long|short")
 NATURAL = line_re("ELCDIF-UF-NATURAL n=<n> " + CALL +
-                  " ctrl1_after=<ctrl1_after> uf_call=<uf_call> uf_wait=<uf_wait>")
+                  " ctrl1_after=<ctrl1_after> uf_call=<uf_call> uf_wait=<uf_wait> "
+                  "cb_call=<cb_call> cb_wait=<cb_wait>")
 INJECTION = fields(
     "ELCDIF-UF-INJECTION part=<part> n=<n> ran=<ran> no_effect=<no_effect> "
     "not_armed=<not_armed>: <text>", part="injected|" + "|".join(GAPS),
@@ -136,7 +137,8 @@ SUMMARY = {
                    "fd_en_set=<fd_en_set>"),
     "natural": fields("ELCDIF-UF-SUMMARY part=natural n=<n> locked=<locked> ms=<ms> "
                       "underflow_writes=<underflow_writes> uf_call=<uf_call> uf_wait=<uf_wait> "
-                      "not_latched=<not_latched> dur_ns_min=<dur_ns_min> dur_ns_max=<dur_ns_max>",
+                      "not_latched=<not_latched> dur_ns_min=<dur_ns_min> dur_ns_max=<dur_ns_max> "
+                      "cb_writes=<cb_writes> cb_call=<cb_call> cb_wait=<cb_wait>",
                       locked=BIT),
 }
 DELAY_COUNTS = ("used", "latched", "not_latched", "before_boundary", "fd1", "fd1_not_latched",
@@ -363,7 +365,10 @@ def natural_sum(trials):
            "underflow_writes": sum(bool(t["uf_call"] or t["uf_wait"]) for t in trials),
            "uf_call": sum(t["uf_call"] for t in trials),
            "uf_wait": sum(t["uf_wait"] for t in trials),
-           "not_latched": sum(not latched(t) for t in trials)}
+           "not_latched": sum(not latched(t) for t in trials),
+           "cb_writes": sum(bool(t["cb_call"] or t["cb_wait"]) for t in trials),
+           "cb_call": sum(t["cb_call"] for t in trials),
+           "cb_wait": sum(t["cb_wait"] for t in trials)}
     got["dur_ns_min"], got["dur_ns_max"] = span(t["dur_ns"] for t in trials)
     return got
 
@@ -585,7 +590,8 @@ def part4(run):
 
 def part5(run):
     s = run["s"]["natural"]
-    names = ("n", "locked", "ms", "underflow_writes", "uf_call", "uf_wait", "not_latched")
+    names = ("n", "locked", "ms", "cb_writes", "cb_call", "cb_wait", "underflow_writes", "uf_call",
+             "uf_wait", "not_latched")
     out = ["## Part 5: natural", ""]
     out += table(list(names) + ["dur_ns min..max"],
                  [[s[k] for k in names] + [text_span(s["dur_ns_min"], s["dur_ns_max"])]])
@@ -769,21 +775,30 @@ def reading_natural(run, holds):
     s, trials = run["s"]["natural"], run["trials"]["natural"]
     question = "Whether real underflows trigger the path by themselves: "
     first = next((t["n"] for t in trials if not latched(t)), None)
-    if not s["underflow_writes"]:
-        out = [question + OPEN + " No underflow was seen in %d ms (%d writes). That is a result "
-               "for this panel, format and an idle core only." % (s["ms"], s["n"])]
+    if not s["cb_writes"]:
+        if s["underflow_writes"]:
+            out = [question + OPEN + " CTRL1 shows an underflow in %d of %d writes, but the "
+                   "driver's handler reported none: the two contradict each other." %
+                   (s["underflow_writes"], s["n"])]
+        else:
+            out = [question + OPEN + " No underflow was seen in %d ms (%d writes): the driver's "
+                   "handler reported none, during the D-cache cleans either. That is a result for "
+                   "this panel, format and an idle core only." % (s["ms"], s["n"])]
         if s["not_latched"]:
-            out.append("not_latched=%d without an underflow seen: this part cannot put that down "
-                       "to the page's path." % s["not_latched"])
+            out.append("not_latched=%d without an underflow reported: this part cannot put that "
+                       "down to the page's path." % s["not_latched"])
         return out
-    out = ["Underflows happen: %d of %d writes saw one in %d ms. This counts writes, not "
-           "underflows, and is a lower bound." % (s["underflow_writes"], s["n"], s["ms"])]
+    out = ["Underflows happen: the driver's handler reported %d, in %d of %d writes, in %d ms. "
+           "This is a lower bound: several before one run of the handler count once. CTRL1 alone "
+           "shows them in %d writes; it does not show one during the D-cache clean." %
+           (s["cb_call"] + s["cb_wait"], s["cb_writes"], s["n"], s["ms"], s["underflow_writes"])]
     if not s["not_latched"]:
         return out + [question + OPEN + " No write returned before its latch."]
-    before = [t["n"] for t in trials if t["uf_wait"] and t["n"] < first]
+    before = [t["n"] for t in trials if t["cb_wait"] and t["n"] < first]
     doubts = []
     if not before:
-        doubts.append("no uf_wait=1 line comes before the first early return (n=%d)" % first)
+        doubts.append("no line with cb_wait above 0 comes before the first early return (n=%d)" %
+                      first)
     if not control_ok(run):
         doubts.append("part 2 does not give a control without early returns")
     if not s["locked"]:
@@ -794,7 +809,7 @@ def reading_natural(run, holds):
         return out + [question + OPEN + " not_latched=%d, but %s." %
                       (s["not_latched"], "; ".join(doubts))]
     return out + ["**The path exists on real hardware events:** %d early return(s) without any "
-                  "injection, the first at n=%d, after a uf_wait=1 line at n=%d." %
+                  "injection, the first at n=%d, after an underflow in the wait of n=%d." %
                   (s["not_latched"], first, before[-1])]
 
 
@@ -825,7 +840,7 @@ def report(date, name, run):
     out += reading(reading_injected(run, holds))
     out += part4(run) + reading([reading_follow(run, gap) for gap in GAPS])
     out += part5(run) + reading(reading_natural(run, holds))
-    if not run["s"]["injected"]["injection"]["ran"] and not run["s"]["natural"]["underflow_writes"]:
+    if not run["s"]["injected"]["injection"]["ran"] and not run["s"]["natural"]["cb_writes"]:
         out += ["## Both routes", "",
                 "No injection effect and no natural underflow leaves the question open: %s Part "
                 "1 still says whether condition (a) holds." % OPEN, ""]
