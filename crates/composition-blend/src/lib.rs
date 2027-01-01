@@ -433,6 +433,48 @@ pub fn reads_destination(mode: SrcMode, plane_alpha: u16) -> bool {
     !(mode == SrcMode::Opaque && plane_alpha == u16::MAX)
 }
 
+/// Writes `source | 0xFF00_0000` over the destination without ever reading a
+/// destination pixel, for an opaque source that only overwrites.
+///
+/// A caller may use it only where [`reads_destination`] is false, that is for
+/// [`SrcMode::Opaque`] at plane alpha `0xFFFF`. It then gives the same
+/// destination contents as [`blend`], for either [`DstFormat`], which is why
+/// it takes no [`Params`]. It takes no coverage map either: every pixel of the
+/// clipped rectangle is written, whatever the source alpha byte holds.
+///
+/// Validation, clipping, errors and the returned number of destination pixels
+/// written are those of [`blend`]; [`touched_ranges`] with [`SrcMode::Opaque`]
+/// gives the bytes it writes.
+pub fn copy_opaque(
+    dst: &mut SurfaceMut,
+    dst_pos: (u32, u32),
+    src: &Surface,
+    src_rect: Rect,
+) -> Result<u32, Error> {
+    dst.validate()?;
+    src.validate()?;
+    let (sx0, sy0, sx1, sy1) = window(
+        src_rect,
+        (src.width, src.height),
+        (dst.width, dst.height),
+        dst_pos,
+    );
+    let (shx, shy) = (
+        dst_pos.0 as i64 - src_rect.x as i64,
+        dst_pos.1 as i64 - src_rect.y as i64,
+    );
+    let width = (sx1 - sx0) as usize;
+    for y in sy0..sy1 {
+        let from = y as usize * src.stride as usize + sx0 as usize;
+        let to = (y as i64 + shy) as usize * dst.stride as usize + (sx0 as i64 + shx) as usize;
+        let row = &src.pixels[from..from + width];
+        for (d, s) in dst.pixels[to..to + width].iter_mut().zip(row) {
+            *d = s | 0xFF00_0000;
+        }
+    }
+    Ok(width as u32 * (sy1 - sy0))
+}
+
 /// Destination byte ranges that [`blend`] with the same arguments (`mode` is
 /// the source mode; the map is ignored for `Opaque`, as in `blend`) writes
 /// (and, if [`reads_destination`], reads first), for cache maintenance.
