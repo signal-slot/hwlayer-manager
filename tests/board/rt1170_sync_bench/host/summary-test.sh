@@ -86,6 +86,15 @@ refused order 'impossible'
 sed 's/cycles_min=7000 /cycles_min=0 /' "$work/good.txt" > "$work/zeromin.txt"
 refused zeromin 'impossible figures: .*cycles_min=0 '
 
+# A digit lost from the facts of a case.
+for edit in 's/surface=1920x1080/surface=920x1080/' 's/rect=960x540/rect=96x540/' \
+    's/at=480,270/at=48,270/' 's/rect_lines=64800/rect_lines=6480/'; do
+    sed "$edit" "$work/good.txt" > "$work/geometry.txt"
+    refused geometry 'contradict each other: 960x540-text5'
+done
+sed 's/rect=256x256 at=0,0 covered=0 /rect=256x256 at=0,0 covered=1 /' "$work/good.txt" > "$work/covered.txt"
+refused covered 'contradict each other: 256x256-empty'
+
 python3 -I "$summary" "$work/missing.txt" > /dev/null 2>&1; [ $? -eq 2 ] && ok "missing log exits 2" || bad "missing log"
 python3 -I "$summary" > /dev/null 2>&1; [ $? -eq 2 ] && ok "usage exits 2" || bad "usage"
 

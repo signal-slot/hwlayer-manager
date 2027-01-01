@@ -82,6 +82,26 @@ has '| case | path | median ns/frame | below 20 ms (inferred) | below 16.667 ms 
 has '| 64x64-opaque-blend | blend | 10240 | yes | yes |' "below both"
 has '| 64x64-premul25-blend.ocram | blend | 20000000 | no | no |' "equal to the period is not below"
 
+# A digit lost on the console, where the log says the value twice.
+# lost SED_EXPRESSION REASON NAME
+lost() {
+    tr -d '\r' < "$work/good.txt" | sed -e "$1" > "$work/lost.txt"
+    run "$work/lost.txt"
+    if [ $rc -eq 1 ] && [ ! -s "$work/out" ] && grep -F -q -- "$2" "$work/err"; then
+        ok "$3 refused"
+    else
+        bad "$3: rc $rc: $(cat "$work/err")"
+    fi
+}
+lost '/^BENCH case=64x64-opaque-blend /s/ns_median=10240/ns_median=1024/; /^BENCH case=64x64-opaque-blend /s/ns_min=8192/ns_min=819/' \
+    'does not follow from the CASE-CYCLES' "digit lost from ns"
+lost 's/^CLOCK ns_from=m7_root hz=1000000000/CLOCK ns_from=m7_root hz=100000000/' \
+    'differs from the clock read' "digit lost from the clock"
+lost '/^BENCH case=64x64-opaque-blend /s/src=64x64/src=4x64/' 'dst and src differ' \
+    "digit lost from src"
+lost '/^PRECOMPOSE-BENCH/s/output=1920x1080/output=1920x108/' 'output or iterations differ' \
+    "digit lost from the output size"
+
 # The same log goes through the acceptance check.
 sh "$extract" "$work/good.txt" 2026-12-29T00:00:00Z > "$work/bench.log" \
     && python3 -I "$summary" "$work/bench.log" > /dev/null \
@@ -154,7 +174,8 @@ def line(start, *values):
     return found[0] % values
 
 
-for code, region, hz in (("flash", "FLASH", 996000000), ("itcm", "ITCM", 996000000)):
+# 1 GHz, so that ns equal cycles: the script checks one against the other.
+for code, region, hz in (("flash", "FLASH", 1000000000), ("itcm", "ITCM", 1000000000)):
     out = [
         "SYNTHETIC console log: invented numbers, not a board run",
         line("BENCH-INFO app=", "mimxrt1170_evk@B/mimxrt1176/cm7", 720, 1280, 20, 16, code),
@@ -191,7 +212,7 @@ for code in flash itcm; do
     run --frame-ms 16.667 "$work/tcm-$code.txt"
     [ $rc -eq 0 ] && ok "tcm $code log exits 0" || bad "tcm $code rc $rc: $(cat "$work/err")"
     has 'Table: RT1170 tcm-bench run facts, from the console log.' "tcm $code title"
-    has '| core clock used for ns | 996000000 Hz, from m7_root |' "tcm $code clock"
+    has '| core clock used for ns | 1000000000 Hz, from m7_root |' "tcm $code clock"
     has '| cache | D-cache on, I-cache on, CCR 0x00070200 |' "tcm $code cache"
     has '| DWT check | counts: 4012 cycles over the check loop, read overhead 1 cycles, CTRL 0x40000001, LSR 0x00000000, unlocked 0 |' "tcm $code DWT"
     has "$head" "tcm $code columns"

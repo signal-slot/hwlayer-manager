@@ -153,8 +153,10 @@ python3 -I scripts/precompose-bench-summary.py bench.log
 It removes carriage returns and anything before the keyword of a line (a
 Zephyr log prefix, serial noise), keeps only the `PRECOMPOSE-BENCH`, `BENCH`
 and `BENCH-END` lines and stamps the date. It refuses (exit 1) a log without
-`BENCH-DONE status=ok`, without the header or without `BENCH-END`; exit 2 on
-a bad date or an unreadable file.
+`BENCH-DONE status=ok`, without the header or without `BENCH-END`, and a log
+whose lines disagree (ns against `CASE-CYCLES` and the clock, `covered`, `dst`
+against `src`, the header against `BENCH-INFO app=`); exit 2
+on a bad date or an unreadable file.
 
 Host test, **synthetic** logs written by hand (not a board run):
 

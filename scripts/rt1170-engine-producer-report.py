@@ -33,7 +33,9 @@ STATS = (r" cycles_min=(?P<cmin>[0-9]+) cycles_median=(?P<cmed>[0-9]+)"
          r" cycles_max=(?P<cmax>[0-9]+) ns_min=(?P<nmin>[0-9]+)"
          r" ns_median=(?P<nmed>[0-9]+) ns_max=(?P<nmax>[0-9]+)")
 
-CLOCK = re.compile(r"CLOCK ns_from=(?P<source>" + WORD + r") hz=(?P<hz>[0-9]+)(?: .*)?$")
+CLOCK = re.compile(
+    r"CLOCK ns_from=(?P<source>m7_root|sys_clock_hw_cycles_per_sec) "
+    r"hz=(?P<hz>[1-9][0-9]*)(?: .*)?$")
 ENGINE_APP = re.compile(
     r"ENGINE-INFO app=rt1170_engine_bench board=(?P<board>" + WORD + r") "
     r"iterations=(?P<iterations>[0-9]+) warmup=[0-9]+$")
@@ -60,6 +62,12 @@ PRODUCER_RESULT = re.compile(
 DONE = re.compile(
     r"(?:ENGINE|PRODUCER)-DONE status=(?P<status>ok|fail) cases=(?P<cases>[0-9]+) "
     r"errors=[0-9]+$")
+
+
+# The ENGINE-SPAN lines the app prints after a present of a composed scene
+# (span_name[] in its src/main.c); a lost one shows only against this table.
+_SPANS = ("before_blend", "blender", "blend_to_commit", "rest")
+SPANS_OF_CASE = {"composed-present": _SPANS, "composed-present-cold": _SPANS}
 
 
 class Bad(Exception):
@@ -151,6 +159,9 @@ def validate(run):
         raise Bad("DONE cases=%s but %d case lines" % (facts["done"]["cases"], len(cases)))
     if not cases:
         raise Bad("no case lines")
+    if "clock" not in facts:
+        raise Bad("no CLOCK ns_from= line")
+    hz = int(facts["clock"]["hz"])
 
     if app == "engine":
         if "stack" not in facts:
@@ -158,6 +169,14 @@ def validate(run):
         for name, span in spans:
             if name not in cases:
                 raise Bad("ENGINE-SPAN %s has no ENGINE-CASE %s" % (span, name))
+        for name in cases:
+            lost = [s for s in SPANS_OF_CASE.get(name, ()) if (name, s) not in spans]
+            if lost:
+                raise Bad("case %s: no ENGINE-SPAN line for span %s (lost from the log?)"
+                          % (name, ", ".join(lost)))
+        app_line = facts.get("app")
+        if app_line and app_line["iterations"] != facts["header"]["iterations"]:
+            raise Bad("iterations differ between ENGINE-INFO app= and the header")
     else:
         for name in cases:
             if name not in run["info"]:
@@ -167,6 +186,10 @@ def validate(run):
         for name in run["info"]:
             if name not in cases:
                 raise Bad("case %s has no PRODUCER-RESULT line" % name)
+        # The app builds the case name from these fields.
+        for name, f in run["info"].items():
+            if name != "%s-%s-%s-%s" % (f["op"], f["size"], f["dst"].lower(), f["path"]):
+                raise Bad("case %s: op, size, dst or path do not match the case name" % name)
 
     for key, f in list(cases.items()) + list(spans.items()):
         label = key if isinstance(key, str) else "%s span %s" % key
@@ -176,6 +199,16 @@ def validate(run):
             lo, med, hi = (int(f[unit + k]) for k in ("min", "med", "max"))
             if not lo <= med <= hi:
                 raise Bad("case %s needs min <= median <= max" % label)
+        for k in ("min", "med", "max"):
+            # cycles_to_ns() of the apps.
+            if (int(f["c" + k]) * 10**9 + hz // 2) // hz != int(f["n" + k]):
+                raise Bad("case %s: ns and cycles do not agree at %d Hz" % (label, hz))
+        if "nspx" in f:
+            w, h = (int(v) for v in run["info"][key]["size"].split("x"))
+            ps = (int(f["nmed"]) * 1000 + w * h // 2) // (w * h)
+            if "%d.%03d" % divmod(ps, 1000) != f["nspx"]:
+                raise Bad("case %s: ns_per_px_median does not follow from ns_median and size"
+                          % label)
     return app
 
 
@@ -243,7 +276,7 @@ def report(app, logs, date):
         clock = facts.get("clock")
         facts_rows.append((
             label, board_of(app, run) or "not in the log", facts["header"]["iterations"],
-            "%s Hz, from %s" % (clock["hz"], clock["source"]) if clock else "not in the log",
+            "%s Hz, from %s" % (clock["hz"], clock["source"]),
             facts["done"]["cases"]))
     out += table(["log", "board", "iterations", "core clock used for ns", "cases"], facts_rows)
 

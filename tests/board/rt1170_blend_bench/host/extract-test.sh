@@ -105,6 +105,26 @@ sh "$extract" "$work/stopped-bin.txt" "$date" > "$work/out" 2> "$work/err"; rc=$
 grep -v 'PRECOMPOSE-BENCH' "$work/good.txt" > "$work/nohead.txt"
 sh "$extract" "$work/nohead.txt" "$date" > "$work/out" 2> "$work/err"; rc=$?
 [ $rc -eq 1 ] && ok "no header refused" || bad "no header rc $rc"
+# A digit lost on the console, where the log says the value twice.
+# lost SED_EXPRESSION REASON NAME
+lost() {
+    tr -d '\r' < "$work/good.txt" | sed -e "$1" > "$work/lost.txt"
+    sh "$extract" "$work/lost.txt" "$date" > "$work/out" 2> "$work/err"; rc=$?
+    [ $rc -eq 1 ] && [ ! -s "$work/out" ] && grep -q "$2" "$work/err" \
+        && ok "$3 refused" || bad "$3: rc $rc: $(cat "$work/err")"
+}
+lost '/BENCH case=64x64-opaque-blend /s/ns_median=10141/ns_median=1041/' \
+    'ns and CASE-CYCLES do not agree' "digit lost from ns"
+lost '/^BENCH case=64x64-opaque-blend /s/covered=4096/covered=409/' 'covered differs' \
+    "digit lost from covered"
+lost '/^BENCH case=64x64-opaque-blend /s/src=64x64/src=4x64/' 'dst and src differ' \
+    "digit lost from src"
+lost 's/^BENCH case=64x64-opaque-blend /BENCH case=64x4-opaque-blend /' \
+    'CASE-CYCLES line without a BENCH line' "digit lost from a case name"
+lost '/^PRECOMPOSE-BENCH/s/iterations=20/iterations=2/' 'iterations differ' \
+    "digit lost from iterations"
+lost '/^PRECOMPOSE-BENCH/s/output=1920x1080/output=1920x108/' 'output differs' \
+    "digit lost from the output size"
 sh "$extract" "$work/good.txt" "2026-12-24 12:00" > /dev/null 2>&1; [ $? -eq 2 ] && ok "bad date exits 2" || bad "bad date"
 sh "$extract" "$work/missing.txt" "$date" > /dev/null 2>&1; [ $? -eq 2 ] && ok "missing log exits 2" || bad "missing log"
 sh "$extract" > /dev/null 2>&1; [ $? -eq 2 ] && ok "usage exits 2" || bad "usage"

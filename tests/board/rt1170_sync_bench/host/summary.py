@@ -125,6 +125,7 @@ def parse(text):
     if not log.cases or len(log.cases) != int(log.done[1]):
         raise Refused("SYNC-DONE says %s cases, the log has %d" % (log.done[1], len(log.cases)))
     for name, facts in log.cases.items():
+        check_geometry(name, facts)
         for op in OPS:
             if op not in log.times[name]:
                 raise Refused("no time line: %s %s" % (name, op))
@@ -134,6 +135,25 @@ def parse(text):
         if log.checks[name][:4] != ("ok", "ok", "ok", control):
             raise Refused("the check of a case is not ok: " + name)
     return log
+
+
+def check_geometry(name, facts):
+    """Refuses case facts that contradict each other or the case name, which is
+    how a digit lost on the console shows."""
+    kind = re.match(r"(\d+x\d+)-([a-z0-9]+)", name)
+    surface, w, h, at = facts[3], int(facts[4]), int(facts[5]), facts[6]
+    covered, alpha, rect_lines = int(facts[7]), int(facts[8]), int(facts[10])
+    sw, sh = (int(v) for v in surface.split("x"))
+    # places[] of the app centres the rectangle; a D-cache line is 32 bytes.
+    good = (w <= sw and h <= sh and at == "%d,%d" % ((sw - w) // 2, (sh - h) // 2)
+            and rect_lines == h * ((w * 4 + 31) // 32))
+    if kind:
+        good = good and kind.group(1) == "%dx%d" % (w, h)
+        want = {"full": w * h, "block25": w * h // 4, "empty": 0}.get(kind.group(2))
+        if want is not None:
+            good = good and covered == alpha == want
+    if not good:
+        raise Refused("the figures of a case contradict each other: " + name)
 
 
 def tables(log):

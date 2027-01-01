@@ -30,10 +30,12 @@ STATS = (r" cycles_min=(?P<cmin>[0-9]+) cycles_median=(?P<cmed>[0-9]+)"
          r" cycles_max=(?P<cmax>[0-9]+) ns_min=(?P<nmin>[0-9]+)"
          r" ns_median=(?P<nmed>[0-9]+) ns_max=(?P<nmax>[0-9]+)")
 
-CLOCK = re.compile(r"CLOCK ns_from=(?P<source>" + WORD + r") hz=(?P<hz>[0-9]+)(?: .*)?$")
+CLOCK = re.compile(
+    r"CLOCK ns_from=(?P<source>m7_root|sys_clock_hw_cycles_per_sec) "
+    r"hz=(?P<hz>[1-9][0-9]*)(?: .*)?$")
 APP = re.compile(
     r"FRAME-INFO app=rt1170_frame_bench board=(?P<board>" + WORD + r") "
-    r"iterations=[0-9]+ warmup=[0-9]+$")
+    r"iterations=(?P<iterations>[0-9]+) warmup=[0-9]+$")
 HEADER = re.compile(
     r"FRAME-BENCH v1 soc=" + WORD + r" output=[0-9]+x[0-9]+ iterations=(?P<iterations>[0-9]+)$")
 CHECK = re.compile(
@@ -138,6 +140,12 @@ def validate(run):
         raise Bad("FRAME-DONE cases=%s but %d case lines" % (facts["done"]["cases"], len(cases)))
     if not cases:
         raise Bad("no case lines")
+    if "clock" not in facts:
+        raise Bad("no CLOCK ns_from= line")
+    hz = int(facts["clock"]["hz"])
+    app_line = facts.get("app")
+    if app_line and app_line["iterations"] != facts["header"]["iterations"]:
+        raise Bad("iterations differ between FRAME-INFO app= and FRAME-BENCH")
     for name in cases:
         if name not in run["checks"]:
             raise Bad("case %s has no FRAME-CHECK line" % name)
@@ -159,6 +167,10 @@ def validate(run):
             lo, med, hi = (int(f[unit + k]) for k in ("min", "med", "max"))
             if not lo <= med <= hi:
                 raise Bad("case %s needs min <= median <= max" % label)
+        for k in ("min", "med", "max"):
+            # cycles_to_ns() of the app.
+            if (int(f["c" + k]) * 10**9 + hz // 2) // hz != int(f["n" + k]):
+                raise Bad("case %s: ns and cycles do not agree at %d Hz" % (label, hz))
 
 
 # Titles name the RT1170 only for a board of this name.
@@ -217,7 +229,7 @@ def report(logs, date):
         facts_rows.append((
             label, board_of(run) or "not in the log",
             facts["header"]["iterations"],
-            "%s Hz, from %s" % (clock["hz"], clock["source"]) if clock else "not in the log",
+            "%s Hz, from %s" % (clock["hz"], clock["source"]),
             facts["done"]["cases"]))
     out += table(["log", "board", "iterations", "core clock used for ns", "cases"], facts_rows)
 
