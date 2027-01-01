@@ -27,8 +27,8 @@ nothing was committed or shown, and it never counts toward M1, M2 or M3.
 | cpufreq governor | before: `ondemand` on all three policies (policy0 = cpu0-3, policy4 = cpu4-5, policy6 = cpu6-7). A76: `PIN performance` for policy4, then `RESTORE ondemand ok`. A55: `PIN performance` for policy0, then `RESTORE ondemand ok`. After: `ondemand` on all three policies | observed 2026-12-26 |
 | Clock before | policy0 (A55) 1800000 kHz; policy4 and policy6 (A76) 408000 kHz (idle) | observed 2026-12-26 |
 | Clock during | `scaling_cur_freq` of the pinned core every 0.5 s: A76 4095 samples, every one 2400000 kHz; A55 4143 samples, every one 1800000 kHz | observed 2026-12-26 |
-| Clock after | policy0 1800000 kHz; policy4 and policy6 408000 kHz or 600000 kHz (idle, `ondemand` again) | observed 2026-12-26 |
-| Temperature (SoC thermal zones, 7) | before the A76 runs 47.2 to 48.1 °C; after the A76 runs (before the A55 snapshot) 50.8 °C all zones; after the A55 runs 50.8 °C in all zones (final snapshot). During: A76 runs 47.2 to 52.7 °C, A55 runs 49.9 to 51.8 °C over all zones and samples. Range over the session 47.2 to 52.7 °C | observed 2026-12-26 |
+| Clock after | policy0 1800000 kHz; policy4 and policy6 408000 kHz (idle, `ondemand` again) | observed 2026-12-26 |
+| Temperature (SoC thermal zones, 7) | before the A76 runs 47.2 to 48.1 °C; after the A76 runs (before the A55 snapshot) 50.8 °C all zones; after the A55 runs 49.9 to 51.8 °C over the zones (final snapshot). During: A76 runs 47.2 to 52.7 °C, A55 runs 49.9 to 51.8 °C over all zones and samples. Range over the session 47.2 to 52.7 °C | observed 2026-12-26 |
 | Mapping attribute | not measured: no stock interface reads the user mapping's attribute (see [`dumb-buffer-mapping-attribute-readout-source.md`](../dumb-buffer-mapping-attribute-readout-source.md)). Tried during the first A76 run, with the bench's mapping held: `smaps` of the process shows the dumb-buffer mappings `rw-s` on `/dev/dri/card0`, 900 kB and 8100 kB, `VmFlags: rd wr sh mr mw me ms io de dd mm`; `dma-coherent` absent on the display-subsystem devicetree node; `CONFIG_PTDUMP_DEBUGFS` not set, so no `kernel_page_tables` (debugfs was already mounted, not touched). The `VmFlags` do not name a memory type. A Normal-NC (write-combine) mapping is inferred from the absent `dma-coherent`, not read | observed 2026-12-26 (smaps, devicetree, config), inferred (attribute), not measured |
 | Restored | governors back to `ondemand` (RESTORE ok for both pins); no process left running; the `mktemp` directory removed; no package installed, no module loaded, no reboot, no power cycle, no DRM, boot or udev setting changed | observed 2026-12-26 |
 | Raw side files | [`raw/`](precompose-bench-nanopc-t6-2026-12-26/raw/): snapshots before and after, PIN and RESTORE lines, state files, frequency and temperature samples, start/end/exit per run | observed 2026-12-26 |
@@ -55,12 +55,12 @@ Table 1: blend, heap and shadow paths on one Cortex-A76 core (cpu4, performance 
 
 | case | covered px | blend+sync ms (spread %) | heap ms (spread %) | shadow-blend ms | shadow-copy ms | shadow ms (spread %) | shadow ns/px | blend+sync ns/px | shadow : blend+sync | heap : blend+sync |
 |---|---|---|---|---|---|---|---|---|---|---|
-| 64x64-opaque | 4096 | 1.030 (38.23) | 0.038 (0.76) | 0.308 (26.68) | 0.003 (60.03) | 0.311 (27.17) | 75.9 | 251.5 | 0.302 | 0.037 |
-| 64x64-premul100 | 4096 | 1.046 (66.53) | 0.041 (0.00) | 0.328 (45.55) | 0.003 (114.25) | 0.331 (46.19) | 80.8 | 255.4 | 0.316 | 0.039 |
-| 64x64-premul25 | 1024 | 0.315 (66.42) | 0.014 (2.04) | 0.135 (54.64) | 0.003 (109.98) | 0.138 (55.76) | 134.8 | 307.6 | 0.438 | 0.044 |
+| 64x64-opaque | 4096 | 1.030 (38.23) | 0.038 (0.76) | 0.308 (26.68) | 0.003 (60.03) | 0.311 (27.17) | 76.0 | 251.4 | 0.302 | 0.037 |
+| 64x64-premul100 | 4096 | 1.046 (66.53) | 0.041 (0.00) | 0.328 (45.55) | 0.003 (114.25) | 0.331 (46.19) | 80.8 | 255.3 | 0.316 | 0.039 |
+| 64x64-premul25 | 1024 | 0.315 (66.42) | 0.014 (2.04) | 0.135 (54.64) | 0.003 (109.98) | 0.138 (55.76) | 134.9 | 307.5 | 0.439 | 0.045 |
 | 256x256-opaque | 65536 | 16.326 (0.42) | 0.605 (0.67) | 4.945 (0.92) | 0.057 (5.08) | 5.003 (0.90) | 76.3 | 249.1 | 0.306 | 0.037 |
-| 256x256-premul100 | 65536 | 16.511 (0.54) | 0.649 (0.94) | 5.218 (0.95) | 0.057 (2.56) | 5.275 (0.92) | 80.5 | 251.9 | 0.319 | 0.039 |
-| 256x256-premul25 | 16384 | 5.662 (24.43) | 0.222 (0.39) | 2.378 (19.98) | 0.073 (36.95) | 2.452 (20.48) | 149.7 | 345.6 | 0.433 | 0.039 |
+| 256x256-premul100 | 65536 | 16.511 (0.54) | 0.649 (0.94) | 5.218 (0.95) | 0.057 (2.56) | 5.275 (0.92) | 80.5 | 251.9 | 0.320 | 0.039 |
+| 256x256-premul25 | 16384 | 5.662 (24.43) | 0.222 (0.39) | 2.378 (19.98) | 0.073 (36.95) | 2.452 (20.48) | 149.6 | 345.6 | 0.433 | 0.039 |
 | 1920x1080-opaque | 2073600 | 587.106 (0.70) | 18.988 (0.10) | 156.713 (1.88) | 2.147 (1.45) | 159.084 (1.98) | 76.7 | 283.1 | 0.271 | 0.032 |
 | 1920x1080-premul100 | 2073600 | 593.098 (0.43) | 20.862 (0.88) | 168.289 (5.69) | 2.131 (1.12) | 170.475 (6.11) | 82.2 | 286.0 | 0.287 | 0.035 |
 | 1920x1080-premul25 | 518400 | 169.340 (3.74) | 7.042 (1.11) | 68.281 (0.63) | 2.072 (1.14) | 70.344 (0.58) | 135.7 | 326.7 | 0.415 | 0.042 |
@@ -73,16 +73,16 @@ Table 2: blend, heap and shadow paths on one Cortex-A55 core (cpu0, performance 
 
 | case | covered px | blend+sync ms (spread %) | heap ms (spread %) | shadow-blend ms | shadow-copy ms | shadow ms (spread %) | shadow ns/px | blend+sync ns/px | shadow : blend+sync | heap : blend+sync |
 |---|---|---|---|---|---|---|---|---|---|---|
-| 64x64-opaque | 4096 | 0.840 (1.60) | 0.101 (0.29) | 0.450 (0.45) | 0.003 (0.00) | 0.453 (0.45) | 110.6 | 205.1 | 0.539 | 0.120 |
+| 64x64-opaque | 4096 | 0.840 (1.60) | 0.101 (0.29) | 0.450 (0.45) | 0.003 (0.00) | 0.453 (0.45) | 110.5 | 205.2 | 0.539 | 0.121 |
 | 64x64-premul100 | 4096 | 0.877 (1.03) | 0.111 (0.26) | 0.482 (0.48) | 0.003 (0.00) | 0.485 (0.48) | 118.4 | 214.1 | 0.553 | 0.127 |
-| 64x64-premul25 | 1024 | 0.491 (0.71) | 0.038 (0.77) | 0.391 (0.52) | 0.003 (0.00) | 0.394 (0.52) | 384.8 | 479.5 | 0.802 | 0.077 |
+| 64x64-premul25 | 1024 | 0.491 (0.71) | 0.038 (0.77) | 0.391 (0.52) | 0.003 (0.00) | 0.394 (0.52) | 384.9 | 479.9 | 0.802 | 0.077 |
 | 256x256-opaque | 65536 | 13.411 (0.61) | 1.611 (0.42) | 7.220 (0.13) | 0.063 (0.46) | 7.283 (0.12) | 111.1 | 204.6 | 0.543 | 0.120 |
 | 256x256-premul100 | 65536 | 13.978 (0.60) | 1.758 (0.50) | 7.731 (0.06) | 0.061 (0.95) | 7.794 (0.05) | 118.9 | 213.3 | 0.558 | 0.126 |
 | 256x256-premul25 | 16384 | 7.828 (0.31) | 0.595 (0.15) | 6.276 (0.32) | 0.061 (0.95) | 6.340 (0.27) | 387.0 | 477.8 | 0.810 | 0.076 |
 | 1920x1080-opaque | 2073600 | 427.165 (0.19) | 51.304 (0.18) | 228.234 (0.05) | 1.258 (0.51) | 229.506 (0.05) | 110.7 | 206.0 | 0.537 | 0.120 |
 | 1920x1080-premul100 | 2073600 | 442.933 (0.35) | 56.100 (0.17) | 243.910 (0.07) | 1.237 (0.40) | 245.155 (0.06) | 118.2 | 213.6 | 0.553 | 0.127 |
 | 1920x1080-premul25 | 518400 | 248.060 (0.60) | 19.022 (0.18) | 198.377 (0.04) | 1.238 (1.04) | 199.629 (0.03) | 385.1 | 478.5 | 0.805 | 0.077 |
-| 1920x120-opaque | 230400 | 47.428 (2.15) | 5.649 (0.19) | 25.288 (0.12) | 0.124 (0.71) | 25.414 (0.13) | 110.3 | 205.9 | 0.536 | 0.119 |
+| 1920x120-opaque | 230400 | 47.428 (2.15) | 5.649 (0.19) | 25.288 (0.12) | 0.124 (0.71) | 25.414 (0.13) | 110.3 | 205.8 | 0.536 | 0.119 |
 | 1920x120-premul100 | 230400 | 49.051 (1.02) | 6.132 (0.20) | 27.064 (0.05) | 0.126 (0.46) | 27.192 (0.05) | 118.0 | 212.9 | 0.554 | 0.125 |
 | 1920x120-premul25 | 57600 | 27.636 (2.13) | 2.074 (0.08) | 22.015 (0.08) | 0.126 (2.09) | 22.142 (0.10) | 384.4 | 479.8 | 0.801 | 0.075 |
 
@@ -105,8 +105,8 @@ BENCH case=1920x1080-opaque-shadow dst=1920x1080 src=1920x1080 covered=2073600 p
   229.5 against 427.2 ms, 0.54; premul25 0.81). The gain is smaller on the A55 because its heap-to-mapped gap is smaller
   (below).
 - **The copy is small.** `shadow-copy` of the covered rectangle into the mapped buffer is 2.1 ms (A76) and 1.3 ms
-  (A55) for the full 1920x1080 frame, 0.2 ms or less for 1920x120, 0.06 ms for 256x256, about 0.003 ms for 64x64; at most
-  1.4 % of `shadow` on the A76 and 0.6 % on the A55 for the large cases (it moves 4x the covered pixels for premul25,
+  (A55) for the full 1920x1080 frame, 0.2 ms or less for 1920x120, 0.06 to 0.07 ms for 256x256, about 0.003 ms for 64x64; at most
+  2.9 % of `shadow` on the A76 and 0.6 % on the A55 for the large cases (it moves 4x the covered pixels for premul25,
   still 2.1 and 1.2 ms). The `shadow` cost is the blend into the shadow. (observed)
 - **Reading the overlay from the mapped buffer is the remaining cost.** `shadow-blend` (destination in cached heap,
   overlay read from a mapped buffer) is 156.7 ms for 1920x1080 opaque on the A76 against 19.0 ms for `heap` (8.3 times),
@@ -120,10 +120,10 @@ BENCH case=1920x1080-opaque-shadow dst=1920x1080 src=1920x1080 covered=2073600 p
   2026-12-25 `ondemand` run also showed 2400000 kHz in every sample, so the governor was not the cause of that
   noise. Run to run, the per-run medians of the large cases are now steady (1920x1080 opaque `blend+sync` 584.3-588.4 ms,
   spread 0.70 %; `blend` 0.16 %) against the earlier single run's median 598 ms with a 396-675 ms min-max. Within a
-  run the iterations still spread: 1920x1080 opaque `blend` shows ns_min 549-549 ms and ns_max 631-634 ms in five of six
-  runs and ns_min 392 ms in run 1. The small A76 cases are not steady: 64x64 and premul25 rows spread 27 to 114 %
+  run the iterations still spread: 1920x1080 opaque `blend` shows ns_min 549-549 ms and ns_max 631-632 ms in five of six
+  runs and ns_min 392 ms in run 4. The small A76 cases are not steady: 64x64 rows spread 27 to 114 %, `heap` excepted,
   across runs (for example 64x64 opaque `blend+sync` per-run medians 0.64 to 1.04 ms), and 256x256 premul25 24 %. The A55
-  rows spread 0.03 to 2.2 %. So pinning did not remove the A76 mapped-buffer variance; the cause was not measured
+  rows spread 0.00 to 2.2 %. So pinning did not remove the A76 mapped-buffer variance; the cause was not measured
   (not frequency; mapped-buffer placement or other memory traffic are only candidates, inferred). (observed numbers,
   cause not measured)
 - **Heap on this board agrees with 2026-12-25:** A76 1920x1080 opaque heap 19.0 ms (9.2 ns/px) against 19.0 ms
