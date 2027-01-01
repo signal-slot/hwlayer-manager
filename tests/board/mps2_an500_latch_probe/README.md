@@ -18,8 +18,8 @@ decision). It is not part of CI.
 ## Result, 2027-01-01
 
 **The window widened by the app's own two bounds contains the known deadline in
-all 10 runs. The uncorrected pass 2 window contains it in 4.** In the other 6
-the known value lay 40 to 1640 ns outside (a line is 12.2 us), always on the
+all 10 runs. The uncorrected pass 2 window contains it in 3.** In the other 7
+the known value lay 40 to 1600 ns outside (a line is 12.2 us), always on the
 side of `first_no_next_w_ns`. The reader's `g` was never shorter than the known
 deadline.
 
@@ -33,16 +33,16 @@ printed by [`rt1170-latch-report.py`](../../../scripts/rt1170-latch-report-READM
 
 | Deadline, lines | Known | `last_all_next_w_ns` | `first_no_next_w_ns` | `irq_latency_ns` | `poll_gap_ns_max` | `store_ns_max` | Uncorrected window | Contains it? | Widened window | Contains it? | Build options |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| 0 | 0 | -8240 | 1240 | 160 | 8400 | 1040 | -1400 to 8080 | yes | -10840 to 8080 | yes | `LINES=0` |
-| 1 | 12200 | -15200 | -13120 | -680 | 8400 | 1040 | 13800 to 15880 | **no, by 1600** | 4360 to 15880 | yes | `LINES=1` |
-| 3 | 36640 | -41120 | -36080 | -680 | 8400 | 1040 | 36760 to 41800 | **no, by 120** | 27320 to 41800 | yes | `LINES=3` |
-| 4 | 48880 | -53640 | -49840 | -680 | 8400 | 1040 | 50520 to 54320 | **no, by 1640** | 41080 to 54320 | yes | `LINES=4` |
-| 5 (the committed log) | 61080 | -65960 | -60440 | -120 | 8400 | 1040 | 60560 to 66080 | yes | 51120 to 66080 | yes | none |
-| 5 | 61080 | -65920 | -60600 | -720 | 8400 | 1040 | 61320 to 66640 | **no, by 240** | 51880 to 66640 | yes | `LINES=5`, the app's own repeats (`COARSE`=50, `FINE`=100) |
-| 8 | 97760 | -108600 | -97760 | -680 | 8400 | 1040 | 98440 to 109280 | **no, by 680** | 89000 to 109280 | yes | `LINES=8` |
-| 12 | 146640 | -157400 | -146000 | -680 | 8400 | 1040 | 146680 to 158080 | **no, by 40** | 137240 to 158080 | yes | `LINES=12` |
-| 20 | 244400 | -267440 | -243840 | 120 | 8400 | 1040 | 243720 to 267320 | yes | 234280 to 267320 | yes | `LINES=20` |
-| -16 (16 lines after the flag) | -195520 | 191960 | 199760 | -280 | 8520 | 1080 | -199480 to -191680 | yes | -209080 to -191680 | yes | `LINES=-16` |
+| 0 | 0 | -8200 | 1640 | -640 | 8400 | 1080 | -1000 to 8840 | yes | -10480 to 8840 | yes | `LINES=0` |
+| 1 | 12200 | -15120 | -13120 | -680 | 8400 | 1040 | 13800 to 15800 | **no, by 1600** | 4360 to 15800 | yes | `LINES=1` |
+| 3 | 36640 | -41400 | -36000 | -680 | 8400 | 1040 | 36680 to 42080 | **no, by 40** | 27240 to 42080 | yes | `LINES=3` |
+| 4 | 48880 | -53680 | -48320 | -680 | 8400 | 1040 | 49000 to 54360 | **no, by 120** | 39560 to 54360 | yes | `LINES=4` |
+| 5 (the committed log) | 61080 | -65920 | -60480 | -640 | 8400 | 1040 | 61120 to 66560 | **no, by 40** | 51680 to 66560 | yes | none |
+| 5 | 61080 | -65920 | -60520 | 80 | 8400 | 1040 | 60440 to 65840 | yes | 51000 to 65840 | yes | `LINES=5`, the app's own repeats (`COARSE`=50, `FINE`=100) |
+| 8 | 97760 | -108600 | -97240 | -680 | 8400 | 1040 | 97920 to 109280 | **no, by 160** | 88480 to 109280 | yes | `LINES=8` |
+| 12 | 146640 | -157640 | -146280 | -680 | 8400 | 1040 | 146960 to 158320 | **no, by 320** | 137520 to 158320 | yes | `LINES=12` |
+| 20 | 244400 | -267400 | -243800 | -760 | 8400 | 1040 | 244560 to 268160 | **no, by 160** | 235120 to 268160 | yes | `LINES=20` |
+| -16 (16 lines after the flag) | -195520 | 190520 | 199760 | -280 | 8520 | 1080 | -199480 to -190240 | yes | -209080 to -190240 | yes | `LINES=-16` |
 
 Build options: `LINES` is `CONFIG_EMU_LATCH_DEADLINE_LINES`; `COARSE` and `FINE`
 are `CONFIG_LATCH_PROBE_COARSE_REPEATS` and `CONFIG_LATCH_PROBE_FINE_REPEATS`.
@@ -52,20 +52,25 @@ between the flag and the callback, and with it the figures. (In the table of
 2026-12-31 that this one replaces, the rows 0, 20 and -16 came from builds with
 it on.)
 
-The uncorrected window of pass 1 missed twice, by 40 ns at 4 lines and by 160 ns
-at 8 lines. All these runs ended `status=ok`. A controller that does not take
-the address gives no window:
+The uncorrected window of pass 1 missed once, by 40 ns at 1 line. All these runs
+ended `status=ok`. A controller that stops taking addresses gives no figure in
+pass 2. Its trials keep their 6 frames all the same: where a pass ran, `f1_last`
+is 1725 in pass 1 and 2335 in pass 2, as in the normal run, and the reader
+accepts the logs with `status=ok`.
 
 | Controller | The app says | Last line |
 |---|---|---|
 | never takes an address (`CONFIG_EMU_LATCH_MAX_CHANGES=0`) | `LATCH-ERROR display_write did not return` | `LATCH-DONE status=fail` |
+| stops in the last round of pass 1 (`=245`) | 100 trials `never`; pass 2 `none reason=no_offset_all_next` | `LATCH-DONE status=ok` |
+| stops in pass 2 (`=301` and `=341`, both with `LINES=-16`) | 72 and 52 trials `never`; pass 2 `none reason=no_offset_all_next` | `LATCH-DONE status=ok` |
 | stops after the first trial's restore (`=5`) | all 130 trials `never`, then `LATCH-ERROR the control (o_lines=-656.000) was not next every time, ...` | `LATCH-DONE status=fail` |
 
 ### Why the uncorrected window can miss
 
 Two delays move every write towards "earlier" than it was. Both were checked on
-2027-01-01 with a copy of the app (not committed, deadline 5) that also printed
-the simulation's own times:
+2027-01-01 with a copy of the app (not committed, deadline 5, from before the
+frames between the trials were added) that also printed the simulation's own
+times:
 
 - **`irq_latency_ns` reads low.** The app compares the callback with a polling
   loop that sees the flag late too: 960 to 2560 ns late, median 1720. The
@@ -77,7 +82,7 @@ the simulation's own times:
 Reading the counter for `poll_gap_ns_max` makes the polling loop longer. Here it
 goes through the counter shim, which costs far more than a register read, so
 `irq_latency_ns` is lower than in the table of 2026-12-31 (40 to 720 ns) and the
-uncorrected window misses in more rows.
+uncorrected window missed in more rows.
 
 ### How much the widened window proves here
 
@@ -85,55 +90,67 @@ uncorrected window misses in more rows.
 all polls were 1 to 2 us apart; about four per frame were longer, up to 8.5 us.
 That fits the simulation's own timer interrupts (inferred), and one of them
 always comes just before the flag. The bound is therefore several times the
-delay that it covers, and the widened window is 12 to 33 us wide. The largest
-miss, 1640 ns, is also below the delays seen in that copy (up to 2560 ns for the
+delay that it covers, and the widened window is 11 to 33 us wide. The largest
+miss, 1600 ns, is also below the delays seen in that copy (up to 2560 ns for the
 poll and 520 ns for the store), so the two causes are large enough without the
 looseness. How large these delays are on the board is not measured.
 
 With `CONFIG_EMU_LATCH_PRINT_DELAY=y` the simulation prints the true delay from
 the flag to just before the callback: 1200 to 1560 ns for the deadlines 0, 5 and
 20, and 1040 to 1320 ns for -16. Those builds printed `irq_latency_ns` of 0 to
-240.
+240. (Run again with the current source: the same figures.)
 
 ## With faults in the simulation, 2027-01-01
 
-Four of the 14 runs in the table print a figure that is wrong, with `status=ok` and without a
-warning. The faults are simulated; whether a real eLCDIF shows any of them is
-not known.
+**One of the 18 runs in the table prints a wrong figure, with `status=ok` and
+without a warning: the deadline that repeats every 61 frames.** That is the one
+short period that pass 2 cannot see
+([`rt1170_latch_probe`](../rt1170_latch_probe/README.md), "Which frames a trial
+meets"); the row is there to show it. The other 17 are right or refused. The
+faults are simulated; whether a real eLCDIF shows any of them is not known.
 
-- **A deadline that alternates between two values** is seen as one fixed
-  deadline. `g` can then be too short: 65720 ns with a deadline of up to
-  81080 ns.
-- **An offset whose trials are all `mixed`** is taken for the first offset that
-  was not in time.
+Two faults of the app that an earlier version of this section found are fixed:
+
+- **A deadline that alternates between two values** was seen as one fixed
+  deadline, and `g` could be 15360 ns too short: every trial took 6 frames, so
+  all trials of a pass met the same one of the two. Now some trials start a
+  frame later, every offset meets both, and the app reports `depends=1`.
+- **An offset whose trials are all `mixed`** was taken for the first offset that
+  was not in time, and the window missed the deadline by 14400 ns. Now the next
+  offset without a `mixed` trial is taken.
 
 *Right* means: `g` is not shorter than the longest known deadline, and the
 widened window contains the whole known range. Times are in ns before the
-frame-done flag. The base deadline is 5 lines, 61080 ns, except in the row with
+frame-done flag. The base deadline is 5 lines, 61080 ns, except in the rows with
 `LINES=20`. A fine-pass step is 0.5 lines, 6100 ns, except where noted.
 
 | Fault | Options | Known deadline | Classes of all trials | `LATCH-RESULT pass=2` | `g` | Uncorrected window | Widened window | Verdict |
 |---|---|---|---|---|---|---|---|---|
-| Variation below a fine step, 5 values | `VARY_NS=3000` | 61080 to 64080 | 88 next, 132 later | -71880, -60560 | 72040 | 60720 to 72040 | 51160 to 72040 | **right** |
-| Variation above a fine step, 5 values | `VARY_NS=20000` | 61080 to 81080 | 74 next, 146 later | -84120, -60480 | 84520 | 60880 to 84520 | 51320 to 84520 | **right** |
-| Larger still, 5 values (fine step 1.5 lines) | `VARY_NS=60000` | 61080 to 121080 | 88 next, 132 later | -139120, -50440 | 139400 | 50720 to 139400 | 41120 to 139400 | **right** |
-| Variation above a fine step, alternating | `VARY_NS=20000`, `VARY_PERIOD=2` | 61080 or 81080 | 90 next, 130 later | -65520, -60480 | **65720** | 60680 to 65720 | 51160 to 65720 | **wrong**: `g` 15360 too short |
-| The same with the app's own repeats | and `COARSE`=50, `FINE`=100 | 61080 or 81080 | 600 next, 1600 later | -84080, -79120 | 84240 | 79280 to 84240 | 69760 to 84240 | `g` right, **window wrong**: 61080 is outside |
-| The same, downwards | `VARY_NS=-20000`, `VARY_PERIOD=2` | 41080 or 61080 | 90 next, 130 later | -65600, -60480 | 65920 | 60800 to 65920 | 51280 to 65920 | `g` right, **window wrong**: 41080 is outside |
-| Variation below a fine step, alternating | `VARY_NS=3000`, `VARY_PERIOD=2` | 61080 or 64080 | 90 next, 130 later | -65640, -60520 | 65840 | 60720 to 65840 | 51200 to 65840 | **right**, but only because no fine offset lies between the two deadlines |
-| Underflow in every 7th frame | `UNDERFLOW_EVERY=7` | 61080 | 90 next, 130 later | -65920, -60600 | 66200 | 60880 to 66200 | 51160 to 66200 | **right**; the app counts 320 of 336 |
-| Underflow in every frame | `UNDERFLOW_EVERY=1` | 61080 | 90 next, 130 later | -66080, -60280 | 66280 | 60480 to 66280 | 50800 to 66280 | **right**; the app counts 2234 of 2351 |
+| Variation below a fine step, 5 values | `VARY_NS=3000` | 61080 to 64080 | 90 next, 130 later | -65920, -60440 | 66160 | 60680 to 66160 | 51120 to 66160 | **right** |
+| Variation above a fine step, 5 values | `VARY_NS=20000`, `VARY_PERIOD=5` | 61080 to 81080 | 73 next, 147 later | -84320, -60440 | 84640 | 60760 to 84640 | 51200 to 84640 | **right** |
+| Larger still, 5 values (fine step 1.5 lines) | `VARY_NS=60000` | 61080 to 121080 | 88 next, 132 later | -139000, -48200 | 139240 | 48440 to 139240 | 38880 to 139240 | **right** |
+| Variation above a fine step, alternating | `VARY_NS=20000`, `VARY_PERIOD=2` | 61080 or 81080 | 75 next, 145 later | -84080, -60440 | 84240 | 60600 to 84240 | 51080 to 84240 | **right**; 3 offsets with `depends=1` |
+| The same with the app's own repeats | and `COARSE`=50, `FINE`=100 | 61080 or 81080 | 750 next, 1450 later | -84080, -60520 | 84320 | 60760 to 84320 | 51240 to 84320 | **right**; 3 offsets with `depends=1` |
+| The same, downwards (fine step 0.75 lines) | `VARY_NS=-20000`, `VARY_PERIOD=2` | 41080 or 61080 | 82 next, 138 later | -68600, -42320 | 68880 | 42600 to 68880 | 33080 to 68880 | **right**; 1 offset of pass 1 and 2 of pass 2 with `depends=1` |
+| Variation below a fine step, alternating | `VARY_NS=3000`, `VARY_PERIOD=2` | 61080 or 64080 | 86 next, 134 later | -71960, -60440 | 72240 | 60720 to 72240 | 51200 to 72240 | **right**; 1 offset with `depends=1` |
+| A period longer than the 10 repeats | `VARY_NS=20000`, `VARY_PERIOD=25` | 61080 to 81080 | 73 next, 147 later | -84080, -60440 | 84400 | 60760 to 84400 | 50680 to 84400 | **right**, but an offset met only 10 of the 25 values |
+| **The period of a round of pass 2** | `VARY_NS=20000`, `VARY_PERIOD=61` | 61080 to 81080 | 70 next, 150 later | -77720, -72680 | 78240 | 73200 to 78240 | 63120 to 78240 | **wrong**: `g` 2840 too short, and no offset is split |
+| Underflow in every 7th frame | `UNDERFLOW_EVERY=7` | 61080 | 90 next, 130 later | -65440, -60560 | 65720 | 60840 to 65720 | 51120 to 65720 | **right**; the app counts 335 of 351 |
+| Underflow in every frame | `UNDERFLOW_EVERY=1` | 61080 | 90 next, 130 later | -66080, -60600 | 66240 | 60760 to 66240 | 51080 to 66240 | **right**; the app counts 2339 of 2456 |
 | Partial frames from the start | `PARTIAL_EVERY=100` | 61080 | no trial ran | none | none | none | none | **refused** by the app and the reader |
-| One partial frame, in a control trial | `PARTIAL_EVERY=100000`, `FAULT_FROM=1034` | 61080 | 29 next, 100 later, 1 mixed | none | none | none | none | **refused** by the app and the reader |
-| Partial frames here and there in pass 1 | `PARTIAL_EVERY=97`, `FAULT_FROM=1040` | 61080 | 29 next, 96 later, 5 mixed | none (pass 1: `not_monotonic`) | none | none | none | **refused**: `status=ok`, but no figure |
-| One partial frame, at the last offset in time | `PARTIAL_EVERY=100000`, `FAULT_FROM=1846` | 61080 | 89 next, 130 later, 1 mixed | -71880, -60560 | 72080 | 60760 to 72080 | 51240 to 72080 | **right**, one step wider |
-| Every trial of the last offset in time `mixed` (fine step 2 lines) | `LINES=20`, `PARTIAL_EVERY=54`, `FAULT_FROM=1846` | 244400 | 70 next, 140 later, 10 mixed | -291960, -268040 | 292240 | 268320 to 292240 | 258800 to 292240 | `g` right, **window wrong**: the deadline is 14400 outside |
+| One partial frame, in a control trial | `PARTIAL_EVERY=100000`, `FAULT_FROM=1198` | 61080 | 29 next, 100 later, 1 mixed | none | none | none | none | **refused** by the app and the reader |
+| Partial frames here and there in pass 1 | `PARTIAL_EVERY=97`, `FAULT_FROM=1041` | 61080 | 28 next, 99 later, 3 mixed | none (pass 1: `not_monotonic`) | none | none | none | **refused**: `status=ok`, but no figure |
+| One partial frame, at the last offset in time | `PARTIAL_EVERY=100000`, `FAULT_FROM=1884` | 61080 | 89 next, 130 later, 1 mixed | -71880, -60440 | 72200 | 60760 to 72200 | 51240 to 72200 | **right**, one step wider |
+| Every trial of the last offset in time `mixed` (fine step 2 lines) | `LINES=20`, `PARTIAL_EVERY=61`, `FAULT_FROM=1884` | 244400 | 70 next, 140 later, 10 mixed | -291960, -243800 | 292240 | 244080 to 292240 | 234560 to 292240 | **right**, one step wider |
+| Every trial of the first offset not in time `mixed` | `LINES=20`, `PARTIAL_EVERY=61`, `FAULT_FROM=1891` | 244400 | 80 next, 130 later, 10 mixed | -267400, -219320 | 267680 | 219600 to 267680 | 210080 to 267680 | **right**, one step wider |
+| Partial frames in six offsets of pass 2 | `LINES=20`, `PARTIAL_EVERY=54`, `FAULT_FROM=1884` | 244400 | 74 next, 140 later, 6 mixed | none (`no_offset_all_next`) | none | none | none | **refused**: `status=ok`, but no figure |
 
 The options are `CONFIG_EMU_LATCH_...`, with `LINES`, `COARSE` and `FINE` as
 above. The two numbers under `LATCH-RESULT` are `last_all_next_w_ns` and
-`first_no_next_w_ns`. The fault of the last row with a deadline of 5 lines gives
-an uncorrected window of 66400 to 72120, which misses 61080; the widened one,
-56880 to 72120, contains it only because the poll bound is loose.
+`first_no_next_w_ns`. In the row with `VARY_NS=-20000` the uncorrected window
+misses 41080 by 1520, for the reasons above. `FAULT_FROM` is counted from the
+start of the simulation; in these builds it is 118 more than the app's own frame
+number (`f1_first` in `LATCH-SEQ`).
 
 No run had a `bad` trial, and **these faults cannot cause one**: the app sets
 `bad` only when a frame-done callback is missing or more than a line late
@@ -142,44 +159,56 @@ a quarter of a frame before the flag does not delay the callback by a line.
 
 ### The lines that show it
 
-Variation below and above a fine step, 5 values: the offsets inside the range
+Variation below and above a fine step: the offsets inside the range
 are `next` only some of the time, and the app leaves them out at both ends.
 
 ```
-VARY_NS=3000
-LATCH-OFFSET pass=2 o_lines=-5.500 n=10 next=8 later=2 never=0 mixed=0 bad=0 ...
-LATCH-RESULT pass=2 last_all_next_w_ns=-71880 first_no_next_w_ns=-60560 monotonic=1
-VARY_NS=20000
-LATCH-OFFSET pass=2 o_lines=-6.500 n=10 next=8 later=2 never=0 mixed=0 bad=0 ...
+VARY_NS=3000 VARY_PERIOD=2
+LATCH-OFFSET pass=2 o_lines=-5.500 n=10 next=6 later=4 never=0 mixed=0 bad=0 ...
+LATCH-RESULT pass=2 last_all_next_w_ns=-71960 first_no_next_w_ns=-60440 monotonic=1
+VARY_NS=20000 VARY_PERIOD=5
+LATCH-OFFSET pass=2 o_lines=-6.500 n=10 next=7 later=3 never=0 mixed=0 bad=0 ...
 LATCH-OFFSET pass=2 o_lines=-6.000 n=10 next=4 later=6 never=0 mixed=0 bad=0 ...
 LATCH-OFFSET pass=2 o_lines=-5.500 n=10 next=2 later=8 never=0 mixed=0 bad=0 ...
-LATCH-RESULT pass=2 last_all_next_w_ns=-84120 first_no_next_w_ns=-60480 monotonic=1
+LATCH-PARITY pass=2 dependent_offsets=0
+LATCH-RESULT pass=2 last_all_next_w_ns=-84320 first_no_next_w_ns=-60440 monotonic=1
 ```
 
-Alternating deadline: no offset is split, so nothing shows that it moves.
+Alternating deadline: the offsets between the two values are `next` in every
+second frame, and the app says so.
 
 ```
 EMU-VARY period_frames=2 ns_before_frame_done=61080 to 81080
-LATCH-OFFSET pass=2 o_lines=-5.500 n=10 next=10 later=0 never=0 mixed=0 bad=0 ...
+LATCH-SEQ pass=2 seed=1 trial_frames=6 extra=011101111 round_frames=61 f1_first=1731 f1_last=2335
+LATCH-OFFSET pass=2 o_lines=-7.000 n=10 next=10 later=0 never=0 mixed=0 bad=0 ...
+LATCH-OFFSET pass=2 o_lines=-6.500 n=10 next=5 later=5 never=0 mixed=0 bad=0 ...
+LATCH-OFFSET pass=2 o_lines=-5.500 n=10 next=5 later=5 never=0 mixed=0 bad=0 ...
 LATCH-OFFSET pass=2 o_lines=-5.000 n=10 next=0 later=10 never=0 mixed=0 bad=0 ...
-LATCH-RESULT pass=2 last_all_next_w_ns=-65520 first_no_next_w_ns=-60480 monotonic=1
+LATCH-PARITY pass=2 o_lines=-6.500 even_next=5 even_later=0 ... odd_next=0 odd_later=5 ... depends=1
+LATCH-PARITY pass=2 dependent_offsets=3
+LATCH-RESULT pass=2 last_all_next_w_ns=-84080 first_no_next_w_ns=-60440 monotonic=1
 LATCH-DONE status=ok
 ```
 
-Every trial takes 6 frames, so all trials of a pass meet the same one of the two
-deadlines. More repeats do not help: in the run with 100 of them, pass 2 met
-only the other one. By the same arithmetic an offset misses some values whenever
-the period shares a divisor with the 54 frames (pass 2) or 156 frames (pass 1)
-between its repeats.
+A period of 61 frames, the length of a round of pass 2: each offset meets one
+value only, so no offset is split. Pass 1, with 163 frames, does not show it
+either, because no coarse offset lies in the range.
+
+```
+EMU-VARY period_frames=61 ns_before_frame_done=61080 to 81080
+LATCH-PARITY pass=2 dependent_offsets=0
+LATCH-RESULT pass=2 last_all_next_w_ns=-77720 first_no_next_w_ns=-72680 monotonic=1
+LATCH-DONE status=ok
+```
 
 Underflows: counted, and without effect on the trials. The app and the reader
 print the count and no warning. The count is lower than the number raised;
 probably flags merge while the app has its interrupt off or no callback yet.
 
 ```
-LATCH-INFO underflow_events=320 store_ns_max=1040
+LATCH-INFO underflow_events=335 store_ns_max=1040
 LATCH-DONE status=ok
-EMU-FAULTS frames=2351 underflows=336 partial_frames=0
+EMU-FAULTS frames=2456 underflows=351 partial_frames=0
 ```
 
 Partial frames, refused:
@@ -189,29 +218,32 @@ PARTIAL_EVERY=100
 LATCH-CAL crc_a=0xfca38f85 crc_b=0x9b4ab975 crc_stable=0 readback_ok=1
 LATCH-ERROR the frame CRC does not tell the two buffers apart
 LATCH-DONE status=fail
-PARTIAL_EVERY=100000 FAULT_FROM=1034
+PARTIAL_EVERY=100000 FAULT_FROM=1198
 LATCH-OFFSET pass=1 o_lines=-656.000 n=5 next=4 later=0 never=0 mixed=1 bad=0 ...
 LATCH-ERROR the control (o_lines=-656.000) was not next every time, so the classes cannot be trusted; no result
 LATCH-DONE status=fail
-PARTIAL_EVERY=97 FAULT_FROM=1040
+PARTIAL_EVERY=97 FAULT_FROM=1041
 LATCH-OFFSET pass=1 o_lines=-256.000 n=5 next=4 later=0 never=0 mixed=1 bad=0 ...
 LATCH-RESULT pass=1 none reason=not_monotonic monotonic=0
 LATCH-DONE status=ok
 ```
 
-Partial frames, one harmless and ten not. `first_no_next_w_ns` is the write time
-of an offset whose writes were all taken in time (`cur_f1_b=10`); only the
-picture of a later frame was broken. A fault that hits one offset in every
-repeat was chosen to show this; it needs a period of 54 frames in pass 2.
+Partial frames at the offsets next to the deadline. In the first two runs the
+writes were all taken in time (`cur_f1_b=10`); only the picture of a later frame
+was broken. A fault that hits one offset in every repeat needs a period of 61
+frames in pass 2. Each time the window gets one step wider and contains the
+deadline.
 
 ```
-PARTIAL_EVERY=100000 FAULT_FROM=1846
+PARTIAL_EVERY=100000 FAULT_FROM=1884
 LATCH-OFFSET pass=2 o_lines=-5.500 n=10 next=9 later=0 never=0 mixed=1 bad=0 ...
-LATCH-RESULT pass=2 last_all_next_w_ns=-71880 first_no_next_w_ns=-60560 monotonic=1
-LINES=20 PARTIAL_EVERY=54 FAULT_FROM=1846
+LATCH-RESULT pass=2 last_all_next_w_ns=-71880 first_no_next_w_ns=-60440 monotonic=1
+LINES=20 PARTIAL_EVERY=61 FAULT_FROM=1884
 LATCH-OFFSET pass=2 o_lines=-22.000 n=10 next=0 later=0 never=0 mixed=10 bad=0 disagree=10 cur_f1_b=10 w_ns_min=-268040 w_ns_max=-267440
-LATCH-RESULT pass=2 last_all_next_w_ns=-291960 first_no_next_w_ns=-268040 monotonic=1
-LATCH-DONE status=ok
+LATCH-RESULT pass=2 last_all_next_w_ns=-291960 first_no_next_w_ns=-243800 monotonic=1
+LINES=20 PARTIAL_EVERY=61 FAULT_FROM=1891
+LATCH-OFFSET pass=2 o_lines=-20.000 n=10 next=0 later=0 never=0 mixed=10 bad=0 disagree=0 cur_f1_b=0 w_ns_min=-243840 w_ns_max=-243200
+LATCH-RESULT pass=2 last_all_next_w_ns=-267400 first_no_next_w_ns=-219320 monotonic=1
 ```
 
 ## Build

@@ -9,8 +9,9 @@ how often one frame later. It implements the design in §5 of
 [`docs/precomposition-latch-budget.md`](../../../docs/precomposition-latch-budget.md).
 
 **Status: host build only, not run on a board** (2026-12-30). **Nothing is
-measured yet**, and that includes the `LATCH-SETUP` lines added on 2026-12-31;
-no number in this file is a board figure.
+measured yet**, and that includes the `LATCH-SETUP` lines added on 2026-12-31
+and the `LATCH-SEQ` and `LATCH-PARITY` lines added on 2027-01-01; no number in
+this file is a board figure.
 
 **Portability and timing evidence only.** It never counts toward M1 to M3 and
 does not choose the M3-06 third target; that stays the owner's decision. There
@@ -58,8 +59,8 @@ that was built in.
 | `CONFIG_BOOT_DELAY` | 45000 | ms of uptime before the header, to attach the console again after a power cycle. `main` waits for it itself, as in [`../rt1170_blend_bench`](../rt1170_blend_bench/README.md) ("Boot delay"). `LATCH-BOOT` and driver messages come before it. |
 
 With the defaults expect 5 to 6 minutes from reset to `LATCH-DONE` (inferred:
-2200 trials of 6 frames at 16 to 17 ms, and about 300 kB of log at 115200
-baud).
+2200 trials of 6 frames and 1050 frames between them at 16 to 17 ms, and about
+310 kB of log at 115200 baud).
 
 ### Host build 2026-12-30 (task image)
 
@@ -80,6 +81,10 @@ and 63592 B for B, no compiler warning.
 With `poll_gap_ns_max` (2027-01-01), FLASH for A and B: 63504 B and 63700 B with
 `rk055hdmipi4ma0`, 67760 B and 67956 B with `rk055hdmipi4m`. All four builds
 exited 0 with no compiler warning.
+
+With the frames between the trials and the parity lines (2027-01-01), FLASH for
+A and B: 64224 B and 64424 B with `rk055hdmipi4ma0`, 68480 B and 68680 B with
+`rk055hdmipi4m`. All four builds exited 0 with no compiler warning.
 
 ## The page's method in the code
 
@@ -103,10 +108,10 @@ All functions are in [`src/main.c`](src/main.c).
 | §5.3 step 2 | VSYNC after frame-done | `on_event`, `calibrate_period` |
 | §5.3 steps 3 and 4 | CRC of A and B over 100 frames each; `CUR_BUF` and `NEXT_BUF` read back | `watch_buffer`, `calibrate_crc`; stops with `status=fail` if the CRC is not stable and different, or the addresses do not read back |
 | §5.4 step 1 | Restore A, wait 3 frame-done events, check `CUR_BUF` | `run_trial`, part 1 |
-| §5.4 step 3 | Poll `CUR_BUF` until B or 3 periods | `run_trial`, part 3 |
+| §5.4 step 3 | Poll `CUR_BUF` until B or the event `F3`. The page says 3 periods, which can end after `F4`: the next trial would then start a frame late | `run_trial`, part 3 |
 | §5.4 step 4 | Records at `F1`, `F2`, `F3` | `on_event` (`ring`), `run_trial`, part 4 |
 | §5.4 | Classes by CRC; `disagree` | `classify`, `run_pass` |
-| §5.5 | Pass 1 (26 offsets, 50 repeats), pass 2 (9 offsets, 100 repeats), round-robin; pass 2 skipped when pass 1 gives no pair or is not monotonic | `coarse_lines`, `run_pass`, `measure` |
+| §5.5 | Pass 1 (26 offsets, 50 repeats), pass 2 (9 offsets, 100 repeats), round-robin; pass 2 skipped when pass 1 gives no pair or is not monotonic. Not in the page: 7 trials of each round start one frame later | `coarse_lines`, `pick_extra`, `run_pass`, `measure` |
 | §5.6 | Output and result | `run_pass`, `print_cur_change`, `print_result` |
 
 Left out:
@@ -131,6 +136,8 @@ Differences from §5.6 and additions:
 - **The control decides:** if offset -656 is not `next` every time, the app
   prints no result and fails. A `CRC_STAT` that lags by a frame, which the CRC
   calibration cannot see, would show there.
+- **Mixed trials:** the page's first offset where no trial was `next` must also
+  have no `mixed` trial here ("An offset with mixed trials").
 - **Counter guard** of the blend bench (`dwt_init`, `span_ok`): each trial and
   every 100 calibration frames are compared with the uptime, and a stopped
   counter ends the run with `status=fail`.
@@ -168,7 +175,10 @@ LATCH-CAL crc_a=<hex> crc_b=<hex> crc_stable=<0|1> readback_ok=<0|1>
 LATCH-CAL irq_latency_ns=<n>
 LATCH-CAL poll_gap_ns_max=<n>
 LATCH-TRIAL pass=<1|2> o_lines=<decimal> rep=<n> w_ns=<n> cur_lo_ns=<n> cur_hi_ns=<n|none> cur=<3 letters> crc=<3 letters> class=<next|later|never|mixed|bad>
+LATCH-SEQ pass=<1|2> seed=<n> trial_frames=6 extra=<one 0 or 1 per offset> round_frames=<n> f1_first=<n> f1_last=<n>
 LATCH-OFFSET pass=<1|2> o_lines=<decimal> n=<n> next=<n> later=<n> never=<n> mixed=<n> bad=<n> disagree=<n> cur_f1_b=<n> w_ns_min=<n> w_ns_max=<n>
+LATCH-PARITY pass=<1|2> o_lines=<decimal> even_next=<n> even_later=<n> even_never=<n> even_mixed=<n> even_bad=<n> odd_next=<n> odd_later=<n> odd_never=<n> odd_mixed=<n> odd_bad=<n> depends=<0|1>
+LATCH-PARITY pass=<1|2> dependent_offsets=<n>
 LATCH-CUR n=<n> change_ns_lo=<n> change_ns_hi=<n>
 LATCH-RESULT pass=<1|2> last_all_next_w_ns=<n> first_no_next_w_ns=<n> monotonic=1
 LATCH-INFO underflow_events=<n> store_ns_max=<n>
@@ -197,26 +207,81 @@ and `LATCH-ERROR ...`, which says why a run failed.
 - **`cur`, `crc`:** the buffer in `CUR_BUF` and the frame CRC at `F1`, `F2`,
   `F3`: `A`, `B` or `?`.
 - **`cur_lo_ns`, `cur_hi_ns`:** the last read of `CUR_BUF` that gave A (the
-  write, if there was none) and the first that gave B.
+  write, if there was none) and the first that gave B; `none` if no read up to
+  `F3` did.
 - **`disagree`:** trials with B in `CUR_BUF` but A by CRC in the same record.
   Not a fault of the run: it is expected if the address is copied before the
   handler runs, because the frame that just ended was still A.
 - **`cur_f1_b`:** trials with B already in `CUR_BUF` at `F1`. For the `next`
   trials written before the boundary it answers whether the driver's test
   succeeds at the first frame-done (page §2.4).
+- **`LATCH-SEQ`:** which frames the trials of the pass met ("Which frames a trial
+  meets"). `f1_first` and `f1_last` are the frame numbers of `F1` in the first
+  and the last trial, as counted by the callback.
+- **`LATCH-PARITY`:** the classes of each offset, split by whether the frame
+  number of `F1` is even or odd. `depends=1`: the share of one class differs by
+  3/4 or more between the two, with at least 2 trials of each. Which of the two
+  is called even has no meaning. `dependent_offsets` counts these offsets.
 - **`LATCH-CUR`:** when `CUR_BUF` changed, over the control trials: smallest
   `cur_lo_ns`, largest `cur_hi_ns`. The handler's run time widens it.
 - **`LATCH-RESULT`:** the latest write of the last offset where every trial was
-  `next`, and the earliest write of the first offset where none was. The latch
-  point lies between them, apart from the delays in "The widened window". Pass 2
-  is the finer one.
+  `next`, and the earliest write of the first offset where none was `next` or
+  `mixed`. The latch point lies between them, apart from the delays in "The
+  widened window". Pass 2 is the finer one.
 - **Reasons for no result:** `bad_trials`, `not_monotonic`,
-  `no_offset_all_next`, `no_offset_without_next`, `write_times_overlap`.
+  `no_offset_all_next`, `no_offset_without_next`, `only_mixed_without_next`
+  (every offset without `next` has `mixed` trials), `write_times_overlap`.
 
 `status=ok` means that every step ran, the control held and no trial was bad.
 It does not mean that a result was found: read the `LATCH-RESULT` lines. If the
 log stops after `LATCH-BOOT`, a display driver hung in its init (see
 `../rt1170_vsync_probe`).
+
+## Which frames a trial meets
+
+A trial lasts 6 frames whatever its class: it ends at `F3`, and the next one
+starts there. Until 2027-01-01 nothing came between two trials, so an
+offset came again after 54 frames (pass 2) or 156 (pass 1) and met the same one
+of two alternating latch points every time. In the emulator that gave a `g` too
+short by 15 us, with `status=ok`.
+
+Now 7 trials of each round over the offsets start one frame later. A small
+generator with the fixed seed 1 picks them; `extra=` shows the pick. The pick is
+the same in every round of a pass, so that an offset comes again after exactly
+one round: **61 frames in pass 2 and 163 in pass 1, both prime.** An offset
+therefore meets the frames of a shorter period in turn, each equally often give
+or take one. With an even number of repeats, half of its trials are in even
+frames and half in odd ones. A new pick for every round would be less even.
+
+A latch point that alternates now shows as offsets with `next` and `later`
+trials and `depends=1`; they lie inside the window, which is then the range of
+the latch points. Other periods show as such offsets with `depends=0`.
+
+**What a period can still hide:**
+
+- **61 frames, in pass 2** (163 in pass 1): an offset meets the same frame of the
+  period in every repeat. Of a multiple of 61 it meets only every 61st frame.
+  Neighbouring offsets meet other frames, so the result can be `not_monotonic`,
+  but it can also be a figure that is wrong.
+- **A period longer than the repeats** (100 in pass 2, 50 in pass 1): an offset
+  meets only some of its frames. With fewer repeats this starts earlier. All
+  other periods up to the number of repeats are met completely.
+- **A rare latch point without a pattern** is met by chance only.
+- **A latch point that depends on the trial,** not on the frame: every trial does
+  the same writes in the same order.
+- **The calibration:** `irq_latency_ns` is one median for all frames. If the
+  latency alternates, the times are off by the difference.
+
+## An offset with mixed trials
+
+`mixed` says that the picture of a frame was neither buffer, or that the order
+was unexpected. It does not say that the write came too late. So such an offset
+never gives `first_no_next_w_ns`: **the next offset with no `next` and no
+`mixed` trial does.** This was chosen over printing no figure because it can only
+widen the window, and one disturbed trial in a long run does not cost the
+result. If no such offset follows, there is no figure
+(`only_mixed_without_next`). An offset with a `mixed` trial is not one where
+every trial was `next` either, so `g` can only get longer.
 
 ## The set-up lines
 
@@ -281,7 +346,7 @@ printed one is on the safe side.
 
 [`scripts/rt1170-latch-report.py`](../../../scripts/rt1170-latch-report-README.md)
 prints both windows. In an emulator with a known deadline the widened window
-contained it in all ten runs, the other one in four
+contained it in all ten runs, the other one in three
 ([`../mps2_an500_latch_probe`](../mps2_an500_latch_probe/README.md)).
 
 It covers only those two delays. It does **not** cover:
@@ -291,7 +356,8 @@ It covers only those two delays. It does **not** cover:
 - the time a store needs from the core to the register, if that lasts beyond the
   counter read after it (no barrier);
 - an error of the mean frame interval, which the phases are taken against;
-- a latch point that moves, for example with the bus load.
+- a latch point that moves, for example with the bus load, except as in "Which
+  frames a trial meets".
 
 ## Limits
 
