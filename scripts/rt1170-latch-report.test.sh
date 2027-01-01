@@ -14,11 +14,42 @@ fail() {
 }
 
 # The generator writes the logs in the app's line formats, with counts and
-# result lines that agree with the trials.
+# result lines that agree with the trials. Every line is checked against the
+# printk formats in the app's source.
 cat >"$dir/gen.py" <<'EOF'
+import re
 import sys
 
 d = sys.argv[1]
+with open(sys.argv[2]) as f:
+    source = f.read()
+
+
+def formats():
+    """The app's printk formats as (regex, ends the line)."""
+    conv = {"d": "-?[0-9]+", "u": "[0-9]+", "x": "[0-9a-f]+", "s": ".*", "c": "."}
+    for m in re.finditer(r'\bprintk\(\s*((?:"(?:[^"\\]|\\.)*"\s*|PRId64\s*)+)', source):
+        text = "".join(a or "d" for a, _ in
+                       re.findall(r'"((?:[^"\\]|\\.)*)"|(PRId64)', m.group(1)))
+        end = text.endswith("\\n")
+        parts = re.split(r"%[0-9]*([duxsc])", text[:-2] if end else text)
+        yield re.compile("".join(conv[s] if i % 2 else re.escape(s)
+                                 for i, s in enumerate(parts))), end
+
+
+FORMATS = list(formats())
+
+
+def from_app(lines):
+    """Stops if the app cannot print one of the lines. A format that another
+    printk continues only has to match the start."""
+    for s in lines:
+        if not any(f.fullmatch(s) if end else s.startswith("LATCH-") and f.match(s)
+                   for f, end in FORMATS):
+            sys.exit("FAIL: no printk format of the app gives: " + s)
+    return lines
+
+
 CRC = {"next": "ABB", "later": "AAB"}
 
 
@@ -47,7 +78,7 @@ def one_pass(p, spec, reps, trials):
     return out
 
 
-def run(latency="1500", trials=True, last=-4, none=False):
+def run(latency="1500", trials=True, last=-4, none=False, gap="700"):
     out = [
         "LATCH-BOOT app=rt1170_latch_probe starting display drivers",
         "LATCH-PROBE v1 board=mimxrt1170_evk@B/mimxrt1176/cm7 panel=himax,hx8394 "
@@ -63,6 +94,8 @@ def run(latency="1500", trials=True, last=-4, none=False):
                    "interrupt disabled; times are relative to the callback)")
     else:
         out.append("LATCH-CAL irq_latency_ns=" + latency)
+        if gap is not None:
+            out.append("LATCH-CAL poll_gap_ns_max=" + gap)
     if none:
         out += one_pass(1, [(-16, 4), (-4, 4), (0, 4)], 4, trials)
         out += ["LATCH-RESULT pass=1 none reason=no_offset_without_next monotonic=1",
@@ -78,7 +111,7 @@ def run(latency="1500", trials=True, last=-4, none=False):
                    "monotonic=1" % (last * 1000 + 1))
     out += ["LATCH-INFO underflow_events=0 store_ns_max=40",
             "LATCH-DONE status=ok"]
-    return out
+    return from_app(out)
 
 
 def write(name, lines, end="\r\n"):
@@ -90,6 +123,8 @@ write("found.log", run())
 write("second.log", run(last=-8))
 write("nolat.log", run(latency=None))
 write("none.log", run(none=True))
+write("nogap.log", run(gap=None))
+write("zerogap.log", run(gap="0"))
 write("notrials.log", run(trials=False))
 write("lf.log", run(), "\n")
 noisy = []
@@ -122,6 +157,11 @@ drop("losttrial.log", "LATCH-TRIAL pass=1")
 drop("lostoffset.log", "LATCH-OFFSET pass=2")
 drop("lostpass2.log", "LATCH-RESULT pass=2")
 drop("lostlatency.log", "LATCH-CAL irq_latency_ns")
+drop("nostore.log", "LATCH-INFO underflow_events")
+edit("badgap.log", "LATCH-CAL poll_gap_ns_max", "=700", "=-700")
+edit("gaponly.log", "LATCH-CAL irq_latency_ns", "1500", "unavailable (x)")
+i = good.index("LATCH-CAL poll_gap_ns_max=700")
+write("twogaps.log", good[:i] + good[i:i + 1] + good[i:])
 edit("result.log", "LATCH-RESULT pass=2", "w_ns=-3999", "w_ns=-399")
 edit("malformed.log", "LATCH-CAL frames", "t_ns_median=1", "t_ns_median=x")
 write("two.log", good + good)
@@ -134,7 +174,7 @@ def setup(flags="1 0 1 0 0 1"):
            "LATCH-SETUP write=3 buf=A ns=16670000",
            "LATCH-SETUP flags wait_ms=100 ctrl1=0x00074300 " +
            " ".join("%s=%s" % p for p in zip(names, flags.split()))]
-    return good[:3] + new + good[3:]
+    return good[:3] + (from_app(new) if "x" not in flags else new) + good[3:]
 
 
 write("setup.log", setup())
@@ -146,7 +186,7 @@ write("setupnoflags.log", [s for s in setup() if "SETUP flags" not in s])
 write("setupbad.log", setup("x 0 1 0 0 1"))
 write("setuptwice.log", setup()[:4] + setup()[3:])
 EOF
-python3 -I "$dir/gen.py" "$dir" || exit 1
+python3 -I "$dir/gen.py" "$dir" "$here/../tests/board/rt1170_latch_probe/src/main.c" || exit 1
 
 # ok NAME LOG...: exit 0, output in $dir/out.
 ok() {
@@ -181,14 +221,33 @@ has '| 2 | -2.000 | -2000 | -1999 | 2 | 1 | 1 | 0 | 0 | 2 |'
 has '| found.log | 2 | 2499 | 1500 | the frame-done event |'
 has 'checked against the trials'
 lacks 'Spread of g'
+# The first no-next write is at 0 ns: -(0 + 1500), widened by 700 + 40.
+has '| found.log | 2 | -1500 to 2499 | 700 | 40 | -2240 to 2499 | - |'
 cp "$dir/out" "$dir/found.out"
 
 ok 'no latency' nolat.log
 has '| nolat.log | 2 | 3999 | unavailable | relative to the callback (latency not subtracted) |'
+has '| nolat.log | 2 | 0 to 3999 | - | 40 | none | irq_latency_ns is unavailable |'
+
+# Without the poll interval or the store time there is no widened window, and
+# the rest of the report is the same.
+ok 'no poll interval' nogap.log
+has '| nogap.log | 2 | 2499 | 1500 | the frame-done event |'
+has '| nogap.log | 2 | -1500 to 2499 | - | 40 | none | no poll_gap_ns_max line in the log |'
+sed -e 's/nogap\.log/found.log/' -e '/^## Window of/,$d' "$dir/out" >"$dir/a"
+sed '/^## Window of/,$d' "$dir/found.out" | cmp -s - "$dir/a" ||
+    fail 'the poll interval changes the rest of the report'
+ok 'no store time' nostore.log
+has '| nostore.log | 2 | -1500 to 2499 | 700 | - | none | no store_ns_max in the log |'
+refused 'poll interval 0' 'malformed line' zerogap.log
+refused 'negative poll interval' 'malformed line' badgap.log
+refused 'poll interval without latency' 'without an irq_latency_ns figure' gaponly.log
+refused 'second poll interval' 'second poll_gap_ns_max line' twogaps.log
 
 ok 'none' none.log
 has '| none.log | 1 | - | - | none: no_offset_without_next |'
 has '| none.log | 1 | - | - | no figure: no_offset_without_next |'
+has '| none.log | 1 | - | - | - | - | no figure: no_offset_without_next |'
 
 ok 'no trials' notrials.log
 has 'not checked (no trial lines)'

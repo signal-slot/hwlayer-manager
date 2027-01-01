@@ -77,6 +77,10 @@ warning. With `rk055hdmipi4ma0`, Kconfig prints the upstream warning about
 With the set-up lines (2026-12-31), `rk055hdmipi4ma0` only: FLASH 63396 B for A
 and 63592 B for B, no compiler warning.
 
+With `poll_gap_ns_max` (2027-01-01), FLASH for A and B: 63504 B and 63700 B with
+`rk055hdmipi4ma0`, 67760 B and 67956 B with `rk055hdmipi4m`. All four builds
+exited 0 with no compiler warning.
+
 ## The page's method in the code
 
 All functions are in [`src/main.c`](src/main.c).
@@ -94,7 +98,7 @@ All functions are in [`src/main.c`](src/main.c).
 | §5.2 | `F0`, `F1`: `CYCCNT` first thing in the callback; `T`: the median | `on_event`, `calibrate_period` |
 | §5.2 | Store at `F0 + T + o * T / VTOTAL`, by busy-waiting | `run_trial`, part 2 |
 | §5.2 | `W`: `CYCCNT` before and after the store, under `irq_lock` | `run_trial`, part 2. `w_ns` is the reading before; `store_ns_max` is the longest difference |
-| §5.2, §5.3 step 5 | Interrupt latency: poll the flag with IRQ 54 disabled, 100 frames, compare phases | `calibrate_latency`, `phase` (modulo the mean interval, which drifts less than the median) |
+| §5.2, §5.3 step 5 | Interrupt latency: poll the flag with IRQ 54 disabled, 100 frames, compare phases | `calibrate_latency`, `phase` (modulo the mean interval, which drifts less than the median). Not in the page: the longest interval between two polls, `poll_gap_ns_max` |
 | §5.3 step 1 | 600 frame-done intervals | `calibrate_period` |
 | §5.3 step 2 | VSYNC after frame-done | `on_event`, `calibrate_period` |
 | §5.3 steps 3 and 4 | CRC of A and B over 100 frames each; `CUR_BUF` and `NEXT_BUF` read back | `watch_buffer`, `calibrate_crc`; stops with `status=fail` if the CRC is not stable and different, or the addresses do not read back |
@@ -162,6 +166,7 @@ LATCH-CAL frames=600 t_ns_min=<n> t_ns_median=<n> t_ns_max=<n> off_by_a_line=<n>
 LATCH-CAL vsync_after_done n=<n> ns_min=<n> ns_median=<n> ns_max=<n>
 LATCH-CAL crc_a=<hex> crc_b=<hex> crc_stable=<0|1> readback_ok=<0|1>
 LATCH-CAL irq_latency_ns=<n>
+LATCH-CAL poll_gap_ns_max=<n>
 LATCH-TRIAL pass=<1|2> o_lines=<decimal> rep=<n> w_ns=<n> cur_lo_ns=<n> cur_hi_ns=<n|none> cur=<3 letters> crc=<3 letters> class=<next|later|never|mixed|bad>
 LATCH-OFFSET pass=<1|2> o_lines=<decimal> n=<n> next=<n> later=<n> never=<n> mixed=<n> bad=<n> disagree=<n> cur_f1_b=<n> w_ns_min=<n> w_ns_max=<n>
 LATCH-CUR n=<n> change_ns_lo=<n> change_ns_hi=<n>
@@ -172,13 +177,21 @@ LATCH-DONE status=<ok|fail>
 ```
 
 Other forms: `LATCH-CAL vsync_after_done unavailable (...)`,
-`LATCH-CAL irq_latency_ns=unavailable (...)`, `LATCH-CUR none (...)`,
+`LATCH-CAL irq_latency_ns=unavailable (...)` (then there is no
+`poll_gap_ns_max` line), `LATCH-CUR none (...)`,
 `LATCH-RESULT pass=<n> none reason=<word> monotonic=<0|1>`,
 `LATCH-INFO pass=2 skipped: ...`, `LATCH-INFO display_blanking_off returned <n>`
 and `LATCH-ERROR ...`, which says why a run failed.
 
 - **The frame period seen** is `t_ns_median`. `off_by_a_line` counts intervals
   more than a line away from it.
+- **`irq_latency_ns`** is the median phase of the callback minus the median phase
+  of the polled flag. The poll sees the flag late, so it reads low and can even
+  be negative.
+- **`poll_gap_ns_max`** bounds how low. It is the longest time in the polling
+  half from just before one poll of the flag to just before the next, or, for
+  the poll that saw the flag, to the time taken for it. Always above 0. Logs
+  from before 2027-01-01 do not have the line.
 - **`o_lines`** is the nominal offset; `w_ns` is when the write really was.
   They differ near 0, where the frame-done handler delays the write.
 - **`cur`, `crc`:** the buffer in `CUR_BUF` and the frame CRC at `F1`, `F2`,
@@ -195,7 +208,8 @@ and `LATCH-ERROR ...`, which says why a run failed.
   `cur_lo_ns`, largest `cur_hi_ns`. The handler's run time widens it.
 - **`LATCH-RESULT`:** the latest write of the last offset where every trial was
   `next`, and the earliest write of the first offset where none was. The latch
-  point lies between them. Pass 2 is the finer one.
+  point lies between them, apart from the delays in "The widened window". Pass 2
+  is the finer one.
 - **Reasons for no result:** `bad_trials`, `not_monotonic`,
   `no_offset_all_next`, `no_offset_without_next`, `write_times_overlap`.
 
@@ -247,6 +261,38 @@ semaphore count left by the wait would have no effect, because no
 theirs instead of sleeping, so that the idle thread's WFI cannot stop the cycle
 counter; its priority is restored before the callback is registered.
 
+## The widened window
+
+The window for the latch point, in ns before the frame-done flag, is
+`-(first_no_next_w_ns + irq_latency_ns)` to `-(last_all_next_w_ns +
+irq_latency_ns)`. Two delays make a write look earlier than it was: the store
+comes after `w_ns`, by at most `store_ns_max`, and `irq_latency_ns` is too low,
+by at most `poll_gap_ns_max`. So a write that missed the boundary may have come
+later than its figure says, and the near end (the one closer to the flag, or
+further behind it) has to move by both:
+
+```
+-(first_no_next_w_ns + irq_latency_ns) - poll_gap_ns_max - store_ns_max
+```
+
+The far end, `g`, does not move. The same delays can only mean that the last
+write that was always taken came later, so that the true `g` is smaller: the
+printed one is on the safe side.
+
+[`scripts/rt1170-latch-report.py`](../../../scripts/rt1170-latch-report-README.md)
+prints both windows. In an emulator with a known deadline the widened window
+contained it in all ten runs, the other one in four
+([`../mps2_an500_latch_probe`](../mps2_an500_latch_probe/README.md)).
+
+It covers only those two delays. It does **not** cover:
+
+- a callback at `F1` that ran later or earlier than the median callback of the
+  calibration: `irq_latency_ns` is one figure for all trials;
+- the time a store needs from the core to the register, if that lasts beyond the
+  counter read after it (no barrier);
+- an error of the mean frame interval, which the phases are taken against;
+- a latch point that moves, for example with the bus load.
+
 ## Limits
 
 - **Idle core and bus.** A blend that runs at the same time may move the latch
@@ -254,9 +300,11 @@ counter; its priority is restored before the callback is registered.
 - **Registers, not glass.** The CRC is of the frame the eLCDIF sent. The panel
   is not observed.
 - **Relative to the callback.** `irq_latency_ns` corrects for it. The polling
-  sees the flag up to one poll late, so the latency can read slightly low.
+  sees the flag up to one poll late, so the latency reads low, by at most
+  `poll_gap_ns_max` ("The widened window").
 - **`w_ns` is when the core issued the store**, not when it reached the
-  register; no barrier is used, as in the page.
+  register; no barrier is used, as in the page. `store_ns_max` is the longest
+  time between the counter reads around the store.
 - **`CRC_STAT` is an assumption until a board run:** that it is stable and
   different for the two buffers without extra set-up. The app checks it first.
 - **Clock:** ns figures scale with `core_hz`, a register reading. To check it,
