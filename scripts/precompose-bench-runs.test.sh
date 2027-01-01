@@ -106,6 +106,44 @@ for pair in mismatch:"differs from" missing:"appears in only one" path:"unknown 
         bad "bad-$n (rc $rc)"
     fi
 done
+# --pair-cases: case names as the harness prints them, with the path at the end.
+py "$tool" "$fx/good-suffixed-1.log" "$fx/good-suffixed-2.log" > "$root/plain" 2> "$root/err"; rc=$?
+[ $rc -eq 0 ] && ok "suffixed set exits 0 without the flag" || bad "suffixed set rc $rc"
+[ "$(grep -c '^| 64x64-.*| n/a | n/a |$' "$root/plain")" -eq 10 ] && ok "no ratios without the flag" || bad "ratios without the flag"
+py "$tool" --pair-cases "$fx/good-suffixed-1.log" "$fx/good-suffixed-2.log" > "$root/out" 2> "$root/err"; rc=$?
+[ $rc -eq 0 ] && ok "suffixed set exits 0 with the flag" || bad "paired set rc $rc"
+# opaque has every partner; premul100 has no shadow row; premul25 has no blend+sync row.
+for row in "opaque-blend+sync blend+sync 0.50 0.25" "opaque-heap heap 0.50 0.25" \
+    "opaque-shadow-blend shadow-blend 0.50 0.25" "opaque-shadow-copy shadow-copy 0.50 0.25" \
+    "opaque-shadow shadow 0.50 0.25" "premul100-blend+sync blend+sync n/a 0.20" "premul100-heap heap n/a 0.20" \
+    "premul25-heap heap n/a n/a" "premul25-shadow shadow n/a n/a"; do
+    set -- $row
+    grep -F "| 64x64-$1 | $2 |" "$root/out" | grep -qF "| $3 | $4 |" && ok "paired $1 row" || bad "paired $1 row"
+done
+grep -q '^Verdict: OK, 2 runs, 10 cases$' "$root/out" && ok "paired verdict" || bad "paired verdict"
+# Only the two ratio columns may differ.
+sed 's/ [^|]* | [^|]* |$//' "$root/plain" > "$root/plain-cut"; sed 's/ [^|]* | [^|]* |$//' "$root/out" > "$root/paired-cut"
+cmp -s "$root/plain-cut" "$root/paired-cut" && ok "flag changes only the ratios" || bad "flag changes more than the ratios"
+py "$tool" "$fx/good-suffixed-1.log" "$fx/good-suffixed-2.log" --pair-cases > "$root/last" 2> "$root/err"; rc=$?
+[ $rc -eq 0 ] && cmp -s "$root/out" "$root/last" && ok "flag after the logs" || bad "flag after the logs (rc $rc)"
+# A name without the suffix is its own key, so shared-name logs print as before.
+py "$tool" "$fx/good-shadow-1.log" "$fx/good-shadow-2.log" > "$root/plain"
+py "$tool" --pair-cases "$fx/good-shadow-1.log" "$fx/good-shadow-2.log" > "$root/out" 2> "$root/err"; rc=$?
+[ $rc -eq 0 ] && cmp -s "$root/plain" "$root/out" && ok "shared names unchanged by the flag" || bad "shared names (rc $rc)"
+# Two rows with one pairing key and path: refused with the flag only.
+py "$tool" --pair-cases "$fx/bad-duplicate-key-a.log" "$fx/bad-duplicate-key-b.log" > "$root/out" 2> "$root/err"; rc=$?
+[ $rc -eq 1 ] && [ ! -s "$root/out" ] && grep -q 'duplicate pairing key 64x64-opaque path shadow' "$root/err" \
+    && ok "duplicate key refused" || bad "duplicate key (rc $rc)"
+py "$tool" "$fx/bad-duplicate-key-a.log" "$fx/bad-duplicate-key-b.log" > /dev/null 2>&1; [ $? -eq 0 ] \
+    && ok "duplicate key accepted without the flag" || bad "duplicate key without the flag"
+
+for flag in --pair --pair-cases=1 -p --help; do
+    py "$tool" "$flag" "$fx/good-suffixed-1.log" "$fx/good-suffixed-2.log" > "$root/out" 2> "$root/err"; rc=$?
+    [ $rc -eq 2 ] && [ ! -s "$root/out" ] && grep -q '^usage: ' "$root/err" \
+        && ok "unknown flag $flag exits 2" || bad "unknown flag $flag (rc $rc)"
+done
+py "$tool" --pair-cases "$fx/good-suffixed-1.log" > /dev/null 2>&1; [ $? -eq 2 ] && ok "flag with one log exits 2" || bad "flag with one log"
+
 py "$tool" "$fx/good-1.log" > /dev/null 2>&1; [ $? -eq 2 ] && ok "one log exits 2" || bad "one log"
 py "$tool" > /dev/null 2>&1; [ $? -eq 2 ] && ok "usage exits 2" || bad "usage"
 py "$tool" "$fx/good-1.log" "$root/nonexistent" > /dev/null 2>&1; [ $? -eq 2 ] && ok "missing file exits 2" || bad "missing file"
