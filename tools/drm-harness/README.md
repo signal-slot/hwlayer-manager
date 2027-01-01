@@ -177,7 +177,9 @@ Limits (read from source):
   the script's `latched_us` (from `latency_us`).
 - A driver without a vertical blank counter reports sequence 0 for every flip;
   `flip_seq_diff` is then `n/a`, with an `NA` line.
-- No board run has been made with the flag yet.
+- Board runs with the flag were made on 2026-12-31 on the Raspberry Pi 5,
+  NanoPC-T6, OK3572-C, SL1680, STM32MP257F-DK and reTerminal CM4; see
+  [`docs/precomposition-presented-frames.md`](../../docs/precomposition-presented-frames.md).
 
 ## Rows, exit codes and a board run
 
