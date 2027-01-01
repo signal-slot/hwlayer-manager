@@ -391,8 +391,10 @@ and `shadow` medians agree with 2026-12-27 to within 0.12 % at 1920x1080 opaque
 (inferred). The two T6 rows of 2026-12-29 are cpu6 (the other A76 pair, within
 1 % of cpu4 on every large case) and cpu2 (another A55 core, 1 to 4 % slower
 than cpu0; whether that is the core or the session was not separated). The
-T6 cpu6 small cases spread 42 to 81 % over runs as on cpu4; the 1920x1080 rows
-above are firm. The mapping attribute is **not measured** on these pages.
+T6 cpu6 small cases spread 42 to 81 % over runs as on cpu4. In the three
+1920x1080 rows of 2026-12-29 in Table 9.1a the spreads over runs are under 2 %,
+except `shadow` on the T6 cpu6 (5.63 %). The mapping attribute is **not
+measured** on these pages.
 
 The Nano row (observed 2026-12-31; ratios inferred): governor `performance`,
 restored to `ondemand` afterwards; 1500000 kHz in all 5630 clock samples; one
@@ -435,8 +437,10 @@ reference run of the page (30 iterations). `shadow-heapsrc : blend+sync` for the
 T6 is computed here from the page's medians (21.065 / 592.493 and 51.238 /
 426.137 ms); the X2 value is the page's. On the 64x64 and 256x256 rows of the
 T6 A76, `shadow` and `shadow-refresh` spread 43 to 77 % over runs (cause **not
-measured**); the 1920x1080 rows above are firm. The X2 ran unpinned (no
-`taskset`), as on 2026-12-26, so core migration is possible.
+measured**). In the 1920x1080 rows of Table 9.1c the spreads over runs are
+under 2 %, except `shadow` on the T6 A76 (2.22 %) and on its cpu6 (5.63 %) and
+`shadow-refresh` on the SL1680 (2.47 %). The X2 ran unpinned (no `taskset`), as
+on 2026-12-26, so core migration is possible.
 
 Table 9.1d, `shadow` under `ondemand` and under `performance`, 1920x1080
 opaque, median ms (spread over runs); each board's `ondemand` set is the
@@ -1229,8 +1233,10 @@ computed and so inferred):
 
 So on every board that ran it, the shadow plus copy takes 0.27 to 0.64 of the
 in-place mapped blend for opaque and premul100 overlays and 0.40 to 0.83 for
-premul25, and the differences are many times the run-to-run spread (observed
-numbers; the ratios and the "beats" are inferred from them). The copy is not
+premul25, and the differences are many times the run-to-run spread, except
+against `blend+sync` in the four OK3572-C rows of Table 9.1a, where they are 34
+to 47 % of it with spreads of 18.05 to 21.49 % (observed numbers; the ratios,
+the percentages and the "beats" are inferred from them). The copy is not
 what costs: 1.3 to 5.8 ms per full frame, 0.5 to 1.6 % of the shadow time for
 opaque and premul100 (up to 2.9 % for premul25, on the T6 A76). The
 gain is smaller where the heap-to-mapped gap is smaller (the A55, the X2, the
