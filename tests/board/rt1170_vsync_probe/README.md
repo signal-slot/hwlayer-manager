@@ -193,3 +193,14 @@ The app cannot report a status then.
 
 Flash path and console are facts of the board session and are not recorded
 here.
+
+Save the console output of one run to a file and, from the repository root,
+with the date of the run:
+
+```sh
+python3 -I scripts/rt1170-vsync-report.py --date YYYY-MM-DD console.log
+```
+
+It checks the log and prints the intervals, the refresh rate and the nearest
+candidate as Markdown, or refuses the log
+([`scripts/rt1170-vsync-report-README.md`](../../../scripts/rt1170-vsync-report-README.md)).
