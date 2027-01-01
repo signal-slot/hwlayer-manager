@@ -816,12 +816,16 @@ T6 (A76 10.2 ms on 2026-12-25 and 16.3 ms on 2026-12-26, narrowly; A55 13.4 to
 A73 22.2 ms, observed 2026-12-25), the AM62P (24.7 ms, observed 2026-12-27) or
 the A35 (20.9 ms, observed 2026-12-24); the periods of the modes the Pi 4 and
 AM62P show (16.647 and 16.994 ms) give the same result (inferred). The shadow
-path fits 256x256 opaque on the
+path fits 256x256 opaque on every board and core type of the table, and misses on
+none (medians with a mapped overlay source; fits inferred): on the
 Pi 5 (4.1 ms), the T6 A76 (5.0 ms), the T6 A55 (7.3 ms), the A35 (11.6 ms) and
-the X2 (8.8 ms) (observed 2026-12-26), and on the OK3572-C (A53 9.3 ms, A73
-9.2 ms; [observed 2026-12-27](observed/precompose-bench-ok3572-c-2026-12-27.md))
-and the Pi 4 (9.9 ms;
-[observed 2026-12-27](observed/precompose-bench-rpi4-2026-12-27.md)). Other refresh rates, other outputs and
+the X2 (8.8 ms) (observed 2026-12-26), on the OK3572-C (A53 9.3 ms, A73
+9.2 ms; [observed 2026-12-27](observed/precompose-bench-ok3572-c-2026-12-27.md)),
+the Pi 4 (9.9 ms; [observed 2026-12-27](observed/precompose-bench-rpi4-2026-12-27.md)),
+the SL1680 (9.0 ms; [observed 2026-12-27](observed/precompose-bench-sl1680-2026-12-27.md))
+and the AM62P (13.5 ms; [observed 2026-12-27](observed/precompose-bench-verdin-am62p-2026-12-27.md)),
+and the periods of the modes the Pi 4 and AM62P show give the same result
+(inferred). Other refresh rates, other outputs and
 scenes other than A1-A6 are **not measured**; the cost scales with the covered
 pixels (inferred).
 
