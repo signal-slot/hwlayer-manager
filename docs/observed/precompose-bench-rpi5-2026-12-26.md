@@ -29,7 +29,7 @@ a display result; no KVM or picture was used.
 
 ## Results
 
-Table 1: blend time per overlay, observed 2026-12-26 (Raspberry Pi 5, A76 core 2 at 2400000 kHz under `performance`, median of the five per-run medians, 100 blends each, ms). Every column is a path; the shadow and ratio columns
+Table 1: blend time per overlay, observed 2026-12-26 (Raspberry Pi 5, A76 core 2 at 2400000 kHz under `performance`, median of the five per-run medians, 100 blends each, ms). Every ms column is a path; the ns/px and ratio columns
 are computed, tagged inferred. Full per-row min-max, spread and ns/px:
 [`runs-table.md`](precompose-bench-rpi5-2026-12-26/runs-table.md) (`python3 -I scripts/precompose-bench-runs.py run-1.log
 … run-5.log`, exit 0, `Verdict: OK, 5 runs, 72 cases`). The ratio columns of that tool read `n/a` because the harness
@@ -38,11 +38,11 @@ gives each path its own case name; they were computed from its medians (inferred
 | overlay | covered px | blend ms | blend+sync ms | heap ms | shadow-blend ms | shadow-copy ms | shadow ms (min-max) | blend+sync ns/px | shadow ns/px | shadow : blend+sync | heap : blend+sync |
 |---|---|---|---|---|---|---|---|---|---|---|---|
 | 64x64-opaque | 4096 | 0.787 | 0.788 | 0.035 | 0.258 | 0.003 | 0.262 (0.262-0.262) | 192.5 | 63.9 | 0.332 | 0.044 |
-| 64x64-premul100 | 4096 | 0.796 | 0.797 | 0.038 | 0.273 | 0.003 | 0.277 (0.277-0.277) | 194.6 | 67.6 | 0.348 | 0.048 |
-| 64x64-premul25 | 1024 | 0.229 | 0.230 | 0.013 | 0.099 | 0.003 | 0.102 (0.102-0.105) | 224.3 | 99.9 | 0.443 | 0.057 |
+| 64x64-premul100 | 4096 | 0.796 | 0.797 | 0.038 | 0.273 | 0.003 | 0.277 (0.277-0.277) | 194.6 | 67.6 | 0.347 | 0.047 |
+| 64x64-premul25 | 1024 | 0.229 | 0.230 | 0.013 | 0.099 | 0.003 | 0.102 (0.102-0.105) | 224.3 | 99.9 | 0.445 | 0.056 |
 | 256x256-opaque | 65536 | 12.437 | 12.436 | 0.550 | 4.113 | 0.035 | 4.147 (4.147-4.148) | 189.8 | 63.3 | 0.333 | 0.044 |
 | 256x256-premul100 | 65536 | 12.570 | 12.570 | 0.589 | 4.351 | 0.035 | 4.386 (4.384-4.387) | 191.8 | 66.9 | 0.349 | 0.047 |
-| 256x256-premul25 | 16384 | 3.623 | 3.624 | 0.202 | 1.566 | 0.042 | 1.607 (1.607-1.608) | 221.2 | 98.1 | 0.443 | 0.056 |
+| 256x256-premul25 | 16384 | 3.623 | 3.624 | 0.202 | 1.566 | 0.042 | 1.607 (1.607-1.608) | 221.2 | 98.1 | 0.444 | 0.056 |
 | 1920x120-opaque | 230400 | 48.938 | 48.935 | 1.920 | 14.439 | 0.076 | 14.514 (14.513-14.519) | 212.4 | 63.0 | 0.297 | 0.039 |
 | 1920x120-premul100 | 230400 | 49.404 | 49.401 | 2.053 | 15.264 | 0.076 | 15.340 (15.336-15.350) | 214.4 | 66.6 | 0.311 | 0.042 |
 | 1920x120-premul25 | 57600 | 14.009 | 14.010 | 0.702 | 5.477 | 0.116 | 5.593 (5.591-5.595) | 243.2 | 97.1 | 0.399 | 0.050 |
@@ -69,7 +69,7 @@ The largest spread of any of the 72 rows is 5.9 % (a sub-millisecond row); the 1
 
 - **Shadow plus copy beats the in-place mapped blend on this board (observed, five runs; ratios inferred).** At
   1920x1080 opaque the shadow path takes 132.6 ms against 440.7 ms for the mapped blend+sync, 0.30 times; for premul100
-  0.32 times and for premul25 0.40 times. The same ratio holds at every size (0.30-0.44), so the advantage does not
+  0.32 times and for premul25 0.40 times. The same ratio holds at every size (0.30-0.45), so the advantage does not
   depend on the overlay size. The copy of the covered rectangle into the mapped buffer is cheap: 1.4 ms for a 1920x1080
   opaque overlay (0.67 ns per covered pixel), 1 % of the shadow time. Nearly all of the shadow time is the blend that
   reads the overlay from its mapped buffer (shadow-blend 131.2 ms).
@@ -79,15 +79,16 @@ The largest spread of any of the 72 rows is 5.9 % (a sub-millisecond row); the 1
   almost nothing (observed difference; the attribution to an uncached or write-combined read is inferred, because the
   mapping attribute was not read).
 - **Frame budget at 60 Hz (16.7 ms), computed from Table 1 (inferred).** Full size 1920x1080 opaque: shadow 132.6 ms,
-  mapped 440.7 ms, heap-only 17.3 ms; none fits. Shadow path: 64x64 and 256x256 fit (0.26-4.4 ms), 1920x120 fits
-  (opaque 14.5, premul100 15.3, premul25 5.6 ms), 1920x1080 does not. Mapped blend: 64x64 (0.8 ms) and 256x256
+  mapped 440.7 ms, heap-only 17.3 ms; none fits. Shadow path: 64x64 and 256x256 fit (0.10-4.4 ms), 1920x120 fits
+  (opaque 14.5, premul100 15.3, premul25 5.6 ms), 1920x1080 does not. Mapped blend: 64x64 (0.23-0.8 ms) and 256x256
   (3.6-12.6 ms) fit, 1920x120 (14.0 ms premul25 only; 48.9-49.4 ms opaque and premul100) mostly does not. This says
   nothing about hardware composition.
 - **Sync costs nothing measurable (observed):** blend and blend+sync agree within 0.02 % at the large sizes.
-- **The kind matters per pixel:** premul25 costs 1.15 times opaque per covered pixel mapped (243 against 213 ns at
+- **The kind matters per pixel:** premul25 costs 1.14 times opaque per covered pixel mapped (243 against 213 ns at
   1920x1080) and 1.5 times in heap (12.4 against 8.3 ns) (observed medians, computed).
 - **Stable:** the A76 was at 2.4 GHz in every sample, the temperature stayed 45.75-51.25 °C, and run-to-run spread is
-  below 1 % for the large rows, so the five-run medians are firm for this board and these conditions.
+  below 1 % for the large rows (the 1920x120 and 1920x1080 `shadow-copy` rows reach 3.8 %), so the five-run medians
+  are firm for this board and these conditions.
 - **Not measured:** the attribute of the dumb-buffer mapping (see Session); the other three A76 cores; `ondemand`
   versus `performance` (all five runs ran under `performance`); a separate-buffer form; a case that overlaps the
   frame budget on a real 60 Hz display.
