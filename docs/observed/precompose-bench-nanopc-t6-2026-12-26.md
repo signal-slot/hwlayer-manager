@@ -102,7 +102,7 @@ BENCH case=1920x1080-opaque-shadow dst=1920x1080 src=1920x1080 covered=2073600 p
 - **Shadow plus copy beats the in-place mapped blend on both cores, in every one of the 12 cases** (6 runs, observed
   2026-12-26; ratios computed, inferred). A76: `shadow` is 0.27 to 0.44 of `blend+sync` (1920x1080 opaque 159.1 ms
   against 587.1 ms, 0.27; premul25 full screen 70.3 against 169.3 ms, 0.42). A55: 0.54 to 0.81 (1920x1080 opaque
-  229.5 against 427.2 ms, 0.54; premul25 0.81). The gain is smaller on the A55 because its heap-to-mapped gap is smaller
+  229.5 against 427.2 ms, 0.54; premul25 0.80). The gain is smaller on the A55 because its heap-to-mapped gap is smaller
   (below).
 - **The copy is small.** `shadow-copy` of the covered rectangle into the mapped buffer is 2.1 ms (A76) and 1.3 ms
   (A55) for the full 1920x1080 frame, 0.2 ms or less for 1920x120, 0.06 to 0.07 ms for 256x256, about 0.003 ms for 64x64; at most
