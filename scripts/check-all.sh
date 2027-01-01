@@ -52,7 +52,10 @@
 #                 (precomposition-budget, build-rt1170-apps,
 #                 rt1170-engine-producer-report, rt1170-blend-bench-report,
 #                 rt1170-blend-vs-memory, rt1170-log-pipeline,
-#                 rt1170-frame-bench-report, rt1170-latch-report) and the host
+#                 rt1170-frame-bench-report, rt1170-latch-report,
+#                 rt1170-blend-bounds, rt1170-clock-check,
+#                 rt1170-lcdifv2-report, rt1170-elcdif-underflow-report,
+#                 rt1170-frame-bounds, rt1170-tcm-compare) and the host
 #                 tests under tests/board/ (rt1170_blend_bench/host/extract-test,
 #                 rt1170_mem_bench/host/summary-test,
 #                 rt1170_sync_bench/host/summary-test); all but
@@ -340,7 +343,10 @@ if [ "$lint" -eq 1 ]; then
         build-rt1170-apps: rt1170-engine-producer-report:python3 \
         rt1170-blend-bench-report:python3 rt1170-blend-vs-memory:python3 \
         rt1170-log-pipeline:python3 rt1170-frame-bench-report:python3 \
-        rt1170-latch-report:python3 \
+        rt1170-latch-report:python3 rt1170-blend-bounds:python3 \
+        rt1170-clock-check:python3 rt1170-lcdifv2-report:python3 \
+        rt1170-elcdif-underflow-report:python3 rt1170-frame-bounds:python3 \
+        rt1170-tcm-compare:python3 \
         check-presented-compose-page:python3 \
         presented-compose-summary:python3 presented-frame-terms:python3; do
         t=${tt%%:*}
