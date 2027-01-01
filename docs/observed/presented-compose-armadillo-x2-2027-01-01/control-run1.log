@@ -1,0 +1,10 @@
+harness version=0.1.0 scenario=rotate args="--device /dev/dri/card1 --source kernel-lease --planes= --frame-records --frames 300 rotate"
+lease route=kernel device=/dev/dri/card1 lessee=1 connector=41 connector_name=HDMI-A-1 crtc=37 primary=35 overlays=- objects=3
+session scenario=rotate source=kernel-lease device=/dev/dri/card1 driver=imx-drm profile=generic producers=local
+output index=0 id=37 connector=HDMI-A-1 width=1920 height=1080 refresh_mhz=60000 mode=1920x1080 vrefresh=60 clock_khz=148500 selected=yes
+plane id=35 kind=primary zpos=fixed:0 on_output=yes alpha=false blend_mask=2 scaling=false formats=XR24,AR24,RG16,XB24,AB24,AR15,XR15
+lease_check leased_planes=35 engine_planes=35 not_leased=- leased_not_seen=- outputs=1
+step label=rotate frames=300 buffers_per_plane=3 period_us=16666 expect="white bars sweep across the blue background and the red rectangle"
+rotate_result frames=300 buffers_per_plane=3 presented=0 dropped=0 missed_vblanks=0 latch_timeouts=0 releases=0 order_violations=0 overwrite_avoided=0 assignment_changes=0 planes=- refresh_mhz=60000 period_us=16666 warmup_frames=1 latency_count=0 interval_count=0 validate_count=0 commit_count=0
+resources scenario=rotate wall_ms=29 cpu_user_ms=0 cpu_sys_ms=20 cpu_pct=67.5 rss_kib=1820 peak_rss_kib=1820
+VERDICT rotate FAIL frame 0: validate: Plan(NoPlane { layer: 1, reasons: IN_USE }); 0 of 300 frames presented
