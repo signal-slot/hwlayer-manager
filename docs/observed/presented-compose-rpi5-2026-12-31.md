@@ -19,12 +19,16 @@ serial numbers, UART paths and credentials are left out.
   the `compose` record (inferred).
 - From commit start to flip: 116.3 ms and 116.4 ms, within 7 refresh periods (inferred). Two flips are 7 periods apart in
   all 2990 frames (observed 2026-12-31): 116.7 ms per frame, 8.6 frames per second (inferred).
-- Under `performance` the commit returns 100.1 ms after the previous flip, just past 6 periods (100.0 ms). A blend about
-  1 ms shorter might reach 6 periods (inferred; not measured).
+- Under `performance` the commit returns 100.1 ms after the previous flip, just past 6 periods (100.0 ms). Reaching 6
+  periods needs more than 0.14 ms less, perhaps about 0.75 ms (inferred; not measured; margins under the steady-state
+  tables).
 - Uncomposed on two planes, the same scene flips every period, with a 0.03 ms commit (observed 2026-12-31).
 - The presented blend is 1.032 times (as found) and 1.017 times (`performance`) the bench's 960x540 opaque blend, 98.1 ms (inferred).
 
 ## Set-up
+
+The board model, operating system, kernel version and source commit below are the session's record; the raw files do not
+hold them, so they cannot be checked from the raw data.
 
 | Item | Value | Tag |
 | --- | --- | --- |
@@ -49,7 +53,7 @@ taskset -c 2 ./drm-harness precompose-bench --device /dev/dri/card1 --sizes 960x
 ```
 
 All 18 exited 0 with an empty stderr (observed 2026-12-31). A smoke test of 5 frames per source ran first; it is in no
-figure here. The driver script is printed in `conditions.txt`.
+figure here, and its output is not in the raw files. The driver script is printed in `conditions.txt`.
 
 ## Governor, clock, temperature, throttling
 
@@ -118,6 +122,12 @@ subtractions, inferred. `commit_minus_blend_us` includes printing the `compose` 
 
 ## Steady state, without submission 1
 
+The full outputs of `presented-compose-summary.py --refresh-us 16666` are
+[`summary-asfound.md`](presented-compose-rpi5-2026-12-31/summary-asfound.md),
+[`summary-perf.md`](presented-compose-rpi5-2026-12-31/summary-perf.md) and
+[`summary-control.md`](presented-compose-rpi5-2026-12-31/summary-control.md) (`--control`). The flip-to-flip,
+previous-flip and commit-return rows are not printed by that script; they are subtractions of `frame_times` fields.
+
 Medians over submissions 2 to 300 of each run, then the median, lowest and highest of the run medians. `blend_us`,
 `commit_us` and `flip_seq_diff` are observed 2026-12-31; the other rows are inferred (subtractions, a rounding up).
 
@@ -165,9 +175,14 @@ Where the 7 periods come from (inferred), with the median time from the previous
 
 - The commit returns too late for the 6th flip, so the frame waits for the 7th, 14.9 ms (`asfound`) or 16.6 ms (`perf`) later.
 - 174 of the 2990 steady frames of both sets (7 of 1495 in `asfound`, 167 of 1495 in `perf`) returned less than 100.00 ms
-  after the previous flip and still took 7 periods. That fits a cut-off before the timestamp, as the 0.65 ms above
+  after the previous flip and still took 7 periods. (100.00 and 116.67 ms are 6 and 7 periods of the mode's 60 Hz; with
+  R = 16666 us, 6 periods are 99.996 ms and the counts below it are 148 of 2990: 7 and 141.) That fits a cut-off before the timestamp, as the 0.65 ms above
   suggests. The exact cut-off: not measured.
-- So the blend here sits close to a step: a small saving could change 7 periods into 6. No run showed 6.
+- Margins to 6 periods, from the median return: 1.76 ms (`asfound`) and 0.09 ms (`perf`) past 100.00 ms. If the cut-off
+  is 0.65 ms before the timestamp, as assumed above, they are about 2.4 ms and 0.74 ms (inferred; not measured).
+- So the blend under `performance` sits close to a step: a saving below 1 ms might change 7 periods into 6. No run
+  showed 6. The lowest `perf` return, 99.94 ms, still took 7, so the median return has to come more than
+  0.14 ms earlier (inferred).
 
 ## First frame (modeset), submission 1
 
@@ -264,7 +279,7 @@ control-run2: VERDICT rotate PASS 300 frames, 3 buffers per plane, 598 releases 
 ## Raw files
 
 In [`presented-compose-rpi5-2026-12-31/`](presented-compose-rpi5-2026-12-31/): `asfound-run<1..5>.log` and `perf-run<1..5>.log`, each with
-`-metrics.txt`; `control-run<1..2>.log`; `bench-ondemand<1..3>.log` (governor as found) and `bench-perf<1..3>.log`
+`-metrics.txt`; `summary-asfound.md`, `summary-perf.md` and `summary-control.md`; `control-run<1..2>.log`; `bench-ondemand<1..3>.log` (governor as found) and `bench-perf<1..3>.log`
 (`performance`); `conditions.txt` (snapshots around every run, samples, sha256, kernel log comparison, driver script).
 
 ## Not measured
