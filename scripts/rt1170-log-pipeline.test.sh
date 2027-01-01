@@ -13,10 +13,11 @@
 # and has_case(), the producer bench's cases from its targets[] table, the frame
 # bench's cases and spans from its cases[], span_name[] and span_used(), the
 # latch probe's write offsets and classes from coarse_lines[], FINE_OFFSETS and
-# class_name[], and the LCDIFv2 latch probe's sweep points and tolerance from
-# delay_eighths[], outer_ns[], TOL_NS and its Kconfig. Each app also gets a run
-# whose cycle counter stops partway, as its guard prints it, which the tools must
-# refuse. The latch probe also gets a run that ends status=ok without a figure,
+# class_name[], the LCDIFv2 latch probe's sweep points and tolerance from
+# delay_eighths[], outer_ns[], TOL_NS and its Kconfig, and the underflow probe's
+# trials per part from delay_eighths[], FOLLOW_CALLS and its Kconfig. Each app
+# also gets a run whose cycle counter stops partway, as its guard prints it,
+# which the tools must refuse. The latch probe also gets a run that ends status=ok without a figure,
 # which its report must accept.
 #
 # The latch probe's log is shortened: 2 trials per write offset in place of the
@@ -35,6 +36,7 @@
 #   capture -> rt1170-frame-bench-report.py
 #   capture -> rt1170-latch-report.py
 #   capture -> rt1170-lcdifv2-report.py
+#   capture -> rt1170-elcdif-underflow-report.py
 here=$(cd "$(dirname "$0")" && pwd)
 repo=$(cd "$here/.." && pwd)
 command -v python3 >/dev/null 2>&1 || { echo "skip: python3 missing"; exit 0; }
@@ -742,6 +744,177 @@ def lcdifv2_log(noisy=(), stop=None):
     return console(lines, noisy), done
 
 
+def underflow_log(noisy=(), stop=None):
+    """One run; returns (bytes, cases). The frame-done flag sets while its
+    interrupt is off, so a write a period or more after the anchor finds it
+    pending, and after an injection returns early; one underflow keeps
+    back-to-back writes a period apart out of step; no real underflow happens.
+    stop: the cycle counter stops during the write of the control trial after
+    that many."""
+    name = "rt1170_elcdif_underflow_probe"
+    app = App(name)
+    with open(os.path.join(board, name, "prj.conf")) as f:
+        fb_num = int(re.search(r"^CONFIG_MCUX_ELCDIF_FB_NUM=(\d+)$", f.read(),
+                               re.M).group(1))
+    flags, waits, delays, follows, naturals = (
+        kconfig_default(name, "ELCDIF_UF_" + n)
+        for n in ("FLAG_REPEATS", "FLAG_WAIT_FRAMES", "DELAY_REPEATS",
+                  "FOLLOW_REPEATS", "NATURAL_WRITES"))
+    points = [int(v) for v in re.findall(r"\d+", app.table(
+        r"\bdelay_eighths\[\] = \{(.*?)\};", "delay_eighths[]"))]
+    calls, follow_at, natural_at, cal, settle = (
+        define(app, n) for n in ("FOLLOW_CALLS", "FOLLOW_EIGHTHS",
+                                 "NATURAL_EIGHTHS", "CAL_CALLS", "SETTLE_CALLS"))
+    injected_name = names(app, "injection_name")
+    verdicts = re.findall(r'"([^"]*)"', app.table(
+        r"ran \+ none \+ not_armed, ran, none, not_armed,(.*?)\);",
+        "injection verdicts"))
+    if injected_name != ["ran", "no_effect", "not_armed"] or len(verdicts) != 4:
+        sys.exit("FAIL: the underflow probe's injection results changed")
+
+    period, clean = PERIOD_NS, CLEAN_NS
+    # CTRL1 bits of the MCUX header, not of the app.
+    fd, uf_en = 1 << 9, 1 << 14
+    a, b = 0x80000000, 0x801c2000
+    w, h = 720, 1280
+    made = 0  # display_write calls
+
+    def call(entry, early, ctrl_in=uf_en):
+        """One write entered entry ns after the anchor: (fields of
+        print_call(), dur, to_boundary, latched)."""
+        nonlocal made
+        buf, old = "ab"[made % 2], "ab"[(made + 1) % 2]
+        made += 1
+        left = period - entry % period
+        dur = clean + 20000 if early else left
+        out = old if early else buf
+        return (app.start(" buf=%c", buf, dur, old, old, out, buf, ctrl_in, uf_en),
+                dur, left, not early)
+
+    def injection(pending=True):
+        return app.start(" inj=", injected_name[0],
+                         uf_en | (fd if pending else 0), 0, 500)
+
+    def injection_result(part, n):
+        return app.line("ELCDIF-UF-INJECTION ", part, n, n, 0, 0, verdicts[2])
+
+    def ranges(label, values):
+        if not values:
+            return app.start(" %s_min=none", label, label)
+        return app.start(" %s_min=%d", label, min(values), label, max(values))
+
+    lines = [app.line("ELCDIF-UF-BOOT ")] + app.boot() + [
+        app.line("ELCDIF-UF-PROBE v1", BOARD, "himax,hx8394", w, h, fb_num, flags,
+                 waits, len(points), delays, follows, calls, naturals),
+        app.line("ELCDIF-UF-INFO display=", "display", 1, "panel", 1),
+        app.line("ELCDIF-UF-INFO core_hz=", HZ, 62000000, period),
+        app.line("ELCDIF-UF-INFO dwt ", 0, 0, 0x40000001, 4012),
+        app.line("ELCDIF-UF-INFO buffers", a, b, w * h * 2),
+        app.line("ELCDIF-UF-INFO display_blanking_off", -88),
+        app.line("ELCDIF-UF-INFO at=start", 45012),
+        app.line("ELCDIF-UF-INFO settled", settle, uf_en, b, b),
+        app.line("ELCDIF-UF-CAL clean_ns_min=", clean - 1000, clean, clean + 1000)]
+    for kind in ("same", "other"):
+        lines.append(app.line("ELCDIF-UF-CAL buffers=", kind, cal, period - 1000,
+                              period, period + 1000, 0))
+    lines.append(app.line("ELCDIF-UF-CAL period_ns=", period, 1))
+    cases = 0
+
+    def end(status):
+        lines.append(app.line("ELCDIF-UF-INFO at=end", 395012, made))
+        lines.append(app.line("ELCDIF-UF-DONE ", status, cases,
+                              int(status != "ok")))
+        return console(lines, noisy), cases
+
+    for rep in range(flags):
+        v = uf_en | fd
+        lines.append(app.start("ELCDIF-UF-FLAG ", rep, 1,
+                               (2 * waits + 1) * period // 2, uf_en, v)
+                     + app.start(" fd=%d", 1, 0, 0, 0, 0, 1))
+        cases += 1
+    lines.append(app.line("ELCDIF-UF-SUMMARY part=flag", flags, 0, 0, flags, 0, 0))
+
+    def delay(part):
+        """Parts 2 and 3; False: the run stopped."""
+        nonlocal cases
+        injected = part == "injected"
+        done = []  # (dur, to_boundary, latched, frame-done pending)
+        for rep in range(delays):
+            for q in points:
+                if not injected and len(done) == stop:
+                    # span_ok() after the write: few cycles in a period of uptime.
+                    lines.append(app.line("ELCDIF-UF-ERROR %s: counted",
+                                          "part " + part, 100, period // 10**6,
+                                          0x01000000, 0x40000001))
+                    return False
+                entry = q * period // 8
+                # Only past the next frame-done event can its flag wait.
+                pending = q > 8
+                ctrl = uf_en | (fd if pending else 0)
+                text, dur, left, ok = call(entry, injected and pending,
+                                           uf_en if injected else ctrl)
+                lines.append(
+                    app.start("ELCDIF-UF-DELAY ", part, q, rep, 1, entry, left)
+                    + text
+                    + (injection(pending) if injected else app.start(" uf_seen=", 0)))
+                done.append((dur, left, ok, pending))
+                cases += 1
+        n = len(done)
+        if injected:
+            lines.append(injection_result(part, n))
+        line = app.start("ELCDIF-UF-SUMMARY part=%s n=%u unlocked=", part, n, 0)
+        line += app.start("na") if injected else app.start("%u", 0)
+        line += app.start(
+            " used=", n, sum(d[2] for d in done), sum(not d[2] for d in done),
+            sum(d[0] + period // 16 < d[1] for d in done),
+            sum(d[3] for d in done), sum(d[3] and not d[2] for d in done),
+            sum(not d[3] for d in done), sum(not d[3] and not d[2] for d in done))
+        line += ranges("latched_dur_ns", [d[0] for d in done if d[2]])
+        line += ranges("not_latched_dur_ns", [d[0] for d in done if not d[2]])
+        lines.append(line)
+        return True
+
+    if not delay("control"):
+        return end("fail")
+
+    durs = []
+    for n in range(naturals):
+        text, dur, _, _ = call(natural_at * period // 8, False)
+        durs.append(dur)
+        lines.append(app.start("ELCDIF-UF-NATURAL ", n) + text
+                     + app.line(" ctrl1_after=", uf_en, 0, 0))
+        cases += 1
+    lines.append(app.start("ELCDIF-UF-SUMMARY part=natural", naturals, 1,
+                           naturals * 52, 0, 0, 0, 0)
+                 + ranges("dur_ns", durs))
+
+    delay("injected")
+
+    for gap in ("long", "short"):
+        part = "follow-" + gap
+        by_seq = [0] * calls
+        for rep in range(follows):
+            at, prev = follow_at * period // 8, 0
+            for seq in range(calls):
+                if seq:
+                    at = at + 2 * period if gap == "long" else prev + period // 8
+                text, dur, left, ok = call(at, seq == 0 or gap == "long")
+                by_seq[seq] += not ok
+                lines.append(
+                    app.start("ELCDIF-UF-FOLLOW ", gap, rep, seq, 1, at - prev, left)
+                    + text + (injection() if seq == 0 else ""))
+                prev = at + dur
+            cases += 1
+        lines.append(injection_result(part, follows))
+        line = app.start("ELCDIF-UF-SUMMARY part=%s n=%u first", part, follows,
+                         by_seq[0])
+        for i, count in enumerate(by_seq):
+            line += app.start("%s%u", "," if i else "", count)
+        lines.append(line)
+
+    return end("ok")
+
+
 # --- the tools ---------------------------------------------------------------
 
 def capture(name, data, done, timeout="30"):
@@ -816,6 +989,7 @@ EP = "scripts/rt1170-engine-producer-report.py"
 FRAME = "scripts/rt1170-frame-bench-report.py"
 LATCH = "scripts/rt1170-latch-report.py"
 LCDIFV2 = "scripts/rt1170-lcdifv2-report.py"
+UNDERFLOW = "scripts/rt1170-elcdif-underflow-report.py"
 DATED = ("--date", "2026-12-30")
 CASE = r"\| (64x64|256x256|1920x120|1920x1080|960x540)-"
 
@@ -1038,6 +1212,27 @@ check("between at_ns=-500 and at_ns=0 (dur_ns grows by about T)." in text
       "| 36 | 1000 to 1000 | 2000 to 2000 |" in text,
       "LCDIFv2 report: cases A, B and C")
 
+data, count = underflow_log(noisy=("ELCDIF-UF-PROBE",))
+rc, underflow_path, got = capture("underflow", data, "ELCDIF-UF-DONE")
+# 20 flag, 160 control, 600 natural, 160 injected trials and 40 sequences.
+check(rc == 0 and got == data and count == 980,
+      "underflow probe: capture exit 0, 980 cases")
+check_boot("underflow probe", got)
+rc, text = tool(UNDERFLOW, *DATED, underflow_path)
+check(rc == 0 and "Every ELCDIF-UF-SUMMARY line was checked" in text
+      and "| board | %s |" % BOARD in text
+      and "| display_write calls made; cases | 1120; 980 |" in text,
+      "capture -> underflow report: exit 0, run facts")
+check("| 20 | 0 | 0 | 20 | 0 | 0 |" in text
+      and "| all | 160 | 160 | 160 | 0 | 120 | 0 | 40 | 0 | 0 |" in text
+      and "| all | 160 | 160 | 40 | 120 | 120 | 120 | 40 | 0 | 120 |" in text
+      and "| 600 | 1 | 31200 | 0 | 0 | 0 | 0 |" in text,
+      "underflow report: rows of parts 1, 2, 3 and 5")
+check("**(a) holds:**" in text and "**The path exists:**" in text
+      and "follow-long: not_latched_by_seq=20,20,20,20,20, all equal" in text
+      and "follow-short: not_latched_by_seq=20,0,0,0,0: the second write waited"
+      in text, "underflow report: readings of parts 1, 3 and 4")
+
 # --- dates in 2027 -----------------------------------------------------------
 
 # The board sessions may run in 2027: the same captures through every tool that
@@ -1057,7 +1252,8 @@ for label, args in (("engine", (EP, engine_path)),
                     ("producer", (EP, producer_path)),
                     ("frame", (FRAME, frame_path)),
                     ("latch", (LATCH, latch_path)),
-                    ("LCDIFv2", (LCDIFV2, lcdifv2_path))):
+                    ("LCDIFv2", (LCDIFV2, lcdifv2_path)),
+                    ("underflow", (UNDERFLOW, underflow_path))):
     rc, text = tool(args[0], "--date", new_year, args[1])
     check(rc == 0 and new_year in text and "2026-" not in text,
           "2027: %s report dated %s" % (label, new_year))
@@ -1073,7 +1269,9 @@ for name, (data, count), done, want in (
         ("producer", producer_log(stop=4), "PRODUCER-DONE", 4),
         ("frame", frame_log(stop=3), "FRAME-DONE", 3),
         ("latch", latch_log("stopped"), "LATCH-DONE", 0),
-        ("lcdifv2", lcdifv2_log(stop=3), "LCDIFV2-DONE", 3)):
+        ("lcdifv2", lcdifv2_log(stop=3), "LCDIFV2-DONE", 3),
+        # 20 flag trials and 5 control trials.
+        ("underflow", underflow_log(stop=5), "ELCDIF-UF-DONE", 25)):
     rc, stopped[name], got = capture("stopped-" + name, data, done)
     check(rc == 1 and got == data and count == want
           and (done + " status=fail").encode() in got,
@@ -1099,7 +1297,9 @@ for label, why, args in (
         ("latch report", "cycle counter stopped",
          (LATCH,) + DATED + (stopped["latch"],)),
         ("LCDIFv2 report", "cycle counter stopped",
-         (LCDIFV2,) + DATED + (stopped["lcdifv2"],))):
+         (LCDIFV2,) + DATED + (stopped["lcdifv2"],)),
+        ("underflow report", "cycle counter stopped",
+         (UNDERFLOW,) + DATED + (stopped["underflow"],))):
     rc, text = tool(*args)
     check(rc == 1 and text == "" and why in tool.err,
           "stopped-counter log refused: " + label)
@@ -1168,7 +1368,8 @@ for name, data, done in (("blend", blend_log()[0], b"BENCH-DONE"),
                          ("producer", producer_log()[0], b"PRODUCER-DONE"),
                          ("frame", frame_log()[0], b"FRAME-DONE"),
                          ("latch", latch_log()[0], b"LATCH-DONE"),
-                         ("lcdifv2", lcdifv2_log()[0], b"LCDIFV2-DONE")):
+                         ("lcdifv2", lcdifv2_log()[0], b"LCDIFV2-DONE"),
+                         ("underflow", underflow_log()[0], b"ELCDIF-UF-DONE")):
     data = data[:data.index(done)]
     rc, cuts[name], got = capture("cut-" + name, data, done.decode(), "2")
     check(rc == 2 and got == data,
@@ -1188,6 +1389,9 @@ for label, args in (
         ("LCDIFv2 report", (LCDIFV2,) + DATED + (cuts["lcdifv2"],))):
     rc, text = tool(*args)
     check(rc == 1 and text == "", "truncated log refused: " + label)
+rc, text = tool(UNDERFLOW, *DATED + (cuts["underflow"],))
+check(rc == 1 and text == "" and "no ELCDIF-UF-DONE line" in tool.err,
+      "truncated log refused: underflow report, no done line")
 
 # The two precompose tools read extract.sh's output, so cut that one.
 with open(benches[0]) as f:
