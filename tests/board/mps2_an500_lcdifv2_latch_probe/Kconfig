@@ -1,0 +1,44 @@
+# Options of ../rt1170_lcdifv2_latch_probe, and the simulated LCDIFv2 of this
+# directory.
+
+choice EMU_LCDIFV2_LOAD
+	prompt "When the simulated controller takes a triggered layer update"
+	default EMU_LCDIFV2_LOAD_AT_BLANKING
+
+config EMU_LCDIFV2_LOAD_AT_BLANKING
+	bool "At the blanking start, just before the blanking flag"
+
+config EMU_LCDIFV2_LOAD_AT_VSYNC
+	bool "At the VSYNC edge, a vertical front porch after the blanking flag"
+
+config EMU_LCDIFV2_LOAD_NEVER
+	bool "Never"
+
+endchoice
+
+config EMU_LCDIFV2_FLAG_WHEN_DISABLED
+	bool "An interrupt flag sets while its interrupt is disabled"
+
+config EMU_LCDIFV2_WINDOW_US
+	int "Time added between the interrupt enable and the trigger, in us"
+	default -1
+	range -1 1000
+	help
+	  -1: a blanking start cannot fall between the two; it is held back until
+	  the trigger. 0: only the time the code takes. A positive value stands for
+	  a higher-priority thread or interrupt that runs between the two
+	  register updates of display_write.
+
+config EMU_LCDIFV2_CLEAN_US
+	int "Length of the simulated D-cache clean, in us"
+	default 300
+	range 0 5000
+
+# The NXP SoC selects it on the RT1170. With it the driver cleans the D-cache
+# before it writes the address; shim/fsl_cache.h stands in for the clean.
+config HAS_MCUX_CACHE
+	bool
+	default y
+
+# Sources Kconfig.zephyr.
+rsource "../rt1170_lcdifv2_latch_probe/Kconfig"
