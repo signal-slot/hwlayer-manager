@@ -806,10 +806,17 @@ logs), is not. The nine measured values are 2.0 to 5.4 % above a quarter of the 
 same runs (inferred), so the scaling is slightly low for this path. This assumes
 the shadow already holds the base; refreshing it is not in these figures. The
 A35 row was not run with `shadow-heapsrc` (**not measured**). The smaller overlays measured by the pages fit mapped
-at 64x64 on every board (0.8 to 3.4 ms, observed 2026-12-24 and 2026-12-25) and
-at 256x256 opaque only on the Pi 4 (13.2 ms, observed 2026-12-25) and the T6 (A76
-10.2 ms on 2026-12-25 and 16.3 ms on 2026-12-26, narrowly; A55 13.4 to 13.7 ms on
-those two dates); the shadow path fits 256x256 opaque on the
+(in place, median) at 64x64 on every board of the table, all three kinds,
+`blend` and `blend+sync` (0.19 to 3.4 ms, observed 2026-12-24 to
+2026-12-27), and at 256x256 opaque (`blend+sync`) on the Pi 5 (12.4 ms,
+observed 2026-12-26), the Pi 4 (13.2 ms, observed 2026-12-25), the SL1680
+(14.7 ms, observed 2026-12-27), the X2 (15.4 ms, observed 2026-12-25) and the
+T6 (A76 10.2 ms on 2026-12-25 and 16.3 ms on 2026-12-26, narrowly; A55 13.4 to
+13.7 ms on those two dates; all observed), but not on the OK3572-C (A53 18.9 ms,
+A73 22.2 ms, observed 2026-12-25), the AM62P (24.7 ms, observed 2026-12-27) or
+the A35 (20.9 ms, observed 2026-12-24); the periods of the modes the Pi 4 and
+AM62P show (16.647 and 16.994 ms) give the same result (inferred). The shadow
+path fits 256x256 opaque on the
 Pi 5 (4.1 ms), the T6 A76 (5.0 ms), the T6 A55 (7.3 ms), the A35 (11.6 ms) and
 the X2 (8.8 ms) (observed 2026-12-26), and on the OK3572-C (A53 9.3 ms, A73
 9.2 ms; [observed 2026-12-27](observed/precompose-bench-ok3572-c-2026-12-27.md))
@@ -1192,8 +1199,13 @@ gain is smaller where the heap-to-mapped gap is smaller (the A55, the X2, the
 A35) and for premul25, whose overlay is read in full from the mapped buffer in
 both paths.
 
-What this does not show. The shadow wins on the blend, not on a frame: it
-still takes 33 to 368 ms (inferred) for a full frame and none of the nine fits
+What this does not show. The shadow wins on the blend, not on a frame: its
+`shadow` path (mapped overlay source) still takes 132.6 ms (Pi 5, observed
+2026-12-26) to 369.5 ms (A35 with Weston running, observed 2026-12-27) for a
+1920x1080 opaque frame in Table 9.1a, and 123.4 ms (AM62P, 1024x600) and
+178.1 ms (Pi 4, 1080x1080) for the clipped frames there (observed 2026-12-27);
+with full-size buffers that were not displayed, the AM62P takes 417.9 ms and the
+Pi 4 311.9 ms (observed 2026-12-30). None of the ten fits
 16.7 ms for a full-screen overlay (§9.4), nor does the Nano (354.3 ms, observed
 2026-12-31); the bench assumes the shadow already holds
 the base (the refresh from a mapped, unblended base is in the one-frame figures
