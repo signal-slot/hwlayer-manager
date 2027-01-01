@@ -1,6 +1,7 @@
 #!/bin/sh
 # Check a dated page about presented composed frames and its raw directory:
 #   docs/observed/presented-compose-<board>-YYYY-MM-DD.md (and the same name without .md)
+#   docs/observed/presented-modes-<board>-YYYY-MM-DD.md (blender modes; extra rules)
 # Usage: sh scripts/check-presented-compose-page.sh <page.md>
 # Output: 'ok' or one 'fail <file>:<line>: <reason>' line per problem.
 # Exit 0 ok, 1 fail, 2 usage error. See check-presented-compose-page-README.md.
@@ -27,6 +28,13 @@ HEADER = ["log", "metric", "n", "of", "median", "p95", "max"]
 REQUIRED = ("blend_us", "commit_minus_blend_us", "commit_to_flip_us",
             "flip_seq_diff")
 FLIP = ("commit_to_flip_us", "flip_seq_diff")
+# presented-modes pages: set name without its core tag -> (mode, overlay)
+MODE_SETS = {"opinplace": ("in-place", "opaque"),
+             "opdirect": ("direct", "opaque"),
+             "pminplace": ("in-place", "premultiplied"),
+             "pmshadows1": ("shadow-s1", "premultiplied"),
+             "pmshadows3": ("shadow-s3", "premultiplied")}
+MODE_SET = "(%s)([a-z0-9]*)" % "|".join(MODE_SETS)
 DATE = r"[0-9]{4}-[0-9]{2}-[0-9]{2}"
 problems = []
 
@@ -55,11 +63,13 @@ no_frames = outcome in ("not composed", "lease refused")
 
 # (1) file name and title date
 base = os.path.basename(page)
-m = re.fullmatch(r"presented-compose-[a-z0-9-]+-(%s)\.md" % DATE, base)
+modes = base.startswith("presented-modes-")
+kind = "presented-modes" if modes else "presented-compose"
+m = re.fullmatch(r"%s-[a-z0-9-]+-(%s)\.md" % (kind, DATE), base)
 fdate = m.group(1) if m else None
 if not m:
     fail(page, 1, "file name does not match "
-         "presented-compose-<board>-<YYYY-MM-DD>.md")
+         "%s-<board>-<YYYY-MM-DD>.md" % kind)
 title = next(((n, l) for n, l in enumerate(lines, 1) if l.startswith("# ")),
              None)
 if title is None:
@@ -100,10 +110,30 @@ else:
     if outcome:
         if not logs:
             fail(page, 1, "no raw log (<set>-run<N>.log) in " + raw)
-    elif not any(count >= 5 for count in sets.values()):
+    elif not modes and not any(count >= 5 for count in sets.values()):
         fail(page, 1, "no set has 5 runs in %s (found: %s)" % (
             raw, ", ".join("%s=%d" % s for s in sorted(sets.items()))
             or "none"))
+    if modes:
+        found = ", ".join("%s=%d" % s for s in sorted(sets.items())) or "none"
+        known = {s: re.fullmatch(MODE_SET, s) for s in sets}
+        tags = {k.group(2) for k in known.values() if k}
+        if not outcome and not any(
+                all(sets.get(b + t, 0) >= 5 for b in MODE_SETS) for t in tags):
+            fail(page, 1, "no core tag has 5 runs in each of the sets %s in "
+                 "%s (found: %s)" % (", ".join(MODE_SETS), raw, found))
+        for name, count in sorted(sets.items()):
+            if not known[name]:
+                fail(page, 1, "set %s is not one of %s with an optional tag"
+                     % (name, ", ".join(MODE_SETS)))
+                continue
+            short = r"Short set: `?%s`?(?![a-z0-9]).*[A-Za-z0-9]" % name
+            if not outcome and count < 5 and not any(
+                    re.match(short, l) for l in lines):
+                fail(page, 1, "set %s has %d runs, not 5, and no line "
+                     "'Short set: %s <reason>'" % (name, count, name))
+            if not re.search(r"(?<![a-z0-9])%s(?![a-z0-9])" % name, text):
+                fail(page, 1, "page does not name the set " + name)
 
 
 # (3) the metrics files are what the script prints
@@ -158,6 +188,45 @@ for log in logs:
              "--refresh-us %d on %s.log" % (r, log))
 
 
+# (3a) presented-modes: each run was made in the mode its set name says
+def record_fields(line):
+    return {k: v.strip('"') for k, v in re.findall(
+        r'(?<!\S)([a-z][a-z0-9_]*)=("(?:\\.|[^"\\])*"|[^\s"]*)', line)}
+
+
+fell_back = any("fell back" in l for l in lines)
+for log in runs if modes else []:
+    m = re.fullmatch(MODE_SET, log.rsplit("-run", 1)[0])
+    if not m:
+        continue
+    mode, overlay = MODE_SETS[m.group(1)]
+    path = os.path.join(raw, log + ".log")
+    seen = set()
+    for n, line in enumerate(read(path), 1):
+        word = line.split(" ", 1)[0]
+        if word not in ("compose", "step"):
+            continue
+        seen.add(word)
+        f = record_fields(line)
+        if word == "step":
+            if f.get("overlay") != overlay:
+                fail(path, n, "step record has overlay=%s, the set needs %s"
+                     % (f.get("overlay", "(none)"), overlay))
+            continue
+        if f.get("mode") != mode:
+            fail(path, n, "compose record has mode=%s, the set needs %s"
+                 % (f.get("mode", "(none)"), mode))
+        if "path" not in f:
+            if f.get("result") == "ok":
+                fail(path, n, "compose record has no path=")
+        elif f["path"] != mode and not fell_back:
+            fail(path, n, "compose record has path=%s under mode %s and the "
+                 "page has no line with 'fell back'" % (f["path"], mode))
+    if not outcome:
+        for word in sorted({"compose", "step"} - seen):
+            fail(path, 1, "run has no %s record" % word)
+
+
 # (4) the STAT table
 def cells(line):
     line = line.strip()
@@ -190,7 +259,7 @@ for n, line in enumerate(lines, 1):
             if stat.get(key) != value:
                 fail(page, n, "%s %s: table says %s=%s, the STAT line %s=%s"
                      % (log, metric, key, value, key, stat.get(key)))
-if not no_frames:
+if not no_frames and not modes:
     head = next((n for n, l in enumerate(lines, 1) if cells(l) == HEADER), None)
     # With an Outcome line, a run the script refused has no rows to give.
     have = [log for log in runs if log in stats or not outcome]
