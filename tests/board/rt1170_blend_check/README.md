@@ -120,21 +120,23 @@ west build -p always -b mimxrt1170_evk@B/mimxrt1176/cm7 -d <build>/rt1170_blend_
   -DEXTRA_CONF_FILE=<repo>/tests/board/rt1170_blend_check/ram.conf
 ```
 
-The first two words of `zephyr.bin` are the initial SP and PC, in that order:
+`zephyr.bin` starts with the vector table: word 0 is the initial SP, word 1 the
+PC (the reset handler). Read both from your own build:
 
 ```sh
 xxd -e -l 8 <build>/rt1170_blend_check_ram/zephyr/zephyr.bin
+# 00000000: <SP> <PC>   (write each with 0x in front)
 ```
 
 Load sequence, **not run on a board**. `$PYOCD` is the pyocd executable
-(installation: section 3 of the flash path page). Replace the SP and PC values
-with those of your own build; they can change with every build.
+(installation: section 3 of the flash path page). Replace `<SP>` and `<PC>`
+with the two words read above; they can change with every build.
 
 ```sh
 "$PYOCD" commander -W -t mimxrt1170_cm7 \
   -c 'reset halt' \
   -c "load <build>/rt1170_blend_check_ram/zephyr/zephyr.elf" \
-  -c 'wreg sp 0x20202f00' -c 'wreg pc 0x00000e35' -c 'go'
+  -c 'wreg sp <SP>' -c 'wreg pc <PC>' -c 'go'
 ```
 
 Do not reset after the load, because that leaves the image.
