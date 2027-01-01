@@ -16,6 +16,21 @@ config EMU_LCDIFV2_LOAD_NEVER
 
 endchoice
 
+config EMU_LCDIFV2_LOAD_ALTERNATES
+	bool "Every second frame takes the update at the VSYNC edge"
+	depends on EMU_LCDIFV2_LOAD_AT_BLANKING
+	help
+	  The other frames take it at the blanking start. With every call waiting
+	  for a blanking start, half of the calls then return before the load.
+
+config EMU_LCDIFV2_FRAME_ALTERNATE_US
+	int "Lengthen and shorten the frames by turns, by this many us"
+	default 0
+	range 0 100
+	help
+	  0: every frame lasts the same. Otherwise an odd frame is this much
+	  longer and an even one this much shorter; the mean stays the same.
+
 config EMU_LCDIFV2_FLAG_WHEN_DISABLED
 	bool "An interrupt flag sets while its interrupt is disabled"
 

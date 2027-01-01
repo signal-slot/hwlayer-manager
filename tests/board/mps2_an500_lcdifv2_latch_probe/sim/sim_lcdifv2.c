@@ -11,7 +11,8 @@
  * The controller, played by timers and an interrupt above the driver's:
  * - Once per frame period of the devicetree timing the vertical blanking
  *   starts; VSYNC follows a vertical front porch later. Neither happens before
- *   the display has been switched on.
+ *   the display has been switched on. Options make the moment of the load, or
+ *   the length of the frame, alternate between odd and even frames.
  * - A trigger sets SHADOW_LOAD_EN. At the configured point the pending update
  *   is taken: the active address becomes CTRLDESCL4 and the bit clears.
  * - The interrupt line is level-sensitive: raised while an enabled flag is set.
@@ -72,6 +73,7 @@ struct point {
 /* One per LCDIFV2-POINT line: the app runs its repeats point by point. */
 BUILD_ASSERT(CONFIG_LCDIFV2_PROBE_DELAY_REPEATS == CONFIG_LCDIFV2_PROBE_PHASE_REPEATS);
 #define REPEATS CONFIG_LCDIFV2_PROBE_DELAY_REPEATS
+#define LOCK_CALLS 4 /* as in the app */
 static struct point points[18 + 6 + 2 * CONFIG_LCDIFV2_PROBE_PHASE_STEPS + 1];
 static uint32_t measured;
 static uint32_t since_measured; /* calls after the last measured one */
@@ -100,11 +102,18 @@ static void add_measured(void)
 	p->after_max = MAX(p->after_max, after);
 }
 
-/* The measured call is the one after four back-to-back calls, or eight, twelve,
- * ... (LOCK_CALLS of the app), and nothing follows it for two periods. */
+/* Each trial of the app is 4 back-to-back calls (its LOCK_CALLS), 5 in odd
+ * repeats, 4 more for each retry, then the measured call, which nothing follows
+ * for two periods. The time alone does not tell it: the delay sweep also waits
+ * up to four periods after the last back-to-back call. Nor does a count of 5 or
+ * more, which that call reaches in odd repeats. The calls of the calibration
+ * come before the first trial; their number is a multiple of 4. */
 static void end_of_call(void)
 {
-	if (call.returned && since_measured % 4 == 1 &&
+	uint32_t trial_calls = LOCK_CALLS + (measured % REPEATS) % 2 + 1;
+
+	if (call.returned && since_measured >= trial_calls &&
+	    (since_measured - trial_calls) % LOCK_CALLS == 0 &&
 	    k_cycle_get_32() - call.ret_time > k_us_to_cyc_ceil32(LINES_US(VTOTAL) * 3 / 2)) {
 		add_measured();
 		since_measured = 0;
@@ -171,6 +180,7 @@ K_THREAD_DEFINE(print_truth_thread, 1024, print_truth, NULL, NULL, NULL,
 /* ---- The controller ---- */
 
 static uint32_t active_addr; /* what would be scanned; no register shows it */
+static uint32_t frame;       /* number of the last blanking start, from 1 */
 
 static bool display_on(void)
 {
@@ -194,6 +204,16 @@ static void set_flag(uint32_t flag)
 	}
 }
 
+/* Whether the frame that began with the last blanking start takes an update at
+ * that start; if not, at its VSYNC (or never). */
+static bool load_at_blanking(void)
+{
+	if (IS_ENABLED(CONFIG_EMU_LCDIFV2_LOAD_ALTERNATES)) {
+		return (frame & 1u) != 0;
+	}
+	return IS_ENABLED(CONFIG_EMU_LCDIFV2_LOAD_AT_BLANKING);
+}
+
 static void take_update(void)
 {
 	if ((REGS->LAYER[0].CTRLDESCL5 & LCDIFV2_CTRLDESCL5_SHADOW_LOAD_EN_MASK) == 0) {
@@ -215,7 +235,7 @@ static void blanking_isr(const void *arg)
 	if (!display_on()) {
 		return;
 	}
-	if (IS_ENABLED(CONFIG_EMU_LCDIFV2_LOAD_AT_BLANKING)) {
+	if (load_at_blanking()) {
 		take_update();
 	}
 	if (call.reason == NO_FLAG &&
@@ -228,9 +248,9 @@ static void blanking_isr(const void *arg)
 static void frame_expiry(struct k_timer *timer)
 {
 	ARG_UNUSED(timer);
+	frame++;
 	NVIC_SetPendingIRQ(BLANKING_IRQ);
 }
-static K_TIMER_DEFINE(frame_timer, frame_expiry, NULL);
 
 static void vsync_expiry(struct k_timer *timer)
 {
@@ -238,14 +258,33 @@ static void vsync_expiry(struct k_timer *timer)
 	unsigned int key = irq_lock();
 
 	if (display_on()) {
-		if (IS_ENABLED(CONFIG_EMU_LCDIFV2_LOAD_AT_VSYNC)) {
+		if (!load_at_blanking() && !IS_ENABLED(CONFIG_EMU_LCDIFV2_LOAD_NEVER)) {
 			take_update();
 		}
 		set_flag(kLCDIFV2_VsyncEdgeInterrupt);
 	}
 	irq_unlock(key);
 }
-static K_TIMER_DEFINE(vsync_timer, vsync_expiry, NULL);
+
+/* Odd frames and even frames, if their lengths differ; else only the first. */
+static struct k_timer blanking_timers[2], vsync_timers[2];
+
+static void start_frames(void)
+{
+	const int64_t now = k_ticks_to_us_floor64(k_uptime_ticks());
+	const int64_t t = LINES_US(VTOTAL), longer = CONFIG_EMU_LCDIFV2_FRAME_ALTERNATE_US;
+	const int kinds = longer != 0 ? 2 : 1;
+
+	for (int i = 0; i < kinds; i++) {
+		int64_t first = now + t + i * (t + longer);
+
+		k_timer_init(&blanking_timers[i], frame_expiry, NULL);
+		k_timer_init(&vsync_timers[i], vsync_expiry, NULL);
+		k_timer_start(&blanking_timers[i], K_TIMEOUT_ABS_US(first), K_USEC(kinds * t));
+		k_timer_start(&vsync_timers[i], K_TIMEOUT_ABS_US(first + LINES_US(VFP_LINES)),
+			      K_USEC(kinds * t));
+	}
+}
 
 /* ---- The HAL functions that write registers ---- */
 
@@ -321,22 +360,20 @@ void LCDIFV2_TriggerLayerShadowLoad(LCDIFV2_Type *base, uint8_t layer)
 /* The driver calls this once, from its init: reset, and the clock starts. */
 void LCDIFV2_Init(LCDIFV2_Type *base)
 {
-	const k_timeout_t period = K_USEC(LINES_US(VTOTAL));
-
 	memset(base, 0, sizeof(*base));
 	/* The choice, before the app starts to look for its effects. */
 	printk("EMU-MODEL load_at=%s flag_when_disabled=%d window_us=%d clean_us=%d frame_us=%u "
-	       "blanking_to_vsync_us=%u\n",
-	       IS_ENABLED(CONFIG_EMU_LCDIFV2_LOAD_NEVER)      ? "never"
-	       : IS_ENABLED(CONFIG_EMU_LCDIFV2_LOAD_AT_VSYNC) ? "vsync"
-							      : "blanking",
+	       "blanking_to_vsync_us=%u frame_alternate_us=%d\n",
+	       IS_ENABLED(CONFIG_EMU_LCDIFV2_LOAD_NEVER)        ? "never"
+	       : IS_ENABLED(CONFIG_EMU_LCDIFV2_LOAD_ALTERNATES) ? "blanking/vsync"
+	       : IS_ENABLED(CONFIG_EMU_LCDIFV2_LOAD_AT_VSYNC)   ? "vsync"
+								: "blanking",
 	       IS_ENABLED(CONFIG_EMU_LCDIFV2_FLAG_WHEN_DISABLED), CONFIG_EMU_LCDIFV2_WINDOW_US,
 	       CONFIG_EMU_LCDIFV2_CLEAN_US, (uint32_t)LINES_US(VTOTAL),
-	       (uint32_t)LINES_US(VFP_LINES));
+	       (uint32_t)LINES_US(VFP_LINES), CONFIG_EMU_LCDIFV2_FRAME_ALTERNATE_US);
 	IRQ_CONNECT(BLANKING_IRQ, BLANKING_PRIORITY, blanking_isr, NULL, 0);
 	irq_enable(BLANKING_IRQ);
-	k_timer_start(&frame_timer, period, period);
-	k_timer_start(&vsync_timer, K_USEC(LINES_US(VTOTAL) + LINES_US(VFP_LINES)), period);
+	start_frames();
 }
 
 /* The panel controller: the app only asks whether it is ready. */
