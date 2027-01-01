@@ -40,6 +40,29 @@
 //! kept per source, so a blend allocates nothing once a buffer has been a
 //! source. `Opaque` operations use no map.
 //!
+//! # Strategies
+//!
+//! [`DrmBlender::set_strategy`] chooses how operations are written. The
+//! choice is the client's: the blender never changes it, because which one is
+//! faster depends on the board, the overlay and its memory
+//! (`docs/drm-blender-shadow-options.md`, §9).
+//!
+//! - [`BlendStrategy::InPlace`], the default, blends every operation in the
+//!   destination's mapping with `composition_blend::blend`, whose pixel loop
+//!   takes the old destination pixel even where the result ignores it.
+//! - [`BlendStrategy::Direct`] writes an operation that only overwrites (an
+//!   `Opaque` one at full plane alpha, where
+//!   `composition_blend::reads_destination` is false) with
+//!   `composition_blend::copy_opaque`, which never loads the destination. The
+//!   other operations of the same call are blended in place, and the order of
+//!   the operations is kept.
+//!
+//! The strategy changes neither the pixels, the returned count, what is
+//! refused, nor the mappings and sync brackets: the destination's bracket is
+//! read-write if any operation of the call reads the destination, and
+//! write-only otherwise, under both. [`DrmBlender::last_paths`] tells which
+//! paths the last blend took.
+//!
 //! # What is refused
 //!
 //! Before anything is written: an unbound buffer
@@ -325,6 +348,66 @@ fn build_map<'w>(
     Ok(map)
 }
 
+/// How a [`DrmBlender`] writes the operations of a blend; see the module
+/// documentation. The pixels are the same under every strategy.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum BlendStrategy {
+    /// Every operation is blended in the destination's mapping.
+    #[default]
+    InPlace,
+    /// Operations that only overwrite the destination are written without
+    /// loading it; the others are blended in place.
+    Direct,
+}
+
+/// The paths the operations of one blend took; see
+/// [`DrmBlender::last_paths`].
+///
+/// An operation counts for its path even if it wrote no pixel (a source that
+/// is transparent throughout, say), but not if its rectangle is empty.
+///
+/// It is displayed as the names of the paths joined with `+`, `in-place`
+/// before `direct`, or as `-` if there are none.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct BlendPaths {
+    in_place: bool,
+    direct: bool,
+}
+
+impl BlendPaths {
+    /// Whether an operation was blended in the destination's mapping.
+    pub fn in_place(self) -> bool {
+        self.in_place
+    }
+
+    /// Whether an operation was written without loading the destination.
+    pub fn direct(self) -> bool {
+        self.direct
+    }
+
+    /// Whether no path was taken.
+    pub fn is_empty(self) -> bool {
+        self == Self::default()
+    }
+}
+
+impl std::fmt::Display for BlendPaths {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        if self.is_empty() {
+            return f.write_str("-");
+        }
+        let mut separator = "";
+        for (taken, name) in [(self.in_place, "in-place"), (self.direct, "direct")] {
+            if taken {
+                write!(f, "{separator}{name}")?;
+                separator = "+";
+            }
+        }
+        Ok(())
+    }
+}
+
 /// A [`composition_core::Blender`] over dumb buffers and DMA-BUFs; see the
 /// module documentation.
 #[derive(Debug, Default)]
@@ -333,12 +416,35 @@ pub struct DrmBlender {
     /// Parameters of the operations of the blend in progress, kept so that
     /// a blend does not allocate.
     plan: Vec<Params>,
+    strategy: BlendStrategy,
+    last_paths: BlendPaths,
 }
 
 impl DrmBlender {
-    /// A blender with no buffer bound.
+    /// A blender with no buffer bound, blending in place.
     pub fn new() -> Self {
         Self::default()
+    }
+
+    /// Selects how the following blends write their operations.
+    ///
+    /// Neither of today's strategies can fail to be selected. The result is
+    /// there for one that needs memory of its own, which is allocated here
+    /// and never inside a blend; on an error the strategy is unchanged.
+    pub fn set_strategy(&mut self, strategy: BlendStrategy) -> io::Result<()> {
+        self.strategy = strategy;
+        Ok(())
+    }
+
+    /// The strategy in use.
+    pub fn strategy(&self) -> BlendStrategy {
+        self.strategy
+    }
+
+    /// The paths the last blend took: empty before the first blend, after
+    /// one that failed, and after one with nothing to write.
+    pub fn last_paths(&self) -> BlendPaths {
+        self.last_paths
     }
 
     fn insert(&mut self, binding: Binding) -> io::Result<()> {
@@ -497,12 +603,13 @@ impl DrmBlender {
 impl DrmBlender {
     /// The blend proper, with the destination's binding taken out of
     /// `self.bindings` so that its bracket stays open across the sources'.
+    /// Returns the pixels written and the paths taken.
     fn blend_into(
         &mut self,
         db: &mut Binding,
         ops: &[BlendOp],
         plan: &[Params],
-    ) -> Result<u32, BlendError> {
+    ) -> Result<(u32, BlendPaths), BlendError> {
         let reads = plan
             .iter()
             .any(|p| cb::reads_destination(p.mode, p.plane_alpha));
@@ -522,10 +629,13 @@ impl DrmBlender {
                 stride: dlayout.stride(),
             };
             let mut written = 0u32;
+            let mut paths = BlendPaths::default();
             for (op, params) in ops.iter().zip(plan) {
                 let Some((rect, pos)) = placement(op) else {
                     continue;
                 };
+                let direct = self.strategy == BlendStrategy::Direct
+                    && !cb::reads_destination(params.mode, params.plane_alpha);
                 let s = self.index(op.src)?;
                 let sb = &mut self.bindings[s];
                 let slayout = sb.layout;
@@ -537,6 +647,11 @@ impl DrmBlender {
                         height: slayout.height,
                         stride: slayout.stride(),
                     };
+                    if direct {
+                        paths.direct = true;
+                        return cb::copy_opaque(&mut dst, pos, &src, rect).map_err(blend_error);
+                    }
+                    paths.in_place = true;
                     let map = if params.mode == SrcMode::Opaque {
                         None
                     } else {
@@ -548,17 +663,18 @@ impl DrmBlender {
                 written = written.saturating_add(pixels?);
                 end.map_err(platform)?;
             }
-            Ok(written)
+            Ok((written, paths))
         })();
         let end = daccess.end();
-        let written = result?;
+        let done = result?;
         end.map_err(platform)?;
-        Ok(written)
+        Ok(done)
     }
 }
 
 impl Blender for DrmBlender {
     fn blend(&mut self, dst: BufferId, ops: &[BlendOp]) -> Result<u32, BlendError> {
+        self.last_paths = BlendPaths::default();
         let mut plan = std::mem::take(&mut self.plan);
         let result = self.prepare(dst, ops, &mut plan).and_then(|d| {
             let mut db = self.bindings.swap_remove(d);
@@ -567,7 +683,9 @@ impl Blender for DrmBlender {
             result
         });
         self.plan = plan;
-        result
+        let (written, paths) = result?;
+        self.last_paths = paths;
+        Ok(written)
     }
 }
 
@@ -1089,5 +1207,240 @@ mod tests {
                 }
             )
             .is_err());
+    }
+
+    fn direct(mut b: DrmBlender) -> DrmBlender {
+        b.set_strategy(BlendStrategy::Direct).unwrap();
+        b
+    }
+
+    /// `(in_place, direct)` of the last blend.
+    fn taken(b: &DrmBlender) -> (bool, bool) {
+        let paths = b.last_paths();
+        assert_eq!(paths.is_empty(), !paths.in_place() && !paths.direct());
+        (paths.in_place(), paths.direct())
+    }
+
+    #[test]
+    fn the_default_strategy_is_in_place() {
+        assert_eq!(BlendStrategy::default(), BlendStrategy::InPlace);
+        let mut b = DrmBlender::new();
+        assert_eq!(b.strategy(), BlendStrategy::InPlace);
+        assert!(b.last_paths().is_empty());
+        b.set_strategy(BlendStrategy::Direct).unwrap();
+        assert_eq!(b.strategy(), BlendStrategy::Direct);
+        b.set_strategy(BlendStrategy::InPlace).unwrap();
+        assert_eq!(b.strategy(), BlendStrategy::InPlace);
+    }
+
+    #[test]
+    fn paths_are_displayed_joined() {
+        let show = |in_place, direct| BlendPaths { in_place, direct }.to_string();
+        assert_eq!(show(false, false), "-");
+        assert_eq!(show(true, false), "in-place");
+        assert_eq!(show(false, true), "direct");
+        assert_eq!(show(true, true), "in-place+direct");
+    }
+
+    #[test]
+    fn last_paths_tells_what_the_last_blend_did() {
+        let opaque = op(
+            2,
+            Rect::new(0, 0, 4, 2),
+            Rect::new(1, 1, 4, 2),
+            BlendMode::Opaque,
+        );
+        let faded = BlendOp {
+            alpha: ALPHA_OPAQUE - 1,
+            ..opaque
+        };
+        let translucent = BlendOp {
+            mode: BlendMode::Premultiplied,
+            ..opaque
+        };
+        let empty = BlendOp {
+            src_rect: Rect::new(0, 0, 0, 2),
+            dst_rect: Rect::new(0, 0, 0, 2),
+            ..opaque
+        };
+        let unknown = BlendOp {
+            src: BufferId(7),
+            ..opaque
+        };
+
+        let mut b = host(XRGB, ARGB, 0, 0x8011_2233);
+        for o in [opaque, faded, translucent] {
+            b.blend(BufferId(1), &[o]).unwrap();
+            assert_eq!(taken(&b), (true, false), "{o:?}");
+        }
+
+        let mut b = direct(b);
+        assert_eq!(taken(&b), (true, false), "a switch is not a blend");
+        for (ops, want) in [
+            (&[opaque][..], (false, true)),
+            (&[faded], (true, false)),
+            (&[translucent], (true, false)),
+            (&[opaque, translucent], (true, true)),
+            (&[translucent, opaque], (true, true)),
+            (&[opaque, empty], (false, true)),
+            (&[empty], (false, false)),
+            (&[], (false, false)),
+        ] {
+            b.blend(BufferId(1), ops).unwrap();
+            assert_eq!(taken(&b), want, "{ops:?}");
+        }
+
+        // An error empties it, whether it comes from the first checks ...
+        b.blend(BufferId(1), &[opaque]).unwrap();
+        assert!(b.blend(BufferId(1), &[opaque, unknown]).is_err());
+        assert_eq!(taken(&b), (false, false));
+        // ... or after an operation was written.
+        b.bind_host(BufferId(3), layout(4, 2, XRGB), vec![0; 7]);
+        let short = BlendOp {
+            src: BufferId(3),
+            ..opaque
+        };
+        b.blend(BufferId(1), &[opaque]).unwrap();
+        assert_eq!(
+            b.blend(BufferId(1), &[opaque, short]),
+            Err(BlendError::Platform(EINVAL))
+        );
+        assert_eq!(taken(&b), (false, false));
+    }
+
+    #[test]
+    fn direct_refusals_write_nothing() {
+        let o = op(
+            2,
+            Rect::new(0, 0, 4, 2),
+            Rect::new(1, 1, 4, 2),
+            BlendMode::Opaque,
+        );
+        let unknown = BlendOp {
+            src: BufferId(7),
+            ..o
+        };
+        let selfie = BlendOp {
+            src: BufferId(1),
+            ..o
+        };
+        // `Premultiplied` needs an ARGB source.
+        let wrong = BlendOp {
+            mode: BlendMode::Premultiplied,
+            ..o
+        };
+        let mut b = direct(host(XRGB, XRGB, 0x0010_2030, 0xFFFF_FFFF));
+        for (dst, ops, error) in [
+            (9, &[o][..], BlendError::UnknownBuffer(BufferId(9))),
+            (1, &[o, unknown], BlendError::UnknownBuffer(BufferId(7))),
+            (1, &[o, selfie], BlendError::Unsupported),
+            (1, &[o, wrong], BlendError::Unsupported),
+        ] {
+            assert_eq!(b.blend(BufferId(dst), ops), Err(error));
+            assert!(b.last_paths().is_empty());
+            assert_eq!(b.host_pixels(BufferId(1)), &[0x0010_2030; 32]);
+        }
+        for (dst, src) in [(PixelFormat::XBGR8888, XRGB), (XRGB, PixelFormat::XBGR8888)] {
+            let mut b = direct(host(dst, src, 0x0010_2030, 0xFFFF_FFFF));
+            assert_eq!(b.blend(BufferId(1), &[o]), Err(BlendError::Unsupported));
+            assert_eq!(b.host_pixels(BufferId(1)), &[0x0010_2030; 32]);
+        }
+    }
+
+    struct Rng(u64);
+
+    impl Rng {
+        fn word(&mut self) -> u32 {
+            self.0 ^= self.0 << 13;
+            self.0 ^= self.0 >> 7;
+            self.0 ^= self.0 << 17;
+            (self.0 >> 16) as u32
+        }
+
+        fn below(&mut self, n: u32) -> u32 {
+            self.word() % n
+        }
+
+        fn words(&mut self, n: usize) -> Vec<u32> {
+            (0..n).map(|_| self.word()).collect()
+        }
+    }
+
+    #[test]
+    fn direct_equals_in_place_byte_for_byte() {
+        // Padded and offset buffers, so that a write outside the picture is
+        // seen; sources 2 (XRGB) and 3 (ARGB).
+        let padded = |width, height, format| BufferLayout {
+            width,
+            height,
+            pitch: (width + 5) * 4,
+            offset: 12,
+            format,
+        };
+        let len = |l: &BufferLayout| (l.offset / 4 + l.stride() * l.height) as usize;
+        let mut r = Rng(0x5eed_0000_0000_0506);
+        // How often each interesting case came up.
+        let (mut only_direct, mut mixed, mut clipped, mut argb_opaque) = (0, 0, 0, 0);
+        for round in 0..2000 {
+            let dl = padded(37, 11, if round % 2 == 0 { XRGB } else { ARGB });
+            let pixels = r.words(len(&dl));
+            let mut a = DrmBlender::new();
+            let mut b = direct(DrmBlender::new());
+            a.bind_host(BufferId(1), dl, pixels.clone());
+            b.bind_host(BufferId(1), dl, pixels);
+            for (id, format) in [(2, XRGB), (3, ARGB)] {
+                let sl = padded(41, 9, format);
+                let pixels = r.words(len(&sl));
+                a.bind_host(BufferId(id), sl, pixels.clone());
+                b.bind_host(BufferId(id), sl, pixels);
+            }
+
+            let (mut direct_ops, mut in_place_ops) = (false, false);
+            let ops: Vec<BlendOp> = (0..1 + r.below(4))
+                .map(|_| {
+                    let src = 2 + r.below(2);
+                    let mode = match r.below(4) {
+                        0 if src == 3 => BlendMode::Premultiplied,
+                        1 if src == 3 => BlendMode::Coverage,
+                        _ => BlendMode::Opaque,
+                    };
+                    let (w, h) = (1 + r.below(45), 1 + r.below(12));
+                    let (sx, sy) = (r.below(30) as i32, r.below(6) as i32);
+                    let (dx, dy) = (r.below(50) as i32 - 12, r.below(14) as i32 - 4);
+                    let mut o = op(src, Rect::new(sx, sy, w, h), Rect::new(dx, dy, w, h), mode);
+                    if r.below(4) == 0 {
+                        o.alpha = r.word() as u16;
+                    }
+                    if placement(&o).is_some() {
+                        if mode == BlendMode::Opaque && o.alpha == ALPHA_OPAQUE {
+                            direct_ops = true;
+                            argb_opaque += u32::from(src == 3);
+                        } else {
+                            in_place_ops = true;
+                        }
+                        clipped += u32::from(dx < 0 || dy < 0 || dx as u32 + w > 37);
+                    }
+                    o
+                })
+                .collect();
+
+            let want = a.blend(BufferId(1), &ops);
+            assert!(want.is_ok());
+            assert_eq!(b.blend(BufferId(1), &ops), want, "{ops:?}");
+            for id in 1..=3 {
+                assert_eq!(
+                    b.host_pixels(BufferId(id)),
+                    a.host_pixels(BufferId(id)),
+                    "buffer {id}, {ops:?}"
+                );
+            }
+            assert_eq!(taken(&a), (direct_ops || in_place_ops, false));
+            assert_eq!(taken(&b), (in_place_ops, direct_ops));
+            only_direct += u32::from(direct_ops && !in_place_ops);
+            mixed += u32::from(direct_ops && in_place_ops);
+        }
+        for count in [only_direct, mixed, clipped, argb_opaque] {
+            assert!(count > 200, "{count}");
+        }
     }
 }

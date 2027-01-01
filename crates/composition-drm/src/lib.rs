@@ -32,7 +32,7 @@ pub mod outfence;
 pub mod profile;
 pub mod releasefence;
 
-pub use blend::{BufferLayout, DrmBlender};
+pub use blend::{BlendPaths, BlendStrategy, BufferLayout, DrmBlender};
 pub use profile::DriverProfile;
 
 use std::collections::VecDeque;
