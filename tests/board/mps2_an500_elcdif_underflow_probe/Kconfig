@@ -1,0 +1,67 @@
+# Options of ../rt1170_elcdif_underflow_probe, and the simulated eLCDIF of this
+# directory. Each one is an assumption to test the app with, not a fact about
+# the hardware.
+
+config EMU_UF_FLAG_WHILE_OFF
+	bool "The frame-done flag sets while its interrupt is off"
+	default y
+	help
+	  y: the stale-count path of docs/rt1170-elcdif-latch-source.md section
+	  6.2 exists. n: the flag sets only while its enable bit is set, and the
+	  path does not exist.
+
+choice EMU_UF_INJECTION
+	prompt "What a store of the underflow flag to CTRL1_SET does"
+	default EMU_UF_INJECTION_IRQ
+
+config EMU_UF_INJECTION_IRQ
+	bool "Sets the flag and raises the interrupt"
+
+config EMU_UF_INJECTION_FLAG_ONLY
+	bool "Sets the flag, raises no interrupt"
+
+config EMU_UF_INJECTION_IGNORED
+	bool "Nothing"
+
+endchoice
+
+config EMU_UF_NATURAL_COUNT
+	int "Number of natural underflows"
+	default 0
+	range 0 64
+
+config EMU_UF_NATURAL_FIRST
+	int "Frame of the first one"
+	default 1
+	range 1 1000000
+	help
+	  Frame n starts with the n-th frame-done event after the controller was
+	  started by the first display_write.
+
+config EMU_UF_NATURAL_EVERY
+	int "Frames from one to the next"
+	default 1
+	range 1 1000000
+
+config EMU_UF_NATURAL_US
+	int "Microseconds from the frame-done event to the underflow"
+	default 8000
+	range 1 16000
+	help
+	  The frame period is 16035 us.
+
+config EMU_UF_CLEAN_US
+	int "Simulated length of the D-cache clean of one buffer, in microseconds"
+	default 1000
+	range 0 15000
+	help
+	  A made-up value. display_write spends it before it queues the buffer.
+
+# The option of NXP's driver, which is switched off here, with the value of
+# ../rt1170_elcdif_underflow_probe/prj.conf. The source prints it.
+config MCUX_ELCDIF_FB_NUM
+	int
+	default 0
+
+# Sources Kconfig.zephyr.
+rsource "../rt1170_elcdif_underflow_probe/Kconfig"
