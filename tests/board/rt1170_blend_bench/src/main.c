@@ -88,12 +88,32 @@ BUILD_ASSERT(CONFIG_DCACHE_LINE_SIZE == DCACHE_LINE, "buffers are aligned to 32-
  * (composition_engine.h, ce_blend_map_words). Checked at run time. */
 #define MAP_WORDS(w, h) ((size_t)(h) * DIV_ROUND_UP(DIV_ROUND_UP((w), 16u), 32u))
 
+/* The RAM image (ram.overlay, RAM-IMAGE.md) disables sdram0, which nothing
+ * initialises there: the cases with buffers in SDRAM are left out. A board
+ * without that node (the emulated one) keeps them. */
+#if DT_NODE_EXISTS(DT_NODELABEL(sdram0)) && !DT_NODE_HAS_STATUS_OKAY(DT_NODELABEL(sdram0))
+#define HAS_SDRAM 0
+#else
+#define HAS_SDRAM 1
+#endif
+
+/* Code linked into ITCM (the RAM image) is another case than code run from
+ * flash, so its case names say so. */
+#if DT_NODE_EXISTS(DT_NODELABEL(itcm)) && \
+	DT_SAME_NODE(DT_CHOSEN(zephyr_flash), DT_NODELABEL(itcm))
+#define CODE_SUFFIX ".code-itcm"
+#else
+#define CODE_SUFFIX ""
+#endif
+
 /* SDRAM (zephyr,sram of the EVK cm7 is sdram0, 64 MiB at 0x80000000):
  * the full-output base and overlay, and their map. __noinit: no zeroing of
  * 16 MB at boot; every buffer is filled before use. */
+#if HAS_SDRAM
 static uint32_t sdram_dst[OUT_W * OUT_H] __noinit __aligned(32);
 static uint32_t sdram_src[OUT_W * OUT_H] __noinit __aligned(32);
 static uint32_t sdram_map[MAP_WORDS(OUT_W, OUT_H)] __noinit __aligned(32);
+#endif
 
 /* DTCM (zephyr,dtcm, 256 KiB at 0x20000000, not cached): 64x64 cases. */
 #define DTCM_PIXELS (64u * 64u)
@@ -127,9 +147,11 @@ struct placement {
 };
 
 static const struct placement places[] = {
+#if HAS_SDRAM
 	[MEM_SDRAM] = {"", "SDRAM", "SDRAM", "SDRAM", sdram_dst, sdram_src, sdram_map,
 		       ARRAY_SIZE(sdram_dst), ARRAY_SIZE(sdram_src), ARRAY_SIZE(sdram_map),
 		       true, true},
+#endif
 	[MEM_DTCM] = {".dtcm", "DTCM", "DTCM", "DTCM", dtcm_dst, dtcm_src, dtcm_map,
 		      ARRAY_SIZE(dtcm_dst), ARRAY_SIZE(dtcm_src), ARRAY_SIZE(dtcm_map), false,
 		      false},
@@ -146,6 +168,7 @@ struct bench_case {
 };
 
 static const struct bench_case cases[] = {
+#if HAS_SDRAM
 	/* drm-harness sizes over the full-output base in SDRAM. */
 	{64, 64, MEM_SDRAM},
 	{256, 256, MEM_SDRAM},
@@ -156,6 +179,7 @@ static const struct bench_case cases[] = {
 	 * 720 bytes, the middle of a line, so its clean covers more than the
 	 * written bytes. */
 	{OUT_W / 2, OUT_H / 2, MEM_SDRAM, true},
+#endif
 	/* On-chip SRAM: the destination is a surface of the overlay's size. */
 	{64, 64, MEM_DTCM},
 	{64, 64, MEM_OCRAM},
@@ -432,7 +456,7 @@ static void run_case(const struct bench_case *bc, enum kind k, bool sync)
 	const struct placement *pl = &places[bc->mem];
 	char name[64];
 
-	snprintk(name, sizeof(name), "%ux%u-%s-blend%s%s", bc->w, bc->h, kind_name[k],
+	snprintk(name, sizeof(name), "%ux%u-%s-blend%s%s" CODE_SUFFIX, bc->w, bc->h, kind_name[k],
 		 sync ? "+sync" : "", pl->suffix);
 
 	/* precompose.rs placement(): clipped to the output, centred on it. */
@@ -625,8 +649,10 @@ int main(void)
 
 	printk("BENCH-INFO app=rt1170_blend_bench board=%s output=%ux%u iterations=%d\n",
 	       CONFIG_BOARD_TARGET, OUT_W, OUT_H, ITERATIONS);
+#if HAS_SDRAM
 	printk("BENCH-INFO buffers sdram_dst=%p sdram_src=%p sdram_map=%p\n", sdram_dst,
 	       sdram_src, sdram_map);
+#endif
 	printk("BENCH-INFO buffers dtcm_dst=%p dtcm_src=%p dtcm_map=%p\n", dtcm_dst, dtcm_src,
 	       dtcm_map);
 	printk("BENCH-INFO buffers ocram_dst=%p ocram_src=%p ocram_map=%p\n", ocram_dst,

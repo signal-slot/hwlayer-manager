@@ -1,0 +1,19 @@
+/*
+ * RAM image (RAM-IMAGE.md): code in ITCM and data in OCRAM, so that a debug
+ * probe can load it without writing the boot flash. The same settings as
+ * ../rt1170_blend_check/ram.overlay. SDRAM is disabled because a debugger
+ * load does not initialise it; src/main.c then leaves out the SDRAM cases.
+ */
+/ {
+	chosen {
+		zephyr,flash = &itcm;
+		zephyr,sram = &ocram;
+		/delete-property/ zephyr,flash-controller;
+		/delete-property/ zephyr,code-partition;
+		/delete-property/ zephyr,itcm;
+	};
+};
+
+&sdram0 {
+	status = "disabled";
+};
