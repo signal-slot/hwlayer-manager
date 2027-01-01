@@ -1,0 +1,22 @@
+harness version=0.1.0 scenario=rotate args="--device /dev/dri/card0 --source kernel-lease --planes= --precompose --frame-records --frames 5 rotate"
+lease route=kernel device=/dev/dri/card0 lessee=1 connector=230 connector_name=HDMI-A-1 crtc=94 primary=59 overlays=- objects=3
+session scenario=rotate source=kernel-lease device=/dev/dri/card0 driver=rockchip profile=generic producers=local
+output index=0 id=94 connector=HDMI-A-1 width=1920 height=1080 refresh_mhz=60000 mode=1920x1080 vrefresh=60 clock_khz=148500 selected=yes
+plane id=59 kind=primary zpos=0..9 on_output=yes alpha=true blend_mask=7 scaling=false formats=XR30,AR30,XB30,AB30,XR24,AR24,XB24,AB24,RG24,BG24,RG16,BG16,AR15,AB15,XR15,XB15,NV12,NV21,NV16,NV61,NV24,NV42,NV15,NV20,NV30,YVYU,VYUY,YUYV,UYVY,VU24
+lease_check leased_planes=59 engine_planes=59 not_leased=- leased_not_seen=- outputs=1
+step label=rotate frames=5 buffers_per_plane=3 period_us=16666 expect="white bars sweep across the blue background and the red rectangle"
+assign step=rotate layer=0 buffer=1 plane=59 kind=primary zpos=0 alpha=0xffff blend=Opaque src=0,0,1920x1080 dst=0,0,1920x1080
+plan step=rotate layers=2 assigned=1 planes=59
+compose submission=1 destination=0 destination_buffer=1 blended=1 pixels=518400 blend_us=140319 result=ok
+frame_times step=rotate submission=1 commit_start_ns=82374378220178 commit_us=158457 flip_clock=monotonic flip_ns=82374536488000 flip_sequence=81445 latency_us=158477
+compose submission=2 destination=0 destination_buffer=2 blended=1 pixels=518400 blend_us=141655 result=ok
+frame_times step=rotate submission=2 commit_start_ns=82374541146725 commit_us=141900 flip_clock=monotonic flip_ns=82374686486000 flip_sequence=81454 latency_us=145378
+compose submission=3 destination=0 destination_buffer=3 blended=1 pixels=518400 blend_us=141563 result=ok
+frame_times step=rotate submission=3 commit_start_ns=82374690967159 commit_us=141792 flip_clock=monotonic flip_ns=82374836489000 flip_sequence=81463 latency_us=145561
+compose submission=4 destination=0 destination_buffer=1 blended=1 pixels=518400 blend_us=141762 result=ok
+frame_times step=rotate submission=4 commit_start_ns=82374841115011 commit_us=142009 flip_clock=monotonic flip_ns=82374986490000 flip_sequence=81472 latency_us=145415
+compose submission=5 destination=0 destination_buffer=2 blended=1 pixels=518400 blend_us=141697 result=ok
+frame_times step=rotate submission=5 commit_start_ns=82374990978113 commit_us=141882 flip_clock=monotonic flip_ns=82375136491000 flip_sequence=81481 latency_us=145556
+rotate_result frames=5 buffers_per_plane=3 presented=5 dropped=0 missed_vblanks=24 latch_timeouts=0 releases=9 order_violations=0 overwrite_avoided=0 assignment_changes=0 planes=59 refresh_mhz=60000 period_us=16666 warmup_frames=1 composed=5 blend_releases=5 latency_count=4 latency_min_us=145378 latency_median_us=145415 latency_p99_us=145561 latency_max_us=145561 latency_mean_us=145477 interval_count=3 interval_min_us=150001 interval_median_us=150003 interval_p99_us=150003 interval_max_us=150003 interval_mean_us=150002 validate_count=5 validate_min_us=70 validate_median_us=74 validate_p99_us=124 validate_max_us=124 validate_mean_us=83 commit_count=5 commit_min_us=141792 commit_median_us=141900 commit_p99_us=158457 commit_max_us=158457 commit_mean_us=145208
+resources scenario=rotate wall_ms=795 cpu_user_ms=710 cpu_sys_ms=50 cpu_pct=95.5 rss_kib=1824 peak_rss_kib=11908
+VERDICT rotate PASS 5 frames, 3 buffers per plane, 9 releases in order, 0 dropped, 24 missed vblanks; composed 5 (layer 1 into layer 0, 2592000 pixels)
