@@ -50,35 +50,61 @@ def from_app(lines):
     return lines
 
 
-CRC = {"next": "ABB", "later": "AAB"}
+CRC = {"next": "ABB", "later": "AAB", "never": "AAA", "mixed": "A?B"}
+CLASSES = ("next", "later", "never", "mixed", "bad")
 
 
 def line_o(o):
     return "%.3f" % o
 
 
-def one_pass(p, spec, reps, trials):
-    """spec: (offset, number of trials that are next); the rest are later."""
+def one_pass(p, spec, reps, trials, parity):
+    """spec: (offset, number of trials that are next, the rest being later), or
+    (offset, the classes of its trials)."""
     out, rows = [], []
-    for o, nxt in spec:
+    # One round over the three offsets is 19 frames, so the parity of an offset
+    # alternates from one repeat to the next.
+    start, frames = 700 * p, 6 * len(spec) + 1
+    for i, (o, classes) in enumerate(spec):
+        if isinstance(classes, int):
+            classes = ["next"] * classes + ["later"] * (reps - classes)
         ws = []
-        for rep in range(reps):
-            cls = "next" if rep < nxt else "later"
+        split = {(q, c): 0 for q in (0, 1) for c in CLASSES}
+        for rep, cls in enumerate(classes):
             w = int(o * 1000) + rep
             ws.append(w)
+            split[(start + rep * frames + 6 * i) % 2, cls] += 1
             if trials:
                 out.append("LATCH-TRIAL pass=%d o_lines=%s rep=%d w_ns=%d cur_lo_ns=%d "
                            "cur_hi_ns=%s cur=BBB crc=%s class=%s" %
                            (p, line_o(o), rep, w, w, "none" if rep else 900, CRC[cls], cls))
-        rows.append((o, nxt, min(ws), max(ws)))
-    for o, nxt, lo, hi in rows:
-        out.append("LATCH-OFFSET pass=%d o_lines=%s n=%d next=%d later=%d never=0 mixed=0 "
-                   "bad=0 disagree=%d cur_f1_b=%d w_ns_min=%d w_ns_max=%d" %
-                   (p, line_o(o), reps, nxt, reps - nxt, reps, reps, lo, hi))
+        rows.append((o, classes, min(ws), max(ws), split))
+    if parity:
+        out.append("LATCH-SEQ pass=%d seed=1 trial_frames=6 extra=%s round_frames=%d "
+                   "f1_first=%d f1_last=%d" %
+                   (p, "1" + "0" * (len(spec) - 1), frames, start,
+                    start + (reps - 1) * frames + 6 * (len(spec) - 1)))
+    for o, classes, lo, hi, _ in rows:
+        out.append("LATCH-OFFSET pass=%d o_lines=%s n=%d %s disagree=%d cur_f1_b=%d "
+                   "w_ns_min=%d w_ns_max=%d" %
+                   (p, line_o(o), reps,
+                    " ".join("%s=%d" % (c, classes.count(c)) for c in CLASSES),
+                    reps, reps, lo, hi))
+    if parity:
+        total = 0
+        for o, classes, _, _, split in rows:
+            # Here the shares are 0, 1/2 or 1; the app's limit is 3/4.
+            depends = reps >= 4 and any(
+                abs(split[0, c] - split[1, c]) == reps // 2 for c in CLASSES)
+            total += depends
+            out.append("LATCH-PARITY pass=%d o_lines=%s %s depends=%d" %
+                       (p, line_o(o), " ".join("%s_%s=%d" % (("even", "odd")[q], c, split[q, c])
+                                               for q in (0, 1) for c in CLASSES), depends))
+        out.append("LATCH-PARITY pass=%d dependent_offsets=%d" % (p, total))
     return out
 
 
-def run(latency="1500", trials=True, last=-4, none=False, gap="700"):
+def run(latency="1500", trials=True, last=-4, none=False, gap="700", parity=True):
     out = [
         "LATCH-BOOT app=rt1170_latch_probe starting display drivers",
         "LATCH-PROBE v1 board=mimxrt1170_evk@B/mimxrt1176/cm7 panel=himax,hx8394 "
@@ -97,16 +123,16 @@ def run(latency="1500", trials=True, last=-4, none=False, gap="700"):
         if gap is not None:
             out.append("LATCH-CAL poll_gap_ns_max=" + gap)
     if none:
-        out += one_pass(1, [(-16, 4), (-4, 4), (0, 4)], 4, trials)
+        out += one_pass(1, [(-16, 4), (-4, 4), (0, 4)], 4, trials, parity)
         out += ["LATCH-RESULT pass=1 none reason=no_offset_without_next monotonic=1",
                 "LATCH-INFO pass=2 skipped: pass 1 gave no pair of offsets"]
     else:
-        out += one_pass(1, [(-16, 4), (last, 4), (0, 0)], 4, trials)
+        out += one_pass(1, [(-16, 4), (last, 4), (0, 0)], 4, trials, parity)
         # w_ns of a trial is 1000 * offset + rep.
         out.append("LATCH-RESULT pass=1 last_all_next_w_ns=%d first_no_next_w_ns=0 "
                    "monotonic=1" % (last * 1000 + 3))
         mid = last / 2
-        out += one_pass(2, [(last, 2), (mid, 1), (0, 0)], 2, trials)
+        out += one_pass(2, [(last, 2), (mid, 1), (0, 0)], 2, trials, parity)
         out.append("LATCH-RESULT pass=2 last_all_next_w_ns=%d first_no_next_w_ns=0 "
                    "monotonic=1" % (last * 1000 + 1))
     out += ["LATCH-INFO underflow_events=0 store_ns_max=40",
@@ -134,7 +160,47 @@ for i, line in enumerate(run()):
 write("noise.log", noisy)
 
 good = run()
+write("old.log", run(parity=False))
 
+
+def coarse_only(classes, result):
+    """A run whose pass 1 has these classes at its offsets -16, -8, -4 and 0 and
+    gives no figure."""
+    lines = run(none=True)
+    a = next(i for i, s in enumerate(lines) if s.startswith("LATCH-TRIAL"))
+    b = next(i for i, s in enumerate(lines) if s.startswith("LATCH-RESULT"))
+    return from_app([s.replace("coarse=3x4", "coarse=4x4") for s in lines[:a]] +
+                    one_pass(1, list(zip((-16, -8, -4, 0), classes)), 4, True, True) +
+                    ["LATCH-RESULT pass=1 " + result] + lines[b + 1:])
+
+
+def fine(rows, result):
+    """The good run with a pass 2 of 5 offsets and 4 repeats."""
+    a = next(i for i, s in enumerate(good) if s.startswith("LATCH-TRIAL pass=2"))
+    b = next(i for i, s in enumerate(good) if s.startswith("LATCH-RESULT pass=2"))
+    return from_app([s.replace("fine=3x2", "fine=5x4") for s in good[:a]] +
+                    one_pass(2, list(zip((-4, -3, -2, -1, 0), rows)), 4, True, True) +
+                    ["LATCH-RESULT pass=2 " + result] + good[b + 1:])
+
+
+# Two alternating latch points: the offsets between them are next in every
+# second trial.
+ALT = ["next", "later"] * 2
+write("alternates.log", fine([4, ALT, ALT, 0, 0],
+      "last_all_next_w_ns=-3997 first_no_next_w_ns=-1000 monotonic=1"))
+# Mixed trials at the first offsets without next: the next clean one counts.
+MIX = ["mixed"] * 4
+write("mixed.log", fine([4, MIX, ["later", "later", "mixed", "later"], 0, 0],
+      "last_all_next_w_ns=-3997 first_no_next_w_ns=-1000 monotonic=1"))
+write("mixedold.log", fine([4, 4, MIX, 0, 0],
+      "last_all_next_w_ns=-2997 first_no_next_w_ns=-2000 monotonic=1"))
+write("mixedonly.log", fine([4, 4, MIX, MIX, MIX],
+      "none reason=only_mixed_without_next monotonic=1"))
+# A controller that stops taking addresses: never, in trials of the same length.
+NEVER = ["never"] * 4
+write("never.log", fine([4, 2, NEVER, NEVER, NEVER],
+      "last_all_next_w_ns=-3997 first_no_next_w_ns=-2000 monotonic=1"))
+write("mixedinside.log", coarse_only([4, MIX, 4, 0], "none reason=not_monotonic monotonic=0"))
 
 def edit(name, prefix, old, new):
     i = next(i for i, s in enumerate(good) if s.startswith(prefix))
@@ -163,6 +229,21 @@ edit("gaponly.log", "LATCH-CAL irq_latency_ns", "1500", "unavailable (x)")
 i = good.index("LATCH-CAL poll_gap_ns_max=700")
 write("twogaps.log", good[:i] + good[i:i + 1] + good[i:])
 edit("result.log", "LATCH-RESULT pass=2", "w_ns=-3999", "w_ns=-399")
+drop("lostseq.log", "LATCH-SEQ pass=2")
+drop("lostparity.log", "LATCH-PARITY pass=1 o_lines=-4.000")
+drop("lostdependent.log", "LATCH-PARITY pass=2 dependent")
+write("lastpairlost.log", [s for s in good if not s.startswith(("LATCH-SEQ pass=2",
+                                                            "LATCH-PARITY pass=2"))])
+edit("seqend.log", "LATCH-SEQ pass=1", "f1_last=7", "f1_last=8")
+edit("seqextra.log", "LATCH-SEQ pass=1", "extra=100", "extra=110")
+edit("seqshift.log", "LATCH-SEQ pass=1", "extra=100", "extra=010")
+edit("depends.log", "LATCH-PARITY pass=1", "depends=0", "depends=1")
+edit("dependent.log", "LATCH-PARITY pass=2 dependent", "offsets=0", "offsets=1")
+i = next(i for i, s in enumerate(good) if s.startswith("LATCH-PARITY pass=2 o_lines=-2.000"))
+split = re.sub(r"(even|odd)", lambda m: {"even": "odd", "odd": "even"}[m.group(0)], good[i])
+write("split.log", good[:i] + [" ".join(split.split()[:3] + split.split()[8:13] +
+                                        split.split()[3:8] + split.split()[13:])] + good[i + 1:])
+write("twoseq.log", good[:i] + [next(s for s in good if s.startswith("LATCH-SEQ"))] + good[i:])
 edit("malformed.log", "LATCH-CAL frames", "t_ns_median=1", "t_ns_median=x")
 write("two.log", good + good)
 
@@ -243,6 +324,46 @@ refused 'poll interval 0' 'malformed line' zerogap.log
 refused 'negative poll interval' 'malformed line' badgap.log
 refused 'poll interval without latency' 'without an irq_latency_ns figure' gaponly.log
 refused 'second poll interval' 'second poll_gap_ns_max line' twogaps.log
+
+# Even and odd frames. found.log has one trial of each class in pass 2: too few
+# to depend on anything, but listed.
+ok 'even and odd' found.log
+has '| found.log | 2 | -2.000 | 1 of 1 | 0 of 1 | no |'
+ok 'alternating' alternates.log
+has '| alternates.log | 2 | -3.000 | 2 of 2 | 0 of 2 | **yes** |'
+has '| alternates.log | 2 | -2.000 | 2 of 2 | 0 of 2 | **yes** |'
+lacks '| alternates.log | 2 | -1.000 | 0 of'
+has '| alternates.log | 2 | -500 to 2497 | 700 | 40 | -1240 to 2497 | - |'
+ok 'no split offset' none.log
+has '| none.log | all | none | - | - | no |'
+ok 'log without parity lines' old.log found.log
+has '**old.log has no LATCH-SEQ and LATCH-PARITY lines**'
+lacks '**found.log has no'
+has '| old.log | 2 | 2499 | 1500 | the frame-done event |'
+refused 'lost sequence line' 'LATCH-SEQ or LATCH-PARITY line is missing' lostseq.log
+refused 'lost parity line' 'LATCH-PARITY lines are missing' lostparity.log
+refused 'lost count of offsets' 'LATCH-SEQ or LATCH-PARITY line is missing' lostdependent.log
+refused 'parity of pass 2 lost' 'LATCH-SEQ or LATCH-PARITY line is missing' lastpairlost.log
+refused 'sequence end' 'the sequence ends at' seqend.log
+refused 'sequence length' 'do not fit 3 offsets' seqextra.log
+refused 'sequence shifted' 'the sequence ends at' seqshift.log
+refused 'depends differs' 'depends=1 does not follow' depends.log
+refused 'dependent_offsets differs' 'the lines give 0' dependent.log
+refused 'split differs' 'another split' split.log
+refused 'second sequence' 'second LATCH-SEQ pass=1' twoseq.log
+
+# Mixed trials: an offset with any is never the first one not in time.
+ok 'mixed' mixed.log
+has '| 2 | -3.000 | -3000 | -2997 | 4 | 0 | 0 | 0 | 4 | 4 |'
+has '| mixed.log | 2 | -500 to 2497 | 700 | 40 | -1240 to 2497 | - |'
+refused 'a mixed offset taken for a late one' 'does not follow' mixedold.log
+ok 'never' never.log
+has '| 2 | -2.000 | -2000 | -1997 | 4 | 0 | 0 | 4 | 0 | 4 |'
+has '| never.log | 2 | 500 to 2497 | 700 | 40 | -240 to 2497 | - |'
+ok 'only mixed' mixedonly.log
+has '| mixedonly.log | 2 | - | - | no figure: only_mixed_without_next |'
+ok 'mixed before all next' mixedinside.log
+has '| mixedinside.log | 1 | - | - | no figure: not_monotonic |'
 
 ok 'none' none.log
 has '| none.log | 1 | - | - | none: no_offset_without_next |'

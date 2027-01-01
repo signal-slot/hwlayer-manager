@@ -5,9 +5,11 @@ Usage: rt1170-latch-report.py --date YYYY-MM-DD CONSOLE_LOG...
 
 The logs are of tests/board/rt1170_latch_probe. Prints Markdown: the run facts,
 the set-up lines if the log has them, the frame period, the write offsets with
-their counts, the result lines, the latch window g, with several logs also its
-spread, and the window between the two result writes, as printed and widened. See rt1170-latch-report-README.md. Exit 0: report printed; 1: a log is refused (the
-reason goes to stderr, nothing to stdout); 2: usage or read error.
+their counts, how the classes split over even and odd frames, the result lines,
+the latch window g, with several logs also its spread, and the window between
+the two result writes, as printed and widened. See rt1170-latch-report-README.md.
+Exit 0: report printed; 1: a log is refused (the reason goes to stderr, nothing
+to stdout); 2: usage or read error.
 """
 import argparse
 import datetime
@@ -20,7 +22,7 @@ PROG = "rt1170-latch-report"
 # Anything before the first of these on a line (a Zephyr log prefix, serial
 # noise) is dropped. Other lines are ignored.
 KEYWORD = re.compile(
-    r"LATCH-(?:PROBE|SETUP|CAL|TRIAL|OFFSET|RESULT|INFO|ERROR|DONE)\b")
+    r"LATCH-(?:PROBE|SETUP|CAL|TRIAL|SEQ|OFFSET|PARITY|RESULT|INFO|ERROR|DONE)\b")
 ANSI = re.compile(r"\x1b\[[0-9;]*[A-Za-z]")
 # Bytes after the end of a line that are not printable ASCII.
 TRAILING = re.compile(r"[^!-~]+$")
@@ -67,6 +69,16 @@ OFFSET = re.compile(
     r")" + "".join(r" %s=(?P<%s>[0-9]+)" % (c, c) for c in CLASSES) +
     r" disagree=(?P<disagree>" + NUM + r") cur_f1_b=(?P<cur_f1_b>" + NUM +
     r") w_ns_min=(?P<w_ns_min>" + INT + r") w_ns_max=(?P<w_ns_max>" + INT + r")$")
+SEQ = re.compile(
+    r"LATCH-SEQ pass=(?P<p>[12]) seed=(?P<seed>" + NUM + r") trial_frames=(?P<frames>" + NUM +
+    r") extra=(?P<extra>[01]+) round_frames=(?P<round>" + NUM + r") f1_first=(?P<first>" + NUM +
+    r") f1_last=(?P<last>" + NUM + r")$")
+PARITY = re.compile(
+    r"LATCH-PARITY pass=(?P<p>[12]) o_lines=(?P<o>" + O_LINES + r")" +
+    "".join(r" %s_%s=(?P<%s_%s>[0-9]+)" % (q, c, q, c) for q in ("even", "odd")
+            for c in CLASSES) + r" depends=(?P<depends>[01])$")
+DEPENDENT = re.compile(
+    r"LATCH-PARITY pass=(?P<p>[12]) dependent_offsets=(?P<n>" + NUM + r")$")
 RESULT = re.compile(
     r"LATCH-RESULT pass=(?P<p>[12]) (?:"
     r"last_all_next_w_ns=(?P<last>" + INT + r") first_no_next_w_ns=(?P<first>" + INT +
@@ -95,7 +107,7 @@ def parse(data):
     """The lines of one run, as a dict."""
     text = data.replace(b"\0", b"").decode("utf-8", "replace")
     facts, offsets, results, trials, errors = {}, {}, {}, {}, []
-    writes = {}
+    writes, seqs, parity, dependent = {}, {}, {}, {}
     for no, raw in enumerate(re.split(r"\r\n?|\n", text), 1):
         line = ANSI.sub("", raw)
         found = KEYWORD.search(line)
@@ -140,11 +152,23 @@ def parse(data):
             f = match(OFFSET, line, where)
             once(offsets, (int(f["p"]), f["o"]), f, where,
                  "LATCH-OFFSET pass=%s o_lines=%s" % (f["p"], f["o"]))
+        elif key == "LATCH-SEQ":
+            f = match(SEQ, line, where)
+            once(seqs, int(f["p"]), f, where, "LATCH-SEQ pass=%s" % f["p"])
+        elif key == "LATCH-PARITY" and " dependent_offsets=" in line:
+            f = match(DEPENDENT, line, where)
+            once(dependent, int(f["p"]), f, where,
+                 "LATCH-PARITY pass=%s dependent_offsets" % f["p"])
+        elif key == "LATCH-PARITY":
+            f = match(PARITY, line, where)
+            once(parity, (int(f["p"]), f["o"]), f, where,
+                 "LATCH-PARITY pass=%s o_lines=%s" % (f["p"], f["o"]))
         elif key == "LATCH-RESULT":
             f = match(RESULT, line, where)
             once(results, int(f["p"]), f, where, "LATCH-RESULT pass=%s" % f["p"])
     return {"facts": facts, "offsets": offsets, "results": results,
-            "trials": trials, "errors": errors, "writes": writes}
+            "trials": trials, "errors": errors, "writes": writes,
+            "seqs": seqs, "parity": parity, "dependent": dependent}
 
 
 def expected_result(rows):
@@ -152,10 +176,13 @@ def expected_result(rows):
     (last_all_next_w_ns, first_no_next_w_ns) or a reason."""
     last = first = None
     monotonic = True
+    skipped = False  # an offset with mixed trials does not say "too late"
     for i, r in enumerate(rows):
         if int(r["next"]) == int(r["n"]):
             monotonic = monotonic and (i == 0 or last == i - 1)
             last = i
+        elif int(r["next"]) == 0 and int(r["mixed"]):
+            skipped = True
         elif int(r["next"]) == 0:
             first = i if first is None else first
         else:
@@ -167,7 +194,7 @@ def expected_result(rows):
     if last is None:
         return "no_offset_all_next"
     if first is None:
-        return "no_offset_without_next"
+        return "only_mixed_without_next" if skipped else "no_offset_without_next"
     pair = (int(rows[last]["w_ns_max"]), int(rows[first]["w_ns_min"]))
     return "write_times_overlap" if pair[0] >= pair[1] else pair
 
@@ -196,6 +223,71 @@ def check_trials(run):
             if value != int(row[name]):
                 raise Bad("%s: the trials give %s=%d, the LATCH-OFFSET line says %s" %
                           (where, name, value, row[name]))
+
+
+def frame_numbers(seq, count, repeats):
+    """{(offset index, rep): number of the frame that ended at F1}, from the
+    LATCH-SEQ line of a pass."""
+    steps = [int(seq["frames"]) + int(c) for c in seq["extra"]]
+    if len(steps) != count or sum(steps) != int(seq["round"]):
+        raise Bad("LATCH-SEQ pass=%s: extra= and round_frames= do not fit %d offsets" %
+                  (seq["p"], count))
+    numbers, f1 = {}, int(seq["first"]) - steps[0]
+    for rep in range(repeats):
+        for i, step in enumerate(steps):
+            f1 += step
+            numbers[i, rep] = f1
+    if f1 != int(seq["last"]):
+        raise Bad("LATCH-SEQ pass=%s: f1_last=%s, but the sequence ends at %d" %
+                  (seq["p"], seq["last"], f1))
+    return numbers
+
+
+def depends(even, odd):
+    """The app's parity_matters(): does the share of a class differ by 3/4 or
+    more between even and odd frames? even, odd: {class: trials}."""
+    n, m = sum(even.values()), sum(odd.values())
+    return n >= 2 and m >= 2 and any(
+        4 * abs(even[c] * m - odd[c] * n) >= 3 * n * m for c in CLASSES)
+
+
+def check_parity(run, p, rows):
+    """The LATCH-SEQ and LATCH-PARITY lines of one pass against its LATCH-OFFSET
+    lines and, if there are any, its trials."""
+    if p not in run["seqs"] or p not in run["dependent"]:
+        raise Bad("pass=%d: a LATCH-SEQ or LATCH-PARITY line is missing" % p)
+    numbers = frame_numbers(run["seqs"][p], len(rows), int(rows[0]["n"]))
+    if sum(q == p for q, _ in run["parity"]) != len(rows):
+        raise Bad("pass=%d: LATCH-PARITY lines are missing or too many" % p)
+    total = 0
+    for i, row in enumerate(rows):
+        where = "pass=%d o_lines=%s" % (p, row["o"])
+        if (p, row["o"]) not in run["parity"]:
+            raise Bad("%s: no LATCH-PARITY line" % where)
+        f = run["parity"][p, row["o"]]
+        got = [{c: int(f["%s_%s" % (q, c)]) for c in CLASSES} for q in ("even", "odd")]
+        reps = range(int(row["n"]))
+        if any(got[0][c] + got[1][c] != int(row[c]) for c in CLASSES) or \
+                sum(got[1].values()) != sum(numbers[i, rep] % 2 for rep in reps):
+            raise Bad("%s: the LATCH-PARITY line does not fit the LATCH-OFFSET and LATCH-SEQ "
+                      "lines" % where)
+        if run["trials"]:
+            want = [dict.fromkeys(CLASSES, 0) for _ in range(2)]
+            for rep in reps:
+                want[numbers[i, rep] % 2][run["trials"][p, row["o"], rep]["cls"]] += 1
+            if want != got:
+                raise Bad("%s: the trials give another split than the LATCH-PARITY line" % where)
+        if depends(*got) != (f["depends"] == "1"):
+            raise Bad("%s: depends=%s does not follow from the counts" % (where, f["depends"]))
+        total += f["depends"] == "1"
+    if total != int(run["dependent"][p]["n"]):
+        raise Bad("pass=%d: dependent_offsets=%s, the lines give %d" %
+                  (p, run["dependent"][p]["n"], total))
+
+
+def has_parity(run):
+    """Logs from before these lines existed have none of them."""
+    return bool(run["seqs"] or run["parity"] or run["dependent"])
 
 
 def check(run):
@@ -241,6 +333,13 @@ def check(run):
             raise Bad("LATCH-RESULT pass=%d does not follow from its LATCH-OFFSET lines" % p)
     if run["trials"]:
         check_trials(run)
+    if has_parity(run):
+        for p in (1, 2):
+            if p in results:
+                check_parity(run, p, [r for (q, _), r in run["offsets"].items() if q == p])
+            elif p in run["seqs"] or p in run["dependent"] or any(
+                    q == p for q, _ in run["parity"]):
+                raise Bad("LATCH-SEQ or LATCH-PARITY pass=%d lines without a LATCH-RESULT" % p)
 
 
 def window(run):
@@ -290,6 +389,39 @@ def table(head, rows):
     return out + [""]
 
 
+def parity_section(names, runs):
+    """Which offsets were next in even frames and which in odd ones."""
+    out = ["## Even and odd frames", "",
+           "How many trials were taken at the boundary, by the number of the frame they aimed "
+           "at. Listed: the offsets that were next only some of the time, and those whose "
+           "classes depend on the parity. If some do, the latch point alternates between "
+           "frames: read the window, not one figure.", ""]
+    rows, old = [], []
+    for name, run in zip(names, runs):
+        if not has_parity(run):
+            old.append(name)
+            continue
+        listed = [f for key, f in run["parity"].items()
+                  if f["depends"] == "1" or
+                  0 < int(run["offsets"][key]["next"]) < int(run["offsets"][key]["n"])]
+        for f in listed:
+            rows.append([name, f["p"], f["o"]] +
+                        ["%s of %d" % (f[q + "_next"],
+                                       sum(int(f["%s_%s" % (q, c)]) for c in CLASSES))
+                         for q in ("even", "odd")] +
+                        ["**yes**" if f["depends"] == "1" else "no"])
+        if not listed:
+            rows.append([name, "all", "none", "-", "-", "no"])
+    if rows:
+        out += table(["log", "pass", "offset lines", "next in even frames", "next in odd frames",
+                      "depends on parity"], rows)
+    for name in old:
+        out += ["**%s has no LATCH-SEQ and LATCH-PARITY lines** (an app from before "
+                "them): all its trials may have met the same one of two alternating latch "
+                "points, and g can then be too short." % name, ""]
+    return out
+
+
 def report(date, names, runs):
     out = ["# RT1170 eLCDIF latch probe, %s" % date, ""]
     out += ["## Run facts", ""]
@@ -334,6 +466,7 @@ def report(date, names, runs):
                      [[p, o, r["w_ns_min"], r["w_ns_max"], r["n"], r["next"], r["later"],
                        r["never"], r["mixed"], r["disagree"]]
                       for (p, o), r in run["offsets"].items()])
+    out += parity_section(names, runs)
     out += ["## Result lines", ""]
     rows = []
     for name, run in zip(names, runs):
@@ -377,9 +510,9 @@ def report(date, names, runs):
     out += ["## Window of the latch point", "",
             "In ns before the frame-done event (before the callback without an irq "
             "latency), negative after it. From the earliest write of the first offset that "
-            "was never taken at that boundary to g. Widened: the first end moved down by the "
-            "longest poll interval plus the longest store, which the times do not "
-            "contain. g stays: both would only make it smaller.", ""]
+            "was never taken at that boundary and has no mixed trial to g. Widened: the "
+            "first end moved down by the longest poll interval plus the longest store, "
+            "which the times do not contain. g stays: both would only make it smaller.", ""]
     rows = []
     for name, run in zip(names, runs):
         g, latency, p = window(run)

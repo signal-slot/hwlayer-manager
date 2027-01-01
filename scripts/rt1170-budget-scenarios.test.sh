@@ -233,7 +233,7 @@ text = re.sub(r"(?m)^LATCH-CAL poll_gap_ns_max=.*\n", "", src["latch"])
 got, err = run("no poll gap", args_of(variant("latch", text)))
 check(got[OPAQUE]["g"] == obs(DAY["latch"], 0, g) and "poll_gap" in err,
       "no widened window: lower end 0, a note")
-text = re.sub(r"(?m)^(LATCH-TRIAL|LATCH-(OFFSET|RESULT) pass=2).*\n", "", src["latch"])
+text = re.sub(r"(?m)^(LATCH-TRIAL|LATCH-SEQ|LATCH-PARITY|LATCH-(OFFSET|RESULT) pass=2).*\n", "", src["latch"])
 text = re.sub(r"(?m)^(LATCH-OFFSET pass=1 .* n=(\d+) )next=\d+ later=\d+", r"\1next=0 later=\2", text)
 text = re.sub(r"(?m)^(LATCH-RESULT pass=1 ).*$",
               r"\1none reason=no_offset_all_next monotonic=1", text)
