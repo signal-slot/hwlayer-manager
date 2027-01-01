@@ -882,11 +882,12 @@ def underflow_log(noisy=(), stop=None):
         text, dur, _, _ = call(natural_at * period // 8, False)
         durs.append(dur)
         lines.append(app.start("ELCDIF-UF-NATURAL ", n) + text
-                     + app.line(" ctrl1_after=", uf_en, 0, 0))
+                     + app.line(" ctrl1_after=", uf_en, 0, 0, 0, 0))
         cases += 1
     lines.append(app.start("ELCDIF-UF-SUMMARY part=natural", naturals, 1,
                            naturals * 52, 0, 0, 0, 0)
-                 + ranges("dur_ns", durs))
+                 + ranges("dur_ns", durs)
+                 + app.line(" cb_writes=", 0, 0, 0))
 
     delay("injected")
 

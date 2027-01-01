@@ -32,6 +32,7 @@ TRAILING = re.compile(r"[^!-~]+$")
 # print_injection_result().
 DELAY_EIGHTHS = (2, 6, 10, 14, 18, 22, 28, 36)
 FOLLOW_CALLS = 5
+NATURAL_EIGHTHS, CAL_CALLS, SETTLE_CALLS = 18, 120, 8
 FD, UF, FD_EN, UF_EN = 1 << 9, 1 << 10, 1 << 13, 1 << 14
 NEVER = "injection was never tried"
 NO_EFFECT = "injection had no effect"
@@ -42,6 +43,9 @@ PARTS = ("flag", "control", "natural", "injected") + GAPS
 # ns by which before_boundary may differ when recomputed: every time in a line
 # is rounded to 1 ns, and the app compares cycles.
 ROUND_NS = 3
+# ns by which a sum over the lines of one follow-on sequence, taken modulo T, may
+# be off: up to ten rounded terms, and T itself rounded, times the periods.
+CHAIN_NS = 20
 
 NUM = r"[0-9]{1,19}"
 INT = r"-?[0-9]{1,19}"
@@ -395,6 +399,102 @@ def injection_of(part, trials):
     return got
 
 
+def need(ok, where, what):
+    if not ok:
+        raise Bad("%s: %s" % (where, what) if where else what)
+
+
+def check_facts(facts, h, period):
+    """What the app computes from, or requires of, the values of its header,
+    information and calibration lines."""
+    width, height = map(int, h["output"].split("x"))
+    d, c = facts["display"], facts["clocks"]
+    need(d["ready"] == "1" and d["panel_ready"] == "1", None,
+         "a display device is not ready, but status=ok")
+    need(int(facts["buffers"]["bytes"]) == width * height * 2, None,
+         "bytes=%s is not two per pixel of output=%s" % (facts["buffers"]["bytes"], h["output"]))
+    # period_ns_from_root = htotal * vtotal at lcdif_root_hz; htotal is not
+    # printed, and no panel has more blanking than picture.
+    pixels = int(c["from_root"]) * int(c["pixel"]) / 10**9
+    need(width * height * 0.999 <= pixels <= 2 * width * height, None,
+         "period_ns_from_root, lcdif_root_hz and output do not go together")
+    need(int(facts["settled"]["calls"]) == SETTLE_CALLS, None,
+         "settled calls=%s, the app makes %d" % (facts["settled"]["calls"], SETTLE_CALLS))
+    clean = [int(facts["clean"][k]) for k in ("min", "median", "max")]
+    need(clean == sorted(clean) and clean[1] < period + ROUND_NS, None,
+         "clean_ns min, median, max are out of order, or the median is not below the period")
+    for kind in ("same", "other"):
+        cal = {k: int(v) for k, v in facts[kind].items()}
+        what = "ELCDIF-UF-CAL buffers=%s: " % kind
+        need(cal["calls"] == CAL_CALLS, None, what + "calls is not %d" % CAL_CALLS)
+        need(cal["min"] <= cal["median"] <= cal["max"], None, what + "min, median, max")
+        # irregular counts the intervals more than median/64 off the median.
+        off = max(cal["median"] - cal["min"], cal["max"] - cal["median"]) - cal["median"] / 64
+        need(off <= ROUND_NS if not cal["irregular"] else
+             cal["irregular"] <= CAL_CALLS and off >= -ROUND_NS, None,
+             what + "irregular=%d does not go with min and max" % cal["irregular"])
+    need(int(facts["same"]["irregular"]) <= CAL_CALLS // 10, None,
+         "buffers=same has more irregular intervals than the app accepts")
+    need(int(facts["same"]["median"]) == period, None,
+         "period_ns is not the ns_median of buffers=same")
+    latch = int(facts["period"]["latch"])
+    need(1 <= latch <= 4 and
+         abs(int(facts["other"]["median"]) - latch * period) <= period / 2 + CHAIN_NS, None,
+         "latch_frames=%d does not go with the ns_median of buffers=other" % latch)
+
+
+def check_times(trials, sizes, period, clean_min, frames):
+    """The relations between the times of the trial lines that the app's code
+    gives. Nothing here assumes what the controller does."""
+    for t in trials["flag"]:
+        # wait_until(c.ret + eighths(8 * frames + 4)), then the read.
+        need(t["wait_ns"] >= (2 * frames + 1) * period / 2 - CHAIN_NS, t["where"],
+             "wait_ns is shorter than the app waits")
+    calls = [t for part in PARTS if part != "flag" for t in trials[part]]
+    for t in calls:
+        # display_write cleans the whole buffer before anything else.
+        need(t["dur_ns"] >= clean_min / 2, t["where"],
+             "dur_ns is below half of the shortest D-cache clean")
+    for t in trials["control"] + trials["injected"]:
+        need(t["entry_ns"] >= t["delay8"] * period / 8 - ROUND_NS, t["where"],
+             "entry_ns is before delay8")
+        # to_boundary() of src/main.c, modulo T so that the limit does not matter.
+        need(off_period(t["entry_ns"] + t["to_boundary_ns"], period) <= CHAIN_NS, t["where"],
+             "entry_ns and to_boundary_ns do not go with the period")
+    for gap in GAPS:
+        for seq in sequences(trials[gap]):
+            entry = 0  # after the anchor
+            for i, t in enumerate(seq):
+                entry += t["gap_ns"] + (seq[i - 1]["dur_ns"] if i else 0)
+                need(off_period(entry + t["to_boundary_ns"], period) <= CHAIN_NS, t["where"],
+                     "gap_ns, dur_ns before it and to_boundary_ns do not go with the period")
+                t["entry_ns"] = entry
+
+
+def off_period(ns, period):
+    rest = ns % period
+    return min(rest, period - rest)
+
+
+def check_run(facts, trials, sums, period, frames):
+    """The figures of the run as a whole, against the times they contain."""
+    natural = sums["natural"]
+    waited = sum(t["dur_ns"] + NATURAL_EIGHTHS * period / 8 for t in trials["natural"])
+    # Uptime and cycle counter are two clocks: 1 % and 2 ms of slack.
+    need(natural["ms"] >= waited * 0.99 / 10**6 - 2, None,
+         "part natural: ms=%d is shorter than its writes and waits" % natural["ms"])
+    spent = 2 * CAL_CALLS * period
+    spent += len(trials["flag"]) * (2 * frames + 1) * period / 2
+    spent += sum(t["entry_ns"] + t["dur_ns"] for p in ("control", "injected") for t in trials[p])
+    spent += sum(s[-1]["entry_ns"] + s[-1]["dur_ns"] for g in GAPS for s in sequences(trials[g]))
+    start, end = int(facts["start"]["ms"]), int(facts["end"]["ms"])
+    need(end - start >= (spent * 0.99) / 10**6 + natural["ms"] - 2, None,
+         "uptime_ms at end is too soon after the one at start for the trials")
+    writes = sum(len(trials[p]) for p in PARTS if p != "flag")
+    need(int(facts["end"]["calls"]) >= writes, None,
+         "calls=%s is below the %d writes that have a line" % (facts["end"]["calls"], writes))
+
+
 def check(run):
     facts = run["facts"]
     if "header" not in facts:
@@ -416,6 +516,8 @@ def check(run):
         raise Bad("the header says %s delays and %s writes per sequence, this script reads %d and "
                   "%d" % (h["points"], h["calls"], len(DELAY_EIGHTHS), FOLLOW_CALLS))
     period = int(facts["period"]["period"])
+    need(period > 0, None, "period_ns is 0")
+    check_facts(facts, h, period)
 
     sums = {}
     for part in PARTS:
@@ -460,6 +562,8 @@ def check(run):
                           "ELCDIF-UF-SUMMARY line says %s" %
                           (summary["where"], low, high, summary["before_boundary"]))
         sums[part] = got
+    check_times(run["trials"], sizes, period, int(facts["clean"]["min"]), int(h["frames"]))
+    check_run(facts, run["trials"], sums, period, int(h["frames"]))
 
     for part in ("injected",) + GAPS:
         line = run["inj"].get(part)

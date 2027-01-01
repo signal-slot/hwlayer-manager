@@ -68,11 +68,31 @@ The app's README gives the readings in words. These are the script's:
     trial lines.
 - 2: usage error, or the log cannot be read.
 
-Not recomputed, because the trial lines do not hold it: `locked` and `ms` of the
-natural part. `before_boundary` is checked to within 3 ns per call, because the
-times in the lines are rounded. A line cut inside its last number can still look
-complete: a `SUMMARY` value then no longer agrees and is refused, but a cut
-calibration value or `inj_ns` goes unnoticed.
+It also refuses (exit 1) values that the app's code rules out:
+
+- `ready=0` with `status=ok`; `bytes` other than two per pixel of `output`;
+  `period_ns_from_root` times `lcdif_root_hz` outside one to two times the
+  pixels of `output`; `settled calls` other than 8;
+- `clean_ns` min, median, max out of order or a median not below `T`;
+  calibration `calls` other than 120, `ns` min, median, max out of order, an
+  `irregular` that does not go with min and max, or more than 12 for
+  `buffers=same`; `period_ns` other than the `ns_median` of `buffers=same`;
+  a `latch_frames` that does not go with the `ns_median` of `buffers=other`;
+- in the trial lines: a `wait_ns` shorter than the app waits; a `dur_ns` below
+  half of `clean_ns_min` (`display_write` cleans the buffer first); in part 2
+  and 3 an `entry_ns` before `delay8`, or `entry_ns` and `to_boundary_ns` that
+  do not add up to a multiple of `T`; in part 4 the same for the sum of the
+  `gap_ns` and `dur_ns` of a sequence;
+- a part 5 `ms` shorter than its writes and waits; an `uptime_ms` at the end too
+  soon after the one at the start; fewer `calls` than the writes with a line.
+
+These rest on the app's own arithmetic, not on how the controller behaves.
+
+Not recomputed, because the trial lines do not hold it: `locked` of the natural
+part, and its `ms` beyond the lower bound above. `before_boundary` is checked to
+within 3 ns per call, because the times in the lines are rounded.
+[`rt1170-elcdif-underflow-log-damage-README.md`](rt1170-elcdif-underflow-log-damage-README.md)
+lists the damage that stays unnoticed.
 
 A log of the app from before it had the callback (no `cb_...` fields) is refused
 as malformed: it cannot show an underflow during the clean.
