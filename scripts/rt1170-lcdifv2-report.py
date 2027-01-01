@@ -32,6 +32,12 @@ TOL_NS = 5000
 OUTER_NS = (-1000000, -300000, -100000, 100000, 300000, 1000000)
 VS_BLANK = 1 << 2          # INT_STATUS
 SHADOW_LOAD_EN = 1 << 30   # CTRLDESCL5
+DELAY_EIGHTHS = (0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 12, 14, 16, 20, 24, 28, 32)
+SETTLE_CALLS, CAL_CALLS = 8, 120
+PIXEL_BYTES = 2            # RGB565
+# The app computes period_ns_from_root exactly. The bound is wide so that
+# rt1170-log-pipeline.test.sh's made-up figures pass; a lost digit is far outside.
+ROOT_TOL = 0.10
 
 INT = r"-?[0-9]{1,19}"
 NUM = r"[0-9]{1,19}"
@@ -141,12 +147,20 @@ def call_of(f, where):
     c = {"where": where, "sweep": f["sweep"], "pos": f["pos"], "set_last": f["set_last"],
          "l5_wait": None if f["l5_wait"] == "none" else number(f["l5_wait"]),
          "clear": None if f["clear"] == "none" else int(f["clear"])}
-    for name in ("at_ns", "rep", "dur_ns", "phase_ns", "int_before", "l5_ret", "l5_frame"):
+    for name in ("at_ns", "rep", "dur_ns", "phase_ns", "int_before", "l5_ret", "l5_frame",
+                 "entry_cyc", "ret_cyc", "entry_ns", "boundary"):
         c[name] = number(f[name])
     # set_last_ns is a number exactly when the bit was seen to clear.
     if (c["clear"] is None) != (c["set_last"] in ("end", "none")):
         raise Bad("%s: set_last_ns=%s does not go with clear_first_ns=%s" %
                   (where, f["set_last"], f["clear"]))
+    # The read that still saw the bit set came before the one that saw it clear.
+    if c["clear"] is not None and int(f["set_last"]) > c["clear"]:
+        raise Bad("%s: set_last_ns=%s is after clear_first_ns=%s" %
+                  (where, f["set_last"], f["clear"]))
+    if ((c["pos"] == "at" and abs(c["phase_ns"]) > TOL_NS) or
+            (c["pos"] == "off" and abs(c["phase_ns"]) < TOL_NS)):
+        raise Bad("%s: pos=%s does not go with phase_ns=%d" % (where, c["pos"], c["phase_ns"]))
     return c
 
 
@@ -260,6 +274,70 @@ def check_phase_points(at):
     return centre, step, steps
 
 
+def check_facts(facts):
+    """What the lines of the run facts repeat of each other."""
+    h, root, cal, clean = facts["header"], facts["root"], facts["period"], facts["clean"]
+    width, height = (int(v) for v in h["panel"].split("x"))
+    if int(facts["buffers"]["bytes"]) != width * height * PIXEL_BYTES:
+        raise Bad("panel=%s does not go with the buffers of bytes=%s" %
+                  (h["panel"], facts["buffers"]["bytes"]))
+    pixel_hz = int(root["pixel_hz"])
+    if pixel_hz == 0 or int(h["core_hz"]) == 0:
+        raise Bad("a clock of 0 Hz")
+    # The app copies the LCDIFv2 root's source and divider to the DSI DPI root.
+    if int(facts["dsi"]["dsi"]) != pixel_hz:
+        raise Bad("dsi_dpi_root_hz=%s is not lcdifv2_root_hz=%s" %
+                  (facts["dsi"]["dsi"], root["pixel_hz"]))
+    period = int(root["htotal"]) * int(root["vtotal"]) * 1000000000 // pixel_hz
+    if abs(int(root["from_root"]) - period) > ROOT_TOL * period:
+        raise Bad("period_ns_from_root=%s, but htotal, vtotal and lcdifv2_root_hz give %d" %
+                  (root["from_root"], period))
+    if int(cal["calls"]) != CAL_CALLS or int(cal["tol"]) != TOL_NS:
+        raise Bad("calls=%s tol_ns=%s, the app prints %d and %d" %
+                  (cal["calls"], cal["tol"], CAL_CALLS, TOL_NS))
+    for what, f in (("t_ns", cal), ("clean_ns", clean)):
+        if not int(f["min"]) <= int(f["median"]) <= int(f["max"]):
+            raise Bad("%s: not min <= median <= max" % what)
+    t, irregular = int(cal["median"]), int(cal["irregular"])
+    if irregular > CAL_CALLS // 10:
+        raise Bad("irregular=%d: the app ends such a run with status=fail" % irregular)
+    if not irregular and max(t - int(cal["min"]), int(cal["max"]) - t) > TOL_NS + 1:
+        raise Bad("irregular=0, but t_ns_min or t_ns_max is more than tol_ns from the median")
+    if int(clean["median"]) > t // 2 + 1:
+        raise Bad("clean_ns_median is above half of t_ns_median")
+    if int(facts["end"]["ms"]) < int(facts["start"]["ms"]):
+        raise Bad("at=end uptime_ms is before at=start")
+
+
+def check_cycles(calls, core_hz):
+    """dur_ns against the two cycle counter values of the same line."""
+    for c in calls:
+        cycles = (c["ret_cyc"] - c["entry_cyc"]) % (1 << 32)
+        ns = (cycles * 1000000000 + core_hz // 2) // core_hz
+        if abs(ns - c["dur_ns"]) > 2:
+            raise Bad("%s: dur_ns=%d, but entry_cyc, ret_cyc and core_hz give %d" %
+                      (c["where"], c["dur_ns"], ns))
+
+
+def check_phase_ns(c, t):
+    """For a call the report lists by itself: phase_ns is the return, counted
+    from the anchor, less boundary periods. T is rounded to 1 ns."""
+    ns = c["entry_ns"] + c["dur_ns"] - c["boundary"] * t
+    if abs(ns - c["phase_ns"]) > c["boundary"] // 2 + 2:
+        raise Bad("%s: phase_ns=%d, but entry_ns, dur_ns, boundary and t_ns_median give %d" %
+                  (c["where"], c["phase_ns"], ns))
+
+
+def check_delay_points(points, t, core_hz):
+    """The at_ns of the delay sweep: delay_eighths[] of src/main.c, in T/8."""
+    if len(points) != len(DELAY_EIGHTHS):
+        raise Bad("the app makes %d delay points, not %d" % (len(DELAY_EIGHTHS), len(points)))
+    for p, eighths in zip(points, DELAY_EIGHTHS):
+        # Cut to a whole cycle, and T rounded to 1 ns.
+        if abs(p["at_ns"] - eighths * t // 8) > 1000000000 // core_hz + eighths // 8 + 2:
+            raise Bad("%s: not %d eighths of t_ns_median=%d" % (name_of(p), eighths, t))
+
+
 def check(facts, events, errors):
     if "header" not in facts:
         raise Bad("no LCDIFV2-PROBE header")
@@ -285,11 +363,13 @@ def check(facts, events, errors):
             continue
         if have_calls:
             check_calls(item, pending)
+            check_cycles(pending, int(facts["header"]["core_hz"]) or 1)
         item["calls"], pending = pending, []
         points.append(item)
     if pending:
         raise Bad("calls of %s have no LCDIFV2-POINT line" % name_of(pending[0]))
 
+    check_facts(facts)
     h = facts["header"]
     sweeps = {s: [p for p in points if p["sweep"] == s] for s in SWEEPS}
     if [p["sweep"] for p in points] != sorted(p["sweep"] for p in points):
@@ -305,12 +385,21 @@ def check(facts, events, errors):
                 raise Bad("%s: counts that do not fit n=%d" % (name_of(p), p["n"]))
             if p["dur_ns_min"] is None or p["phase_ns_min"] is None:
                 raise Bad("%s: no dur_ns or phase_ns range" % name_of(p))
+            if (p["sle_cleared"] == 0) != (p["clear_first_ns_min"] is None):
+                raise Bad("%s: sle_cleared=%d does not go with clear_first_ns" %
+                          (name_of(p), p["sle_cleared"]))
     at = [p["at_ns"] for p in sweeps["delay"]]
     if any(b <= a for a, b in zip(at, at[1:])):
         raise Bad("the delay points do not ascend: a LCDIFV2-POINT line is doubled or out of order")
+    check_delay_points(sweeps["delay"], int(facts["period"]["median"]), int(h["core_hz"]))
     phase = check_phase_points([p["at_ns"] for p in sweeps["phase"]])
     if int(done["cases"]) != len(points):
         raise Bad("LCDIFV2-DONE cases=%s, the log has %d points" % (done["cases"], len(points)))
+    # At least one call to find the anchor of each measured one.
+    least = SETTLE_CALLS + CAL_CALLS + sum(p["n"] for p in points)
+    if int(facts["totals"]["calls"]) < least:
+        raise Bad("the totals line says calls=%s, this run makes at least %d" %
+                  (facts["totals"]["calls"], least))
     off = sum(p["off"] for p in points)
     if int(facts["totals"]["off"]) != off:
         raise Bad("the totals line says off_returns=%s, the LCDIFV2-POINT lines add up to %d" %
@@ -443,6 +532,7 @@ def case_a(run):
                 others = sorted(o["clear"] for q in around for o in q["calls"]
                                 if o is not c and o["clear"] is not None)
                 if near(c["clear"]) and others and others[len(others) // 2] < t // 2:
+                    check_phase_ns(c, t)
                     rows.append([p["at_ns"], c["rep"], c["clear"], c["dur_ns"], c["phase_ns"]])
         else:
             lows = [q["clear_first_ns_min"] for q in around if q["clear_first_ns_min"] is not None]
@@ -495,6 +585,8 @@ def case_b(run):
              "their clear_first_ns"],
             [[len(offs), len(quick), len(loading), span(c["clear"] for c in loading)]])
         odd = [c for c in offs if not c["int_before"] & VS_BLANK]
+        for c in odd:
+            check_phase_ns(c, t)
         if odd:
             out += ["off returns with vs_blank_before=0 do not fit B. Look at them singly:", ""]
             out += table(["at_ns", "rep", "dur_ns", "phase_ns"],
@@ -611,12 +703,12 @@ def main(argv):
         print("%s: %s" % (PROG, e), file=sys.stderr)
         return 2
     try:
-        run = check(*parse(data))
+        name = os.path.basename(args.log).replace("|", "\\|")
+        text = report(args.date, name, check(*parse(data)))
     except Bad as e:
         print("%s: %s: refused: %s" % (PROG, args.log, e), file=sys.stderr)
         return 1
-    name = os.path.basename(args.log).replace("|", "\\|")
-    sys.stdout.write(report(args.date, name, run))
+    sys.stdout.write(text)
     return 0
 
 
