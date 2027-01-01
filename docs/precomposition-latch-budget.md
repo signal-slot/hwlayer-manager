@@ -176,11 +176,11 @@ would otherwise use. Time in ms.
 | Armadillo-X2, A53, unpinned | 16.667 | 85.068 / -68.4 | 30.961 / -14.3 | 32.020 | 84.400 / 30.592 ([observed 2026-12-30](observed/precompose-bench-fit-bounds-armadillo-x2-2026-12-30.md)) | +0.5 / +1.5 | [observed 2026-12-30](observed/precompose-bench-armadillo-x2-2026-12-30.md) |
 | NanoPC-T6, A76 | 16.667 | 42.618 / -26.0 | 7.742 / 8.9 | 9.070 | 42.697 / 7.650 ([observed 2026-12-30](observed/precompose-bench-fit-bounds-nanopc-t6-2026-12-30.md)) | -4.4 / +3.4 | [observed 2026-12-30](observed/precompose-bench-nanopc-t6-2026-12-30.md) |
 | NanoPC-T6, A55 | 16.667 | 70.439 / -53.8 | 25.156 / -8.5 | 34.769 | 70.170 / 25.034 ([observed 2026-12-30](observed/precompose-bench-fit-bounds-nanopc-t6-2026-12-30.md)) | +0.4 / +1.4 | [observed 2026-12-30](observed/precompose-bench-nanopc-t6-2026-12-30.md) |
-| Raspberry Pi 4, A72, `ondemand`; 1920x1080 buffers, **not displayed** | 16.667 (what-if) | 82.506 / -65.8 | 14.390 / 2.3 | 17.057, **over `T`** (repeat: 16.485) | 82.627 / 14.478 ([observed 2026-12-30](observed/precompose-bench-fit-bounds-rpi4-2026-12-30.md)) | +0.5 / +2.0 | [observed 2026-12-30](observed/precompose-bench-rpi4-2026-12-30.md) |
+| Raspberry Pi 4, A72, `ondemand`; 1920x1080 buffers, **not displayed** | 16.667 (what-if) | 82.506 / -65.8 | 14.390 / 2.3 | 17.057, **over `T`** in 1 of 5 runs (repeat: 16.485) | 82.627 / 14.478 ([observed 2026-12-30](observed/precompose-bench-fit-bounds-rpi4-2026-12-30.md)) | +0.5 / +2.0 | [observed 2026-12-30](observed/precompose-bench-rpi4-2026-12-30.md) |
 | Raspberry Pi 4, A72, `ondemand`; 1080x1080 output | 16.647 | 82.743 / -66.1 | 14.567 / 2.1 | 16.635 | none | n/a (its 1920x1080 case is clipped) | [observed 2026-12-30](observed/precompose-bench-rpi4-2026-12-30.md) |
 | Verdin AM62P, A53, display demo on the other cores; 1920x1080 buffers, **not displayed** | 16.667 (what-if) | 127.214 / -110.5 | 41.963 / -25.3 | 45.166 | none | +0.7 / +2.9 | [observed 2026-12-30](observed/precompose-bench-verdin-am62p-2026-12-30.md) |
 | Verdin AM62P, A53, same load; 1024x600 panel | 16.994 | 125.906 / -108.9 | 41.399 / -24.4 | 44.284 | none | n/a (its 1920x1080 case is clipped) | [observed 2026-12-30](observed/precompose-bench-verdin-am62p-2026-12-30.md) |
-| Luna SL1680, A73, `schedutil` | 16.667 | 75.581 / -58.9 | 15.713 / 0.95 | 16.631 (repeat: 17.234, **over `T`**) | 75.762 / 15.873 ([observed 2026-12-30](observed/precompose-bench-fit-bounds-sl1680-2026-12-30.md)) | -0.1 / -0.5 | [observed 2026-12-30](observed/precompose-bench-sl1680-2026-12-30.md) |
+| Luna SL1680, A73, `schedutil` | 16.667 | 75.581 / -58.9 | 15.713 / 0.95 | 16.631 (repeat: 17.234, **over `T`** in 2 of 5 runs) | 75.762 / 15.873 ([observed 2026-12-30](observed/precompose-bench-fit-bounds-sl1680-2026-12-30.md)) | -0.1 / -0.5 | [observed 2026-12-30](observed/precompose-bench-sl1680-2026-12-30.md) |
 
 **The total contains no commit, latch wait, producer or mapping cost**, so a
 positive remainder says that the blend alone fits, not that a frame can be
@@ -194,14 +194,17 @@ and `p`, which are not measured. (inferred)
   2.3 ms left.
 - **The other three fits are narrow.** The SL1680 has 0.95 ms left, and 0.036 ms
   in its largest iteration; in the repeat 0.79 ms is left by median and the
-  largest iteration misses the period. The OK3572-C A73 has 1.7 ms, and 1.1 ms in
-  the repeat. The Pi 4 has 2.1 ms at 1080x1080, and 0.012 ms in its largest
-  iteration; with the full-size buffers its largest iteration misses the period
-  in the first session and not in the repeat (16.485 ms).
+  largest iteration misses the period in two of five runs. The OK3572-C A73 has
+  1.7 ms, and 1.1 ms in the repeat. The Pi 4 has 2.1 ms at 1080x1080, and
+  0.012 ms in its largest iteration, which comes from one of five runs (the
+  other four leave more than 0.9 ms); with the full-size buffers its largest
+  iteration misses the period in one of five runs of the first session and in
+  none of the five of the repeat (16.485 ms).
 - The X2, the T6 A55, the OK3572-C A53 and the AM62P do not fit with either
   overlay source.
 
-(Fits, remainders and ratios inferred from the medians above.) The runs behind
+(Fits, remainders and ratios inferred from the figures above; the run counts are
+inferred from the observed runs of 2026-12-30.) The runs behind
 this table were back to back. A start after an idle gap is timed below.
 
 **After an idle gap.** The one-frame paths were also run with `--gap-us 16667`, a
@@ -281,7 +284,9 @@ room, because the Pi 5, the OK3572-C A73 and the Pi 4 had not been run.
 19.811 ms on the AM62P with full-size buffers, not displayed ([observed 2026-12-30](observed/precompose-bench-verdin-am62p-2026-12-30.md), [runs table](observed/precompose-bench-verdin-am62p-2026-12-30/bench-a53-full-runs.md)), and
 12.021 ms on the SL1680 ([observed 2026-12-30](observed/precompose-bench-sl1680-2026-12-30.md)).
 The X2 median leaves only 0.4 ms (inferred), and its largest single iteration,
-17.610 ms (observed 2026-12-30, design §9.4), misses the period. The producer redraws *D* every
+17.610 ms (observed 2026-12-30, design §9.4), misses the period, as does the
+largest iteration of each of the other five of the six runs (inferred from the
+observed runs of 2026-12-30). The producer redraws *D* every
 frame, so the shadow has to be refreshed from it under the overlay (inferred);
 the one-frame totals above are therefore the ones to use.
 
