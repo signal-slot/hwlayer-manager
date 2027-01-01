@@ -332,7 +332,7 @@ The runs script prints `n/a` for its ratio columns, so the ratios come from
 its medians. The pages carry the other sizes and kinds (`premul100`,
 `premul25`).
 
-Table 9.1a, runs of 2026-12-26, 2026-12-27, 2026-12-28 and 2026-12-29 (all figures observed on the
+Table 9.1a, runs of 2026-12-26, 2026-12-27, 2026-12-28, 2026-12-29 and 2026-12-31 (all figures observed on the
 date of the page in the last column; ratios inferred):
 
 | board / core (runs) | blend+sync | heap | shadow-blend | shadow-copy | shadow (total) | shadow : blend+sync | heap : blend+sync | spread, blend+sync / heap / shadow | page |
@@ -356,6 +356,7 @@ date of the page in the last column; ratios inferred):
 | Verdin AM62P, A53 at 1.4 GHz under Torizon (6, performance); clipped: output only 1024x600, 614400 covered pixels, not a 1920x1080 frame | 265.7 ms (432.5) | 20.8 ms (33.8) | 121.7 ms | 1.7 ms | 123.4 ms (200.8) | 0.46 | 0.078 | 0.28 / 1.20 / 0.20 % | [observed 2026-12-27](observed/precompose-bench-verdin-am62p-2026-12-27.md) |
 | SL1680, A73 at 2100 MHz (6, schedutil, governor not pinned; run 3 restarted after a 1 h 5 min gap) | 563.6 ms (271.8) | 44.0 ms | 283.3 ms | 1.7 ms | 285.1 ms (137.5) | 0.51 | 0.078 | 0.07 / 0.08 / 0.28 % | [observed 2026-12-27](observed/precompose-bench-sl1680-2026-12-27.md) |
 | SL1680, A73 core cpu3 at 2100 MHz (6, schedutil, governor not pinned; two sessions 9 min apart) | 563.564 ms (271.78) | 44.053 ms (21.24) | 283.373 ms | 1.769 ms | 285.138 ms (137.51) | 0.506 | 0.078 | 0.01 / 0.34 / 0.04 % | [observed 2026-12-29](observed/precompose-bench-sl1680-2026-12-29.md) |
+| i.MX 8M Nano EVK, A53 at 1.5 GHz (5, performance, unpinned) | 727.935 ms (351.05) | 122.779 ms (59.21) | 348.449 ms | 5.828 ms | 354.291 ms (170.86) | 0.487 | 0.169 | 0.10 / 0.55 / 0.21 % | [observed 2026-12-31](observed/precompose-bench-imx8m-nano-evk-2026-12-31.md) |
 
 Across all twelve cases of each page (three kinds at 64x64, 256x256, 1920x120
 and 1920x1080), `shadow : blend+sync` is 0.30 to 0.44 on the Pi 5, 0.55 to 0.83
@@ -368,8 +369,9 @@ rows spread 27 to 114 % over runs (observed 2026-12-26; cause **not
 measured**), and the `shadow-copy` of small overlays spreads 3 to 36 % on the
 X2 (absolute under 0.2 ms) and 5.9 to 6.8 % on the A35 at 1920x1080 (about
 0.3 ms).
-The X2 ran unpinned because the board has no `taskset`; the others were pinned
-to one core.
+The X2 ran unpinned because the board has no `taskset`, and the Nano ran
+unpinned although it has one (observed 2026-12-31); the others were pinned to
+one core.
 
 The SL1680 row is the one row of Table 9.1a not run under `performance`: the
 governor file could not be written, so the board ran `schedutil`, with the
@@ -388,6 +390,14 @@ and `shadow` medians agree with 2026-12-27 to within 0.12 % at 1920x1080 opaque
 than cpu0; whether that is the core or the session was not separated). The
 T6 cpu6 small cases spread 42 to 81 % over runs as on cpu4; the 1920x1080 rows
 above are firm. The mapping attribute is **not measured** on these pages.
+
+The Nano row (observed 2026-12-31; ratios inferred): governor `performance`,
+restored to `ondemand` afterwards; 1500000 kHz in all 5630 clock samples; one
+temperature zone (`cpu-thermal`), 47.0 °C before, 48.0 to 52.0 °C over the
+runs, 50.0 °C after; not pinned to a core. The attached sink had no 1920x1080
+mode, so the output size was given by hand: the buffers are 1920x1080 and
+nothing was shown. Over all twelve cases `shadow : blend+sync` is 0.485 to
+0.822. Mapping attribute: **not measured**.
 
 Table 9.1c, the two opt-in paths, 1920x1080 opaque (2073600 covered pixels),
 `performance` governor except the SL1680 row (`schedutil`, not pinned), clock at
@@ -600,7 +610,7 @@ Other rows:
 
 | board | state |
 | --- | --- |
-| i.MX 8M Nano EVK, A53 | mapped path only, 364 ns per covered pixel ([observed 2026-12-24](precompose-bench-imx8m-nano-evk-2026-12-24.md)); heap, shadow, spread and clock: **not measured (bench pending)**; its board run is held and a later item fills these cells |
+| i.MX 8M Nano EVK, A53 | earlier single run, mapped path only, 364 ns per covered pixel ([observed 2026-12-24](precompose-bench-imx8m-nano-evk-2026-12-24.md)); the runs with the heap and shadow paths are in Table 9.1a (351.05 ns, 3.7 % lower for this case; [observed 2026-12-31](observed/precompose-bench-imx8m-nano-evk-2026-12-31.md); cause **not measured**) |
 | tailvision-01 (SG2002, riscv64 C906) | **not measured, no DRM output**: kernel 5.10.4 has no `/dev/dri` and no `/sys/class/drm` ([observed 2026-12-26](observed/precompose-bench-tailvision-01-2026-12-26.md)) |
 | MCU core (RT1170 and similar) | **Not measured:** the same on an MCU core (plan #490) |
 
@@ -618,13 +628,15 @@ measured**.
 ### 9.2 Is the arithmetic the cost, or the mapped buffer?
 
 The mapped buffer is the cost, not the arithmetic: on every measured board the
-heap blend takes 0.03 to 0.13 of the mapped `blend+sync` time (heap :
-blend+sync above and heap : blend in 9.1b; mapped : heap 8 to 31 times;
-observed on the dates of the pages). The 2026-12-26 runs add a second
+heap blend takes 0.03 to 0.17 of the mapped `blend+sync` time (heap :
+blend+sync above and heap : blend in 9.1b; mapped : heap 6 to 31 times;
+observed on the dates of the pages; 0.17 is the Nano, 2026-12-31, ratios
+inferred). The 2026-12-26 runs add a second
 observation: `shadow-blend`, which writes into cached heap memory but reads
 the overlay from a mapped buffer, is still 4.0 to 8.4 times slower than `heap`
 (Pi 5 7.6, X2 4.6, T6 A76 8.3, T6 A55 4.4, A35 4.0 at 1920x1080 opaque,
-observed 2026-12-26, ratios inferred). So reading through the mapping is slow
+observed 2026-12-26, ratios inferred); on the Nano it is 2.8 times (observed
+2026-12-31, ratio inferred). So reading through the mapping is slow
 and writing through it is the rest of the mapped blend's cost; the `shadow-copy`
 of the covered rectangle, which only writes, costs 1.3 to 4.9 ms per full frame
 (0.6 to 2.4 ns per covered pixel; observed 2026-12-26).
@@ -647,7 +659,7 @@ buffers with `dma_mmap_wc` or `pgprot_writecombine`, i.e. `Normal-NC` on arm64
 source for the mainline trees and inferred for the vendor trees (the OK3572-C
 vendor tree, the Armadillo `-at` and the ST kernels), and for the Pi 5 the
 vc4 case is inferred from the missing `dma-coherent` and the observed gap. The
-heap path is not free: 8 to 45 ns per pixel, about 20 to 70 cycles (inferred,
+heap path is not free: 8 to 59 ns per pixel, about 20 to 90 cycles (inferred,
 from the frequencies above), so the arithmetic still matters once the mapping
 is cheap.
 
@@ -666,6 +678,8 @@ is the run-to-run spread of §9, the larger of the two paths' own.
 - STM32MP257F-DK: under 0.6 % in every case, 0.6 ms of 743 ms for the full
   frame (observed 2026-12-24); under 0.1 % on 2026-12-26 (observed
   2026-12-26).
+- i.MX 8M Nano EVK: under 0.5 % in every case, and within 0.03 % on the three
+  1920x1080 kinds (727.962 against 727.935 ms opaque; observed 2026-12-31).
 - Raspberry Pi 4: within 0.1 % of `blend` in every case above 64x64 and within
   0.9 % at 64x64, where that is about 0.002 ms (observed 2026-12-25); within
   0.01 % at 1920x1080 on full-size buffers (observed 2026-12-30).
@@ -803,6 +817,13 @@ and the Pi 4 (9.9 ms;
 [observed 2026-12-27](observed/precompose-bench-rpi4-2026-12-27.md)). Other refresh rates, other outputs and
 scenes other than A1-A6 are **not measured**; the cost scales with the covered
 pixels (inferred).
+
+The Nano is not a row of the table above: its page has no 960x540 case (**not
+measured**). At its tested sizes ([observed 2026-12-31](observed/precompose-bench-imx8m-nano-evk-2026-12-31.md);
+fits inferred), opaque: the mapped blend fits 16.7 ms at 64x64 (1.212 ms) and
+not at 256x256 (19.280 ms); the shadow plus copy fits at 256x256 (11.215 ms)
+and not at 1920x120 (39.174 ms); the heap blend fits at 1920x120 (13.433 ms)
+and not at 1920x1080 (122.779 ms). None of these includes a refresh.
 
 With the refresh included, the one-frame path (Table 9.1e) was measured at
 64x64, 256x256, 1920x120, 960x540 and 1920x1080. The table gives the sizes whose median total fits
@@ -1111,8 +1132,14 @@ computed and so inferred):
   -0.06 % to +0.19 % of the 2026-12-26 one, apart from `shadow-copy` (inferred);
   both sessions ran with Weston, so this is not a with/without comparison
   ([observed 2026-12-27](observed/precompose-bench-stm32mp257f-dk-2026-12-27.md)).
-- **i.MX 8M Nano EVK, A53:** **not measured (bench pending)**; only the mapped
-  path exists there (2026-12-24).
+- **i.MX 8M Nano EVK, A53:** yes. 354.3 against 727.9 ms, 0.487 (spread 0.21 %
+  and 0.10 %; medians of 5 runs observed 2026-12-31, ratios inferred); 0.505
+  for premul100, 0.751 for premul25, 0.485 to 0.822 over all twelve cases.
+  The copy is 5.8 ms of the full frame, and the shadow blend is 2.8 times the
+  heap blend (inferred). `performance` at 1.5 GHz, 47.0 to 52.0 °C, unpinned,
+  1920x1080 buffers with the output size given by hand; mapping attribute
+  **not measured**
+  ([observed 2026-12-31](observed/precompose-bench-imx8m-nano-evk-2026-12-31.md)).
 - **tailvision-01:** **not measured, no DRM output.**
 - **Luna SL1680, A73:** yes. 285.1 against 563.6 ms, 0.51 (spread 0.28 % and
   0.07 %); 0.51 to 0.87 over all twelve cases. Ran under `schedutil`, not
@@ -1160,18 +1187,19 @@ So on every board that ran it, the shadow plus copy takes 0.27 to 0.64 of the
 in-place mapped blend for opaque and premul100 overlays and 0.40 to 0.83 for
 premul25, and the differences are many times the run-to-run spread (observed
 numbers; the ratios and the "beats" are inferred from them). The copy is not
-what costs: 1.3 to 4.9 ms per full frame, 0.5 to 1.4 % of the shadow time. The
+what costs: 1.3 to 5.8 ms per full frame, 0.5 to 1.6 % of the shadow time. The
 gain is smaller where the heap-to-mapped gap is smaller (the A55, the X2, the
 A35) and for premul25, whose overlay is read in full from the mapped buffer in
 both paths.
 
 What this does not show. The shadow wins on the blend, not on a frame: it
 still takes 33 to 368 ms (inferred) for a full frame and none of the nine fits
-16.7 ms for a full-screen overlay (§9.4); the bench assumes the shadow already holds
+16.7 ms for a full-screen overlay (§9.4), nor does the Nano (354.3 ms, observed
+2026-12-31); the bench assumes the shadow already holds
 the base (the refresh from a mapped, unblended base is in the one-frame figures
 of Tables 9.1e and 9.1f, on seven boards), and the scanout of the result and display are
 **not measured**; the remaining cost is reading the overlay from
-the mapped buffer (`shadow-blend` is 4 to 8 times `heap`), so the gain depends
+the mapped buffer (`shadow-blend` is 2.8 to 8 times `heap`), so the gain depends
 on the overlay source being in the mapping. Copying the overlay to heap inside
 the frame is timed in Table 9.1f. The reason for the gap, the
 non-cacheable mapping, is **inferred**: the mapping attribute is **not
@@ -1269,7 +1297,9 @@ Not measured, still:
 
 - The same on an MCU core (plan #490).
 - The separate-buffer form, if it is ever built, to confirm or correct §2.
-- The i.MX 8M Nano figures against the heap and shadow paths (bench pending).
+- On the i.MX 8M Nano EVK: a shadow with the overlay in cacheable memory,
+  refresh of the shadow, the `shadow` path under `ondemand`, runs pinned to one
+  core and a 960x540 overlay.
 - The mapping attribute on any board; Weston's memory and GPU use on the
   OK3572-C and the other cores of its policies (cpu5, cpu1-3); a displayed 1920x1080
   frame on the Pi 4 (the sink offers no 1920x1080 mode, so it needs a sink or
