@@ -567,7 +567,8 @@ at any tested size (sizes and kinds as each page ran them; inferred):
 | SL1680, A73 | 5, 4; misses 960x540 `opaque` (20.219 ms) | 4, 4 |
 
 On the T6 A55 under `performance` the copied source also fits 1920x120 `opaque`
-by largest iteration where the heap source does not (one iteration of 20.521 ms).
+by largest iteration where the heap source does not (one iteration of 20.521 ms,
+observed 2026-12-31).
 The bench refreshes the shadow for `opaque` overlays too, so every `opaque` total
 here includes a refresh; a frame without it was **not measured**.
 
@@ -712,7 +713,8 @@ At 1920x1080 the sync is small against the blend: at most 1.51 % and at most
 5.7 ms, both on the OK3572-C A73; on the other boards it is not separable from
 noise at that size. As a share it is larger on small overlays on the OK3572-C.
 On the NanoPC-T6 A76, 256x256 `premul25` differs by 0.7 to 1.4 ms in the
-medians, which is not separated from noise. The `shadow` path has no sync
+medians (observed 2026-12-25, 2026-12-26 and 2026-12-30), which is not separated
+from noise. The `shadow` path has no sync
 bracket in the bench, so its cost is also **not measured**. The reason the
 sync is small on the other boards is **inferred**: for the mainline drivers
 `DMA_BUF_IOCTL_SYNC` does no cache maintenance (a fence wait only, read from
@@ -790,9 +792,10 @@ logs), is not. The nine measured values are 2.0 to 5.4 % above a quarter of the 
 same runs (inferred), so the scaling is slightly low for this path. This assumes
 the shadow already holds the base; refreshing it is not in these figures. The
 A35 row was not run with `shadow-heapsrc` (**not measured**). The smaller overlays measured by the pages fit mapped
-at 64x64 on every board (0.8 to 3.4 ms) and at 256x256 opaque only on the Pi 4
-(13.2 ms) and the T6 (A76 10.2 ms on 2026-12-25 and 16.3 ms on 2026-12-26, narrowly;
-A55 13.4 to 13.7 ms); the shadow path fits 256x256 opaque on the
+at 64x64 on every board (0.8 to 3.4 ms, observed 2026-12-24 and 2026-12-25) and
+at 256x256 opaque only on the Pi 4 (13.2 ms, observed 2026-12-25) and the T6 (A76
+10.2 ms on 2026-12-25 and 16.3 ms on 2026-12-26, narrowly; A55 13.4 to 13.7 ms on
+those two dates); the shadow path fits 256x256 opaque on the
 Pi 5 (4.1 ms), the T6 A76 (5.0 ms), the T6 A55 (7.3 ms), the A35 (11.6 ms) and
 the X2 (8.8 ms) (observed 2026-12-26), and on the OK3572-C (A53 9.3 ms, A73
 9.2 ms; [observed 2026-12-27](observed/precompose-bench-ok3572-c-2026-12-27.md))
@@ -1103,8 +1106,8 @@ computed and so inferred):
 - **STM32MP257F-DK, A35:** yes. 368.8 against 745.0 ms, 0.49 (spread 0.33 %
   and 0.08 %); 0.78 for premul25. With the stock Weston running (cpu0, five
   runs, observed 2026-12-27): 369.509 against 745.784 ms, 0.495. Weston used
-  230 ms of CPU in 2935 s, 0.0078 % of one core (observed); it was an idle
-  compositor, with no client repainting. Every 1920x1080 median is within
+  230 ms of CPU in 2935 s, 0.0078 % of one core (observed 2026-12-27); it was an
+  idle compositor, with no client repainting. Every 1920x1080 median is within
   -0.06 % to +0.19 % of the 2026-12-26 one, apart from `shadow-copy` (inferred);
   both sessions ran with Weston, so this is not a with/without comparison
   ([observed 2026-12-27](observed/precompose-bench-stm32mp257f-dk-2026-12-27.md)).
@@ -1163,8 +1166,8 @@ A35) and for premul25, whose overlay is read in full from the mapped buffer in
 both paths.
 
 What this does not show. The shadow wins on the blend, not on a frame: it
-still takes 33 to 368 ms for a full frame and none of the nine fits 16.7 ms
-for a full-screen overlay (§9.4); the bench assumes the shadow already holds
+still takes 33 to 368 ms (inferred) for a full frame and none of the nine fits
+16.7 ms for a full-screen overlay (§9.4); the bench assumes the shadow already holds
 the base (the refresh from a mapped, unblended base is in the one-frame figures
 of Tables 9.1e and 9.1f, on seven boards), and the scanout of the result and display are
 **not measured**; the remaining cost is reading the overlay from
