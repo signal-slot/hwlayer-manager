@@ -31,6 +31,8 @@ MEM = r"SDRAM|OCRAM|DTCM"
 
 APP = re.compile(
     r"BENCH-INFO app=(?P<app>rt1170_blend_bench) board=(?P<board>" + WORD + r") ")
+# The rest of that line repeats two fields of the header.
+APP_OUTPUT = re.compile(r" output=(" + DIM + r") iterations=([0-9]+)(?: |$)")
 TCM = "rt1170_tcm_bench"
 APP_OR_TCM = re.compile(
     r"BENCH-INFO app=(?P<app>rt1170_blend_bench|" + TCM + r") board=(?P<board>" + WORD + r") ")
@@ -104,6 +106,9 @@ def parse(text, tcm=False):
             if line.startswith("BENCH-INFO app="):
                 once(run, "app", match(APP_OR_TCM if tcm else APP, line, where),
                      "BENCH-INFO app line", where)
+                said = APP_OUTPUT.search(line)
+                if said:
+                    run["app"]["said"] = said.groups()
         elif key == "BENCH-ERROR ":
             errors.append(line)
         elif key == "PRECOMPOSE-BENCH v1 ":
@@ -180,6 +185,31 @@ def validate(run, mem, checks, cycles, benches, done, errors):
         if run["app"]["app"] == TCM:
             cases[-1].update({k: mem[name][k] for k in ("code", "stack", "reads")})
     return cases
+
+
+def cross_check(run, cycles, cases):
+    """The figures that a second figure of the log gives: a digit lost on the
+    console makes the two differ. Only main() calls this: the tools that load
+    parse() and validate() have made-up logs that do not keep these relations."""
+    head = run["header"]
+    said = run["app"].get("said")
+    if said and said != (head["output"], head["iterations"]):
+        raise Bad("output or iterations differ between BENCH-INFO app= and the header")
+    # A lost digit shows where the log says a value twice.
+    hz = int(run["clock"]["hz"])
+    root = "m7" if run["clock"]["source"] == "m7_root" else "hw"
+    if int(run["roots"][root]) != hz:
+        raise Bad("CLOCK ns_from hz=%d differs from the clock read on the CLOCK line" % hz)
+    for case in cases:
+        name = case["name"]
+        lo, med, hi = case["min"], case["median"], case["max"]
+        for key, ns in (("min", lo), ("median", med), ("max", hi)):
+            # cycles_to_ns() of the apps.
+            if (int(cycles[name][key]) * 10**9 + hz // 2) // hz != ns:
+                raise Bad("case %s: ns_%s does not follow from the CASE-CYCLES %s and "
+                          "the clock" % (name, key, key))
+        if case["dst"] != case["src"]:  # the apps print the overlay's size twice
+            raise Bad("case %s: dst and src differ" % name)
 
 
 def pair_key(name):
@@ -306,6 +336,7 @@ def main(argv):
     try:
         run, *rest = parse(text, tcm=True)
         cases = validate(run, *rest)
+        cross_check(run, rest[2], cases)
     except Bad as e:
         print("%s: %s: %s" % (PROG, args.log, e), file=sys.stderr)
         return 1

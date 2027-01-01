@@ -107,6 +107,11 @@ is. A key with more than one case on a side is not paired.
   - `BENCH-END` missing or its count differs from the `BENCH` lines, or no
     `BENCH` line;
   - a run-fact line missing;
+  - two lines that disagree, as after a digit lost on the console: `ns_min`,
+    `ns_median` or `ns_max` not what the app computes from the `CASE-CYCLES`
+    figure and the `ns_from` clock; that clock not the one on the
+    `CLOCK m7_root_hz=` line; `output` or `iterations` of the header not those
+    of `BENCH-INFO app=`; `dst` and `src` different;
   - a `CASE-CYCLES` minimum of 0 cycles: the cycle counter had stopped;
   - a malformed line with one of the keywords above, `0 < ns_min <= ns_median
     <= ns_max` violated, or zero `covered`;

@@ -15,7 +15,8 @@
 # goes to stdout; feed it to `python3 -I scripts/precompose-bench-summary.py`.
 #
 # Exit: 0 lines written; 1 the log is incomplete (no PRECOMPOSE-BENCH
-# header, no BENCH-END, no "BENCH-DONE status=ok"); 2 usage or read error.
+# header, no BENCH-END, no "BENCH-DONE status=ok") or two of its lines give
+# different values for one thing; 2 usage or read error.
 set -u
 # Serial noise need not be valid UTF-8, and in a UTF-8 locale `.*` of sed does
 # not match such bytes: the line would be lost.
@@ -62,6 +63,53 @@ out=$(clean | sed -n \
     -e 's/^.*\(BENCH case=.*\)$/\1/p' \
     -e 's/^.*\(BENCH-END cases=[0-9][0-9]*\).*$/\1/p' |
     sed -e 's/[[:space:]]*$//' -e "s/ date=@DATE@ / date=$date /")
+
+# The log says several values twice; a digit lost on the console makes the two
+# differ. Checked where the second line is there: the BENCH-INFO app= line
+# (output, iterations), CASE-CYCLES (the case, covered, and the times at the
+# CLOCK ns_from= rate). dst and src are both the overlay's size.
+differ=$(clean | awk '
+function val(key,    i) {
+    for (i = 1; i <= NF; i++)
+        if (index($i, key "=") == 1)
+            return substr($i, length(key) + 2)
+    return ""
+}
+function ns_off(cycles, ns,    d) {
+    d = cycles * 1000000000 / hz - ns
+    return d > 1 || d < -1
+}
+{ at = index($0, "BENCH-INFO app=") }
+at { app_out = val("output"); app_it = val("iterations") }
+/PRECOMPOSE-BENCH v1 / { out = val("output"); it = val("iterations") }
+/CLOCK ns_from=/ { hz = val("hz") + 0 }
+/CASE-CYCLES case=.* covered=[0-9]+ min=[0-9]+ median=[0-9]+ max=[0-9]+/ {
+    c = val("case"); cov[c] = val("covered")
+    lo[c] = val("min"); med[c] = val("median"); hi[c] = val("max")
+}
+/BENCH case=/ {
+    c = val("case"); seen[c] = 1
+    if (val("dst") != val("src"))
+        print "case " c ": dst and src differ"
+    if (c in cov) {
+        if (val("covered") != cov[c])
+            print "case " c ": covered differs from CASE-CYCLES"
+        if (hz > 0 && (ns_off(lo[c], val("ns_min")) || ns_off(med[c], val("ns_median")) ||
+                       ns_off(hi[c], val("ns_max"))))
+            print "case " c ": ns and CASE-CYCLES do not agree"
+    }
+}
+END {
+    if (app_out != "" && app_out != out) print "output differs between BENCH-INFO and the header"
+    if (app_it != "" && app_it != it) print "iterations differ between BENCH-INFO and the header"
+    for (c in cov)
+        if (!(c in seen)) print "case " c ": CASE-CYCLES line without a BENCH line"
+}')
+if [ -n "$differ" ]; then
+    echo "extract.sh: $log contradicts itself:" >&2
+    printf '%s\n' "$differ" >&2
+    exit 1
+fi
 
 if ! printf '%s\n' "$out" | grep -a -q '^PRECOMPOSE-BENCH v1 '; then
     echo "extract.sh: no PRECOMPOSE-BENCH v1 header in $log" >&2

@@ -67,7 +67,7 @@ has 'Medians of the spans need not add up to the median frame.' "note under the 
 grep -q '2026-12-30' "$work/out" && ok "date in caption" || bad "date in caption"
 grep -q 'spread of the medians' "$work/out" && bad "spread with one log" || ok "no spread with one log"
 
-sed 's/ns_median=1000 /ns_median=1100 /' "$work/frame.txt" > "$work/frame2.txt"
+sed 's/median=1000 /median=1100 /g' "$work/frame.txt" > "$work/frame2.txt"
 run "$work/frame.txt" "$work/frame2.txt" "$work/frame.txt"
 good "several logs"
 has '| 64x64-opaque | - | 3 | 1000 | 1100 | 100 | 10.0 % |' "frame spread"
@@ -116,6 +116,13 @@ refused '/SPAN case=no-overlay/d' 'no-overlay+draw_clean: no FRAME-SPAN line for
     "case without spans"
 refused 's/ns_max=30$/ns_max=30x/' 'malformed line' "garbled line"
 refused 's/ns_median=20 /ns_median=40 /' 'min <= median <= max' "median above max"
+# A lost line or digit.
+refused '/^CLOCK ns_from=/d' 'no CLOCK ns_from= line' "lost CLOCK line"
+refused 's/hz=1000000000$/hz=100000000/' 'do not agree at 100000000 Hz' "digit lost from the clock"
+refused '/^FRAME-CASE case=64x64/s/ns_median=1000 /ns_median=100 /; /^FRAME-CASE case=64x64/s/ns_min=900 /ns_min=90 /' \
+    '64x64-opaque: ns and cycles do not agree' "digit lost from ns"
+refused '/^FRAME-INFO app=/s/iterations=50/iterations=5/' 'iterations differ' \
+    "digit lost from iterations"
 
 # One span line lost or doubled, the case keeping its others. The lost one may
 # be the first, a middle or the last of its case.

@@ -50,7 +50,7 @@ app's `src/main.c`, and the test fails when the two differ.
 Rows are in the order of the log. File names are shown without their directory.
 
 1. **Run facts**, one row per log: board, iterations, core clock used for ns
-   with its source (`not in the log` if the line is missing), cases.
+   with its source, cases.
 2. **Time per case**, one table per log: `case`, `span`, `min ns`, `median ns`,
    `max ns`, `share`.
    - The row with span `-` is the whole frame: minimum, median and maximum.
@@ -71,7 +71,9 @@ Rows are in the order of the log. File names are shown without their directory.
   - `cases=` differs from the number of `FRAME-CASE` lines, or there is none;
   - a `FRAME-ERROR` line, or a `FRAME-CHECK ... fail`;
   - a minimum of 0 cycles or ns, of a frame or a span;
-  - no `FRAME-BENCH v1` header line;
+  - no `FRAME-BENCH v1` header line, or no `CLOCK ns_from=` line;
+  - ns that the app would not compute from those cycles at that clock, or
+    `iterations` that differ between `FRAME-INFO app=` and `FRAME-BENCH`;
   - a case without its `FRAME-CHECK` line, or a span without its case;
   - a case that lacks the `FRAME-SPAN` line of one of its spans (the reason
     names the case and the spans), or a case name the app does not have;

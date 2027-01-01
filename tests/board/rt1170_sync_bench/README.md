@@ -68,7 +68,9 @@ tables: the facts of each case, and its times in cycles, in µs and as a share o
 the blend. It exits 1, with nothing on stdout, for a log that is incomplete (no
 header or `SYNC-DONE`, a missing case, time or check line), failed
 (`SYNC-BENCH error`, `status=fail`, a check that is not ok) or inconsistent (a
-garbled or repeated line, two runs), and 2 for usage or a read error. Its test
+garbled or repeated line, two runs, case facts that contradict the case name,
+each other or are the overlay's figures with a digit lost, a `core_hz` unlike the `info clock`
+line's), and 2 for usage or a read error. Its test
 uses **synthetic** logs written by hand:
 
 ```sh
