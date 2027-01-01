@@ -131,7 +131,7 @@ def range_of(name, v):
 
 
 def make(flag="set", control="waits", inj="ran", path="exists", follow="stays",
-         natural="none", locked=1, nat_locked=1):
+         natural="none", locked=1, nat_locked=1, nofd=False):
     """A whole synthetic run of one way the hardware might behave."""
     reps = dict(flag=3, delay=2, follow=2, natural=6)
     out = ["SYNTHETIC LOG made by rt1170-elcdif-underflow-report.test.sh: no board, no "
@@ -185,7 +185,7 @@ def make(flag="set", control="waits", inj="ran", path="exists", follow="stays",
         for rep in range(reps["delay"]):
             for i, q in enumerate(EIGHTHS):
                 left = T - q * T // 8 % T
-                pending = q > 8 and flag != "clear"
+                pending = q > 8 and flag != "clear" and not nofd
                 before = UF_EN | (FD if pending else 0)
                 kind = None
                 if part == "control":
@@ -319,8 +319,10 @@ write("control-early", make(control="early"))
 write("contradict", make(path="contradict", follow="nothing"))
 write("fd0early", make(path="fd0"))
 write("partialpath", make(path="partial"))
-write("absent-but-flag", make(flag="clear", path="exists"))
-write("flag-set-nofd", make(path="absent", follow="nothing"))
+write("nofd", make(nofd=True, follow="nothing"))
+write("noeffect-natpath", make(inj="none", natural="path"))
+write("absent-noeffect", make(flag="clear", inj="none", follow="nothing"))
+write("control-natpath", make(control="early", natural="path"))
 write("flagboth", make(flag="both"))
 write("flaguf", make(flag="uf"))
 write("flagenabled", make(flag="enabled"))
@@ -454,6 +456,119 @@ for same in lf stamped noboot; do
 done
 ok blanking
 has '| display_blanking_off | returned -88 |'
+
+# The readings.
+exists='**The path exists:**'
+absent_text='**The path does not exist:**'
+natexists='**The path exists on real hardware events:**'
+# No yes and no "no" from part 3 or 5.
+no_verdict() {
+    lacks "$exists"
+    lacks "$absent_text"
+    lacks "$natexists"
+}
+ok good
+has 'and are inferred from the driver source'
+has '**(a) holds:**'
+has 'This is what makes part 3 readable.'
+has "$exists"
+has 'in all 12 such trials'
+has 'follow-long: not_latched_by_seq=2,2,2,2,2, all equal'
+has 'follow-short: not_latched_by_seq=2,0,0,0,0: the second write waited'
+has 'Whether real underflows trigger the path by themselves: **Not settled.** No underflow was seen in 250 ms (6 writes).'
+lacks "$natexists"
+lacks '## Both routes'
+
+ok absent
+has '**(a) does not hold:**'
+has 'So the path does not exist on this hardware.'
+has "$absent_text"
+has 'follow-long: **Not settled.** first_not_latched=0'
+lacks "$exists"
+
+ok noeffect
+has '**Not settled.** **The injection had no effect:**'
+has 'Bit 10 of inj_after was set in 16 of 16 such trials.'
+has 'follow-long: **Not settled.** The injection had no effect'
+has 'follow-short: **Not settled.** The injection had no effect'
+has 'No injection effect and no natural underflow leaves the question open'
+has 'No underflow was seen'
+no_verdict
+ok absent-noeffect
+has '**(a) does not hold:**'
+has 'this script leaves the path open.'
+lacks 'path does not exist on this hardware'
+no_verdict
+ok never
+has 'The injection was never tried: real underflows came first every time.'
+has 'follow-short: **Not settled.** The injection was never tried'
+no_verdict
+ok somenoeffect
+has 'The injection had no effect in 8 trials; they are not counted.'
+
+ok nonatural
+has 'Whether real underflows trigger the path by themselves: **Not settled.**'
+lacks "$natexists"
+ok underflows
+has 'Underflows happen: 1 of 6 writes'
+has '**Not settled.** No write returned before its latch.'
+lacks "$natexists"
+ok natpath
+has "$natexists"
+has 'the first at n=3, after a uf_wait=1 line at n=2.'
+ok noeffect-natpath
+has "$natexists"
+lacks "$exists"
+lacks '## Both routes'
+ok natearly
+has 'not_latched=1 without an underflow seen'
+lacks "$natexists"
+ok natunexplained
+has 'no uf_wait=1 line comes before the first early return (n=3)'
+lacks "$natexists"
+ok natstale
+has 'the part started with locked=0'
+lacks "$natexists"
+
+ok control-early
+has 'another cause exists'
+has 'follow-long: **Not settled.** Part 2'
+no_verdict
+ok control-natpath
+has 'part 2 does not give a control without early returns.'
+no_verdict
+ok contradict
+has "This contradicts the page's reading."
+has 'it was still set in 12 of those trials.'
+no_verdict
+ok fd0early
+has 'which is not the page'
+no_verdict
+ok partialpath
+has '6 of 12 writes with frame-done pending returned early'
+no_verdict
+ok nofd
+has 'but part 1 does not show fd_clear_en_clear'
+no_verdict
+ok flagboth
+has '**(a) holds sometimes** (2 set, 1 clear)'
+ok flaguf
+has '**Not settled.** uf_seen or unlocked in most trials (3 of 3)'
+ok flagenabled
+has 'fd_en_set in 3 trials'
+has '**Not settled.** No counted trial.'
+lacks '**(a) holds'
+ok unlocked
+has '**Not settled.** No trial was locked and without an underflow'
+has '**Not settled.** No trial was both locked and with inj=ran.'
+no_verdict
+ok falls
+has 'not_latched_by_seq=2,2,0,0,0 falls to 0'
+has 'the caller got back in step by itself.'
+ok followpartial
+has 'follow-long: **Not settled.** not_latched_by_seq=2,1,1,1,1: some sequences got back in step'
+ok short-early
+has '2 of 2 second writes returned more than T/16 before the boundary'
 
 refused noheader 'before the ELCDIF-UF-PROBE v1 header'
 refused nodone 'no ELCDIF-UF-DONE line'
