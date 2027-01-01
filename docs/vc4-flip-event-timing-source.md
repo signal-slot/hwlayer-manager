@@ -18,7 +18,19 @@ M1, M2 or M3. It bounds what `commit` to `latched tev` means in
   grep against raw downloads of `vc4_crtc.c` and `vc4_hvs.c`; `vc4_kms.c`
   was not re-checked. The branch head was unchanged at that check.
 
-Tags: **read from source** (file, function) or **inferred**.
+**Corrected 2026-12-31** (plan #505, `flip-pages-align`), against
+[`presented-frame-flip-time-source.md`](presented-frame-flip-time-source.md):
+§2 and §4 had the event about one active area after the new content began to
+scan out; it is about one vblank before. §3 now cites the DRM core, and §5 is
+narrowed to match. For this, `drm_vblank.c` was also read at the same commit
+(byte-identical to torvalds `v6.6`), and `vc4_crtc.c` again. The board
+kernels in the presented-frame pages are newer (6.12.47, 6.18.50); the new
+page reads those, and what comes from them is marked as such below. Line
+numbers without a tree name are from the commit above, under
+`drivers/gpu/drm/`.
+
+Tags: **read from source** (file, function), **inferred**, **not settled**, or
+**observed** with its date (quoted from a board page).
 
 ## 1. Event path (read from source)
 
@@ -54,18 +66,32 @@ Tags: **read from source** (file, function) or **inferred**.
 
 ## 2. Where the event sits against scanout
 
-- **read from source** (`vc4_crtc_get_scanout_position` comments): the HVS
-  starts refilling its FIFO from the top of the new frame when it gets the
-  pixelvalve VSTART restart signal, i.e. the HVS fetches a new dlist at
-  frame start, not mid-frame.
-- **inferred**: a commit whose dlist write lands during active scanout of
-  frame N becomes the active dlist (`LACT` == new) at the next frame start,
-  frame N+1. The first `PV_INT_VFP_START` at which step 5 matches is then
-  the one at the end of the active area of frame N+1. The event is sent
-  about one active-area duration after the new content began to scan out, not
-  at its start. A commit that lands in vblank before VSTART can be sent at
-  the end of the next active area as well; this page does not show which
-  case a given frame falls in.
+- **read from source** (`vc4_crtc_get_scanout_position` comments,
+  `vc4/vc4_crtc.c:188-196`, `:216-224`): in vblank the HVS, "after getting the
+  VSTART restart signal from the PV, just started refilling its fifo" from the
+  top of the new framebuffers; a FIFO not yet full means "the very beginning
+  of vblank". So the HVS starts a new frame, and takes a new dlist, in the
+  vblank before the pixelvalve scans that frame out, not mid-frame.
+- **inferred** (corrected 2026-12-31): a dlist written during active scanout
+  of frame N is taken near the start of the vblank that follows N. The
+  `PV_INT_VFP_START` at the end of the active area of N therefore already
+  finds `LACT` == new (`vc4/vc4_crtc.c:861-869`), and the event is sent then,
+  about one vblank **before** the new content begins to scan out in frame
+  N+1. A write that lands after the HVS has restarted waits for the next
+  restart and interrupt. Earlier text: the dlist becomes active at frame
+  N+1 and the event comes at the end of that frame's active area.
+- **not settled**: where the restart sits inside the vblank relative to the
+  interrupt; the comments above give no line.
+- A board reading that fits the corrected text, on a **different kernel**
+  (6.12.47, gen 5): in the uncomposed control of the
+  [reTerminal page](observed/presented-compose-reterminal-2026-12-31.md),
+  commits start 1531 µs after the previous `flip_ns` and flip one period
+  later with `flip_seq_diff` 1 (that page's medians, observed 2026-12-31). The
+  earlier text would need two periods (inferred). The scanout helper and the
+  dlist test cited here read the same in 6.12.47 and 6.18.50 (apart from the
+  name of the gen 6 constant)
+  ([new page](presented-frame-flip-time-source.md) §5). Gen 6 rests on the
+  code only (inferred, not measured).
 - **inferred**: on gen 5 the dlist switch is not tied to the EOF interrupt;
   EOF only drives freeing of stale dlists (**read from source**,
   `vc4_hvs.c`, `vc4_hvs_irq_handler`, `vc4_hvs_schedule_dlist_sweep`).
@@ -92,17 +118,21 @@ Tags: **read from source** (file, function) or **inferred**.
   that. For `in_vblank_irq` false it returns `vpos = 0`, so the core would
   use its own sample time uncorrected. `.get_vblank_timestamp` is
   `drm_crtc_vblank_helper_get_vblank_timestamp` (core helper, `vc4_crtc_funcs`).
-- **inferred, DRM core not read**: the core helper subtracts
-  `vpos * line duration` from that time. With `vpos` negative this moves the
-  timestamp later by about the vblank length: the reported vblank time is the
-  estimated start of the next active scanout, not the interrupt time. It
-  would then be later than the interrupt by `(vtotal - vdisplay)` lines.
-  `drm_crtc_send_vblank_event` takes the stored vblank time, not a new clock
-  read. Both are from knowledge of core, not read here.
-- **inferred**: the timestamp is therefore neither the raw interrupt time nor
-  the instant the new dlist started to scan out; it is an estimate of the
-  boundary after the vblank that follows the active area in which the match
-  was found, with the interrupt latency removed by using `t_vblank` as base.
+- **read from source** (`drm_vblank.c:779-785`,
+  `drm_crtc_vblank_helper_get_vblank_timestamp_internal`; cited 2026-12-31,
+  earlier inferred without reading the core): the helper returns
+  `etime - delta_ns`, with `delta_ns` computed from `vpos` and `hpos`, "for end
+  of vblank". `drm_crtc_send_vblank_event` takes the stored vblank time, not a
+  new clock read (`drm_vblank.c:1131-1139`).
+- **inferred**: with `vpos = -(vtotal - vdisplay)` the timestamp is `t_vblank`
+  plus the vblank length, so it is later than the interrupt that sends the
+  event: the estimated start of the next active scanout.
+- **inferred** (corrected 2026-12-31): by §2 that is the start of scanout of
+  the first frame with the new content. It is an estimate: `t_vblank` removes
+  delays after handler entry (the driver comment names lock contention,
+  `vc4/vc4_crtc.c:200-208`), but the interrupt latency before entry stays in
+  it ([new page](presented-frame-flip-time-source.md) §5). Earlier text: the
+  boundary one frame later, with the interrupt latency removed.
 - Clock: whether it is `CLOCK_MONOTONIC` depends on the core flag
   `DRM_CAP_TIMESTAMP_MONOTONIC` and on `drm_vblank`; not read. m2scene asks
   for monotonic (`docs/trace-format.md` §3).
@@ -112,20 +142,29 @@ Tags: **read from source** (file, function) or **inferred**.
 - `commit t` (return of a non-blocking commit) is taken before the dlist is
   guaranteed to be installed, because the tail runs in a work item
   (`vc4_atomic_commit_tail`); the part before the tail is not read here.
-- Lower bound for `latched tev - commit t` on vc4: the time to the first
-  frame start after install, plus one active-area duration plus the vblank
-  length (§2, §3). It cannot be much below one refresh period for frames
-  committed at random phase, and it can be above two if the previous commit
-  is still pending on the FIFO (§1 step 6).
-- The figure measures the time to the end of the first frame that carries the
-  new content, not the time to the first light of new content. A latch-to-
-  light figure needs a camera or photodiode, as `docs/trace-format.md`
-  already says.
+- **inferred** (corrected 2026-12-31): `latched tev - commit t` on vc4 is the
+  time from the commit to the next HVS take after the dlist install, plus
+  about the vblank length (§2, §3). For commits at random phase with a quick
+  install it therefore runs from about one vblank (0.667 ms in the standard
+  1080p60 timing) to about one refresh period plus one vblank, and can be well
+  below one period. It can still be above two periods if the previous commit
+  is pending on the FIFO (§1 step 6). Earlier text: not much below one period.
+- **observed 2026-12-31**, another tool and kernel (the harness on 6.12.47, not
+  m2scene on 6.6): the uncomposed control of the
+  [reTerminal page](observed/presented-compose-reterminal-2026-12-31.md) has a
+  median `commit_to_flip_us` of 15135 µs, under the 16666 µs period.
+- **inferred** (corrected 2026-12-31): the figure ends at the start of scanout
+  of the first frame that carries the new content, not at its end as the
+  earlier text said. It is still not the time to light on the panel: that
+  needs a camera or photodiode, as `docs/trace-format.md` already says.
 
 ## 5. Not read yet
 
-- DRM core: `drm_crtc_send_vblank_event`, `drm_crtc_handle_vblank`,
-  `drm_vblank_count_and_time`, the vblank helper sign convention (§3).
+- DRM core: the send path and the helper's sign were read on 2026-12-31 (§3;
+  the event's fields and clock are in
+  [`drm-flip-event-timestamp-source.md`](drm-flip-event-timestamp-source.md)).
+  The vblank count is covered by the
+  [new page](presented-frame-flip-time-source.md) §4.
 - `vc4_hvs_atomic_begin` was read only for `current_hvs_channel`; interplay
   with `vc4_crtc->current_dlist` when two commits queue before a frame start
   is not worked through.

@@ -72,10 +72,11 @@ these durations are **inferred**, not observed. "Take" means the hardware switch
 - **Both send paths carry the same stored time.** `drm_crtc_send_vblank_event` and `drm_handle_vblank_events` each
   read `drm_vblank_count_and_time`: `rk-6.12.58` `drm_vblank.c:1132`, `:1885`, `:1898`; `st-6.6.129` `:1932-1956`
   (read from source). This settles the older page's open point on the arm path.
-- **A flip event does not get time 0 from the "invalid timestamp" branch on these boards.** Zero is stored only when
-  the count changes without a precise time outside an interrupt; with no hardware counter the change is then 0 and the
-  function returns first: `rk-6.12.58` `drm_vblank.c:337`, `:361-364`, `:372-373` (read from source; the conclusion is
-  inferred).
+- **A flip event does not get time 0 from the "invalid timestamp" branch on these boards.** That branch of
+  `drm_update_vblank_count` stores zero only when the count changes without a precise time outside an interrupt; with
+  no hardware counter the change is then 0 and the function returns first: `rk-6.12.58` `drm_vblank.c:337`,
+  `:361-364`, `:372-373` (read from source; the conclusion is inferred). `drm_reset_vblank_timestamp` also stores
+  zero, when vblank is switched on without a precise time: `rk-6.12.58` `drm_vblank.c:262-269` (read from source).
 - **How the count is made.** None of the four drivers sets `max_vblank_count` or a `get_vblank_counter` hook (search
   of the driver directories in §2, read from source). The core then has two ways: with a precise time, the time since
   the last stored vblank divided by the frame duration and rounded; without one, plus 1 per handled interrupt:
@@ -107,12 +108,13 @@ source).
   just started refilling its fifo" from the new framebuffers, and that a FIFO not yet full means "the very beginning
   of vblank" (`rpi-6.18.50` `:189-196`, `:218-222`; read from source). So the new list is taken near the start of the
   blank and the interrupt already sees it (inferred).
-- **This differs from the older vc4 page.** Its §2 and §4 infer that the event comes about one active area *after* the
-  new content began to scan out. The uncomposed control of the
-  [reTerminal page](observed/presented-compose-reterminal-2026-12-31.md) does not fit that: commits start 1532 µs
-  after the previous `flip_ns`, well inside the active area, and still flip one period after it with `flip_seq_diff` 1
-  (that page's medians, 2026-12-31). A list written then can only be active at the next interrupt if it is taken by
-  the end of that same frame (inferred). For the Pi 5 the same reading rests on the same code (inferred, not measured).
+- **The older vc4 page said otherwise until it was corrected on 2026-12-31.** Its §2 and §4 inferred that the event
+  comes about one active area *after* the new content began to scan out; they now agree with this page. The uncomposed
+  control of the [reTerminal page](observed/presented-compose-reterminal-2026-12-31.md) does not fit the earlier
+  reading: commits start 1531 µs after the previous `flip_ns`, well inside the active area, and still flip one period
+  after it with `flip_seq_diff` 1 (that page's medians, 2026-12-31). A list written then can only be active at the next
+  interrupt if it is taken by the end of that same frame (inferred). For the Pi 5 the same reading rests on the same
+  code (inferred, not measured).
 - **`commit_to_flip_us`:** from the commit call to the first active line of the first frame with the new content. The
   hardware took the state about one blank (0.667 ms) earlier (inferred).
 - **Negative flip to seen:** expected, not an error. The event leaves at the start of the blank and carries the time
