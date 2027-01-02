@@ -28,6 +28,9 @@ Zephyr v4.5.0 (`$ZEPHYR_WORKSPACE`, HEAD `41d10b59730`). Path prefixes:
 | Interrupt that reports it | No interrupt is described as reporting the copy. The driver uses `CurFrameDone`, "hardware enters vertical blanking state" (H:`drivers/elcdif/fsl_elcdif.h:104-105`, `:122-123`), and then compares `CUR_BUF` (D:420-421) | read from source |
 | What `display_write` waits for | A semaphore given by the ISR when `CurFrameDone` is set **and** `CUR_BUF` equals the queued buffer. D:246, D:420-426 | read from source |
 
+Whether an underflow can leave a stale count behind, so that `display_write`
+returns early, is covered in [section 6](#6-can-an-underflow-leave-a-stale-count-behind-2026-12-31).
+
 ## 2. The path, step by step
 
 ### 2.1 Set-up
@@ -355,19 +358,29 @@ has no underflow path (read from source, Z:`drivers/display/display_mcux_lcdifv2
 
 ### 6.3 What a board run would show
 
-**`tests/board/rt1170_latch_probe` as written would not notice it** (inferred
+**`tests/board/rt1170_latch_probe` as written does not test for it** (inferred
 from its source, not measured):
 
 - Its only `display_write` calls are three back-to-back ones at set-up
-  (`tests/board/rt1170_latch_probe/src/main.c:397-415`). They are not timed, and
-  an early return gives the same return value, 0. The trials store `NEXT_BUF`
-  through the HAL (`main.c:664`, `:692`) and never take the semaphore.
-- `underflow_events` is counted in the callback (`main.c:285-286`), registered
-  after those calls (`main.c:440-444`). A count of zero says nothing about
-  underflows before that, and a count above zero does not show a stale give.
-- Its latency step polls the flag with IRQ 54 disabled in the NVIC
-  (`main.c:599-620`), not with the peripheral enable bit cleared on purpose, so
-  it is not a test of (a).
+  (`setup_writes`, run by `start_display`, in
+  `tests/board/rt1170_latch_probe/src/main.c`). Each is timed and printed as a
+  `LATCH-SETUP write=` line, but an early return gives the same return value,
+  0. The trials (`run_trial`) store `NEXT_BUF` through the HAL
+  (`ELCDIF_SetNextBufferAddr`) and never take the semaphore.
+- `underflow_events` is counted in the callback (`on_event`), which
+  `start_display` registers after those calls. A count of zero says nothing
+  about underflows before that, and a count above zero does not show a stale
+  give.
+- After those writes, `print_setup_flags` waits `SETUP_WAIT_MS` and prints the
+  `CTRL1` flags and enables (`LATCH-SETUP flags`), which is a reading for (a).
+- Its latency step (`calibrate_latency`) polls the flag with the eLCDIF
+  interrupt disabled in the NVIC, not with the peripheral enable bit cleared on
+  purpose, so it is not a test of (a).
+
+The app made for this path is
+[`tests/board/rt1170_elcdif_underflow_probe`](../tests/board/rt1170_elcdif_underflow_probe/README.md):
+it calls the unmodified driver and records what a board run needs to show it.
+Its README states host build only, not run on a board.
 
 Only a board run can show the following (all **not measured**):
 
