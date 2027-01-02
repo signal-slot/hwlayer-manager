@@ -11,6 +11,8 @@ Tags: **observed 2027-01-02** (printed on the board in this session, or a statis
 subtraction, ratio or conclusion), **read from source**, **not measured**. Where a table has no tag column, the line
 above it gives the tag.
 
+**Recomputed 2027-01-02** (plan #506, item `audit-modes-a`) from the raw logs and `conditions.txt`: the derived figures (tables, run order, periods with R from the `output` record, ratios, misses, bench and prediction tables, stills comparison) and the tags; no figure changed; not recomputable from the raw files: the board description and the KVM's two-capture delay.
+
 ## Result in short
 
 | set | mode, overlay | refresh periods per frame | blend, ms | one period reached |

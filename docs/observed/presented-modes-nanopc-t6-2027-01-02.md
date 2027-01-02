@@ -13,6 +13,8 @@ statistic over observed values), **read from source**, **not measured**. Every f
 2027-01-02, or a statistic of such values (inferred), unless a line says otherwise. Host names, addresses and serial
 numbers are left out.
 
+**Recomputed 2027-01-02** (plan #506, item `audit-modes-a`) from the raw logs and `conditions.txt`: the derived figures (tables, run order, periods with R from the `output` record, late frames, misses, bench and prediction tables) and the tags; changed: the clock row of the conditions table, which gave cpu0 1800 MHz and cpu4 2400 MHz around every run, true only of the core in use; not recomputable: the warm-up table's temperatures before each run (the raw files hold those after).
+
 ## Result in short
 
 Steady frames: submission 1 (the modeset) is left out. Medians of the 5 run medians; periods from the flip timestamps,
@@ -82,7 +84,7 @@ baseline, and then replaces itself with the harness. Its text is in `conditions.
 | | before the session | during every timed run | end state | Tag |
 | --- | --- | --- | --- | --- |
 | Governor | `ondemand` on all three policies | `performance` on the policy of the core in use | `ondemand` on all three | observed 2027-01-02 |
-| Clock | cpu0 1800 MHz, cpu4 600 MHz | just before and after each run: cpu4 2400 MHz, cpu0 1800 MHz; not sampled inside the runs | cpu0 1800 MHz, cpu4 408 MHz | observed 2027-01-02 |
+| Clock | cpu0 1800 MHz, cpu4 600 MHz | just before and after each run: cpu4 2400 MHz in the A76 runs, cpu0 1800 MHz in the A55 runs; the other of the two, still on `ondemand`, read 408 to 1800 MHz (cpu0) and 408 MHz (cpu4); not sampled inside the runs | cpu0 1800 MHz, cpu4 408 MHz | observed 2027-01-02 |
 | Temperature, package zone | 49.0 °C | 51.8 to 53.6 °C | 49.0 °C | observed 2027-01-02 |
 
 ### Warm-up
