@@ -632,6 +632,21 @@ Read each script's page before quoting it
 [underflow](../scripts/rt1170-elcdif-underflow-report-README.md)). For all four,
 a run that ended `status=ok` does not by itself mean that a result was found.
 
+Before quoting a figure from the latch or the eLCDIF underflow log, compare the
+log with [what those two probes should show](rt1170-latch-expectation.md). Its
+main rules:
+
+- Latch probe: follow its section 7, in that order.
+- Quote no `g` if `g`, `LATCH-CUR`, `disagree`, the set-up writes and
+  `latch_frames` (with `clean_ns`) do not all point to the same latch instant.
+- Keep the raw latch log: `LATCH-CUR` and `vsync_after_done` are not in the
+  report.
+- Underflow probe: read `latch_frames` together with `clean_ns`. A short clean can
+  give 1 frame even when the copy comes after the frame-done flag.
+- Compare its number of cases and of `display_write` calls with the page's
+  section 5.1. The expected number of calls depends on the latch instant, which
+  comes from `g`; do not use it to choose the instant.
+
 Event-delay ([report script](../scripts/rt1170-event-delay-report-README.md);
 the session's page is `docs/rt1170-event-delay.md`):
 
@@ -642,6 +657,15 @@ python3 -I scripts/rt1170-event-delay-report.py --date DAY "$OUT/event-delay.log
 Its times count from the frame-done handler, not from the latch; the
 [app's README](../tests/board/rt1170_event_delay/README.md#what-part-of-d-this-measures)
 says how to add the offset, and how not to count it twice.
+
+Before quoting a figure, compare the log with
+[what the app should show](rt1170-event-delay-expectation.md). In particular:
+
+- First take `cycles_median` of `frame_interval` modulo 996000. Within 1660 of 0
+  or of 996000, or close to a third or a half, the `poll` waits can cover only
+  part of their range: run again with another
+  `CONFIG_EVENT_DELAY_POLL_PERIOD_US` (its section 5.3).
+- `late` above 0: do not use that case for `d` (its section 7).
 
 ### 7g. Checks against the expected bounds
 
@@ -699,12 +723,21 @@ board revision per call, and one day for repeated runs of one app:
 python3 -I scripts/rt1170-budget-scenarios.py \
   --blend "$OUT/blend-bench-720.log" DAY --producer "$OUT/producer-bench.log" DAY \
   --engine "$OUT/engine-bench.log" DAY --frame "$OUT/frame-bench.log" DAY \
-  --latch "$OUT/latch-probe.log" DAY --vsync "$OUT/vsync.log" DAY > "$OUT/scenarios.json"
+  --latch "$OUT/latch-probe.log" DAY --vsync "$OUT/vsync.log" DAY \
+  --event-delay "$OUT/event-delay.log" DAY > "$OUT/scenarios.json"
 python3 -I scripts/precomposition-budget.py "$OUT/scenarios.json"
 ```
 
-Read the notes on stderr before quoting a figure. `d` (latch to engine) is not
-measured by any app here, so no scenario can say `fits`.
+Read the notes on stderr before quoting a figure. `d` (latch to engine) comes from
+the event-delay log and needs the latch log too; without both it stays "not
+measured", and no scenario can say `fits`.
+
+A negative `g` means the copy comes after the frame-done flag (at VSYNC or
+later). This driver then learns of the latch one period late, and
+[the latch page](rt1170-latch-expectation.md) (section 7) puts that period into
+`d`. The script does not add it: if the latch can come later than the smallest
+`handler_to_engine`, it leaves `d` not measured; otherwise its `d` holds only for
+a backend that looks for the latch when the client asks, not in the handler.
 
 ### 7j. Largest covered area (optional)
 
