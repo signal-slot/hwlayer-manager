@@ -1,0 +1,71 @@
+# Options of ../rt1170_event_delay, the client that is kept from running, and
+# the options that the simulated eLCDIF of ../mps2_an500_latch_probe reads.
+
+config EMU_FPU
+	bool
+	default y
+	# QEMU gives its Cortex-M7 an FPU; Zephyr's mps2/an500 does not say so.
+	# The engine library is built for the hard-float ABI.
+	select CPU_HAS_FPU
+
+config EMU_STALL_EVERY
+	int "Keep the client from running after every n-th frame event"
+	default 0
+	range 0 10000
+	help
+	  0: never. Otherwise a thread above the client is busy for
+	  EMU_STALL_US from that event on.
+
+config EMU_STALL_US
+	int "How long the client is kept from running, in microseconds"
+	default 20000
+	range 1 200000
+	help
+	  More than a frame (16035 us here) makes the client late: a further
+	  frame event comes before the engine reports the latch.
+
+config EMU_HOLD_EVERY
+	int "Let the polling client run just before every n-th frame event"
+	default 0
+	range 0 10000
+	help
+	  0: never. Otherwise a thread above the client is busy from 3 ms before
+	  that event until 0 to 12 us before it. The client then asks the engine
+	  while the event comes (inside_poll). The timer ticks of the polling
+	  client alone do not get there: Zephyr's SysTick driver puts the next
+	  timeout at least 10 us after the last one, and by then the client has
+	  asked (inferred from cortex_m_systick.c and the run).
+
+# As in ../mps2_an500_latch_probe/Kconfig, which has the explanations. That file
+# cannot be read here too: it and the app's both source Kconfig.zephyr.
+config EMU_LATCH_DEADLINE_LINES
+	int
+	default 5
+
+config EMU_LATCH_MAX_CHANGES
+	int
+	default -1
+
+config EMU_LATCH_VARY_NS
+	int
+	default 0
+
+config EMU_LATCH_VARY_PERIOD
+	int
+	default 5
+
+config EMU_LATCH_UNDERFLOW_EVERY
+	int "Raise an underflow in every n-th frame"
+	default 0
+	range 0 100000
+
+config EMU_LATCH_PARTIAL_EVERY
+	int
+	default 0
+
+config EMU_LATCH_FAULT_FROM
+	int
+	default 0
+
+# Sources Kconfig.zephyr.
+rsource "../rt1170_event_delay/Kconfig"

@@ -1,0 +1,54 @@
+# EMULATED: QEMU 8.2.2, machine mps2-an500, 2027-01-02. NOT A BOARD, NOT AN RT1170.
+# EVERY CYCLE COUNT, TIME AND CLOCK RATE BELOW IS MEANINGLESS: quote none.
+# The clocks, the cycle counter and the eLCDIF are simulated (README.md).
+# Build options: EMU_STALL_EVERY=97, EMU_HOLD_EVERY=7.
+# Unchanged console output from here on, CR removed.
+EVENT-DELAY-BOOT app=rt1170_event_delay starting display drivers
+EMU-DEADLINE lines=5 ns_before_frame_done=61080 max_changes=-1
+***** delaying boot 100ms (per build configuration) *****
+*** EMULATED, ALL TIMES MEANINGLESS: Booting Zephyr OS build v4.5.0 (delayed boot 100ms) ***
+EVENT-DELAY v1 board=mps2/an500 output=720x1280 overlay=360x640 frames=600 warmup=4
+CLOCK m7_root_hz=25000000 sys_clock_hw_cycles_per_sec=25000000 lcdif_root_hz=58666666
+CLOCK ns_from=m7_root hz=25000000
+CACHE dcache=off icache=off ccr=0x00000210 (board default, not changed by the app)
+DWT lsr=0x00000000 unlocked=0 ctrl=0x00000001 count_check_cycles=1013 read_overhead_cycles=12
+EVENT-DELAY-POLL period_us=1000 ticks=1000 tick_hz=1000000 period_ns=1000000
+EVENT-DELAY-INFO at=start uptime_ms=100
+EVENT-DELAY-RUN case=woken client=semaphore background=flag-reads rounds=14307035 late=6 empty_wakes=6 inside_poll=0 underflows=0
+EVENT-DELAY-CASE case=woken span=frame_interval count=600 cycles_min=400810 cycles_median=400875 cycles_max=400921 ns_min=16032400 ns_median=16035000 ns_max=16036840
+EVENT-DELAY-CASE case=woken span=event_to_handler_at_most count=600 cycles_min=223 cycles_median=236 cycles_max=74853 ns_min=8920 ns_median=9440 ns_max=2994120
+EVENT-DELAY-CASE case=woken span=handler_to_thread count=600 cycles_min=142 cycles_median=146 cycles_max=500301 ns_min=5680 ns_median=5840 ns_max=20012040
+EVENT-DELAY-CASE case=woken span=thread_to_engine count=600 cycles_min=265 cycles_median=266 cycles_max=266 ns_min=10600 ns_median=10640 ns_max=10640
+EVENT-DELAY-CASE case=woken span=handler_to_engine count=600 cycles_min=408 cycles_median=412 cycles_max=500567 ns_min=16320 ns_median=16480 ns_max=20022680
+EVENT-DELAY-RUN case=poll client=timer background=flag-reads rounds=14065736 late=6 empty_wakes=8836 inside_poll=15 underflows=0
+EVENT-DELAY-CASE case=poll span=frame_interval count=600 cycles_min=400595 cycles_median=400875 cycles_max=401159 ns_min=16023800 ns_median=16035000 ns_max=16046360
+EVENT-DELAY-CASE case=poll span=event_to_handler_at_most count=600 cycles_min=222 cycles_median=236 cycles_max=75140 ns_min=8880 ns_median=9440 ns_max=3005600
+EVENT-DELAY-CASE case=poll span=handler_to_thread count=600 cycles_min=0 cycles_median=10473 cycles_max=500265 ns_min=0 ns_median=418920 ns_max=20010600
+EVENT-DELAY-CASE case=poll span=thread_to_engine count=600 cycles_min=262 cycles_median=265 cycles_max=407 ns_min=10480 ns_median=10600 ns_max=16280
+EVENT-DELAY-CASE case=poll span=handler_to_engine count=600 cycles_min=262 cycles_median=10738 cycles_max=500531 ns_min=10480 ns_median=429520 ns_max=20021240
+EVENT-DELAY-RUN case=woken-blend client=semaphore background=blend rounds=65 late=6 empty_wakes=6 inside_poll=0 underflows=0
+EVENT-DELAY-CASE case=woken-blend span=frame_interval count=600 cycles_min=400809 cycles_median=400875 cycles_max=400951 ns_min=16032360 ns_median=16035000 ns_max=16038040
+EVENT-DELAY-INFO case=woken-blend event_to_handler_at_most not visible: nothing reads the flag while the blend runs
+EVENT-DELAY-CASE case=woken-blend span=handler_to_thread count=600 cycles_min=142 cycles_median=146 cycles_max=500301 ns_min=5680 ns_median=5840 ns_max=20012040
+EVENT-DELAY-CASE case=woken-blend span=thread_to_engine count=600 cycles_min=265 cycles_median=266 cycles_max=266 ns_min=10600 ns_median=10640 ns_max=10640
+EVENT-DELAY-CASE case=woken-blend span=handler_to_engine count=600 cycles_min=408 cycles_median=412 cycles_max=500567 ns_min=16320 ns_median=16480 ns_max=20022680
+EMU-TRUTH case=woken late=6..6 inside_poll=0..0
+EMU-TRUTH case=woken span=frame_interval cycles_min=400780..400838 cycles_median=400846..400904 cycles_max=400893..400951
+EMU-TRUTH case=woken span=event_to_handler cycles_min=56..85 cycles_median=56..85 cycles_max=96..125
+EMU-TRUTH case=woken span=handler_to_thread cycles_min=109..168 cycles_median=114..173 cycles_max=500269..500327
+EMU-TRUTH case=woken span=thread_to_engine cycles_min=239..308 cycles_median=239..309 cycles_max=239..309
+EMU-TRUTH case=woken span=handler_to_engine cycles_min=378..446 cycles_median=383..452 cycles_max=500537..500606
+EMU-TRUTH case=poll late=6..6 inside_poll=13..22
+EMU-TRUTH case=poll span=frame_interval cycles_min=400566..400624 cycles_median=400846..400904 cycles_max=401130..401188
+EMU-TRUTH case=poll span=event_to_handler cycles_min=56..85 cycles_median=56..85 cycles_max=131..160
+EMU-TRUTH case=poll span=handler_to_thread cycles_min=0..0 cycles_median=10441..10500 cycles_max=500234..500292
+EMU-TRUTH case=poll span=thread_to_engine cycles_min=234..302 cycles_median=239..308 cycles_max=381..450
+EMU-TRUTH case=poll span=handler_to_engine cycles_min=234..302 cycles_median=10710..10778 cycles_max=500502..500571
+EMU-TRUTH case=woken-blend late=6..6 inside_poll=0..0
+EMU-TRUTH case=woken-blend span=frame_interval cycles_min=400779..400837 cycles_median=400846..400904 cycles_max=400922..400980
+EMU-TRUTH case=woken-blend span=event_to_handler cycles_min=56..85 cycles_median=56..85 cycles_max=132..161
+EMU-TRUTH case=woken-blend span=handler_to_thread cycles_min=109..168 cycles_median=114..173 cycles_max=500269..500327
+EMU-TRUTH case=woken-blend span=thread_to_engine cycles_min=239..308 cycles_median=239..309 cycles_max=239..309
+EMU-TRUTH case=woken-blend span=handler_to_engine cycles_min=378..446 cycles_median=383..452 cycles_max=500537..500606
+EVENT-DELAY-INFO at=end uptime_ms=29767 main_stack_size=24576 main_stack_unused=9360
+EVENT-DELAY-DONE status=ok cases=3 errors=0
