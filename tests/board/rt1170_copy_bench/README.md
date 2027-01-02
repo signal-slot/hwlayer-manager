@@ -180,8 +180,15 @@ sh tests/board/rt1170_blend_bench/host/extract.sh console.log "$(date -u +%Y-%m-
 python3 -I scripts/precompose-bench-summary.py bench.log
 ```
 
-Give `extract.sh` the time of the capture if that was earlier. No script reads the
-`COPY-BENCH` lines yet.
+Give `extract.sh` the time of the capture if that was earlier.
+
+[`scripts/rt1170-copy-report.py`](../../../scripts/rt1170-copy-report-README.md)
+reads the whole console log, checks it and prints both paths and their ratio per
+case:
+
+```sh
+python3 -I scripts/rt1170-copy-report.py --date YYYY-MM-DD console.log
+```
 
 ## Limits
 

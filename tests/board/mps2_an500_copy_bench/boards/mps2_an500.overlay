@@ -1,0 +1,49 @@
+/*
+ * ../rt1170_copy_bench/src/main.c needs DTCM, OCRAM1, OCRAM2 and about
+ * 10.6 MB of zephyr,sram. mps2/an500 has two RAMs: 4 MiB at 0x20000000 and,
+ * not in Zephyr's device tree, 16 MiB of PSRAM at 0x60000000. The PSRAM stands
+ * in for the RT1170's SDRAM; the three on-chip regions are cut out of the
+ * 4 MiB, at the RT1170's addresses and sizes. All of it is ordinary RAM of the
+ * emulator: only the names, addresses and sizes match.
+ */
+
+#include <mem.h>
+
+/* dtcm below has the same node path, so this comes first. */
+/delete-node/ &sram0;
+
+/ {
+	chosen {
+		zephyr,sram = &psram;
+		zephyr,dtcm = &dtcm;
+	};
+
+	cpus {
+		cpu@0 {
+			d-cache-line-size = <32>;
+		};
+	};
+
+	psram: memory@60000000 {
+		compatible = "mmio-sram";
+		reg = <0x60000000 DT_SIZE_M(16)>;
+	};
+
+	dtcm: memory@20000000 {
+		compatible = "zephyr,memory-region", "arm,dtcm";
+		reg = <0x20000000 DT_SIZE_K(256)>;
+		zephyr,memory-region = "DTCM";
+	};
+
+	ocram1: memory@20240000 {
+		compatible = "zephyr,memory-region", "mmio-sram";
+		reg = <0x20240000 DT_SIZE_K(512)>;
+		zephyr,memory-region = "OCRAM1";
+	};
+
+	ocram2: memory@202c0000 {
+		compatible = "zephyr,memory-region", "mmio-sram";
+		reg = <0x202c0000 DT_SIZE_K(512)>;
+		zephyr,memory-region = "OCRAM2";
+	};
+};

@@ -1,0 +1,22 @@
+# Zephyr's mps2/an500 declares neither the FPU nor the caches of its
+# Cortex-M7. The FPU: without it CONFIG_FPU=y is dropped and the hard-float
+# thumbv7em-none-eabihf library does not link (../mps2_an500_blend_check).
+# The caches: as on the RT1170's cm7, so that CONFIG_DCACHE=y and
+# CONFIG_CACHE_MANAGEMENT=y compile Zephyr's real cache calls. QEMU has no
+# cache: these calls run and change nothing.
+config MPS2_AN500_COPY_BENCH_CPU
+	def_bool y
+	select CPU_HAS_FPU
+	select CPU_HAS_DCACHE
+	select CPU_HAS_ICACHE
+
+config MPS2_AN500_COPY_BENCH_CORE_SHIM
+	bool "Stand in for the cycle counter and the cache enable bits"
+	default y
+	help
+	  Replaces DWT, DCB and SCB in the RT1170 source by the objects of
+	  shim/fsl_clock.h. With n the source reads QEMU's own registers, which
+	  shows what the emulator lacks: the run then stops at the DWT check.
+
+# The options of the RT1170 app; it sources Kconfig.zephyr.
+rsource "../rt1170_copy_bench/Kconfig"
