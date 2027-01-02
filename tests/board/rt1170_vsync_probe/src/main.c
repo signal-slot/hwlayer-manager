@@ -18,7 +18,8 @@
  *   VSYNC-ERROR ...      what went wrong; VSYNC-DONE then says fail
  *   VSYNC-CYCLES min=<n> median=<n> max=<n>
  *   VSYNC intervals=<n> us_min=<n> us_median=<n> us_max=<n>
- *   VSYNC-NEAREST candidate=<a|b> ...
+ *   VSYNC-PARITY even_ns=<n> odd_ns=<n> mean_ns=<n>
+ *   VSYNC-NEAREST candidate=<a|b> ... by the mean
  *   VSYNC-DONE status=<ok|nopanel|fail>
  */
 #include <zephyr/kernel.h>
@@ -200,6 +201,17 @@ static uint64_t scale(uint64_t n, uint64_t mul, uint64_t hz)
 	return (n * mul + hz / 2) / hz;
 }
 
+/* Mean of n intervals with the given sum of cycles, in ns, rounded half up. In
+ * two steps: sum * 10^9 can pass 64 bits. STALL_MS keeps an interval near 1 s at
+ * most, so 3000 of them are about 3 * 10^12 cycles at 1 GHz. */
+static uint64_t mean_ns(uint64_t sum, uint32_t n, uint32_t hz)
+{
+	const uint64_t den = (uint64_t)hz * n;
+	const uint64_t us_num = sum * 1000000u;
+
+	return us_num / den * 1000u + (us_num % den * 1000u + den / 2) / den;
+}
+
 static int done(const char *status)
 {
 	printk("VSYNC-DONE status=%s\n", status);
@@ -349,8 +361,13 @@ int main(void)
 	}
 	(void)display_unregister_event_cb(display, handle);
 
+	/* By parity and before the sort: where two lengths alternate, the median is
+	 * one of them, not the period. The unsigned difference is right across one wrap. */
+	uint64_t sum[2] = {0, 0};
+
 	for (uint32_t i = 0; i < INTERVALS; i++) {
 		intervals[i] = stamps[WARMUP + i + 1] - stamps[WARMUP + i];
+		sum[i & 1] += intervals[i];
 	}
 	sort_u32(intervals, INTERVALS);
 
@@ -364,7 +381,7 @@ int main(void)
 		off += d > cmed / 100u;
 	}
 
-	uint64_t ns = scale(cmed, 1000000000u, core_hz);
+	uint64_t ns = mean_ns(sum[0] + sum[1], INTERVALS, core_hz);
 	uint64_t da = ns > ns_a ? ns - ns_a : ns_a - ns;
 	uint64_t db = ns > ns_b ? ns - ns_b : ns_b - ns;
 	bool is_a = da <= db;
@@ -374,7 +391,10 @@ int main(void)
 	printk("VSYNC intervals=%u us_min=%" PRIu64 " us_median=%" PRIu64 " us_max=%" PRIu64 "\n",
 	       INTERVALS, scale(cmin, 1000000u, core_hz), scale(cmed, 1000000u, core_hz),
 	       scale(cmax, 1000000u, core_hz));
-	printk("VSYNC-NEAREST candidate=%s candidate_ns=%" PRIu64 " median_ns=%" PRIu64
+	printk("VSYNC-PARITY even_ns=%" PRIu64 " odd_ns=%" PRIu64 " mean_ns=%" PRIu64 "\n",
+	       mean_ns(sum[0], (INTERVALS + 1) / 2, core_hz),
+	       mean_ns(sum[1], INTERVALS / 2, core_hz), ns);
+	printk("VSYNC-NEAREST candidate=%s candidate_ns=%" PRIu64 " mean_ns=%" PRIu64
 	       " distance_ppm=%" PRIu64 "\n",
 	       is_a ? "a" : "b", is_a ? ns_a : ns_b, ns,
 	       scale(is_a ? da : db, 1000000u, is_a ? ns_a : ns_b));

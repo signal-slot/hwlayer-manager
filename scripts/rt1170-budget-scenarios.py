@@ -48,7 +48,9 @@ blend_report = load("rt1170-blend-bench-report")
 bench_report = load("rt1170-engine-producer-report")
 frame_report = load("rt1170-frame-bench-report")
 latch_report = load("rt1170-latch-report")
-REPORT_ERRORS = tuple(m.Bad for m in (blend_report, bench_report, frame_report, latch_report))
+vsync_report = load("rt1170-vsync-report")
+REPORT_ERRORS = tuple(m.Bad for m in (blend_report, bench_report, frame_report, latch_report,
+                                      vsync_report))
 
 
 def note(text):
@@ -92,68 +94,35 @@ def read_latch(data):
     return run
 
 
-# No report script reads the vsync probe's log. Formats: its src/main.c.
-WORD = r"[^\s|`]+"
-VSYNC_KEY = re.compile(
-    r"VSYNC-(?:PROBE|CYCLES|NEAREST|DONE|ERROR)\b|VSYNC-INFO writes=|VSYNC intervals=")
-VSYNC_LINES = {
-    "VSYNC-PROBE": re.compile(
-        r"VSYNC-PROBE v1 board=(?P<board>" + WORD + r") panel=(?P<panel>" + WORD +
-        r") output=(?P<output>[0-9]+x[0-9]+) intervals=(?P<intervals>[0-9]+)$"),
-    "VSYNC-CYCLES": re.compile(
-        r"VSYNC-CYCLES min=(?P<min>[0-9]+) median=(?P<median>[0-9]+) max=(?P<max>[0-9]+) "
-        r"core_hz=(?P<hz>[1-9][0-9]*) off_median_1pct=(?P<off>[0-9]+)$"),
-    "VSYNC intervals=": re.compile(
-        r"VSYNC intervals=(?P<intervals>[0-9]+) us_min=(?P<min>[0-9]+) "
-        r"us_median=(?P<median>[0-9]+) us_max=(?P<max>[0-9]+)$"),
-    "VSYNC-NEAREST": re.compile(
-        r"VSYNC-NEAREST candidate=[ab] candidate_ns=[0-9]+ median_ns=(?P<median>[0-9]+) "
-        r"distance_ppm=[0-9]+$"),
-    "VSYNC-INFO writes=": re.compile(
-        r"VSYNC-INFO writes=[0-9]+ vsync_events=[0-9]+ underflow_events=(?P<under>[0-9]+)$"),
-    "VSYNC-DONE": re.compile(r"VSYNC-DONE status=(?P<status>ok|nopanel|fail)$"),
-}
-
-
 def read_vsync(data):
-    text = data.replace(b"\0", b"").decode("utf-8", "replace")
-    got, errors = {}, []
-    for no, raw in enumerate(re.split(r"\r\n?|\n", text), 1):
-        line = latch_report.ANSI.sub("", raw).rstrip()
-        found = VSYNC_KEY.search(line)
-        if not found:
-            continue
-        line, key = line[found.start():], found.group(0)
-        if key == "VSYNC-ERROR":
-            errors.append(line)
-            continue
-        m = VSYNC_LINES[key].match(line)
-        if not m:
-            raise Refused("line %d: malformed line: %r" % (no, line))
-        if key in got:
-            raise Refused("line %d: second %s line (more than one run in the log?)" % (no, key))
-        got[key] = m.groupdict()
-    status = got.get("VSYNC-DONE", {}).get("status", "missing (cut log?)")
-    if errors or status != "ok":
-        raise Refused("VSYNC-DONE status %s: %s" % (status, "; ".join(errors) or "no error line"))
-    for key in VSYNC_LINES:
-        if key not in got:
-            raise Refused("no %s line" % key)
-    head, cycles, us = (got[k] for k in ("VSYNC-PROBE", "VSYNC-CYCLES", "VSYNC intervals="))
-    hz = int(cycles["hz"])
-
-    def scale(name, unit):  # scale() of the app
-        return (int(cycles[name]) * unit + hz // 2) // hz
-
-    if (not 0 < int(cycles["min"]) <= int(cycles["median"]) <= int(cycles["max"])
-            or head["intervals"] != us["intervals"]
-            or any(scale(k, 10**6) != int(us[k]) for k in ("min", "median", "max"))
-            or scale("median", 10**9) != int(got["VSYNC-NEAREST"]["median"])):
-        raise Refused("the VSYNC, VSYNC-CYCLES and VSYNC-NEAREST lines do not agree")
-    return {"board": head["board"], "output": head["output"], "panel": head["panel"],
-            "period": int(got["VSYNC-NEAREST"]["median"]), "off": int(cycles["off"]),
-            "intervals": int(us["intervals"]),
-            "underflows": int(got["VSYNC-INFO writes="]["under"])}
+    """T is the mean: where the interval alternates, the median is one of the two
+    lengths. check() holds the mean against the VSYNC-PARITY line."""
+    v = vsync_report.check(vsync_report.parse(data))
+    header, cycles, means = v["header"], v["cycles"], v["parity"]
+    off, notes = cycles["off"], []
+    diff, limit = vsync_report.parity(v)
+    if diff > limit:
+        notes.append("even and odd frame intervals differ by %d ns; T is the mean, %d ns, and the "
+                     "shorter ones have %d ns" % (diff, means["mean"],
+                                                  min(means["even"], means["odd"])))
+        # Where the median stands for its own parity and the mean of the other is
+        # more than 1 % away, the far intervals of the other parity are due to the
+        # alternation. The log does not give the parity of a far interval, so those
+        # that the median's own parity can have count as well: each far interval on
+        # one side moves that parity's mean by 1 % of the median / its count.
+        median = vsync_report.scale(cycles["median"], 10**9, cycles["core_hz"])
+        evens, odds = vsync_report.parity_counts(header["intervals"])
+        (gap, own), (distance, other) = sorted(
+            ((abs(median - means["even"]), evens), (abs(median - means["odd"]), odds)))
+        if distance * 100 > median:
+            off = min(off, abs(off - other) + own * gap * 100 // median)
+    if off:
+        notes.append("up to %d of %d frame intervals are far from the others; they move the mean, "
+                     "which is T" % (off, header["intervals"]))
+    return {"board": header["board"], "output": "%dx%d" % (header["width"], header["height"]),
+            "panel": header["panel"], "period": means["mean"], "off": off,
+            "intervals": header["intervals"], "underflows": v["counts"]["underflow"],
+            "notes": notes}
 
 
 READERS = {
@@ -191,6 +160,8 @@ def check_set(logs, test):
         raise Refused("the frame periods in the latch and vsync logs differ by more than 1 %%: "
                       "%d to %d ns" % (min(periods), max(periods)))
     for run in display:
+        for text in run.get("notes", ()):
+            note("%s: %s" % (run["path"], text))
         if run["underflows"]:
             note("%s: underflow_events=%d; the app's README distrusts a run with many"
                  % (run["path"], run["underflows"]))
@@ -234,10 +205,10 @@ def period_term(log):
         return NOT_MEASURED
     for run in log["runs"]:
         if run["off"] * 100 > run["intervals"]:
-            raise Refused("%s: %d of %d frame intervals are far from the median, which then "
-                          "does not stand for T" % (run["path"], run["off"], run["intervals"]))
-    medians = [run["period"] for run in log["runs"]]
-    return observed(min(medians), max(medians), log["date"])
+            raise Refused("%s: up to %d of %d frame intervals are far from the median, so no one "
+                          "figure stands for T" % (run["path"], run["off"], run["intervals"]))
+    periods = [run["period"] for run in log["runs"]]
+    return observed(min(periods), max(periods), log["date"])
 
 
 def latch_term(log):

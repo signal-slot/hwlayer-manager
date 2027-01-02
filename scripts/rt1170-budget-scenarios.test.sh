@@ -146,10 +146,25 @@ for i, span in enumerate(("draw", "draw_clean", "before_blend", "blend", "clean"
     f = times(f, "FRAME-SPAN case=360x640-opaque+draw_clean span=%s " % span,
               i * 1000, i * 1000 + 1, i * 1000 + 7)
 src["frame"] = f
-v = setline(src["vsync"], "VSYNC-CYCLES", min=15900000, median=17041091, max=17100000,
-            core_hz=1000000000)
-v = setline(v, "VSYNC intervals=", us_min=15900, us_median=17041, us_max=17100)
-src["vsync"] = setline(v, "VSYNC-NEAREST", median_ns=17041091)
+
+
+def vsync(lo, med, hi, even, odd, off=0):
+    """A vsync log of a 1 GHz core (cycles are ns) whose lines all agree."""
+    text, hz, mean = emu_vsync, 10**9, (even + odd) // 2
+    near = min((abs(mean - ns), name, ns) for name, ns in (("a", 16035354), ("b", 17041091)))
+    text = setline(text, "VSYNC-INFO core_hz=", core_hz=hz)
+    text = setline(text, "VSYNC-STOP", span_us=mean * 608 // 1000)
+    text = setline(text, "VSYNC-CYCLES", min=lo, median=med, max=hi, core_hz=hz, off_median_1pct=off)
+    text = setline(text, "VSYNC intervals=", us_min=(lo + 500) // 1000,
+                   us_median=(med + 500) // 1000, us_max=(hi + 500) // 1000)
+    text = setline(text, "VSYNC-PARITY", even_ns=even, odd_ns=odd, mean_ns=mean)
+    return setline(text, "VSYNC-NEAREST", candidate=near[1], candidate_ns=near[2], mean_ns=mean,
+                   distance_ppm=(near[0] * 10**6 + near[2] // 2) // near[2])
+
+
+emu_vsync = src["vsync"]
+# The median is not the mean, so that T shows which one is taken.
+src["vsync"] = vsync(16900000, 17041000, 17100000, 17041091, 17041091)
 # The report refuses a line time or write times that do not go with the period.
 l = src["latch"]
 scale = 17041000 / int(re.search(r" t_ns_median=(\d+)", l).group(1))
@@ -215,14 +230,24 @@ check(got[OPAQUE]["T"] == obs(DAY["latch"], 17041000), "T from the latch probe w
 # Several runs of one day.
 two = times(src["frame"], "FRAME-SPAN case=360x640-opaque+draw_clean span=blend ", 3900, 4001, 4100)
 two = write("frame2.log", two)
-v2 = setline(src["vsync"], "VSYNC-CYCLES", median=17041100)
-v2 = write("vsync2.log", setline(v2, "VSYNC-NEAREST", median_ns=17041100))
+v2 = write("vsync2.log", vsync(16900000, 17041000, 17100000, 17041100, 17041100))
 more = ["--frame", two, DAY["frame"], "--vsync", v2, DAY["vsync"]]
 got, _ = run("two runs", args_of(logs) + more)
 check(got[OPAQUE]["t_blend"] == obs(DAY["frame"], 3900, 4100), "two runs: range over both")
 check(got[OPAQUE]["T"] == obs(DAY["vsync"], 17041091, 17041100), "two runs: range of the periods")
 refused("two runs of different days", args_of(logs) + ["--frame", two, "2027-03-01"],
         needle="different days")
+
+# A frame interval that alternates: the median is one of the two lengths.
+alternating = vsync(16034900, 16035000, 18047100, 16035000, 18047000, off=300)
+got, err = run("alternating frame interval", args_of(variant("vsync", alternating)))
+check(got[OPAQUE]["T"] == obs(DAY["vsync"], 17041000), "alternating interval: T is the mean")
+check("differ by 2012000 ns" in err and "shorter ones have 16035000 ns" in err
+      and "move the mean" not in err, "alternating interval: a note names the shorter one")
+late = vsync(16034900, 16035000, 32000000, 16035000, 18047000, off=303)
+got, err = run("alternating, with three late events", args_of(variant("vsync", late)))
+check(got[OPAQUE]["T"] == obs(DAY["vsync"], 17041000) and "3 of 600" in err,
+      "alternating interval with three late events: a note")
 
 # The latch window at its edges: a longer interrupt latency moves it past the event.
 lat = int(re.search(r"^LATCH-CAL irq_latency_ns=(-?\d+)", src["latch"], re.M).group(1))
@@ -273,18 +298,47 @@ refused("an engine log without a needed span", args_of(variant(
                      src["engine"]))), needle="before_blend")
 v = src["vsync"]
 refused("vsync lines that disagree",
-        args_of(variant("vsync", setline(v, "VSYNC-NEAREST", median_ns=17041092))), needle="agree")
+        args_of(variant("vsync", setline(v, "VSYNC-NEAREST", mean_ns=17041092))),
+        needle="the VSYNC-PARITY line gives")
+refused("vsync parities that do not give the mean",
+        args_of(variant("vsync", setline(v, "VSYNC-PARITY", odd_ns=17041191))),
+        needle="is not the mean of")
+bare = re.sub(r"(?m)^VSYNC-PARITY .*\n", "", v)
+refused("vsync log without the VSYNC-PARITY line", args_of(variant("vsync", bare)),
+        needle="no 'VSYNC-PARITY' line")
+refused("vsync log of the app before the VSYNC-PARITY line",
+        args_of(variant("vsync", bare.replace(" mean_ns=", " median_ns="))), needle="malformed")
 refused("vsync log with many odd intervals",
-        args_of(variant("vsync", setline(v, "VSYNC-CYCLES", off_median_1pct=300))),
+        args_of(variant("vsync", vsync(15900000, 17041091, 17100000, 17041000, 17041000, 300))),
+        needle="far from the median")
+refused("alternating vsync log with many odd intervals",
+        args_of(variant("vsync", vsync(16034900, 16035000, 32000000, 16035000, 18047000, 310))),
+        needle="far from the median")
+# The alternation must explain the far intervals: 300 of them are not enough.
+# Without the latch log, whose period is another one.
+# Even 150 x 16035000 and 150 x 16335000, odd 150 x 16115000 and 150 x 16415000:
+# both means are within 1 % of the median.
+refused("vsync log with a small alternation and 300 late intervals of both parities",
+        args_of(variant("vsync", vsync(16035000, 16115000, 16415000, 16185000, 16265000, 300)), "latch"),
+        needle="300 of 600 frame intervals are far from the median")
+# Even 150 x 16000000 and 150 x 16300000, odd 150 x 16050000 and 150 x 17000000:
+# the odd mean is far, but half of the far intervals are even ones.
+refused("vsync log with a far parity and 150 late intervals of the other one",
+        args_of(variant("vsync", vsync(16000000, 16050000, 17000000, 16150000, 16525000, 300)), "latch"),
+        needle="far from the median")
+# The same two with the longer length as the median.
+refused("vsync log with a small alternation and 300 early intervals of both parities",
+        args_of(variant("vsync", vsync(16035000, 16335000, 16415000, 16265000, 16185000, 300)), "latch"),
+        needle="300 of 600 frame intervals are far from the median")
+refused("vsync log with a far parity and 150 early intervals of the other one",
+        args_of(variant("vsync", vsync(16000000, 16950000, 17000000, 16475000, 16850000, 300)), "latch"),
         needle="far from the median")
 refused("vsync log with an error line", args_of(variant("vsync", v + "VSYNC-ERROR x\n")))
 refused("vsync log of two runs", args_of(variant("vsync", v + v)), needle="more than one run")
 refused("vsync log of another panel", args_of(variant(
     "vsync", setline(v, "VSYNC-PROBE", panel="raydium,rm68200"))), needle="different panels")
-v = setline(v, "VSYNC-CYCLES", min=16035354, median=16035354)
-v = setline(v, "VSYNC intervals=", us_min=16035, us_median=16035)
 refused("frame periods of two displays", args_of(variant(
-    "vsync", setline(v, "VSYNC-NEAREST", median_ns=16035354))), needle="differ by more than")
+    "vsync", vsync(16035000, 16035354, 16036000, 16035354, 16035354))), needle="differ by more than")
 sys.exit(1 if failed else 0)
 PY
 python3 -I "$work/check.py" "$here" "$work"
