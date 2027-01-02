@@ -70,7 +70,7 @@ figures.
 | `VSYNC-PROBE v1` | `board`, `panel`, `output`, `intervals` | `intervals` within the Kconfig range, 300 to 3000 |
 | `VSYNC-INFO display=` | `ready`, `ready` | both 1 |
 | `VSYNC-INFO core_hz=` | `core_hz` | not 0; `sys_clock_hw_cycles_per_sec` is not used |
-| `VSYNC-INFO lcdif_root_hz=` | `lcdif_root_hz`, `mux`, `div`, `frame_clocks`, `period_from_root_ns` | `frame_clocks` at least width x height; `period_from_root_ns` = `frame_clocks` / `lcdif_root_hz` |
+| `VSYNC-INFO lcdif_root_hz=` | `lcdif_root_hz`, `mux`, `div`, `frame_clocks`, `period_from_root_ns` | `frame_clocks` at least width x height; `period_from_root_ns` = `frame_clocks` / `lcdif_root_hz`; with `mux` 4 (PLL2), `lcdif_root_hz` = 528 MHz / `div`, cut |
 | `VSYNC-INFO candidate_a_ns=` | `candidate_a_ns`, `candidate_b_ns`, `divider` | `b` = `frame_clocks` x `divider` / 528 MHz; `a` between `b` x (`divider` - 1) / `divider` and `b` |
 | `VSYNC-INFO dwt_cycles_in_1ms_busy_wait=` | cycles | not 0 |
 | `VSYNC-INFO pattern` | the whole line | the app's text |
@@ -88,12 +88,25 @@ Recomputed values are rounded as the app's `scale()` does and must be equal.
 **A log without the `VSYNC-PARITY` line is refused.** So is one of the app before
 2027-01-01, as malformed: its `VSYNC-NEAREST` line has `median_ns`.
 
-The **span** is not determined by other lines, only bounded: it holds the
-measured intervals, whose mean is known, and the 8 warm-up intervals, which the app does not report. Each of those is taken as
-0 to 1.001 s (the app gives up after 1 s without a frame). So a damaged digit
-that moves `span_us` by less than a few seconds upwards is not noticed; compare
-the mean with the median. The same holds for `vsync_events`, `mux`, `div` and
-`panel`, which no other line determines, and for `writes` with underflows.
+## Known limits
+
+A log damaged in one of these fields can be accepted with a different report:
+no other value of the log determines it. The test reads this table.
+
+| Line | Fields | What passes |
+|---|---|---|
+| `VSYNC-PROBE v1` | `board`, `panel`, `width`, `height` | another name, which can turn the title to or from `NOT AN RT1170`; another output size that fits in `frame_clocks` |
+| `VSYNC-INFO lcdif_root_hz=` | `mux` | another mux, which also leaves the 528 MHz check unused. With a mux other than 4, `div` is not checked either |
+| `VSYNC-INFO candidate_a_ns=` | `a` | `candidate_a_ns`: only bounded, the devicetree clock is not in the log |
+| `VSYNC-INFO display_blanking_off` | `rc` | another return value, or the whole optional line lost |
+| `VSYNC-STOP` | `span_us` | only bounded: the 8 warm-up intervals are not reported, each taken as 0 to 1.001 s. Compare the mean over the span with the median |
+| `VSYNC-INFO writes=` | `writes`, `vsync`, `underflow` | `writes` = `frames` or `frames` - 1 (with underflows, less is not noticed); `vsync_events`; `underflow_events` up to `writes` + 1 |
+| `VSYNC-CYCLES` | `min`, `median`, `max`, `off` | cycle counts that round to the same microseconds; `off_median_1pct` when `min` or `max` is more than 1 % away |
+| `VSYNC-PARITY` | `even`, `odd` | 2 ns at most, as rounding (the test fails on more) |
+
+`sys_clock_hw_cycles_per_sec`, `dwt_cycles_in_1ms_busy_wait` and the device
+names are not in the report. The test damages one line at a time: two damaged
+values that agree with each other can pass.
 
 ## Exit codes
 
@@ -117,3 +130,8 @@ if one differs from those the report was written for, and writes its logs
 through them. Its one real input is the committed log of an **emulated** run,
 `tests/board/mps2_an500_vsync_probe/qemu-run-2027-01-01.txt` (QEMU, simulated
 clocks and display: not a board figure).
+
+The test also damages every `VSYNC` line of that log and of three synthetic
+ones (line removed, doubled, cut anywhere, joined with the next, one character
+lost, one digit changed), one damage per copy. Each copy must be refused, give
+the same report, or change only fields of "Known limits".

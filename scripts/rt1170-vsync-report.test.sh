@@ -87,7 +87,7 @@ def make(board="mimxrt1170_evk@B/mimxrt1176/cm7", underflow=0, writes=608, late=
          median=16000000, n=600, longer=0, jitter=100):
     """A whole synthetic run: 1 GHz core, so that cycles are ns. With longer, the
     odd intervals are that much longer; late is added to one even interval."""
-    hz, clocks, root_hz, divider = 1000000000, 1000000, 60000000, 9
+    hz, clocks, root_hz, divider = 1000000000, 1000000, 528000000 // 9, 9
     a, b = 16000100, scale(clocks * divider, 10**9, 528000000)
     cmin, cmed, cmax = median - jitter, median, median + max(late, longer + jitter)
     evens, odds = (n + 1) // 2, n // 2
@@ -191,7 +191,7 @@ edit("intervals", "VSYNC intervals=", "intervals=600", "intervals=60")
 edit("frames", "VSYNC-STOP", "frames=609", "frames=600")
 edit("span-short", "VSYNC-STOP", "span_us=9728000", "span_us=972800")
 edit("span-long", "VSYNC-STOP", "span_us=9728000", "span_us=97280000")
-edit("from-root", "VSYNC-INFO lcdif", "from_root_ns=16666667", "from_root_ns=16666668")
+edit("from-root", "VSYNC-INFO lcdif", "from_root_ns=17045455", "from_root_ns=17045456")
 edit("cand-a", "VSYNC-INFO candidate", "candidate_a_ns=16000100", "candidate_a_ns=1600010")
 edit("cand-b", "VSYNC-INFO candidate", "divider 9", "divider 8")
 edit("nearest", "VSYNC-NEAREST", "candidate=a", "candidate=b")
@@ -247,7 +247,7 @@ has '| board | mimxrt1170_evk@B/mimxrt1176/cm7 |'
 has '| panel | synthetic,panel |'
 has '| mode (output) | 720x1280 |'
 has '| core clock Hz (register reading) | 1000000000 |'
-has '| LCDIF clock root Hz (register reading) | 60000000 (mux 4, div 9) |'
+has '| LCDIF clock root Hz (register reading) | 58666666 (mux 4, div 9) |'
 has '| minimum | 16000 | 15999900 | 62.500 |'
 has '| median | 16000 | 16000000 | 62.500 |'
 has '| maximum | 16000 | 16000100 | 62.500 |'
@@ -329,7 +329,7 @@ refused intervals '(VSYNC intervals=): intervals=60,'
 refused frames '(VSYNC-STOP): frames=600'
 refused span-short '(VSYNC-STOP): span_us=972800 '
 refused span-long '(VSYNC-STOP): span_us=97280000 '
-refused from-root 'period_from_root_ns=16666668'
+refused from-root 'period_from_root_ns=17045456'
 refused cand-a 'candidate_a_ns=1600010'
 refused cand-b 'candidate_b_ns='
 refused nearest 'candidate=b, but'
@@ -363,6 +363,140 @@ has '| display_write calls returned | 608 |'
 has '| frame-done events recorded | 609 |'
 has '| underflow events | 0 |'
 lacks '# RT1170 vsync probe'
+
+# A mux-4 root that is not 528 MHz / div. One more Hz moves the period by less
+# than 1 ns, so only this check sees it.
+sed 's/lcdif_root_hz=58666666 /lcdif_root_hz=58666667 /' "$dir/emulated.log" \
+    >"$dir/synthetic-root-hz.log"
+refused root-hz 'lcdif_root_hz=58666667 is not 528 MHz / div=9'
+
+# Damage: every VSYNC line of four logs, one damage per copy. Each copy must be
+# refused, give the report of the whole log, or change only fields that the
+# README lists under "Known limits" (read from there, so the two cannot differ).
+cat >"$dir/damage.py" <<'EOF'
+import collections
+import contextlib
+import importlib.util
+import io
+import os
+import re
+import sys
+
+sys.dont_write_bytecode = True
+reader_path, readme, directory = sys.argv[1:4]
+logs = sys.argv[4:]
+
+spec = importlib.util.spec_from_file_location("reader", reader_path)
+reader = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(reader)
+
+# "| `line` | `field`, `field` | reason |" rows of the section.
+with open(readme, encoding="utf-8") as f:
+    section = f.read().split("\n## Known limits\n", 1)[1].split("\n## ", 1)[0]
+names = {what: key for key, what, _, _ in reader.LINES}
+limits = set()
+for row in section.split("\n"):
+    cells = row.split("|")
+    if len(cells) == 5 and cells[1].strip().startswith("`"):
+        key = names[cells[1].strip().strip("`")]
+        limits.update((key, field) for field in re.findall(r"`(\w+)`", cells[2]))
+if not limits:
+    sys.exit("FAIL: no known limits read from the README")
+
+
+def run(lines):
+    path = os.path.join(directory, "damaged.log")
+    with open(path, "wb") as f:
+        f.write(b"\r\n".join(lines) + b"\r\n")
+    out, err = io.StringIO(), io.StringIO()
+    with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+        try:
+            rc = reader.main(["--date", "2026-12-31", path])
+        except Exception as e:  # a traceback is a failure, not a refusal
+            rc = "exception %r" % e
+    return rc, out.getvalue(), err.getvalue()
+
+
+def values(lines):
+    """{(line key, field): text} of an accepted log."""
+    parsed = reader.parse(b"\n".join(lines))
+    return {(key, field): text for key, (_, f) in parsed.items() for field, text in f.items()}
+
+
+def copies(lines):
+    """(line number, way, damaged lines) of every damaged copy."""
+    for i, line in enumerate(lines):
+        if b"VSYNC" not in line:
+            continue
+        before, after = lines[:i], lines[i + 1:]
+        yield i, "removed", before + after
+        yield i, "doubled", before + [line, line] + after
+        if after:
+            yield i, "joined", before + [line + after[0]] + after[1:]
+        for at in range(len(line)):
+            yield i, "cut at %d" % at, before + [line[:at]] + after
+            if after:
+                yield i, "cut at %d, joined" % at, before + [line[:at] + after[0]] + after[1:]
+            # Any one character lost, the digits among them.
+            yield i, "lost %d" % at, before + [line[:at] + line[at + 1:]] + after
+        for m in re.finditer(rb"[0-9]", line):
+            for digit in b"0123456789":
+                if digit != line[m.start()]:
+                    changed = line[:m.start()] + bytes([digit]) + line[m.end():]
+                    yield i, "digit at %d to %c" % (m.start(), digit), before + [changed] + after
+
+
+tally, fails, hit = collections.Counter(), [], set()
+for log in logs:
+    with open(log, "rb") as f:
+        lines = re.split(rb"\r?\n", f.read())
+    if lines[-1] == b"":
+        lines.pop()
+    rc, whole, err = run(lines)
+    if rc != 0:
+        sys.exit("FAIL: the whole log %s is not accepted: %s" % (log, err))
+    good = values(lines)
+    for i, way, damaged in copies(lines):
+        tally["tried"] += 1
+        rc, out, err = run(damaged)
+        if rc == 1 and not out and err.strip():
+            tally["refused"] += 1
+            continue
+        if rc == 0 and out == whole:
+            tally["same"] += 1
+            continue
+        why = "exit %s, stderr %r" % (rc, err)
+        if rc == 0:
+            got = values(damaged)
+            changed = {k for k in set(good) | set(got) if good.get(k) != got.get(k)}
+            # The two parity means have a check that leaves 2 ns.
+            far = {k for k in changed
+                   if k in (("parity", "even"), ("parity", "odd")) and
+                   abs(int(got[k]) - int(good[k])) > 2}
+            wrong = (changed - limits) | far
+            if changed and not wrong:
+                tally["limit"] += 1
+                hit |= changed
+                continue
+            why = "the report changes: %s" % sorted(wrong)
+        fails.append("%s, line %d, %s: %s" % (os.path.basename(log), i + 1, way, why))
+
+for text in fails[:30]:
+    print("FAIL: " + text, file=sys.stderr)
+unmet = sorted(limits - hit)
+for key, field in unmet:
+    print("FAIL: known limit never met, take it out of the README: %s %s" % (key, field),
+          file=sys.stderr)
+print("damage: %d copies: %d refused, %d with the same report, %d changed within a known limit, "
+      "%d failures" % (tally["tried"], tally["refused"], tally["same"], tally["limit"],
+                       len(fails)))
+sys.exit(1 if fails or unmet else 0)
+EOF
+# The synthetic complete log has every line of a good run, the optional ones
+# included; the other two bring an underflow and late, alternating intervals.
+python3 -I "$dir/damage.py" "$report" "$here/rt1170-vsync-report-README.md" "$dir" \
+    "$dir/emulated.log" "$dir/synthetic-blanking.log" "$dir/synthetic-underflow.log" \
+    "$dir/synthetic-alternating-late.log" || fail "damaged logs"
 
 # Usage and read errors: exit 2.
 for args in "synthetic-good.log" "--date 2026-13-01 synthetic-good.log" "--date 2026-12-31" \
