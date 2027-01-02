@@ -70,6 +70,10 @@ for example `rotate` without `--precompose` or `--frame-records`, is exit 1.
 | `commit_to_flip_us` | `frame_times` record: `(flip_ns - commit_start_ns) / 1000`, rounded down (inferred, a subtraction). From just before the commit call, blend included, to the kernel's flip timestamp; free of the harness's wake-up delay |
 | `flip_seq_diff` | `frame_times` records: `flip_sequence` minus that of the previous submission of the same run, composed or not, modulo 2^32: refresh periods **between the two flips**. Not the periods inside `commit_to_flip_us`: nothing reads the counter when the commit starts |
 
+`flip_seq_diff` can count more periods than passed between the two flips: on the
+Armadillo-X2 it read one more than the flip times show (observed 2027-01-01).
+[`presented-periods.py`](presented-periods-README.md) counts them from `flip_ns`.
+
 The last two are `n/a`, with an `NA` line, when the log has no `frame_times`
 record, when the record holds `-`, when the flip timestamp is before the commit
 start, for a first submission, and when the sequence number did not change or
@@ -174,7 +178,8 @@ Points 1 to 4 are closed for `rotate` by `--frame-records`. The rest is open.
 3. Closed: the flip sequence number, `flip_sequence`. It counts the refresh
    periods between two flips exactly. The periods between a commit's start and
    its flip stay `ceil(latched_us / N)`: that would need the counter's value at
-   the commit start.
+   the commit start. A driver's counter can still count too many, as on the
+   Armadillo-X2: see [`presented-periods.py`](presented-periods-README.md).
 4. Closed: the commit start, `commit_start_ns`, on the clock of `flip_ns`.
 5. **The commit duration without the blend is a subtraction** that includes the
    record and trace writes. It needs timestamps around the backend commit, or

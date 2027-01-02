@@ -37,10 +37,17 @@ frames, that is the composed frames after submission 1:
 | Column | Meaning |
 |---|---|
 | `blend ms`, `commit without blend ms`, `commit to flip ms` | `blend_us`, `commit_minus_blend_us` and `commit_to_flip_us` of `compose-latch-metrics.py`: median of the run medians (lowest to highest run median) |
-| `flip_seq_diff: frames` | frames of all runs by refresh periods between two flips |
-| `frames above the most common` | frames with a larger `flip_seq_diff` than the row's most common one (on a tie, the smallest of them), which is named. A row that misses every time has few such frames: read it with the previous column |
+| `periods: frames` | frames of all runs by refresh periods between two flips: `(flip_ns[k] - flip_ns[k-1]) / (R * 1000)`, rounded to the nearest integer, half up, the rule of [`presented-periods.py`](presented-periods-README.md). `n/a` without both flip times or if the later is not after the earlier |
+| `frames above the most common` | frames with more `periods` than the row's most common count (on a tie, the smallest of them), which is named. A row that misses every time has few such frames: read it with the previous column |
+| `flip_seq_diff: frames` | frames by the difference of `flip_sequence` between the same two flips |
+| `flip_seq_diff minus periods: frames` | frames that have both, by their difference. Anything but 0 is a disagreement |
 | `dropped` | sum of `dropped` of the `rotate_result` records: the harness's count over each whole run |
 | `miss ms, median / largest` | `commit_start_ns[k] + commit_us[k] - flip_ns[k-1] - R`, over the frames of all runs. Negative: the commit call returned within one period of the previous flip. It includes the harness's redraw between the flip and the commit, and it is not the time of the next flip |
+
+The periods come from the flip times because `flip_seq_diff` can count too
+many: on the Armadillo-X2 it read one more than the periods between the flip
+times (observed 2027-01-01). Unlike `presented-periods.py`, this table counts
+the periods of a frame that has no `flip_sequence`.
 
 A second table has blend, commit without blend and commit to flip of
 submission 1 (the modeset) over the runs.

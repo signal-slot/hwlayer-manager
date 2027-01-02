@@ -43,6 +43,13 @@ run, in µs, rounded down:
 | `predicted_periods` | `ceil((flip_to_commit + commit_us) / R)`, at least 1 |
 | `flip_seq_diff` | `flip_sequence[k] - flip_sequence[k-1]`, modulo 2^32 |
 
+`flip_seq_diff` can count more refresh periods than passed between the two
+flips: on the Armadillo-X2 it read one more (observed 2027-01-01). There
+`interval_minus_seq_periods` is about one period below 0 and `predicted_periods`
+is not to be compared with it.
+[`presented-periods.py`](presented-periods-README.md) counts the periods from
+`flip_ns`.
+
 `flip_to_commit + blend + commit_rest + return_to_flip = flip_interval`
 (`blend` is 0 in a run without composition). The residual line gives
 `flip_interval` minus the sum; because each value is rounded down on its own it
