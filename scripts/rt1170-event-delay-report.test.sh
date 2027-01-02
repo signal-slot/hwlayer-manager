@@ -189,6 +189,8 @@ edit("frames", "EVENT-DELAY v1", "frames=600", "frames=601")
 edit("late-none", "EVENT-DELAY-RUN case=woken ", "late=0", "late=3")
 edit("late-hidden", "EVENT-DELAY-RUN case=woken ", "late=2", "late=0", make(late=2))
 edit("inside-none", "EVENT-DELAY-RUN case=poll", "inside_poll=0", "inside_poll=4")
+edit("inside-hidden", "EVENT-DELAY-RUN case=poll", "inside_poll=5", "inside_poll=0", make(inside=5))
+edit("inside-half", "EVENT-DELAY-RUN case=poll", "inside_poll=5", "inside_poll=500", make(inside=5))
 edit("rounds", "EVENT-DELAY-RUN case=woken-blend", "rounds=40", "rounds=0")
 edit("uptime", "EVENT-DELAY-INFO at=end", "uptime_ms=74100", "uptime_ms=47410")
 edit("errors", "EVENT-DELAY-DONE", "errors=0", "errors=1")
@@ -312,7 +314,9 @@ refused overlay 'overlay=(360, 64), but'
 refused frames 'count=600, but the header gives 601'
 refused late-none 'late=3, but every latch was reported within a frame'
 refused late-hidden 'late=0, but a latch was reported after more than a frame'
-refused inside-none 'inside_poll=4, but'
+refused inside-none 'inside_poll=4, but handler_to_thread cycles_min=1000'
+refused inside-hidden 'inside_poll=0, but handler_to_thread cycles_min=0'
+refused inside-half 'inside_poll=500, but handler_to_thread cycles_median=500000'
 refused rounds 'rounds=0'
 refused uptime 'the frame intervals alone take'
 refused errors 'errors=1, but'
