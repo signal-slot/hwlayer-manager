@@ -14,8 +14,8 @@ board's UTC.
 
 ## Result in short
 
-- **No effect in the range reached.** From 34 to 36 °C the median blend of all 25 runs of the session was between 117334
-  and 117375 us (observed 2027-01-01), 0.035 % apart (inferred). There is one level.
+- **No effect in the range reached.** From 34 to 36 °C the median blend of all 25 runs of the session was between 117327
+  and 117375 us (observed 2027-01-01), 0.041 % apart (inferred). There is one level.
 - **No step**: the largest difference between the medians of the 15 frames before and the 15 frames from any submission on
   was 192 us, 0.16 % (inferred). The Pi 4's step is about 3 %.
 - **No slope that can be told from scatter**: before cooling, the 12 runs that started at 35 °C had a median of 117351 us
@@ -153,8 +153,8 @@ The two blocks differ by 10.5 us, 0.009 %, less than the scatter inside either (
 | `b1`, after cooling | 20:55:02 | 34 / 35 | 116.016 | 121.926 | 77.880 |
 | `b2` | 20:58:54 | 36 / 36 | 116.001 | 121.924 | 77.869 |
 
-The presented blend of the session, 117.357 ms, is 1.012 times the bench's opaque blend (inferred). On 2026-12-31 it read
-117.266 ms under `performance`, 0.08 % less. That was another binary and another session; the cause of the difference is
+The presented blend of the session, 117.353 ms, is 1.012 times the bench's opaque blend (inferred). On 2026-12-31 it read
+117.266 ms under `performance`, 0.07 % less. That was another binary and another session; the cause of the difference is
 not measured.
 
 ## Causes the data excludes
