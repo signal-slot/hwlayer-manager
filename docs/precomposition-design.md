@@ -325,7 +325,7 @@ mapped dumb buffer; `shadow` is both in the same iteration (so it is not
 exactly the sum of the other two medians). The shadow is assumed to hold the
 base already; refreshing it is only in the `shadow-refresh` figures of Table
 9.1c and the one-frame figures of Table 9.1e, and the scanout is not in any
-figure. Times are
+figure of this subsection (presented frames are in §9.4). Times are
 ms per frame (ns per covered pixel in brackets where a page gives it); the two
 ratios are medians divided by the `blend+sync` median (computed, inferred).
 The runs script prints `n/a` for its ratio columns, so the ratios come from
@@ -385,7 +385,8 @@ given. Mapping attribute: **not measured**.
 
 The SL1680 was run again on 2026-12-29 on cpu3, still under `schedutil` (the
 governor file is root-owned and not writable by the session user, so
-`performance` was not pinned and is **not measured**), with the clock at 2100
+`performance` was not pinned then; a later session pinned it and timed 960x540
+only, `blend+sync` 116.011 ms, [observed 2026-12-31](observed/presented-extra-sl1680-2026-12-31.md)), with the clock at 2100
 MHz in all 3941 samples; two sessions 9 min apart. Its `blend+sync`, `heap`
 and `shadow` medians agree with 2026-12-27 to within 0.12 % at 1920x1080 opaque
 (inferred). The two T6 rows of 2026-12-29 are cpu6 (the other A76 pair, within
@@ -475,9 +476,10 @@ cases; the T6 cpu4 rows that differ more (0.85 to 1.20) have spreads of 29 to
 (inferred). The `shadow-refresh` spread of 44.92 % at 1920x1080 opaque on the
 T6 is one noisy run set; the other two large `shadow-refresh` kinds spread
 0.39 % and 0.64 %. The core sat at its maximum clock throughout, so this says
-nothing about a short run that starts from an idle core (**not measured**).
-The SL1680 `performance` set is **not measured** (the governor file is not
-writable), so it has no row here.
+nothing about a short run that starts from an idle core (**not measured** in
+these sets; §9.4 has one-frame runs after an idle gap).
+These three paths are **not measured** on the SL1680 under `performance`, so it
+has no row here.
 
 Over all twelve cases the `shadow` medians under the two governors are within 1
 % on the X2 and the T6 A55 and within 2 % on the T6 A76 (the one larger row,
@@ -486,7 +488,7 @@ runs: X2 48 to 53 °C (two zones), T6 49.0 to 55.5 °C (A76 sets) and 50.8 to 53
 °C (A55 sets); each governor was restored to `ondemand` and read back. Because
 the core sat at its maximum clock throughout the `ondemand` sets, this says
 nothing about `ondemand` on a core that starts idle for a short run
-(**not measured**). The mapping attribute is **not measured** on any of these
+(**not measured** in these sets; see the runs after an idle gap in §9.4). The mapping attribute is **not measured** on any of these
 pages.
 
 Table 9.1e, one whole pre-composed frame on the CPU: refresh of the overlay's
@@ -524,9 +526,14 @@ The parts are medians of their own, so they need not add up exactly to the
 total. The refresh and the copy move the whole rectangle for every kind (read
 from source); the pages carry `premul100`, `premul25` and the smaller sizes.
 Which sizes fit one frame is in §9.4, with the default governor against
-`performance`, and the agreement with the sum in §9.5. The one-frame paths under
-`performance` on the Pi 4 and the SL1680 and the mapping
-attribute are **not measured** on these pages.
+`performance`, and the agreement with the sum in §9.5. The mapping attribute is
+**not measured** on these pages. Under `performance` the Pi 4 and the SL1680 ran
+`shadow-frame` (mapped source) only later, as the bench reference of a
+presented session, 3 runs each, `opaque`: on the SL1680
+75.548 ms at 960x540 ([observed 2026-12-31](observed/presented-extra-sl1680-2026-12-31.md)),
+and on the Pi 4 with the 1080x1080 output
+82.759 ms at 960x540 and 46.970 ms at 540x540 ([observed 2027-01-01](observed/presented-compose-rpi4-2027-01-01.md)).
+At 960x540 both are within 0.1 % of the rows above (inferred).
 
 Table 9.1f, the same frame with the mapped overlay first copied to heap inside
 the timed iteration (path `shadow-frame-copysrc`: refresh, overlay copy, blend
@@ -596,7 +603,20 @@ On the T6 A55 under `performance` the copied source also fits 1920x120 `opaque`
 by largest iteration where the heap source does not (one iteration of 20.521 ms,
 observed 2026-12-31).
 The bench refreshes the shadow for `opaque` overlays too, so every `opaque` total
-here includes a refresh; a frame without it was **not measured**.
+here includes a refresh; a copied-source frame without it was **not measured**.
+Measured without a refresh are `shadow` and `shadow-heapsrc` (§9.4) and the
+bench path `direct`, which copies an `opaque` overlay from its mapped buffer
+straight into the mapped output, with no shadow. Its medians at 960x540, under
+the governors of Table 9.1f:
+1.476 ms on the Pi 5 ([observed 2026-12-30](observed/precompose-bench-map-direct-rpi5-2026-12-30.md)),
+1.890 ms on the T6 A76 and 6.165 ms on its A55 ([observed 2026-12-30](observed/precompose-bench-map-direct-nanopc-t6-2026-12-30.md)),
+2.693 ms on the Pi 4 ([observed 2026-12-30](observed/precompose-bench-map-direct-rpi4-2026-12-30.md)),
+7.337 ms on the X2 ([observed 2026-12-30](observed/precompose-bench-map-direct-armadillo-x2-2026-12-30.md)),
+8.367 ms on the OK3572-C A53 and 10.066 ms on its A73 ([observed 2026-12-30](observed/precompose-bench-map-direct-ok3572-c-2026-12-30.md)),
+9.231 ms on the A35 ([observed 2026-12-31](observed/precompose-bench-stm32mp257f-dk-2026-12-31.md)),
+9.893 ms on the SL1680 ([observed 2026-12-30](observed/precompose-bench-map-direct-sl1680-2026-12-30.md)) and
+11.530 ms on the AM62P ([observed 2026-12-30](observed/precompose-bench-map-direct-verdin-am62p-2026-12-30.md)).
+This is a bench time, not a presented frame.
 
 Table 9.1b, earlier single runs without the shadow path (observed on the dates
 shown; `heap : blend` is heap time over `blend` time, computed, inferred; no
@@ -992,7 +1012,11 @@ frame changes follows.
 run with `--gap-us 16667`, a sleep before every iteration, and compared with
 back to back under the same governor. It is a minimum sleep and not a
 display-locked schedule, the bench does not show that the core was idle or what
-its clock was, and no frame was presented. Cells are the `opaque` median /
+its clock was, and no frame was presented. Over a whole paced set the cpuidle
+counters of the benched core add up to about the time slept, 250 s (inferred):
+251 s on the SL1680 ([observed 2026-12-30](observed/precompose-bench-paced-sl1680-2026-12-30.md)) and
+248 to 259 s on the T6 ([observed 2026-12-30](observed/precompose-bench-paced-nanopc-t6-2026-12-30.md));
+they say nothing about a single iteration. Cells are the `opaque` median /
 largest iteration in ms (the median of five runs' `ns_median` and the largest
 `ns_max` of the 500 iterations; observed 2026-12-30). `ratio` is paced median
 over back-to-back median (**inferred**). `ondemand` or `schedutil` is the
@@ -1144,6 +1168,41 @@ five
 ([observed 2026-12-31](observed/precompose-bench-gap-sweep-armadillo-x2-2026-12-31.md);
 ratios and fits inferred).
 
+**Presented composed frames.** `drm-harness --precompose --frame-records rotate`
+presents frames that the engine blends **in place** into the mapped buffer; no
+shadow buffer is used, so these are not the one-frame path above. The overlay is
+960x540 `opaque` on a 1920x1080 output (540x540 on the Pi 4, whose output is
+1080x1080). Each entry gives the blend, the time from commit start to flip
+(a subtraction, inferred) and the usual number of refresh periods between two
+flips (inferred), as medians of the run medians without the first frame, which
+sets the mode. The dates are those of the runs:
+
+- Raspberry Pi 5, A76, 7 periods: `performance` 99.747 and 116.367 ms (observed 2026-12-31), `ondemand`
+  101.276 and 116.284 ms ([observed 2026-12-31](observed/presented-compose-rpi5-2026-12-31.md)).
+- OK3572-C, `performance`, [observed 2026-12-31](observed/presented-compose-ok3572-c-2026-12-31.md):
+  A73 141.699 and 145.436 ms, 9 periods (observed 2026-12-31);
+  A53 147.800 and 162.930 ms, 10 periods (observed 2026-12-31).
+  Unpinned under `schedutil` 141.742 and 145.423 ms, 9 periods ([observed 2026-12-31](observed/presented-extra-ok3572-c-2026-12-31.md)).
+- Armadillo-X2, A53, unpinned, 8 periods: `performance` 124.129 and 129.061 ms (observed 2027-01-01), `ondemand`
+  124.343 and 128.873 ms ([observed 2027-01-01](observed/presented-compose-armadillo-x2-2027-01-01.md)).
+- NanoPC-T6, `performance`, [observed 2026-12-31](observed/presented-compose-nanopc-t6-2026-12-31.md):
+  A76 138.408 and 147.376 ms, 9 periods with a range of 6 to 11 (observed 2026-12-31);
+  A55 112.591 and 126.793 ms, 8 periods (observed 2026-12-31).
+  A76 under `ondemand` 138.339 and 147.176 ms, 9 periods ([observed 2027-01-01](observed/presented-extra-nanopc-t6-2027-01-01.md)).
+  A second T6 had no connected output and presented nothing ([observed 2026-12-31](observed/presented-compose-nanopc-t6-2-2026-12-31.md)).
+- Raspberry Pi 4, A72, `performance`, 540x540 overlay, 5 periods of 16.647 ms (inferred):
+  61.943 and 76.097 ms ([observed 2027-01-01](observed/presented-compose-rpi4-2027-01-01.md)).
+- reTerminal (CM4, A72; not in the tables above), 8 periods: `ondemand` 115.817 and 127.822 ms ([observed 2026-12-31](observed/presented-compose-reterminal-2026-12-31.md)),
+  `performance` 114.966 and 127.797 ms ([observed 2027-01-01](observed/presented-extra-reterminal-2027-01-01.md)).
+- SL1680, A73, 8 periods: `schedutil` 117.275 and 128.833 ms over a lease ([observed 2026-12-31](observed/presented-compose-sl1680-2026-12-31.md)),
+  `performance` 117.266 and 128.835 ms ([observed 2026-12-31](observed/presented-extra-sl1680-2026-12-31.md)).
+- STM32MP257F-DK, A35, 11 periods: `performance` 167.443 and 177.980 ms ([observed 2026-12-31](observed/presented-compose-stm32mp257f-dk-2026-12-31.md)),
+  `schedutil` 167.669 and 177.970 ms ([observed 2027-01-01](observed/presented-extra-stm32mp257f-dk-2027-01-01.md)).
+
+No frame was dropped in these runs. So in place none of these boards presents
+this scene at one frame per refresh (inferred). A presented frame through a shadow buffer is
+**not measured**.
+
 ### 9.5 Does a shadow buffer plus copy beat the in-place mapped blend?
 
 The question: is a cached heap shadow buffer plus a copy of the covered
@@ -1253,8 +1312,9 @@ Pi 4 311.9 ms (observed 2026-12-30). None of the ten fits
 16.7 ms for a full-screen overlay (§9.4), nor does the Nano (354.3 ms, observed
 2026-12-31); the bench assumes the shadow already holds
 the base (the refresh from a mapped, unblended base is in the one-frame figures
-of Tables 9.1e and 9.1f, on eight boards), and the scanout of the result and display are
-**not measured**; the remaining cost is reading the overlay from
+of Tables 9.1e and 9.1f, on eight boards), and the scanout of the result is in
+no shadow figure: the presented frames of §9.4 blend in place, and one through
+the shadow is **not measured**; the remaining cost is reading the overlay from
 the mapped buffer (`shadow-blend` is 2.8 to 8 times `heap`), so the gain depends
 on the overlay source being in the mapping. Copying the overlay to heap inside
 the frame is timed in Table 9.1f. The reason for the gap, the
@@ -1366,33 +1426,40 @@ Not measured, still:
   buffers were timed there.
 - The governor as found against `performance` for the separate `shadow` path on
   the A35, the AM62P, the Pi 5 and the OK3572-C.
-- The SL1680 under `performance` (the governor file is root-owned and was not
-  writable by the session user on 2026-12-29 and 2026-12-30, so it ran `schedutil` only).
+- The SL1680 under `performance` beyond 960x540 `blend`, `blend+sync` and
+  `shadow-frame` (Table 9.1e text) and the presented in-place frame (§9.4): other
+  sizes, `heap`, the separate shadow paths and the other one-frame paths.
 - The T6 cores not run with the shadow paths: the A55 cores cpu1 and cpu3 and
   the A76 cores cpu5 and cpu7 (cpu0, cpu2, cpu4 and cpu6 are measured); the
   other SL1680 A73 cores; `ondemand` on the T6 A55 cores for the two opt-in
-  paths; and the X2 pinned to one core (no `taskset`) or a shorter-burst
-  `ondemand` ramp on any board.
+  paths run separately (their one-frame forms ran under it, §9.4); and the X2
+  pinned to one core (no `taskset`).
 - The one-frame path (refresh, blend and copy, Table 9.1e) on the i.MX 8M Nano
   EVK: the board's console was in use by another program on 2027-01-01, so no
   session was run.
-- On the eight boards that ran it: the exact largest overlay between two tested
-  sizes (§9.4) and a refresh of only the changed area. The one-frame path under
-  `performance` on the Pi 4 and the SL1680, and `schedutil` on the A35.
+- On the eight boards of Table 9.1e: the exact largest overlay between two tested
+  sizes (§9.4 brackets it; on the A35 only the five sizes of Table 9.1e's page
+  were run) and a refresh of only the changed area.
+- The one-frame path under `performance` on the Pi 4 beyond `shadow-frame` at
+  540x540 and 960x540 with the 1080x1080 output: other sizes, full-size buffers
+  and the heap source; and any one-frame path under `schedutil` on the A35.
 - On those eight boards, around the copied-source path (Table 9.1f): an `opaque`
   frame without the refresh, a blender that skips the overlay copy for an
   unchanged overlay, the path after an idle gap (except on the A35, run at
   16667 us on 2026-12-31), and `performance` on the Pi 4 and the SL1680.
-- On those eight boards, a frame paced by a display. The paced runs of §9.4
-  sleep a minimum time, are not display-locked, do not prove that the core was
-  idle and present no frame. Gaps other than 0 and 16667 us on the SL1680, the
-  AM62P and the A35,
-  gaps between 0 and 1000 us on the T6, the Pi 4 and the X2 and
-  between 0 and 2000 us on the Pi 5 and the OK3572-C, shorter gaps under
-  `performance` (the X2 ran 8000 us only), and the clock during a single
-  iteration.
-- A presented composed frame through the shadow, with its commit-to-latch time,
-  on any board.
+- On those eight boards, a one-frame path paced by a display: the presented
+  frames of §9.4 are paced by their flips but blend in place, and the paced bench
+  runs there sleep a minimum time and present no frame.
+- For those paced bench runs, other gaps than 0 and 16667 us (not measured) on
+  the SL1680, the AM62P and the A35, gaps between 0 and 1000 us (not measured) on the T6,
+  the Pi 4 and the X2 and between 0 and 2000 us (not measured) on the Pi 5 and the
+  OK3572-C; any gap under `performance` on the Pi 4 and the SL1680, and shorter
+  gaps under it elsewhere, except 8000 us on the X2 (observed 2026-12-31); and
+  the clock and idle state during a single iteration, so also the `ondemand`
+  ramp in a short burst.
+- A presented composed frame through a shadow buffer. The presented frames of
+  §9.4 all blend in place. On the AM62P no merged page times a presented composed
+  frame of either kind.
 
 ## 10. Questions that were open
 
