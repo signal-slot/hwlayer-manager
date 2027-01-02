@@ -1,0 +1,46 @@
+# Options of ../rt1170_scanout_bench, and of the simulated eLCDIF here. Each
+# behaviour is an input to test the app with, not a fact about the hardware.
+
+config MPS2_AN500_SCANOUT_BENCH_CPU
+	def_bool y
+	# Zephyr's mps2/an500 declares neither the FPU nor the caches of its
+	# Cortex-M7. Without the FPU the hard-float engine library does not link;
+	# without the D-cache Zephyr's cache calls, which the app makes before
+	# every timed call, return an error. QEMU has no cache.
+	select CPU_HAS_FPU
+	select CPU_HAS_DCACHE
+	select CPU_HAS_ICACHE
+
+choice EMU_SCANOUT_FAULT
+	prompt "How the simulated controller misbehaves"
+	default EMU_SCANOUT_FAULT_NONE
+
+config EMU_SCANOUT_FAULT_NONE
+	bool "Not at all"
+
+config EMU_SCANOUT_FAULT_NEVER_STOPS
+	bool "RUN stays set after DOTCLK_MODE was cleared, and frames go on"
+
+config EMU_SCANOUT_FAULT_FRAMES_AFTER_STOP
+	bool "RUN clears as it should, but frames go on"
+
+config EMU_SCANOUT_FAULT_NO_FRAMES
+	bool "No frame ever ends after a start"
+
+endchoice
+
+config EMU_SCANOUT_UNDERFLOW_EVERY
+	int "Set the underflow flag in every n-th frame"
+	default 0
+	range 0 100000
+	help
+	  0: never. The flag sets in the middle of the frame.
+
+# The option of NXP's driver, which is switched off here, with the value of
+# ../rt1170_scanout_bench/prj.conf. The source asserts it.
+config MCUX_ELCDIF_FB_NUM
+	int
+	default 0
+
+# Sources Kconfig.zephyr.
+rsource "../rt1170_scanout_bench/Kconfig"
