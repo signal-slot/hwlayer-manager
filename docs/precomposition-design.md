@@ -1060,7 +1060,8 @@ from the session of its 960x540 rows.
 | Verdin AM62P, A53 | `performance` | 1920x1080 | 503.738 / 512.984 | 503.395 / 512.223 | 0.999 | 163.165 / 172.473 | 163.091 / 167.300 | 1.000 | [observed 2026-12-30](observed/precompose-bench-paced-verdin-am62p-2026-12-30.md) |
 | SL1680, A73 | `schedutil` | 960x540 | 75.577 / 77.276 | 75.739 / 78.415 | 1.002 | 15.904 / 25.853 | 15.906 / 28.186 | 1.000 | [observed 2026-12-30](observed/precompose-bench-paced-sl1680-2026-12-30.md) |
 | SL1680, A73 | `schedutil` | 1920x1080 | 302.465 / 305.084 | 302.626 / 304.348 | 1.001 | 63.068 / 65.233 | 63.075 / 65.063 | 1.000 | [observed 2026-12-30](observed/precompose-bench-paced-sl1680-2026-12-30.md) |
-| SL1680, A73 | `performance` | both | not measured | not measured | not measured | not measured | not measured | not measured | not measured |
+| SL1680, A73 | `performance` | 960x540 | 75.548 / 76.805 (3 runs, the bench reference of a presented session) | not measured | not measured | not measured | not measured | not measured | [observed 2026-12-31](observed/presented-extra-sl1680-2026-12-31.md) |
+| SL1680, A73 | `performance` | 1920x1080 | not measured | not measured | not measured | not measured | not measured | not measured | not measured |
 
 Outside the table, the STM32MP257F-DK (A35) was run paced under `performance`
 only: over all sizes and kinds its paced one-frame medians are 0.994 to 1.032
@@ -1168,9 +1169,11 @@ five
 ([observed 2026-12-31](observed/precompose-bench-gap-sweep-armadillo-x2-2026-12-31.md);
 ratios and fits inferred).
 
-**Presented composed frames.** `drm-harness --precompose --frame-records rotate`
-presents frames that the engine blends **in place** into the mapped buffer; no
-shadow buffer is used, so these are not the one-frame path above. The overlay is
+**Presented composed frames, in place.** `drm-harness --precompose --frame-records rotate`
+presents composed frames. In the `presented-compose` and `presented-extra` pages
+linked in this list the engine blends them **in place** into the mapped buffer;
+those runs use no shadow buffer, so they are not the one-frame path above. The
+other blender modes follow after the list. The overlay is
 960x540 `opaque` on a 1920x1080 output (540x540 on the Pi 4, whose output is
 1080x1080). Each entry gives the blend, the time from commit start to flip
 (a subtraction, inferred) and the usual number of refresh periods between two
@@ -1200,8 +1203,38 @@ sets the mode. The dates are those of the runs:
   `schedutil` 167.669 and 177.970 ms ([observed 2027-01-01](observed/presented-extra-stm32mp257f-dk-2027-01-01.md)).
 
 No frame was dropped in these runs. So in place none of these boards presents
-this scene at one frame per refresh (inferred). A presented frame through a shadow buffer is
-**not measured**.
+this scene at one frame per refresh (inferred).
+
+**Presented composed frames in the other blender modes.** The `presented-modes`
+pages in the table below present the same scene with `--blend-mode`: in place and `direct` (a copy
+without a shadow) with an `opaque` overlay, and in place, shadow S1 (overlay read
+from its mapping) and shadow S3 (overlay copied to heap first) with a
+premultiplied half-alpha one. So compare S1 and S3 with the premultiplied in-place
+column. Each page has 5 runs per mode and core; each run presents 300 images, and
+the first, which sets the mode, is left out. Each cell is the blend in ms (median of
+the run medians, inferred), then the usual refresh periods between two flips
+(inferred), from the records observed on the date of the page. The overlay is
+960x540 on a 1920x1080 output with a period of 16.667 ms (inferred), each run
+pinned to one core under `performance`:
+
+| board / core | in place, opaque | direct, opaque | in place, premultiplied | S1, premultiplied | S3, premultiplied | page |
+| --- | --- | --- | --- | --- | --- | --- |
+| Raspberry Pi 5, A76 | 99.725; 7 | 1.605; 1 | 100.774; 7 | 36.663; 3 | 7.819; 1 | [observed 2027-01-02](observed/presented-modes-rpi5-2027-01-02.md) |
+| NanoPC-T6, A76 | 140.956; 9 (5 to 11) | 2.752; 1 | 139.366; 9 (6 to 11) | 45.329; 3, or 4 in 37.9 % | 10.851; 1, or 2 in 14.8 % | [observed 2027-01-02](observed/presented-modes-nanopc-t6-2027-01-02.md) |
+| NanoPC-T6, A55 | 111.232; 8 | 9.757; 1, or 2 in 16.5 % | 115.477; 8 | 77.060; 6 | 41.186; 3 (4 in one frame) | [observed 2027-01-02](observed/presented-modes-nanopc-t6-2027-01-02.md) |
+| OK3572-C, A73 | 142.097; 9 | 11.720; 1, or 2 in 8.2 % | 148.418; 10 | 86.049; 6 | 23.240; 2 | [observed 2027-01-02](observed/presented-modes-ok3572-c-2027-01-02.md) |
+| OK3572-C, A53 | 147.630; 10 | 10.178; 1 | 152.548; 10 | 97.250; 7 | 48.926; 4 | [observed 2027-01-02](observed/presented-modes-ok3572-c-2027-01-02.md) |
+
+On these five cores the S1 blend is 0.33 to 0.67 and the S3 blend 0.08 to 0.36 of
+the premultiplied in-place one, and the direct copy 0.016 to 0.088 of the opaque
+one (inferred). Every frame takes one period with `direct` on the Pi 5, the T6 A76
+and the OK3572-C A53, and with S3 on the Pi 5 only; S1 reaches one period on none
+(inferred). The late share of `direct` on the OK3572-C A73 depends on the length of
+the run: 31 % in one untimed run of 3000 frames under `schedutil` (inferred, same
+page). The harness redraws the whole base before each commit, so a missed period is
+not by itself the blend's: the blend alone is shorter than the period in every cell
+that has frames at one period (inferred). No frame was dropped and none fell back to
+another mode (observed 2027-01-02). This is a CPU blend, not hardware composition.
 
 ### 9.5 Does a shadow buffer plus copy beat the in-place mapped blend?
 
@@ -1313,8 +1346,8 @@ Pi 4 311.9 ms (observed 2026-12-30). None of the ten fits
 2026-12-31); the bench assumes the shadow already holds
 the base (the refresh from a mapped, unblended base is in the one-frame figures
 of Tables 9.1e and 9.1f, on eight boards), and the scanout of the result is in
-no shadow figure: the presented frames of §9.4 blend in place, and one through
-the shadow is **not measured**; the remaining cost is reading the overlay from
+no shadow figure of this subsection: frames presented through a shadow are in
+§9.4, for the boards with a `presented-modes` page; the remaining cost is reading the overlay from
 the mapped buffer (`shadow-blend` is 2.8 to 8 times `heap`), so the gain depends
 on the overlay source being in the mapping. Copying the overlay to heap inside
 the frame is timed in Table 9.1f. The reason for the gap, the
@@ -1426,9 +1459,11 @@ Not measured, still:
   buffers were timed there.
 - The governor as found against `performance` for the separate `shadow` path on
   the A35, the AM62P, the Pi 5 and the OK3572-C.
-- The SL1680 under `performance` beyond 960x540 `blend`, `blend+sync` and
-  `shadow-frame` (Table 9.1e text) and the presented in-place frame (§9.4): other
-  sizes, `heap`, the separate shadow paths and the other one-frame paths.
+- The SL1680 under `performance` beyond its presented frames (§9.4) and their
+  960x540 bench references (`blend`, `blend+sync` and `shadow-frame`, Table 9.1e
+  text, and the paths of a `docs/observed/presented-modes-sl1680-*` page, where
+  there is one): other sizes, `heap`, the separate shadow paths and the one-frame
+  path with the heap source.
 - The T6 cores not run with the shadow paths: the A55 cores cpu1 and cpu3 and
   the A76 cores cpu5 and cpu7 (cpu0, cpu2, cpu4 and cpu6 are measured); the
   other SL1680 A73 cores; `ondemand` on the T6 A55 cores for the two opt-in
@@ -1440,26 +1475,32 @@ Not measured, still:
 - On the eight boards of Table 9.1e: the exact largest overlay between two tested
   sizes (§9.4 brackets it; on the A35 only the five sizes of Table 9.1e's page
   were run) and a refresh of only the changed area.
-- The one-frame path under `performance` on the Pi 4 beyond `shadow-frame` at
-  540x540 and 960x540 with the 1080x1080 output: other sizes, full-size buffers
-  and the heap source; and any one-frame path under `schedutil` on the A35.
+- The one-frame path under `performance` on the Pi 4 beyond the bench references
+  of its presented frames, at 540x540 and 960x540 with the 1080x1080 output
+  (`shadow-frame`, Table 9.1e text, and the paths of a
+  `docs/observed/presented-modes-rpi4-*` page, where there is one): other sizes,
+  full-size buffers and the heap source; and any one-frame path under `schedutil`
+  on the A35, unless a `docs/observed/presented-modes-stm32mp257f-dk-*` page has it.
 - On those eight boards, around the copied-source path (Table 9.1f): an `opaque`
   frame without the refresh, a blender that skips the overlay copy for an
-  unchanged overlay, the path after an idle gap (except on the A35, run at
-  16667 us on 2026-12-31), and `performance` on the Pi 4 and the SL1680.
-- On those eight boards, a one-frame path paced by a display: the presented
-  frames of §9.4 are paced by their flips but blend in place, and the paced bench
-  runs there sleep a minimum time and present no frame.
+  unchanged overlay, the bench path after an idle gap (except on the A35, run at
+  16667 us on 2026-12-31), and `performance` on the Pi 4 and the SL1680 beyond
+  what a `docs/observed/presented-modes-<board>-*` page of that board has.
+- On those eight boards, the one-frame path with the overlay source already in
+  heap, paced by a display: the presented shadow frames of §9.4 read the overlay
+  from its mapping (S1) or copy it inside the frame (S3), and the paced bench runs
+  there sleep a minimum time and present no frame.
 - For those paced bench runs, other gaps than 0 and 16667 us (not measured) on
   the SL1680, the AM62P and the A35, gaps between 0 and 1000 us (not measured) on the T6,
   the Pi 4 and the X2 and between 0 and 2000 us (not measured) on the Pi 5 and the
-  OK3572-C; any gap under `performance` on the Pi 4 and the SL1680, and shorter
+  OK3572-C; any gap above 0 under `performance` on the Pi 4 and the SL1680, and shorter
   gaps under it elsewhere, except 8000 us on the X2 (observed 2026-12-31); and
   the clock and idle state during a single iteration, so also the `ondemand`
   ramp in a short burst.
-- A presented composed frame through a shadow buffer. The presented frames of
-  §9.4 all blend in place. On the AM62P no merged page times a presented composed
-  frame of either kind.
+- A presented composed frame through a shadow buffer, or written directly, on any
+  board without a `docs/observed/presented-modes-<board>-*` page; on a board with
+  one, the modes, overlay kinds and sizes, cores and governors that the page does
+  not have. On the AM62P no merged page times a presented composed frame of any kind.
 
 ## 10. Questions that were open
 
