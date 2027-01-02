@@ -65,14 +65,17 @@ note and skips the check.
    - `/opt/vkms_compose --ignored --test-threads=1 --nocapture`:
      pre-composition (`docs/precomposition-design.md` §8 step 3). Through a
      DRM lease of the connector, the CRTC and the primary plane only (one
-     plane), an opaque XRGB8888 base and a translucent premultiplied
-     ARGB8888 overlay are presented with the overlay in the compose mask, so
-     the planner blends it into the base's buffer with `DrmBlender`; vkms's
-     CRC of that frame must equal the CRC of the same picture rendered flat
-     (with `composition-blend` on the host) into one buffer. Run twice: the
-     buffers bound as dumb buffers (`map_dumb_buffer`) and as exported
-     DMA-BUFs (`DmaBufMapping` with `DMA_BUF_IOCTL_SYNC`). Prints
-     `COMPOSE <binding>: ...` lines with the CRCs;
+     plane), an opaque XRGB8888 base and an overlay are presented with the
+     overlay in the compose mask, so the planner blends it into the base's
+     buffer with `DrmBlender`. The blender modes are `in-place`, `direct`,
+     `shadow-s1` and `shadow-s3`; the overlay is an opaque XRGB8888 one for
+     `direct` and a translucent premultiplied ARGB8888 one for the others.
+     vkms's CRC of that frame must equal the CRC of the same picture rendered
+     flat (with `composition-blend` on the host) into one buffer. Each mode
+     runs twice: the buffers bound as dumb buffers (`map_dumb_buffer`) and as
+     exported DMA-BUFs (`DmaBufMapping` with `DMA_BUF_IOCTL_SYNC`). Prints
+     `COMPOSE <mode> <binding>: ...` lines with the CRCs (`<binding>` is
+     `Dumb` or `DmaBuf`);
    - `/opt/twoplane /dev/dri/card0 --frames 60 --unsupported`: the
      `twoplane` example for 60 frames with its unsupported-combination list;
    - the read-only examples (`TEST_ONLY` commits at most):
