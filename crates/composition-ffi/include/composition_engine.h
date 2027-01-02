@@ -1217,6 +1217,41 @@ int64_t ce_blend_touched_ranges(const ce_blend_surface *dst, const ce_blend_surf
 				size_t map_word_count, ce_blend_range *ranges,
 				size_t range_capacity);
 
+/*
+ * Copies the source rectangle of *src to *dst as *params says, without ever
+ * reading a destination pixel, and returns the number of destination pixels
+ * written (0 to UINT32_MAX) or a negative ce_status. It takes the structures
+ * of ce_blend (CE_ABI_CHECK_BLEND() covers them) and clips as it does.
+ *
+ * A caller may use it instead of ce_blend when the source only overwrites:
+ * params->blend is CE_BLEND_OPAQUE and params->alpha is CE_ALPHA_OPAQUE. The
+ * return value and the destination pixels are then the same as ce_blend's,
+ * in either dst_format: the source's colour channels, and 0xFF in the alpha
+ * byte whatever the source's alpha byte holds. A source in another mode
+ * qualifies only if the caller knows that every pixel of the rectangle has
+ * alpha 0xFF, and then passes CE_BLEND_OPAQUE. There is no coverage map:
+ * every pixel of the clipped rectangle is written. ce_blend_touched_ranges
+ * with the same dst, src and params gives the bytes written.
+ *
+ * It never falls back to a blend. Refused calls leave the destination pixels
+ * as they were:
+ *   CE_ERR_INVALID_ARGUMENT    as for ce_blend without a map: a NULL, a
+ *                              misaligned pointer, a length too large, or
+ *                              memory of dst and src that overlaps.
+ *   CE_ERR_BLEND_UNSUPPORTED   dst_format is not one of ce_blend's, blend is
+ *                              not CE_BLEND_OPAQUE, or alpha is not
+ *                              CE_ALPHA_OPAQUE.
+ *   CE_ERR_BLEND_BAD_SURFACE   a surface's len, stride or sizes, as for
+ *                              ce_blend.
+ *
+ * The caller guarantees that dst->pixels is valid for reads and writes of
+ * dst->len words and src->pixels for reads of src->len words, and that no
+ * other thread accesses that memory during the call. No allocation; it does
+ * not block.
+ */
+int64_t ce_blend_copy_opaque(const ce_blend_surface *dst, const ce_blend_surface *src,
+			     const ce_blend_params *params);
+
 #ifdef __cplusplus
 }
 #endif

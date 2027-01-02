@@ -3230,6 +3230,98 @@ fn write_ranges(
     Ok(used)
 }
 
+/// Copies the source rectangle of `src` to the destination position with
+/// `composition_blend::copy_opaque`, which never reads a destination pixel,
+/// and returns the number of destination pixels written (0 to `UINT32_MAX`)
+/// or a negative `ce_status`. Parts outside either surface are clipped away.
+///
+/// Only for what `composition_blend::reads_destination` is false for:
+/// `params->blend` `CE_BLEND_OPAQUE` at `params->alpha` `CE_ALPHA_OPAQUE`.
+/// The return value and the destination pixels are then those of `ce_blend`
+/// with the same arguments: the source's colour channels, and 0xFF in the
+/// alpha byte in either format. Anything else is refused, not blended.
+///
+/// Refusals leave the destination as it was. They are those of `ce_blend`
+/// without a map, with the same codes, and besides
+/// `CE_ERR_BLEND_UNSUPPORTED` for another `blend` or `alpha`.
+///
+/// # Safety
+///
+/// `dst`, `src` and `params` must be valid for reads or null. When not
+/// null, `dst->pixels` must be valid for reads and writes of `dst->len`
+/// words and `src->pixels` for reads of `src->len` words, and no other
+/// thread may access that memory during the call. `src` is only read.
+#[no_mangle]
+pub unsafe extern "C" fn ce_blend_copy_opaque(
+    dst: *const ce_blend_surface,
+    src: *const ce_blend_surface,
+    params: *const ce_blend_params,
+) -> i64 {
+    // SAFETY: per the contract each is valid for reads when not null.
+    let (Some(&dst), Some(&src), Some(&params)) =
+        (unsafe { dst.as_ref() }, unsafe { src.as_ref() }, unsafe {
+            params.as_ref()
+        })
+    else {
+        return CE_ERR_INVALID_ARGUMENT.into();
+    };
+    // The checks of `ce_blend`, in its order, so that both give one answer.
+    if !matches!(params.dst_format, CE_FORMAT_XRGB8888 | CE_FORMAT_ARGB8888)
+        || params.blend != CE_BLEND_OPAQUE
+        || composition_blend::reads_destination(composition_blend::SrcMode::Opaque, params.alpha)
+    {
+        return CE_ERR_BLEND_UNSUPPORTED.into();
+    }
+    let (Some(dst_span), Some(src_span)) = (surface_span(&dst), surface_span(&src)) else {
+        return CE_ERR_INVALID_ARGUMENT.into();
+    };
+    if spans_overlap(dst_span, src_span) {
+        return CE_ERR_INVALID_ARGUMENT.into();
+    }
+    let dst_pixels: &mut [u32] = if dst.len == 0 {
+        &mut []
+    } else {
+        // SAFETY: not null, aligned and within `isize::MAX` bytes as checked
+        // above; valid for reads and writes of `len` words, not accessed by
+        // anyone else during the call, per the contract; does not overlap
+        // the source slice, as checked above.
+        unsafe { core::slice::from_raw_parts_mut(dst.pixels, dst.len) }
+    };
+    let src_pixels: &[u32] = if src.len == 0 {
+        &[]
+    } else {
+        // SAFETY: not null, aligned and within `isize::MAX` bytes as checked
+        // above; valid for reads of `len` words per the contract, and not
+        // written during the call: it does not overlap the mutable slice.
+        unsafe { core::slice::from_raw_parts(src.pixels, src.len) }
+    };
+    let result = composition_blend::copy_opaque(
+        &mut composition_blend::SurfaceMut {
+            pixels: dst_pixels,
+            width: dst.width,
+            height: dst.height,
+            stride: dst.stride,
+        },
+        (params.dst_x, params.dst_y),
+        &composition_blend::Surface {
+            pixels: src_pixels,
+            width: src.width,
+            height: src.height,
+            stride: src.stride,
+        },
+        composition_blend::Rect {
+            x: params.src_x,
+            y: params.src_y,
+            w: params.src_width,
+            h: params.src_height,
+        },
+    );
+    match result {
+        Ok(written) => written.into(),
+        Err(error) => blend_status(error).into(),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
