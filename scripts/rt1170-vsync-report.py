@@ -14,6 +14,7 @@ Timing and portability evidence only, never M1 to M3.
 """
 import argparse
 import datetime
+import math
 import os
 import re
 import sys
@@ -88,8 +89,10 @@ LINES = (
         "off_median_1pct=<off>")),
     ("us", "VSYNC intervals=", "VSYNC intervals=", fields(
         "VSYNC intervals=<intervals> us_min=<min> us_median=<median> us_max=<max>")),
+    ("parity", "VSYNC-PARITY", "VSYNC-PARITY ", fields(
+        "VSYNC-PARITY even_ns=<even> odd_ns=<odd> mean_ns=<mean>")),
     ("nearest", "VSYNC-NEAREST", "VSYNC-NEAREST ", fields(
-        "VSYNC-NEAREST candidate=<candidate> candidate_ns=<candidate_ns> median_ns=<median_ns> "
+        "VSYNC-NEAREST candidate=<candidate> candidate_ns=<candidate_ns> mean_ns=<mean_ns> "
         "distance_ppm=<ppm>", candidate="[ab]")),
     ("done", "VSYNC-DONE", "VSYNC-DONE ", fields(
         "VSYNC-DONE status=<status>", status="ok|nopanel|fail")),
@@ -107,6 +110,27 @@ class Bad(Exception):
 def scale(n, mul, hz):
     """scale() of src/main.c: n * mul / hz, rounded half up."""
     return (n * mul + hz // 2) // hz
+
+
+def parity_counts(n):
+    """How many of n intervals are even and odd, counted from 0 as the app does."""
+    return (n + 1) // 2, n // 2
+
+
+def parity(v):
+    """(difference of the two parity means, the most that jitter explains), ns.
+
+    The log has no single interval, but it bounds their variance: no set of
+    values has more than (max - mean) * (mean - min). Jitter that does not follow
+    the parity gives the two means a difference with a standard deviation of
+    sqrt(variance * (1/even + 1/odd)); five times that is the limit, plus 1 ns
+    for the rounding of the two means.
+    """
+    cyc, hz, mean = v["cycles"], v["core"]["core_hz"], v["parity"]["mean"]
+    low, high = scale(cyc["min"], 10**9, hz), scale(cyc["max"], 10**9, hz)
+    shares = sum(1 / count for count in parity_counts(v["header"]["intervals"]))
+    limit = 5 * math.sqrt((high - mean) * (mean - low) * shares) + 1
+    return abs(v["parity"]["even"] - v["parity"]["odd"]), limit
 
 
 def parse(data):
@@ -182,6 +206,7 @@ def check(run):
 
     h, ready, root, cand = v["header"], v["ready"], v["root"], v["candidates"]
     stop, counts, cyc, us, near = v["stop"], v["counts"], v["cycles"], v["us"], v["nearest"]
+    par = v["parity"]
     n, hz = h["intervals"], v["core"]["core_hz"]
 
     if not (ready["ready"] and ready["panel_ready"]):
@@ -229,32 +254,47 @@ def check(run):
     for name in ("min", "median", "max"):
         same("us", "us_" + name, us[name], scale(cyc[name], 10**6, hz),
              "the VSYNC-CYCLES and core_hz values")
-    ns = scale(cmed, 10**9, hz)
+
+    # The means. Sorted, (n - 1) // 2 intervals lie below the median and the rest
+    # above it: that bounds the sum of all.
+    ns = par["mean"]
+    below = (n - 1) // 2
+    above = n - 1 - below
+    least = scale(below * cmin + above * cmed + cmax, 10**9, hz * n)
+    most = scale(cmin + below * cmed + above * cmax, 10**9, hz * n)
+    if not least <= ns <= most:
+        bad("parity", "mean_ns=%d, but the cycle values allow %d to %d" % (ns, least, most))
+    for name in ("even", "odd"):
+        if not scale(cmin, 10**9, hz) <= par[name] <= scale(cmax, 10**9, hz):
+            bad("parity", "%s_ns=%d is not between the minimum and the maximum" %
+                (name, par[name]))
+    # Each of the three is rounded by half a ns at most.
+    evens, odds = parity_counts(n)
+    if abs(n * ns - evens * par["even"] - odds * par["odd"]) > n:
+        bad("parity", "mean_ns=%d is not the mean of even_ns=%d and odd_ns=%d" %
+            (ns, par["even"], par["odd"]))
     da, db = abs(ns - cand["a"]), abs(ns - cand["b"])
     nearest = "a" if da <= db else "b"
-    same("nearest", "median_ns", near["median_ns"], ns, "the median cycles and core_hz")
-    same("nearest", "candidate", near["candidate"], nearest, "the median and the candidates")
+    same("nearest", "mean_ns", near["mean_ns"], ns, "the VSYNC-PARITY line")
+    same("nearest", "candidate", near["candidate"], nearest, "the mean and the candidates")
     same("nearest", "candidate_ns", near["candidate_ns"], cand[nearest],
          "the 'VSYNC-INFO candidate_a_ns=' line")
     same("nearest", "distance_ppm", near["ppm"], scale(min(da, db), 10**6, cand[nearest]),
-         "the median and the candidate")
+         "the mean and the candidate")
 
     # The frame count, the span and the counts of events.
     frames = stop["frames"]
     same("stop", "frames", frames, WARMUP + n + 1, "the warm-up and intervals=%d" % n)
-    # The span is the sum of all frames - 1 intervals. The n measured ones are
-    # among them: sorted, (n - 1) // 2 lie below the median and the rest above.
-    # The app reports no warm-up interval; it gives up after STALL_MS (plus 1 ms
-    # of slack here) without a frame.
-    below = (n - 1) // 2
-    above = n - 1 - below
-    least = below * cmin + above * cmed + cmax
-    most = cmin + below * cmed + above * cmax + WARMUP * (hz // 1000 * (STALL_MS + 1))
-    # span_us is rounded to 1 us, each end of the range outwards.
-    if not scale(least, 10**6, hz) <= stop["span_us"] <= scale(most, 10**6, hz):
-        bad("stop", "span_us=%d (mean %.3f us over %d intervals), but the cycle values allow "
+    # The span is the sum of all frames - 1 intervals: the n measured ones, whose
+    # mean is known to half a ns, and the warm-up ones, which the app does not
+    # report; it gives up after STALL_MS (plus 1 ms of slack here) without a
+    # frame. span_us is rounded to 1 us, each end of the range outwards.
+    least = (n * ns - n) // 1000
+    most = (n * ns + n) // 1000 + 1 + WARMUP * (STALL_MS + 1) * 1000
+    if not least <= stop["span_us"] <= most:
+        bad("stop", "span_us=%d (mean %.3f us over %d intervals), but the mean interval allows "
             "%d to %d" % (stop["span_us"], stop["span_us"] / (frames - 1), frames - 1,
-                          scale(least, 10**6, hz), scale(most, 10**6, hz)))
+                          least, most))
     # Without an underflow, each display_write has one frame-done event, and
     # there is one more at most (the old one at the start, or the last write not
     # yet returned). An underflow can break this both ways
@@ -307,18 +347,36 @@ def report(date, name, v):
     ] + ([["display_blanking_off returned", v["blanking"]["rc"]]] if "blanking" in v else []))
 
     title = "## Frame interval" if rt1170 else "## Frame interval on %s (not an RT1170)" % board
+    par = v["parity"]
+    diff, limit = parity(v)
     out += [title, "", "%d intervals between frame-done events." % h["intervals"], ""]
+    if diff > limit:
+        out += ["**The interval alternates between frames**: even and odd intervals differ by "
+                "%.3f us on average. Jitter that does not follow the parity explains %.3f us at "
+                "most. The minimum, median and maximum are then not the frame period; the mean "
+                "is. **A frame length that changes and an event callback that is delayed on every "
+                "second frame cannot be told apart from this log.**" %
+                (diff / 1000, limit / 1000), ""]
     out += table(["interval", "us", "cycles", "refresh Hz"],
                  [[label, us[key], cyc[key], "%.3f" % (hz / cyc[key])]
                   for label, key in (("minimum", "min"), ("median", "median"),
                                      ("maximum", "max"))])
+    out += table(["mean of", "us", "refresh Hz"],
+                 [[label, "%.3f" % (par[key] / 1000), "%.3f" % (10**9 / par[key])]
+                  for label, key in (("all measured intervals", "mean"),
+                                     ("even intervals (0, 2, ...)", "even"),
+                                     ("odd intervals (1, 3, ...)", "odd"))])
+    if diff <= limit:
+        out += ["Even and odd intervals differ by %.3f us on average, which jitter can explain "
+                "(up to %.3f us): this log does not show an alternation." %
+                (diff / 1000, limit / 1000), ""]
     out += ["Intervals more than 1 %% from the median: %d." % cyc["off"], "",
             "Mean of all %d intervals, the %d warm-up ones included: %.3f us (span %d us)." %
             (stop["frames"] - 1, WARMUP, stop["span_us"] / (stop["frames"] - 1),
              stop["span_us"]), ""]
 
     chosen = v["nearest"]["candidate"]
-    diff = v["nearest"]["median_ns"] - cand[chosen]
+    away = par["mean"] - cand[chosen]
     out += ["## Periods derived from source (not measured)", ""]
     out += table(["candidate", "pixel clock", "period us", "nearest"], [
         ["a", "devicetree clock-frequency", "%.3f" % (cand["a"] / 1000),
@@ -326,9 +384,9 @@ def report(date, name, v):
         ["b", "528 MHz / %d" % cand["divider"], "%.3f" % (cand["b"] / 1000),
          "yes" if chosen == "b" else "no"],
     ])
-    out += ["Nearest: **%s**. Median minus candidate: %+.3f us (%d ppm of the candidate). The "
+    out += ["Nearest: **%s**. Mean minus candidate: %+.3f us (%d ppm of the candidate). The "
             "app always names one of the two: a large difference means that neither fits." %
-            (chosen, diff / 1000, v["nearest"]["ppm"]), ""]
+            (chosen, away / 1000, v["nearest"]["ppm"]), ""]
 
     out += ["## Events", ""]
     out += table(["count", "value"], [
@@ -337,9 +395,10 @@ def report(date, name, v):
         ["vsync events", counts["vsync"]],
         ["underflow events", counts["underflow"]],
     ])
-    out += ["The app reports the minimum, median and maximum of the intervals only: this report "
-            "says nothing about their order, such as behaviour that alternates between frames. "
-            "It is the eLCDIF's output frame, not the panel's glass.", ""]
+    out += ["The app reports the minimum, median and maximum of the intervals and the means of the "
+            "even and the odd ones: this report says nothing else about their order, such as a "
+            "pattern over three or more frames. It is the eLCDIF's output frame, not the panel's "
+            "glass.", ""]
     return "\n".join(out)
 
 

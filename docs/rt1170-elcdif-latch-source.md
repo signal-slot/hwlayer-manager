@@ -100,18 +100,18 @@ partial write adds a whole-frame copy (D:124-132). A backend that writes
 ## 4. What `tests/board/rt1170_vsync_probe` already gives
 
 Read from the app's source and README. The README states **host build only, not
-run on a board** (2026-12-30), so it has produced no figure.
+run on a board** (2027-01-01), so it has produced no figure.
 
 | It gives, once run | Where | Tag |
 |---|---|---|
-| The frame period `T`, from 600 intervals between frame-done callbacks, timed with `CYCCNT` | `tests/board/rt1170_vsync_probe/src/main.c:112-135`, `:352-376` | read from source |
-| A check that `CYCCNT` counts, the core and LCDIF root clocks, and the nearer of the two candidate periods | `main.c:276-298`, `:308-312`, `:377-380` | read from source |
-| That the public frame-done, VSYNC and underflow events arrive; VSYNC and underflow are only counted | `main.c:129-133`, `:318-321`, `:345-346` | read from source |
-| A way to keep the core out of WFI while waiting | `main.c:209-234` | read from source |
+| The frame period `T`, the mean of 600 intervals between frame-done callbacks, and the means of the even and the odd ones, timed with `CYCCNT` | `tests/board/rt1170_vsync_probe/src/main.c:113-136`, `:364-396` | read from source |
+| A check that `CYCCNT` counts, the core and LCDIF root clocks, and the nearer of the two candidate periods | `main.c:288-310`, `:320-324`, `:384-387`, `:397-400` | read from source |
+| That the public frame-done, VSYNC and underflow events arrive; VSYNC and underflow are only counted | `main.c:130-134`, `:330-333`, `:357-358` | read from source |
+| A way to keep the core out of WFI while waiting | `main.c:221-246` | read from source |
 
 It does **not** give: the VSYNC edge's position relative to frame-done, any
 write of `NEXT_BUF` at a chosen time, any read of `CUR_BUF`, or anything on
-`g`, `d` or `c`. It writes the same buffer every time (`main.c:152-153`), so
+`g`, `d` or `c`. It writes the same buffer every time (`main.c:153-154`), so
 the driver's `CUR_BUF` test cannot tell an old frame from a new one (inferred).
 
 ## 5. Design of the measurement

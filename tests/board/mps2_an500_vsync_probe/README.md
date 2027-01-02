@@ -34,12 +34,12 @@ expected: NXP's display driver is switched off and no other one is on.
 `sudo apt-get install qemu-system-arm`.
 
 ```sh
-timeout 60 qemu-system-arm -machine mps2-an500 -cpu cortex-m7 -icount shift=3,sleep=off -nographic -vga none -monitor none -serial stdio -kernel <build>/mps2_an500_vsync_probe/zephyr/zephyr.elf < /dev/null > console.log
+timeout 180 qemu-system-arm -machine mps2-an500 -cpu cortex-m7 -icount shift=3,sleep=off -nographic -vga none -monitor none -serial stdio -kernel <build>/mps2_an500_vsync_probe/zephyr/zephyr.elf < /dev/null > console.log
 ```
 
 The app returns from `main` and the emulator then idles, so `timeout` ends it:
 exit status 124 is expected. The result is the `VSYNC-DONE` line; if it is
-missing, give `timeout` more time. `-icount` ties the emulated time to the
+missing, give `timeout` more time (a run took 42 to 57 s on the task machine). `-icount` ties the emulated time to the
 executed instructions: two runs of the same image printed the same bytes.
 Without it, one run also ended `status=ok`, with intervals that vary.
 
@@ -61,6 +61,8 @@ Without it, one run also ended `status=ok`, with intervals that vary.
 
   The buffer is latched exactly at frame-done. That is a choice of the
   simulation; the source of the real driver does not state the instant.
+  `CONFIG_EMU_VSYNC_ALTERNATE_US` (default 0, off) makes every second frame that
+  many microseconds longer.
 - `sim/sim_timing.c`: the counter behind `timing_counter_get()`. QEMU 8.2.2 has
   no DWT, so `Kconfig` selects Zephyr's hook for a board's own timing functions,
   and the counter is SysTick. The sibling apps replace `DWT` in the source with
@@ -71,20 +73,49 @@ Without it, one run also ended `status=ok`, with intervals that vary.
 - `prj.conf`: the RT1170 app's settings, with a boot delay of 100 ms in place of
   45 s, NXP's eLCDIF driver off, and 1 us ticks.
 
-## Emulated runs, 2026-12-31
+## Emulated runs
 
 Zephyr v4.5.0, Zephyr SDK 1.0.1, QEMU 8.2.2 (`1:8.2.2+ds-0ubuntu1.20`). Every
 build exited 0 without a compiler warning. The console output of the normal run
-is in [`qemu-run-2026-12-31.txt`](qemu-run-2026-12-31.txt). It ends with:
+of 2027-01-01 is in [`qemu-run-2027-01-01.txt`](qemu-run-2027-01-01.txt). It ends
+with:
 
 ```
+VSYNC-PARITY even_ns=16035000 odd_ns=16035000 mean_ns=16035000
+VSYNC-NEAREST candidate=a candidate_ns=16035354 mean_ns=16035000 distance_ppm=22
 VSYNC-DONE status=ok
 ```
 
 It has 609 frame-done events for 608 writes: the extra one is the old, latched
 event, which the source's warm-up drops.
 
-The faults, each added to `west build` after `--`:
+### Simulated alternating interval, 2027-01-01
+
+With `-- -DCONFIG_EMU_VSYNC_ALTERNATE_US=2012` the simulated frames last 16035
+and 18047 us in turn. **Simulated, not a property of the RT1170**: whether its
+interval alternates is not known.
+
+```
+VSYNC-CYCLES min=400870 median=400879 max=451177 core_hz=25000000 off_median_1pct=300
+VSYNC intervals=600 us_min=16035 us_median=16035 us_max=18047
+VSYNC-PARITY even_ns=16034936 odd_ns=18047064 mean_ns=17041000
+VSYNC-NEAREST candidate=b candidate_ns=17041091 mean_ns=17041000 distance_ppm=5
+VSYNC-DONE status=ok
+```
+
+The median is the shorter length, next to candidate a. The mean, next to b, is
+the average frame period that was simulated. With `=80`, where
+`off_median_1pct` stays 0, only the parity line shows the alternation:
+
+```
+VSYNC-CYCLES min=400871 median=400881 max=402881 core_hz=25000000 off_median_1pct=0
+VSYNC-PARITY even_ns=16115000 odd_ns=16035000 mean_ns=16075000
+```
+
+### Simulated faults, 2026-12-31
+
+These runs were made before the `VSYNC-PARITY` line was added. Each option is
+added to `west build` after `--`:
 
 | Option | The app says | Last line |
 |---|---|---|
@@ -94,7 +125,7 @@ The faults, each added to `west build` after `--`:
 | `-DCONFIG_EMU_VSYNC_FAULT_WRITE_ERROR=y` | `VSYNC-ERROR display_write returned -5` | `VSYNC-DONE status=fail` |
 | `-DCONFIG_EMU_VSYNC_FAULT_NOT_READY=y` | `VSYNC-INFO display device not ready, nothing measured` | `VSYNC-DONE status=nopanel` |
 
-No fault of the source was found.
+These faults showed no error in the source.
 
 ## Not covered
 

@@ -16,7 +16,7 @@ derives two candidates from source and leaves the choice to a board:
 needs that period (`T`). The app computes both candidates from the devicetree
 of the build, so they follow the shield.
 
-**Status: host build only, not run on a board** (2026-12-30). No figure here
+**Status: host build only, not run on a board** (2027-01-01). No figure here
 is a measurement.
 
 **Timing evidence only.** It never counts toward M1 to M3 and does not choose
@@ -70,19 +70,19 @@ Options (`-- -DCONFIG_...=...`):
 | `CONFIG_VSYNC_PROBE_INTERVALS` | 600 (300 to 3000) | Intervals recorded; 600 take about 10 s |
 | `CONFIG_REGULATOR=y` | off, as upstream | Drives the panel's power enable (connector pin 32) from the shield's `regulator-fixed` node. Without it, only the pin's pull-up holds that line high (`boards/nxp/mimxrt1170_evk/mimxrt1170_evk-pinctrl.dtsi:204-209`). Try it if the panel stays dark. |
 
-### Host build 2026-12-30 (task image)
+### Host build 2027-01-01 (task image)
 
-Zephyr v4.5.0, Zephyr SDK 1.0.1. The four commands above exited 0, and so did
-revision B with `rk055hdmipi4ma0` and `-- -DCONFIG_REGULATOR=y`. No compiler
-warning. With `rk055hdmipi4ma0`, Kconfig prints one upstream warning about
+Zephyr v4.5.0, Zephyr SDK 1.0.1. The four commands above exited 0 without a
+compiler warning. So did revision B with `rk055hdmipi4ma0` and
+`-- -DCONFIG_REGULATOR=y` on 2026-12-30, before the `VSYNC-PARITY` line was added. With `rk055hdmipi4ma0`, Kconfig prints one upstream warning about
 `LV_Z_VDB_SIZE`: the shield's `.conf` sets an LVGL option and LVGL is off.
 
 | Shield | Revision | FLASH | RAM (SDRAM) |
 |---|---|---|---|
-| `rk055hdmipi4ma0` | A | 57948 B of 16 MB | 9231296 B of 64 MB |
-| `rk055hdmipi4ma0` | B | 58148 B of 64 MB | 9231296 B of 64 MB |
-| `rk055hdmipi4m` | A | 62200 B of 16 MB | 9231296 B of 64 MB |
-| `rk055hdmipi4m` | B | 62400 B of 64 MB | 9231296 B of 64 MB |
+| `rk055hdmipi4ma0` | A | 58324 B of 16 MB | 9231296 B of 64 MB |
+| `rk055hdmipi4ma0` | B | 58520 B of 64 MB | 9231296 B of 64 MB |
+| `rk055hdmipi4m` | A | 62576 B of 16 MB | 9231296 B of 64 MB |
+| `rk055hdmipi4m` | B | 62772 B of 64 MB | 9231296 B of 64 MB |
 
 ## What the camera should see
 
@@ -148,7 +148,8 @@ The pixel clock's divider is set in `soc/nxp/imxrt/imxrt11xx/soc.c:593-603`.
 |---|---|
 | `CYCCNT` may stop while the core sleeps in WFI (`arch/arm/core/cortex_m/cpu_idle.c:99`; [`cortex-m7-dwt-timing-source.md`](../../../docs/cortex-m7-dwt-timing-source.md) §4). Intervals would be too short. | `main` spins while the writer thread waits, so the idle thread never runs during the measurement. |
 | Wrong core clock: every microsecond figure scales with it. | It is read from the CCM (`core_hz`), not assumed. That is still a register reading. For an independent check, compare the host's arrival times of `VSYNC-START` and `VSYNC-STOP` with `span_us`: the candidates are 6 % apart, 0.6 s in 10 s. |
-| A missed event gives a double interval. | It shows in `us_max` and `off_median_1pct` (intervals more than 1 % from the median). The median is unaffected by a few. |
+| A missed event gives a double interval. | It shows in `us_max` and `off_median_1pct` (intervals more than 1 % from the median). The median is unaffected by a few; each one moves the mean by 1/600 of a frame (0.17 %), while the candidates are 6 % apart. |
+| The interval alternates between two lengths. The median is then one of the two, not the period. | The period is the **mean**, which `VSYNC-NEAREST` uses. `VSYNC-PARITY` gives the mean of the even and of the odd intervals. If they differ, either the frame length changes or the callback is delayed on every second frame: this log cannot tell which. A pattern over three or more frames does not show. |
 | Interrupt latency moves single timestamps. | It affects min and max. A constant delay cancels out in the difference. |
 | Old status bits: the eLCDIF starts at init (`display_mcux_elcdif.c:501-503`), long before the first write, so the first event can be stale. | The first 8 frames are dropped. |
 | FIFO underflow. | Counted in `underflow_events`; at most one per `display_write` (`:428-430`). Whether it changes the frame length is not known from source: distrust a run with a high count. |
@@ -173,11 +174,15 @@ VSYNC-STOP frames=<n> span_us=<n>
 VSYNC-INFO writes=<n> vsync_events=<n> underflow_events=<n>
 VSYNC-CYCLES min=<n> median=<n> max=<n> core_hz=<n> off_median_1pct=<n>
 VSYNC intervals=<n> us_min=<n> us_median=<n> us_max=<n>
-VSYNC-NEAREST candidate=<a|b> candidate_ns=<n> median_ns=<n> distance_ppm=<n>
+VSYNC-PARITY even_ns=<n> odd_ns=<n> mean_ns=<n>
+VSYNC-NEAREST candidate=<a|b> candidate_ns=<n> mean_ns=<n> distance_ppm=<n>
 VSYNC-DONE status=<ok|nopanel|fail>
 ```
 
-`VSYNC-NEAREST` always names one of the two. Read `distance_ppm` with it: a
+`VSYNC-PARITY` counts the measured intervals from 0, after the warm-up;
+`mean_ns` is the mean of all of them.
+
+`VSYNC-NEAREST` names the candidate nearest to `mean_ns`, always one of the two. Read `distance_ppm` with it: a
 large distance means neither candidate fits.
 
 | Status | Meaning |
@@ -201,6 +206,6 @@ with the date of the run:
 python3 -I scripts/rt1170-vsync-report.py --date YYYY-MM-DD console.log
 ```
 
-It checks the log and prints the intervals, the refresh rate and the nearest
-candidate as Markdown, or refuses the log
+It checks the log and prints the intervals, the refresh rate, the nearest
+candidate and whether the interval alternates as Markdown, or refuses the log
 ([`scripts/rt1170-vsync-report-README.md`](../../../scripts/rt1170-vsync-report-README.md)).

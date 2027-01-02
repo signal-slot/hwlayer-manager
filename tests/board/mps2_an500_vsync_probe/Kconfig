@@ -31,5 +31,14 @@ config EMU_VSYNC_FAULT_NOT_READY
 
 endchoice
 
+config EMU_VSYNC_ALTERNATE_US
+	int "Microseconds by which every second frame is longer"
+	default 0
+	range 0 100000
+	help
+	  0: all frames have the length of the devicetree timing. 2012 gives
+	  intervals of 16035 and 18047 us in turn, whose mean is near the
+	  app's candidate b. Simulated: it says nothing about an RT1170.
+
 # Sources Kconfig.zephyr.
 rsource "../rt1170_vsync_probe/Kconfig"
