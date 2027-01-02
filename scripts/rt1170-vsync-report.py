@@ -33,6 +33,8 @@ WARMUP = 8
 STALL_MS = 1000
 MIN_INTERVALS, MAX_INTERVALS = 300, 3000
 PLL2_HZ = 528000000
+# The LCDIF root's mux setting that selects PLL2, as Zephyr's soc.c programs it.
+PLL2_MUX = 4
 
 # The board targets that are an RT1170 cm7.
 RT1170 = re.compile(r"mimxrt1170_evk(@[A-Za-z0-9.]+)?/mimxrt1176/cm7")
@@ -227,6 +229,10 @@ def check(run):
     if not h["width"] or not h["height"] or clocks < h["width"] * h["height"]:
         bad("root", "frame_clocks=%d is less than output=%dx%d" %
             (clocks, h["width"], h["height"]))
+    # The root is a whole division of its source, which is known for PLL2 only.
+    if root["mux"] == PLL2_MUX and (not root["div"] or root_hz != PLL2_HZ // root["div"]):
+        bad("root", "lcdif_root_hz=%d is not 528 MHz / div=%d (mux %d)" %
+            (root_hz, root["div"], PLL2_MUX))
     same("root", "period_from_root_ns", root["from_root"], scale(clocks, 10**9, root_hz),
          "frame_clocks and lcdif_root_hz")
     divider = cand["divider"]
@@ -268,9 +274,10 @@ def check(run):
         if not scale(cmin, 10**9, hz) <= par[name] <= scale(cmax, 10**9, hz):
             bad("parity", "%s_ns=%d is not between the minimum and the maximum" %
                 (name, par[name]))
-    # Each of the three is rounded by half a ns at most.
+    # Each of the three is rounded by half a ns at most, half up: the difference
+    # stays below n ns.
     evens, odds = parity_counts(n)
-    if abs(n * ns - evens * par["even"] - odds * par["odd"]) > n:
+    if abs(n * ns - evens * par["even"] - odds * par["odd"]) >= n:
         bad("parity", "mean_ns=%d is not the mean of even_ns=%d and odd_ns=%d" %
             (ns, par["even"], par["odd"]))
     da, db = abs(ns - cand["a"]), abs(ns - cand["b"])
