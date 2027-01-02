@@ -65,7 +65,10 @@ Lines read:
 - **Counts:** the steady frames of all runs by `flip_seq_diff` and by
   `ceil(commit_to_flip_us / R)`, missing values as an `n/a` row. The second is
   the number of refresh periods that cover the interval, not a count of
-  vertical blanks.
+  vertical blanks. `flip_seq_diff` can also count more periods than passed (on
+  the Armadillo-X2, one more, observed 2027-01-01);
+  [`presented-periods.py`](presented-periods-README.md) counts them from
+  `flip_ns`.
 - **Totals:** `dropped` and `missed_vblanks` of the `rotate_result` records.
 - **Blend mode:** when the `compose` records name one (`--blend-mode`), a line
   after the first gives the mode and the composed frames of all runs by

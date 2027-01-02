@@ -14,6 +14,7 @@ import os
 import re
 import statistics
 import sys
+from fractions import Fraction
 
 USAGE = "usage: presented-modes-table.py --refresh-us R DIR"
 NOTE = ("A CPU blend is not hardware composition and never counts toward M1, "
@@ -69,6 +70,16 @@ def records(path):
     return outputs[0], int(results[0]), overlays or {"opaque"}
 
 
+def periods(flip_ns, previous_ns, refresh_us):
+    """Refresh periods between two flips from their timestamps, by the rule of
+    presented-periods.py: nearest, half up. None if they cannot tell."""
+    if flip_ns is None or previous_ns is None or flip_ns <= previous_ns:
+        return None
+    # str() gives back the decimal of --refresh-us, so the division is exact.
+    exact = Fraction(flip_ns - previous_ns) / (Fraction(str(refresh_us)) * 1000)
+    return int(exact + Fraction(1, 2))
+
+
 def read_run(path, name, refresh_us):
     log = clm.read(path)
     # The checks compose-latch-metrics.py makes while it reports.
@@ -93,6 +104,8 @@ def read_run(path, name, refresh_us):
             raise clm.Bad("submission %d: no frame_times record" % key[1])
         values = clm.measure(key, frame, log, None)[0]
         previous = log.frames.get((key[0], key[1] - 1), {})
+        values["periods_seen"] = periods(frame.get("flip_ns"),
+                                         previous.get("flip_ns"), refresh_us)
         values["miss_us"] = None
         if previous.get("flip_ns") is not None:
             values["miss_us"] = (
@@ -125,9 +138,17 @@ def run_median(run, name):
     return statistics.median(have) if have else None
 
 
+def counted(values, total):
+    """`value: frames` of each value, and the frames that have none."""
+    counts = ["%d: %d" % (v, values.count(v)) for v in sorted(set(values))]
+    if len(values) != total:
+        counts.append("n/a: %d" % (total - len(values)))
+    return ", ".join(counts)
+
+
 def steady_row(name, runs):
     if not runs:
-        return [name, "0", "0"] + ["n/a"] * 7
+        return [name, "0", "0"] + ["n/a"] * 9
     frames = [f for run in runs for f in run["steady"]]
     times = []
     for value in TIMES:
@@ -136,16 +157,18 @@ def steady_row(name, runs):
         if 0 < have < len(frames):
             text += ", %d of %d frames" % (have, len(frames))
         times.append(text)
+    seen = [f["periods_seen"] for f in frames
+            if f["periods_seen"] is not None]
     diffs = [f["flip_seq_diff"] for f in frames
              if f["flip_seq_diff"] is not None]
-    counts = ["%d: %d" % (d, diffs.count(d)) for d in sorted(set(diffs))]
-    if len(diffs) != len(frames):
-        counts.append("n/a: %d" % (len(frames) - len(diffs)))
+    offsets = [f["flip_seq_diff"] - f["periods_seen"] for f in frames
+               if f["flip_seq_diff"] is not None
+               and f["periods_seen"] is not None]
     above = "n/a"
-    if diffs:
+    if seen:
         # A tie for the most common count: the smallest of them.
-        common = max(sorted(set(diffs)), key=diffs.count)
-        above = "%d (above %d)" % (sum(d > common for d in diffs), common)
+        common = max(sorted(set(seen)), key=seen.count)
+        above = "%d (above %d)" % (sum(n > common for n in seen), common)
     miss = [f["miss_us"] for f in frames if f["miss_us"] is not None]
     missed = "n/a"
     if miss:
@@ -154,7 +177,8 @@ def steady_row(name, runs):
         if len(miss) != len(frames):
             missed += ", %d of %d frames" % (len(miss), len(frames))
     return ([name, str(len(runs)), str(len(frames))] + times
-            + [", ".join(counts), above,
+            + [counted(seen, len(frames)), above,
+               counted(diffs, len(frames)), counted(offsets, len(frames)),
                str(sum(run["dropped"] for run in runs)), missed])
 
 
@@ -180,7 +204,8 @@ def report(tags, refresh_us):
                 "Steady frames (submission 1 left out).", ""]
         out += table(
             ("set", "runs", "steady frames") + TIME_HEADS
-            + ("flip_seq_diff: frames", "frames above the most common",
+            + ("periods: frames", "frames above the most common",
+               "flip_seq_diff: frames", "flip_seq_diff minus periods: frames",
                "dropped", "miss ms, median / largest"),
             [steady_row(name, sets.get(name, [])) for name in SETS])
         out += ["", "Submission 1 of each run (includes the modeset).", ""]

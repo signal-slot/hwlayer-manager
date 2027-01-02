@@ -15,7 +15,8 @@ has() { if grep -qxF -- "$2" "$1"; then ok "$3"; else bad "$3"; fi; }
 # log FILE MODE OVERLAY BLEND DROPPED; MODE - : no mode=, OVERLAY - : no
 # overlay=. Period 10000 us. Flips at 100000, 110000, 130000, 140000 us; the
 # commits start 1000 us after the previous flip and take BLEND + 500 us; the
-# third also takes 10000 us more.
+# third also takes 10000 us more. A sixth argument is added to every flip
+# sequence difference.
 log() {
 	f=
 	[ "$2" = - ] || f=" mode=$2 path=$2"
@@ -32,7 +33,7 @@ log() {
 			commit=$(($4 + 500))
 			[ "$sub" = 3 ] && commit=$((commit + 10000))
 			echo "compose submission=$sub destination=0 destination_buffer=1 blended=1 pixels=4 blend_us=$4 result=ok$f"
-			echo "frame_times step=rotate submission=$sub commit_start_ns=$(((last + 1000) * 1000)) commit_us=$commit flip_clock=monotonic flip_ns=$((flip * 1000)) flip_sequence=$((flip / 10000)) latency_us=-"
+			echo "frame_times step=rotate submission=$sub commit_start_ns=$(((last + 1000) * 1000)) commit_us=$commit flip_clock=monotonic flip_ns=$((flip * 1000)) flip_sequence=$((flip / 10000 + sub * ${6:-0})) latency_us=-"
 			last=$flip
 		done
 		echo "rotate_result frames=4 presented=4 dropped=$5 missed_vblanks=0"
@@ -53,11 +54,24 @@ has "$tmp/good" "## No tag" "untagged section"
 has "$tmp/good" "## Tag a76" "tagged section"
 # Miss per steady frame: 1000 + BLEND + 500 (+10000 for the third) - 10000:
 # -500, 9500, -500 for 8000; 500, 10500, 500 for 9000; 3500, 13500, 3500.
-has "$tmp/good" "| opinplace | 3 | 9 | 9.000 (8.000 to 12.000) | 0.500 (0.500 to 0.500) | 9.000 (9.000 to 9.000) | 1: 6, 2: 3 | 3 (above 1) | 3 | 3.500 / 13.500 |" "in place row"
-has "$tmp/good" "| opdirect | 1 | 3 | 2.000 (2.000 to 2.000) | 0.500 (0.500 to 0.500) | 9.000 (9.000 to 9.000) | 1: 2, 2: 1 | 1 (above 1) | 0 | -6.500 / 3.500 |" "direct row, returned in time"
-has "$tmp/good" "| pminplace | 0 | 0 | n/a | n/a | n/a | n/a | n/a | n/a | n/a |" "missing set"
+has "$tmp/good" "| opinplace | 3 | 9 | 9.000 (8.000 to 12.000) | 0.500 (0.500 to 0.500) | 9.000 (9.000 to 9.000) | 1: 6, 2: 3 | 3 (above 1) | 1: 6, 2: 3 | 0: 9 | 3 | 3.500 / 13.500 |" "in place row"
+has "$tmp/good" "| opdirect | 1 | 3 | 2.000 (2.000 to 2.000) | 0.500 (0.500 to 0.500) | 9.000 (9.000 to 9.000) | 1: 2, 2: 1 | 1 (above 1) | 1: 2, 2: 1 | 0: 3 | 0 | -6.500 / 3.500 |" "direct row, returned in time"
+has "$tmp/good" "| pminplace | 0 | 0 | n/a | n/a | n/a | n/a | n/a | n/a | n/a | n/a | n/a |" "missing set"
 has "$tmp/good" "| opinplace | 3 | 9.000 (8.000 to 12.000) | 0.500 (0.500 to 0.500) | 9.000 (9.000 to 9.000) |" "submission 1"
 has "$tmp/good" "| pmshadows1 | 1 | 3.000 (3.000 to 3.000) | 0.500 (0.500 to 0.500) | 9.000 (9.000 to 9.000) |" "tagged submission 1"
+
+# A sequence that counts one too many per flip: the periods stay right.
+mkdir "$tmp/off"
+log "$tmp/off/opdirect-run1.log" direct - 2000 0 1
+run --refresh-us 10000 "$tmp/off" >"$tmp/offset" || bad "offset exit"
+has "$tmp/offset" "| opdirect | 1 | 3 | 2.000 (2.000 to 2.000) | 0.500 (0.500 to 0.500) | 9.000 (9.000 to 9.000) | 1: 2, 2: 1 | 1 (above 1) | 2: 2, 3: 1 | 1: 3 | 0 | -6.500 / 3.500 |" "sequence offset of 1"
+# Flip to flip 10000, 20000 and 10000 us over 13333.4 us: 0.75, 1.50 and 0.75
+# periods, rounded to the nearest.
+run --refresh-us 13333.4 "$tmp/off" >"$tmp/offset" || bad "rounding exit"
+if grep -qF -- "| 1: 3 | 0 (above 1) | 2: 2, 3: 1 | 1: 2, 2: 1 |" "$tmp/offset"; then ok "rounding below half"; else bad "rounding below half"; fi
+# 13333 us: the middle quotient is just above 1.5.
+run --refresh-us 13333 "$tmp/off" >"$tmp/offset" || bad "rounding exit"
+if grep -qF -- "| 1: 2, 2: 1 | 1 (above 1) | 2: 2, 3: 1 | 1: 3 |" "$tmp/offset"; then ok "rounding above half"; else bad "rounding above half"; fi
 
 # refused NAME TEXT: $tmp/x must give exit 1, TEXT on stderr, no stdout.
 refused() {
