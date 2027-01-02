@@ -73,7 +73,8 @@ are read just before and just after a run. The clock was 1500000 kHz in every 1 
 | cooled-run03 | 7406 | 49.9 / 49.6 | 49.2 / 48.7 | 1500 / 1500 | 0 | 167703 | 166581 | 194360 | 294 / 4 / 1 / 0 |
 | cooled-run04 | 7462 | 49.9 / 49.7 | 49.1 / 48.9 | 1500 / 1500 | 0 | 167587 | 166448 | 201709 | 293 / 5 / 1 / 0 |
 
-The first trip point of `cpu-thermal` is passive at 110 °C (observed 2027-01-01).
+The first trip point of `cpu-thermal` is passive at 110 °C (observed 2027-01-01; not in the raw files, so it cannot be
+checked from them).
 
 ## Bench, 960x540 opaque `blend`, 20 iterations
 

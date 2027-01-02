@@ -34,7 +34,7 @@ four cores).
 | Item | Value | Tag |
 | --- | --- | --- |
 | Source | `main` at `a4aff263`, `scripts/cross-aarch64.sh --locked -p composition-drm-harness --bin drm-harness`; sha256 `cb53e313…0126`, equal on host and board. A newer binary than the baseline's (`712503b5…`) | observed 2027-01-01 |
-| State as found | up for about 14 minutes by `uptime` (someone had rebooted it since the baseline session, inferred), load 0.02, `ondemand`, soc / cpu 50 / 53 °C, no display client | observed 2027-01-01 |
+| State as found | up for about 14 minutes by `uptime` (someone had rebooted it since the baseline session, inferred), load 0.02, `ondemand`, soc / cpu 50 / 53 °C, no display client. The uptime, this load and this pair are not in the raw files; the session's start snapshot there reads 50 / 52 °C, load 0.09 | observed 2027-01-01 |
 | Governor | `ondemand` as found and in both idles; `performance` for every bench and run | observed 2027-01-01 |
 | Logs | held in memory: the harness output through a pipe, then written to `/dev/shm` | read from the driver |
 | Sampler | one reading every 5 s during benches and runs (the baseline had none) | read from the driver |
@@ -96,7 +96,7 @@ Presented over bench: 123.644 / 122.265 = 1.011 (inferred), the baseline page's 
 | Benches and runs, 5 s samples | soc 50 to 53 °C, cpu 52 to 56 °C |
 | Second idle, 21 readings | from 53 / 56 to 50 / 52 °C, there after 3.5 minutes |
 | Clock | 1600000 kHz in all 143 samples during benches and runs |
-| Throttling | `cooling_device0` (`cpufreq-cpu0`) `cur_state` 0 in every sample; the passive trip point is 105 °C |
+| Throttling | `cooling_device0` (`cpufreq-cpu0`) `cur_state` 0 in every sample; the passive trip point is 105 °C (not in the raw files) |
 
 Clock and temperature between two samples: not measured. Ambient temperature: not measured.
 
