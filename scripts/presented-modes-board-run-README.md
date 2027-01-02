@@ -104,6 +104,25 @@ serial number or credential goes into a file of the repository; they come from t
 
    All five runs must exit 0, each `VERDICT` line must say PASS and name its mode, and `.err` files are read. Do not go
    on with a mode that fails; record it. Smoke figures go into no table.
+
+   **Check that the pin took effect.** Read `pin=` in `smoke/meta.txt` (`smoke/meta<tag>.txt` with `--tag`). It must
+   read `pin=PIN performance`. A skipped pin does not fail the session: when the ssh user cannot write
+   `scaling_governor` it reads `pin=PIN skipped scaling_governor not writable` and the run still ends `status=ok`. Do
+   not start the timed runs, or the warm-up, on a `pin=PIN skipped` line: they would be timed unpinned. For
+   `scaling_governor not writable`, pin once as root before the driver, into the
+   [warm-up](#warm-up-and-level-check)'s state file (`warmup-state-<tag>.txt` with a tag):
+
+        sudo sh precompose-board-conditions.sh pin N warmup-state.txt
+
+   It must print `PIN performance`. This is the session's one pin: do not pin into that file again. The driver and the
+   bench script then find `performance` and record `PIN performance`; repeat the smoke run with `--out smoke2` and read
+   its meta file. Restore at the end with the same script (step 10):
+
+        sudo sh precompose-board-conditions.sh restore warmup-state.txt
+
+   [`session.sh` of the Raspberry Pi 5 session](../docs/observed/presented-modes-rpi5-2027-01-02/conditions.txt) is the
+   worked example (its state file is `root-state`). Another `PIN skipped` reason is not cured by this; remove its cause
+   first.
 7. **Warm up** ([Warm-up and level check](#warm-up-and-level-check)), then **timed runs**, started detached. Print them first with `--dry-run`.
 
         setsid sh ./presented-modes-board-run.sh --harness ./drm-harness --out timed --device D \
@@ -125,8 +144,9 @@ serial number or credential goes into a file of the repository; they come from t
    command of the [mode](#runs) with `--frames 600`, take one frame with `kvm-snapshot.sh`
    ([README](kvm-snapshot-README.md)), look at it, and run `strip-photo-meta.py` on it. Without a KVM the page says the
    picture is not measured.
-10. **End state.** First `sh precompose-board-conditions.sh restore warmup-state.txt` if the
-    [warm-up](#warm-up-and-level-check) pinned the governor. Then `sh display-guard.sh restore /tmp/presented-modes-display.state` and read its verdict lines; read
+10. **End state.** First `sh precompose-board-conditions.sh restore warmup-state.txt` if step 6 or the
+    [warm-up](#warm-up-and-level-check) pinned the governor (with `sudo` if the pin needed it). Then
+    `sh display-guard.sh restore /tmp/presented-modes-display.state` and read its verdict lines; read
     the governor back and compare it with the one found; copy the results to the host and check them; remove `$W` and
     the state file; check that no harness, driver or bench process is left. Nothing is installed, no module loaded, no
     reboot, no boot, udev or seat setting changed.
@@ -181,7 +201,8 @@ replaces the rule of point 2. Points 3 to 6 still apply.
 
 The driver always runs all five modes, so the warm-up uses the harness. Pin the governor first, **once** per session
 and per core type, and keep the state file: a second `pin` on the same file would record `performance` as the governor
-found. With a tag use `warmup-state-<tag>.txt`, and restore it before pinning the other core type.
+found. If [step 6](#session) already pinned into this file, do not run the `pin` below again. With a tag use
+`warmup-state-<tag>.txt`, and restore it before pinning the other core type.
 
     mkdir warmup
     sh precompose-board-conditions.sh pin N warmup-state.txt
