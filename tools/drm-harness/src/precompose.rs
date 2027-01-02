@@ -27,6 +27,10 @@
 //! A composed frame is a CPU-flattened framebuffer, not hardware
 //! composition: it never counts toward M1-M3 (design §1).
 //!
+//! `--blend-mode` ([`BlenderMode`], for measurements) selects the blender's
+//! strategy, with a shadow of the output's size; `compose` records then end
+//! with `mode= path=`.
+//!
 //! # `precompose-bench`
 //!
 //! Design §9: the time of the CPU blend per frame and per covered pixel on
@@ -192,15 +196,15 @@ use std::hint::black_box;
 use std::os::fd::{AsFd, OwnedFd};
 use std::path::PathBuf;
 use std::process::ExitCode;
-use std::sync::atomic::{AtomicU32, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use composition_blend::{self as cb, CoverageMap, DstFormat, Params, SrcMode, Surface, SurfaceMut};
 use composition_core::{
     BlendError, BlendMode, BlendOp, Blender, BufferFlags, BufferId, BufferInfo, Engine, Error,
-    Frame, Layer, LayerMask, PixelFormat, Plan, Rect, SubmissionId, ALPHA_OPAQUE,
+    Frame, Layer, LayerMask, PixelFormat, Plan, Rect, Size, SubmissionId, ALPHA_OPAQUE,
 };
-use composition_drm::{BufferLayout, Card, DrmBlender};
+use composition_drm::{BlendPaths, BlendStrategy, BufferLayout, Card, DrmBlender, ShadowSource};
 use drm::buffer::{Buffer as _, DrmFourcc};
 use drm::control::Device as _;
 
@@ -223,12 +227,120 @@ static BLENDED: AtomicU32 = AtomicU32::new(0);
 /// Union of their destination layers, as a bit mask.
 static DESTINATIONS: AtomicU32 = AtomicU32::new(0);
 
+/// `--blend-mode`: the strategy of the `--precompose` blender.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum BlenderMode {
+    InPlace,
+    Direct,
+    ShadowS1,
+    ShadowS3,
+}
+
+impl BlenderMode {
+    /// The option's values.
+    pub fn parse(name: &str) -> Result<Self, String> {
+        match name {
+            "in-place" => Ok(Self::InPlace),
+            "direct" => Ok(Self::Direct),
+            "shadow-s1" => Ok(Self::ShadowS1),
+            "shadow-s3" => Ok(Self::ShadowS3),
+            other => Err(format!("--blend-mode: unknown mode {other}")),
+        }
+    }
+
+    /// Short name, for the records.
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::InPlace => "in-place",
+            Self::Direct => "direct",
+            Self::ShadowS1 => "shadow-s1",
+            Self::ShadowS3 => "shadow-s3",
+        }
+    }
+
+    /// The shadow's capacity in pixels on an output of `size`: all of it
+    /// under a shadow mode, 0 under the others.
+    fn shadow_pixels(self, size: Size) -> usize {
+        match self {
+            Self::InPlace | Self::Direct => 0,
+            Self::ShadowS1 | Self::ShadowS3 => size.width as usize * size.height as usize,
+        }
+    }
+
+    fn strategy(self, size: Size) -> BlendStrategy {
+        let capacity = self.shadow_pixels(size);
+        match self {
+            Self::InPlace => BlendStrategy::InPlace,
+            Self::Direct => BlendStrategy::Direct,
+            Self::ShadowS1 => BlendStrategy::Shadow {
+                source: ShadowSource::Mapped,
+                capacity,
+            },
+            Self::ShadowS3 => BlendStrategy::Shadow {
+                source: ShadowSource::Copied,
+                capacity,
+            },
+        }
+    }
+
+    /// The `blend_mode` record of a blender on an output of `size`.
+    /// `heap_bytes` is the shadow and, under `shadow-s3`, the overlay copy.
+    fn record(self, size: Size) -> Record {
+        let pixels = self.shadow_pixels(size);
+        let blocks = if self == Self::ShadowS3 { 2 } else { 1 };
+        Record::new("blend_mode")
+            .field("mode", self.name())
+            .field("shadow_pixels", pixels)
+            .field("heap_bytes", 4 * pixels * blocks)
+    }
+}
+
+/// The names of the paths of [`path_mask`], by bit.
+const PATHS: [&str; 4] = ["in-place", "direct", "shadow-s1", "shadow-s3"];
+
+/// `paths` as bits in the order of [`PATHS`].
+fn path_mask(paths: BlendPaths) -> usize {
+    [
+        paths.in_place(),
+        paths.direct(),
+        paths.shadow_s1(),
+        paths.shadow_s3(),
+    ]
+    .iter()
+    .enumerate()
+    .fold(0, |mask, (bit, taken)| mask | usize::from(*taken) << bit)
+}
+
+/// The `path=` value of a mask: the names joined with `+`, or `-`.
+fn path_text(mask: usize) -> String {
+    let names: Vec<&str> = PATHS
+        .iter()
+        .enumerate()
+        .filter(|(bit, _)| mask & (1 << bit) != 0)
+        .map(|(_, name)| *name)
+        .collect();
+    if names.is_empty() {
+        "-".into()
+    } else {
+        names.join("+")
+    }
+}
+
+/// Composed commits since [`reset`], by the [`path_mask`] of their blends.
+static PATH_FRAMES: [AtomicU64; 16] = [const { AtomicU64::new(0) }; 16];
+/// Whether the `blend_mode` record was printed since [`reset`].
+static MODE_SHOWN: AtomicBool = AtomicBool::new(false);
+
 /// Starts the counts of [`verdict_note`] again; called before a scenario.
 pub fn reset() {
     COMPOSED.store(0, Ordering::Relaxed);
     PIXELS.store(0, Ordering::Relaxed);
     BLENDED.store(0, Ordering::Relaxed);
     DESTINATIONS.store(0, Ordering::Relaxed);
+    for frames in &PATH_FRAMES {
+        frames.store(0, Ordering::Relaxed);
+    }
+    MODE_SHOWN.store(false, Ordering::Relaxed);
 }
 
 fn layers_text(mask: u32) -> String {
@@ -240,14 +352,32 @@ fn layers_text(mask: u32) -> String {
 /// What the `VERDICT` reason of a `--precompose` run adds: `composed N
 /// (layer 1 into layer 0, P pixels)`, or `precompose: no composition, the
 /// frames fit the planes` when nothing was composed (the word `composed`
-/// appears only when a frame was).
-pub fn verdict_note() -> String {
-    note_text(
-        COMPOSED.load(Ordering::Relaxed),
+/// appears only when a frame was). With `--blend-mode`, composed frames add
+/// `; blend mode <mode> (<path> <frames>, ...)`.
+pub fn verdict_note(mode: Option<BlenderMode>) -> String {
+    let composed = COMPOSED.load(Ordering::Relaxed);
+    let mut note = note_text(
+        composed,
         PIXELS.load(Ordering::Relaxed),
         BLENDED.load(Ordering::Relaxed),
         DESTINATIONS.load(Ordering::Relaxed),
-    )
+    );
+    if let Some(mode) = mode.filter(|_| composed > 0) {
+        let frames = std::array::from_fn(|i| PATH_FRAMES[i].load(Ordering::Relaxed));
+        note.push_str(&mode_text(mode, &frames));
+    }
+    note
+}
+
+/// The blend mode part of the note: the frames of each `path=` value that
+/// occurred, `-` (the engine did not blend) last.
+fn mode_text(mode: BlenderMode, frames: &[u64; 16]) -> String {
+    let paths: Vec<String> = (1..frames.len())
+        .chain([0])
+        .filter(|&mask| frames[mask] > 0)
+        .map(|mask| format!("{} {}", path_text(mask), frames[mask]))
+        .collect();
+    format!("; blend mode {} ({})", mode.name(), paths.join(", "))
 }
 
 fn note_text(composed: u64, pixels: u64, blended: u32, destinations: u32) -> String {
@@ -333,6 +463,8 @@ struct Timed<'a> {
     blends: u32,
     pixels: u64,
     ns: u64,
+    /// [`path_mask`] of the paths of all its blends.
+    paths: usize,
 }
 
 impl Blender for Timed<'_> {
@@ -341,6 +473,7 @@ impl Blender for Timed<'_> {
         let result = self.inner.blend(dst, ops);
         self.ns += now_ns().saturating_sub(start);
         self.blends += 1;
+        self.paths |= path_mask(self.inner.last_paths());
         if let Ok(pixels) = result {
             self.pixels += u64::from(pixels);
         }
@@ -349,15 +482,33 @@ impl Blender for Timed<'_> {
 }
 
 /// The `--precompose` state of a session: its blender.
-#[derive(Debug, Default)]
+#[derive(Debug)]
 pub struct Precompose {
     blender: DrmBlender,
+    /// `--blend-mode`; `None` without the option, which blends in place.
+    mode: Option<BlenderMode>,
 }
 
 impl Precompose {
-    /// No buffer bound yet.
-    pub fn new() -> Self {
-        Self::default()
+    /// No buffer bound yet, on an output of `size`. With a `mode` the
+    /// blender's strategy is set here, before any blend, and the first call
+    /// since [`reset`] prints the `blend_mode` record.
+    pub fn new(mode: Option<BlenderMode>, size: Size) -> Result<Self, String> {
+        let mut blender = DrmBlender::new();
+        if let Some(mode) = mode {
+            blender
+                .set_strategy(mode.strategy(size))
+                .map_err(|e| format!("--blend-mode {}: {e}", mode.name()))?;
+            if !MODE_SHOWN.swap(true, Ordering::Relaxed) {
+                mode.record(size).emit();
+            }
+        }
+        Ok(Self { blender, mode })
+    }
+
+    /// The `--blend-mode` the blender was made with.
+    pub fn mode(&self) -> Option<BlenderMode> {
+        self.mode
     }
 
     /// Registers the dumb buffer `id` made for `layer`, engine-writable if
@@ -386,7 +537,8 @@ impl Precompose {
     /// composition, prints a `compose` record: the submission (or `-`), the
     /// destination layer and buffer, the blended layers, the blend's pixels
     /// and time (`-` if the engine did not blend: a retry of a plan it had
-    /// blended), and the result; a successful one counts for
+    /// blended), and the result, then with `--blend-mode` the mode and the
+    /// paths the blender took; a successful one counts for
     /// [`verdict_note`].
     pub fn commit(
         &mut self,
@@ -402,6 +554,7 @@ impl Precompose {
             blends: 0,
             pixels: 0,
             ns: 0,
+            paths: 0,
         };
         let result = engine.commit_with_blender(frame, plan, Some(&mut timed));
         let destination = composition.destination_layer();
@@ -410,44 +563,64 @@ impl Precompose {
             .iter()
             .fold(0, |mask, s| mask | 1 << s.layer);
         let blended_layers: Vec<usize> = composition.sources().iter().map(|s| s.layer).collect();
-        Record::new("compose")
-            .field(
-                "submission",
-                result.map_or("-".to_string(), |s| s.0.to_string()),
-            )
-            .field("destination", destination)
-            .field(
-                "destination_buffer",
-                frame
-                    .layers
-                    .get(destination)
-                    .map_or("-".to_string(), |l| l.buffer.0.to_string()),
-            )
-            .field("blended", list(blended_layers.iter()))
-            .field("pixels", timed.pixels)
-            .field(
-                "blend_us",
-                if timed.blends > 0 {
-                    (timed.ns / 1000).to_string()
-                } else {
-                    "-".to_string()
-                },
-            )
-            .field(
-                "result",
-                match &result {
-                    Ok(_) => "ok".to_string(),
-                    Err(e) => describe(e).replace(' ', ""),
-                },
-            )
-            .emit();
+        ComposeRecord {
+            submission: result.map_or("-".to_string(), |s| s.0.to_string()),
+            destination,
+            destination_buffer: frame
+                .layers
+                .get(destination)
+                .map_or("-".to_string(), |l| l.buffer.0.to_string()),
+            blended: list(blended_layers.iter()),
+            pixels: timed.pixels,
+            blend_us: if timed.blends > 0 {
+                (timed.ns / 1000).to_string()
+            } else {
+                "-".to_string()
+            },
+            result: match &result {
+                Ok(_) => "ok".to_string(),
+                Err(e) => describe(e).replace(' ', ""),
+            },
+            mode: self.mode.map(|mode| (mode, timed.paths)),
+        }
+        .record()
+        .emit();
         if result.is_ok() {
             COMPOSED.fetch_add(1, Ordering::Relaxed);
             PIXELS.fetch_add(timed.pixels, Ordering::Relaxed);
             BLENDED.fetch_or(blended, Ordering::Relaxed);
             DESTINATIONS.fetch_or(1 << destination, Ordering::Relaxed);
+            PATH_FRAMES[timed.paths].fetch_add(1, Ordering::Relaxed);
         }
         result
+    }
+}
+
+/// The fields of a `compose` record.
+struct ComposeRecord {
+    submission: String,
+    destination: usize,
+    destination_buffer: String,
+    blended: String,
+    pixels: u64,
+    blend_us: String,
+    result: String,
+    /// With `--blend-mode`: the mode and the [`path_mask`] of the blends.
+    mode: Option<(BlenderMode, usize)>,
+}
+
+impl ComposeRecord {
+    fn record(&self) -> Record {
+        Record::new("compose")
+            .field("submission", &self.submission)
+            .field("destination", self.destination)
+            .field("destination_buffer", &self.destination_buffer)
+            .field("blended", &self.blended)
+            .field("pixels", self.pixels)
+            .field("blend_us", &self.blend_us)
+            .field("result", &self.result)
+            .field_opt("mode", self.mode.map(|(mode, _)| mode.name()))
+            .field_opt("path", self.mode.map(|(_, paths)| path_text(paths)))
     }
 }
 
@@ -2406,7 +2579,6 @@ pub fn bench_main(args: &[String]) -> ExitCode {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use composition_core::Size;
 
     /// `iterations` without a gap, as in a run without `--gap-us`.
     fn back_to_back(iterations: u32) -> Rounds {
@@ -2455,6 +2627,94 @@ mod tests {
         );
     }
 
+    fn compose(mode: Option<(BlenderMode, usize)>) -> String {
+        ComposeRecord {
+            submission: "3".into(),
+            destination: 0,
+            destination_buffer: "2".into(),
+            blended: "1".into(),
+            pixels: 518_400,
+            blend_us: "1500".into(),
+            result: "ok".into(),
+            mode,
+        }
+        .record()
+        .to_string()
+    }
+
+    #[test]
+    fn the_compose_record_names_mode_and_path_only_with_the_option() {
+        let plain = "compose submission=3 destination=0 destination_buffer=2 blended=1 \
+                     pixels=518400 blend_us=1500 result=ok";
+        assert_eq!(compose(None), plain);
+        for (mode, paths, tail) in [
+            (BlenderMode::InPlace, 0b0001, "mode=in-place path=in-place"),
+            (BlenderMode::Direct, 0b0010, "mode=direct path=direct"),
+            (
+                BlenderMode::ShadowS1,
+                0b0100,
+                "mode=shadow-s1 path=shadow-s1",
+            ),
+            (
+                BlenderMode::ShadowS3,
+                0b1000,
+                "mode=shadow-s3 path=shadow-s3",
+            ),
+            (
+                BlenderMode::Direct,
+                0b0011,
+                "mode=direct path=in-place+direct",
+            ),
+            (BlenderMode::ShadowS1, 0, "mode=shadow-s1 path=-"),
+        ] {
+            assert_eq!(compose(Some((mode, paths))), format!("{plain} {tail}"));
+        }
+    }
+
+    #[test]
+    fn the_note_names_the_mode_and_the_frames_of_each_path() {
+        let mut frames = [0; 16];
+        frames[0b0100] = 600;
+        assert_eq!(
+            mode_text(BlenderMode::ShadowS1, &frames),
+            "; blend mode shadow-s1 (shadow-s1 600)"
+        );
+        frames[0b0001] = 2;
+        frames[0] = 1;
+        assert_eq!(
+            mode_text(BlenderMode::ShadowS1, &frames),
+            "; blend mode shadow-s1 (in-place 2, shadow-s1 600, - 1)"
+        );
+    }
+
+    #[test]
+    fn the_blend_mode_record_and_strategy_follow_the_output_size() {
+        let size = Size {
+            width: 1920,
+            height: 1080,
+        };
+        for (name, pixels, bytes) in [
+            ("in-place", 0, 0),
+            ("direct", 0, 0),
+            ("shadow-s1", 2_073_600, 8_294_400),
+            ("shadow-s3", 2_073_600, 16_588_800),
+        ] {
+            let mode = BlenderMode::parse(name).unwrap();
+            assert_eq!(
+                mode.record(size).to_string(),
+                format!("blend_mode mode={name} shadow_pixels={pixels} heap_bytes={bytes}")
+            );
+        }
+        assert_eq!(
+            BlenderMode::ShadowS3.strategy(size),
+            BlendStrategy::Shadow {
+                source: ShadowSource::Copied,
+                capacity: 2_073_600
+            }
+        );
+        assert!(BlenderMode::parse("shadow").is_err());
+    }
+
     #[test]
     fn the_counters_reset_and_count() {
         reset();
@@ -2464,8 +2724,19 @@ mod tests {
         BLENDED.fetch_or(2, Ordering::Relaxed);
         DESTINATIONS.fetch_or(1, Ordering::Relaxed);
         assert_eq!(COMPOSED.load(Ordering::Relaxed), 3);
-        assert!(verdict_note().starts_with("composed 3 "));
+        let plain = "composed 3 (layer 1 into layer 0, 30 pixels)";
+        assert_eq!(verdict_note(None), plain);
+        PATH_FRAMES[0b0010].fetch_add(3, Ordering::Relaxed);
+        assert_eq!(verdict_note(None), plain);
+        assert_eq!(
+            verdict_note(Some(BlenderMode::Direct)),
+            format!("{plain}; blend mode direct (direct 3)")
+        );
         reset();
+        assert_eq!(
+            verdict_note(Some(BlenderMode::Direct)),
+            "precompose: no composition, the frames fit the planes"
+        );
         assert_eq!(COMPOSED.load(Ordering::Relaxed), 0);
     }
 

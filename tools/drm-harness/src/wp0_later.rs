@@ -1824,6 +1824,7 @@ mod tests {
             max_compositions: 1,
             frame_records: false,
             overlay: None,
+            blend_mode: None,
         }
     }
 
