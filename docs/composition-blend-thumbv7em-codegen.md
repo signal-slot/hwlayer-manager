@@ -472,3 +472,239 @@ for name, fn, kind, alphas in (("opaque", "present", 0, [0x80]), ("opaque", "can
             print(f"{fn:10} {name:10} {al if al == 'mixed' else hex(al):12} {'ARGB' if argb else 'XRGB'} "
                   + " ".join(f"{p:6.2f}" for p in per) + f" | {short[0]:4} {short[1]:5}")
 ```
+
+## `copy_opaque` (2027-01-01)
+
+Host-only. `copy_opaque` is the opaque write that never loads the destination
+(commit `92ecbacf`). Counts are **read from the compiled code**; an emulator
+followed the executed path to add them up. No board was run, and nothing here
+counts toward M1 to M3.
+
+### Toolchain and source (observed)
+
+`rustc 1.100.1 (20ddd0171 2026-11-25)` (LLVM 23.1.5), Zephyr SDK 1.0.1
+binutils, unicorn 2.1.4, capstone 5.0.9; commit `917a0b4b2b7e` of
+hwlayer-manager. The flags are those of the top of this page.
+
+### What the compiler made of it
+
+- **No caller is needed to compile it:** the function is public and not generic,
+  so the crate's own object holds it.
+- **Code size:** 0x39a = 922 bytes of `.text`.
+- **Unrolled by 4**, with up to 3 remaining pixels written as straight-line code.
+  A row narrower than 4 pixels skips the unrolled loop.
+- **No `memcpy`** and no other library call. The only calls are the two to
+  `slice_index_fail`, for a failed row slice.
+- **Bounds checks are per row** (source slice and destination slice), none per
+  pixel.
+- **In the staticlib** (`composition-ffi-staticlib`, same target) the function
+  has the same instructions, except the operand order of one `mul`.
+
+The loop, 4 pixels per pass (`lr` is the source, `r8` the destination):
+
+```asm
+ldr.w   r5, [lr, #8]
+subs    r1, #4
+cmp     r3, r1
+orr.w   r5, r5, #0xff000000
+str.w   r5, [r8, #8]
+ldr.w   r5, [lr, #12]
+orr.w   r5, r5, #0xff000000
+str.w   r5, [r8, #12]
+ldr.w   r5, [lr, #16]!
+orr.w   r5, r5, #0xff000000
+str.w   r5, [r8, #16]!
+ldr.w   r5, [lr, #4]
+orr.w   r5, r5, #0xff000000
+str.w   r5, [r8, #4]
+bne.n   <top>
+```
+
+### Per covered pixel, next to the opaque path of `blend()`
+
+Opaque source, plane alpha `0xFFFF`, Xrgb8888 destination, no map. Loads and
+stores here are **32-bit words** (or bytes) accessed, so an `ldrd` counts twice.
+`copy_opaque` takes no format: its code is the same for Argb8888.
+
+| per pixel | instructions | source loads | destination loads | destination stores | stack loads | multiplies |
+|---|---|---|---|---|---|---|
+| `copy_opaque` | **3.75** | 1 | **0** | 1 | 0 | 0 |
+| `blend()` | 78 | 1 | 1 | 1 | 13 | 11 |
+
+Of the 3.75 instructions, `copy_opaque` spends 1 on the load, 1 on the `orr`, 1
+on the store and 0.75 on the loop. The 11 multiplies of `blend()` are those of
+the first table on this page.
+
+### Per row and per call
+
+Instructions for one more row of `w` pixels (strides equal to `w`):
+
+| row width | `copy_opaque` | `blend()` |
+|---|---|---|
+| 4 and above, `w = 4k` | `3.75 w + 35` | `78 w + 59` |
+| `w = 4k + 1`, `4k + 2`, `4k + 3` | `15 k + 35`, plus 11, 18 or 23 | `78 w + 59` |
+| 1, 2, 3 | 38, 45, 50 | 137, 215, 293 |
+| 64 | 275 | 5051 |
+
+- **`copy_opaque`, per row:** 12 words loaded from the stack (15 or 16 when pixels
+  remain after the unrolled loop), none stored, no function call.
+- **`blend()`, per row:** it calls the pixel-loop closure once per row.
+- **A whole call of one row**, the wrapper below included: `copy_opaque` takes
+  267 instructions at `w = 1` and 1224 at `w = 256`; `blend()` takes 382 and
+  20272.
+
+### Lower bound in cycles (inferred, not measured)
+
+- The Cortex-M7 issues at most two instructions per cycle. One pass of the loop
+  has 14 instructions besides its branch, which is not counted in case the core
+  folds it. So 4 pixels take at least 7 cycles: **at least 1.75 cycles per
+  covered pixel** (*inferred*). The opaque path of `blend()` has at most 8
+  branches in its 78 instructions, so the same rule gives at least 35.
+- It is a floor, not an estimate. Each `ldr`, `orr`, `str` group depends on
+  itself, and load-use stalls and branch cost are not in it.
+- **It does not include** SDRAM stalls, instruction or data cache misses, a full
+  store buffer, or per-row and per-call work. Each pixel still moves 4 bytes from
+  the source and 4 bytes to the destination. A large surface in SDRAM can be
+  limited by that and not by the core.
+
+### Not reachable through `ce_blend`
+
+`crates/composition-ffi/src/lib.rs` does not name `copy_opaque`. `ce_blend` calls
+`composition_blend::blend` for every mode, an opaque one included, and no code in
+the staticlib refers to `copy_opaque`. So the RT1170 apps, which enter through the
+C API, still run the `blend()` loop for opaque overlays. A Rust caller such as
+`composition-drm` can call `copy_opaque` directly.
+
+### The `blend()` counts above still hold
+
+`src/lib.rs` changed since commit `d07c47c5ad7e` of the first sections. The crate
+was built at both commits and the two disassemblies compared, with `copy_opaque`
+left out and symbol hashes removed:
+
+- **The instructions of every other function are the same.** The only differences
+  are the numbers in the names of anonymous constants (`.Lanon.N`) in
+  relocations.
+- **Sizes are the same** as in the code size table. The whole object is no longer
+  3560 bytes: with `copy_opaque` and its constants it is 4522.
+- So the sizes and counts of `blend()` still hold as far as they held before. The
+  emulated run gives 78 instructions per opaque pixel, as the study section and
+  [`rt1170-blend-expectation.md`](rt1170-blend-expectation.md) say. The 80 of the
+  first per-pixel table is 2 higher; the code did not change, so that hand count
+  was high.
+
+### Commands
+
+From the repository root. `ar` takes the object out of the library so that `nm`
+and `objdump` see it alone.
+
+```sh
+REPO=$PWD; W=$TMPDIR/copy; mkdir -p $W/src
+TOOL=$ZEPHYR_SDK_INSTALL_DIR/gnu/arm-zephyr-eabi/bin/arm-zephyr-eabi
+git worktree add --detach $W/old d07c47c5ad7e
+for v in new old; do
+  src=$REPO; [ $v = old ] && src=$W/old
+  (cd $src && CARGO_TARGET_DIR=$W/t-$v cargo rustc -p composition-blend --release \
+      --target thumbv7em-none-eabihf -- --emit asm,link)
+  mkdir -p $W/x-$v
+  (cd $W/x-$v && $TOOL-ar x "$(find $W/t-$v -name libcomposition_blend.rlib | head -1)")
+  $TOOL-nm -S --size-sort $W/x-$v/*.o                    # the sizes
+  $TOOL-size $W/x-$v/*.o                                 # the whole object
+  $TOOL-objdump -dr --no-show-raw-insn $W/x-$v/*.o |     # the listing
+    sed -E 's/Cs[A-Za-z0-9]+_/CsX_/g; s/\.Lanon\.[0-9a-f]+\./.Lanon./g' |
+    awk '/^Disassembly of section/{skip=/copy_opaque/} !skip' |
+    grep -v 'file format' > $W/$v.norm
+done
+diff $W/old.norm $W/new.norm                           # prints .Lanon lines only
+$TOOL-objdump -dr --no-show-raw-insn $W/x-new/*.o        # copy_opaque itself
+# Nothing in the staticlib refers to copy_opaque (the count printed is 0):
+CARGO_TARGET_DIR=$W/sl cargo build --locked -p composition-ffi-staticlib \
+    --no-default-features --features panic-handler \
+    --target thumbv7em-none-eabihf --release
+$TOOL-objdump -dr --no-show-raw-insn \
+    $W/sl/thumbv7em-none-eabihf/release/libcomposition_engine.a | grep -c 'R_ARM.*copy_opaque'
+# Counting: put the three files below in place ($REPO written out), then
+python3 -m venv $W/venv
+$W/venv/bin/pip install unicorn==2.1.4 capstone==5.0.9
+(cd $W && CARGO_TARGET_DIR=$W/t cargo build --release --target thumbv7em-none-eabihf)
+$TOOL-ld --gc-sections -Ttext=0x10000 -e run -u run -o $W/count.elf \
+    $W/t/thumbv7em-none-eabihf/release/libcount.a
+$W/venv/bin/python -I $W/count.py $W/count.elf $TOOL-nm
+git worktree remove $W/old
+```
+
+`Cargo.toml` is that of the study above. `src/lib.rs`, a wrapper outside the tree:
+
+```rust
+#![no_std]
+use composition_blend::*;
+#[panic_handler]
+fn panic(_: &core::panic::PanicInfo) -> ! { loop {} }
+/// `rows` rows of `w` pixels through copy_opaque() (kind 0) or through blend()
+/// with an opaque source over Xrgb8888 (kind 1). Strides equal `w`.
+#[no_mangle]
+pub fn run(d: &mut [u32], s: &[u32], w: u32, rows: u32, kind: u32) -> u32 {
+    let mut dst = SurfaceMut { pixels: d, width: w, height: rows, stride: w };
+    let src = Surface { pixels: s, width: w, height: rows, stride: w };
+    let rect = Rect { x: 0, y: 0, w, h: rows };
+    let r = if kind == 0 {
+        copy_opaque(&mut dst, (0, 0), &src, rect)
+    } else {
+        let p = Params { dst_format: DstFormat::Xrgb8888, mode: SrcMode::Opaque, plane_alpha: 0xffff };
+        blend(&mut dst, (0, 0), &src, rect, &p, None)
+    };
+    r.unwrap_or(0)
+}
+```
+
+`count.py` prints, for `kind` 0 (`copy_opaque`) and 1 (`blend()`), the counts for
+one more row and of a whole one-row call, and the counts per pixel. It also checks
+the pixels written.
+
+```python
+import struct, subprocess, sys
+from unicorn import Uc, UC_ARCH_ARM, UC_MODE_THUMB, UC_MODE_MCLASS, UC_HOOK_BLOCK, UC_HOOK_MEM_READ, UC_HOOK_MEM_WRITE, UC_MEM_WRITE
+from unicorn.arm_const import *
+from capstone import Cs, CS_ARCH_ARM, CS_MODE_THUMB, CS_MODE_MCLASS
+elf, nm = sys.argv[1:3]
+sym = {l.split()[-1]: int(l.split()[0], 16) for l in
+       subprocess.check_output([nm, elf], text=True).splitlines() if len(l.split()) == 3}
+raw = open(elf, "rb").read()
+mu = Uc(UC_ARCH_ARM, UC_MODE_THUMB | UC_MODE_MCLASS)
+mu.ctl_set_cpu_model(UC_CPU_ARM_CORTEX_M7)
+mu.mem_map(0x10000, 0x10000); mu.mem_map(0x20000000, 0x40000)
+phoff, = struct.unpack_from("<I", raw, 28); phsize, phnum = struct.unpack_from("<HH", raw, 42)
+for i in range(phnum):
+    t, off, va, _, size = struct.unpack_from("<5I", raw, phoff + i * phsize)
+    if t == 1 and size: mu.mem_write(va, raw[off:off + size])
+md = Cs(CS_ARCH_ARM, CS_MODE_THUMB | CS_MODE_MCLASS)
+D, S, SP, END = 0x20000000, 0x20010000, 0x2003f000, 0x1fff0
+blocks, n = {}, {}
+def block(mu, a, size, _):  # whole blocks: a skipped predicated instruction counts
+    if (a, size) not in blocks:
+        blocks[a, size] = sum(1 for _ in md.disasm(bytes(mu.mem_read(a, size)), a))
+    n["insns"] += blocks[a, size]
+def mem(mu, access, a, size, value, _):  # one count per 32-bit word (or byte) accessed
+    where = "dst" if D <= a < S else "src" if S <= a < S + 0x10000 else "stack" if 0x20030000 <= a else "other"
+    n[where, "st" if access == UC_MEM_WRITE else "ld"] += 1
+mu.hook_add(UC_HOOK_BLOCK, block)
+mu.hook_add(UC_HOOK_MEM_READ | UC_HOOK_MEM_WRITE, mem)
+KEYS = ["insns"] + [(w, o) for w in ("src", "dst", "stack", "other") for o in ("ld", "st")]
+def run(w, rows, kind):
+    for k in KEYS: n[k] = 0
+    px = w * rows
+    src = [(i * 0x01010101 + 0x00102030) & 0xffffffff for i in range(px)]
+    mu.mem_write(S, struct.pack(f"<{px}I", *src)); mu.mem_write(D, b"\x5a" * 4 * px)
+    mu.mem_write(SP, struct.pack("<3I", w, rows, kind))
+    for r, v in zip((UC_ARM_REG_R0, UC_ARM_REG_R1, UC_ARM_REG_R2, UC_ARM_REG_R3,
+                     UC_ARM_REG_SP, UC_ARM_REG_LR), (D, px, S, px, SP, END | 1)): mu.reg_write(r, v)
+    mu.emu_start(sym["run"] | 1, END)
+    assert mu.reg_read(UC_ARM_REG_R0) == px
+    assert list(struct.unpack(f"<{px}I", mu.mem_read(D, 4 * px))) == [s | 0xff000000 for s in src]
+    return dict(n)
+def diff(a, b, d): return [(a[k] - b[k]) / d for k in KEYS]
+print("kind", "width", "| per row:", " ".join(k if k == "insns" else "-".join(k) for k in KEYS), "| whole call, 1 row: insns")
+for kind in (0, 1):
+    for w in (1, 2, 3, 4, 5, 6, 7, 8, 16, 64, 65, 66, 67, 128, 256):
+        print(kind, w, "|", " ".join(f"{v:g}" for v in diff(run(w, 9, kind), run(w, 1, kind), 8)), "|", run(w, 1, kind)["insns"])
+    print("per pixel (width 512 minus 256, 1 row):", kind, diff(run(512, 1, kind), run(256, 1, kind), 256))
+```
