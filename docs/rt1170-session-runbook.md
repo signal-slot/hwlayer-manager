@@ -64,10 +64,19 @@ sh "$REPO/scripts/build-rt1170-apps.sh" --out "$BUILD/apps"    # every app, revi
 ```
 
 [The build script](../scripts/build-rt1170-apps-README.md) leaves
-`$BUILD/apps/<app>_<rev>` for each app, plus the variants
-`rt1170_blend_bench_<rev>_720x1280`, `rt1170_blend_check_<rev>_ram` and
-`rt1170_tcm_bench_<rev>_itcm`. It does not build the `rk055hdmipi4m` shield
-(step 7) or the RAM image of blend-bench (step 4a). Note the commit the images
+`$BUILD/apps/<app>_<rev>` for each app, plus these
+[variants](../scripts/build-rt1170-apps-README.md#variants), each in
+`$BUILD/apps/<app>_<rev>_<variant>`:
+
+| App | `<variant>` |
+|---|---|
+| `rt1170_blend_bench` | `720x1280`, `ram` (step 4a) |
+| `rt1170_blend_check` | `ram` |
+| `rt1170_elcdif_underflow_probe`, `rt1170_latch_probe`, `rt1170_vsync_probe` | `rk055hdmipi4m` (the older panel), `fb2` |
+| `rt1170_tcm_bench` | `itcm` |
+
+It does not build the `rk055hdmipi4m` shield for event-delay (step 7) or for
+lcdifv2-latch-probe. Note the commit the images
 come from, from a clean tree; steps 7c and 7h need it:
 
 ```sh
@@ -81,7 +90,8 @@ whose figures are set against them
 Zephyr SDK's objdump, from `$ZEPHYR_SDK_INSTALL_DIR`):
 
 ```sh
-for b in rt1170_blend_bench_<rev> rt1170_blend_bench_<rev>_720x1280; do
+for b in rt1170_blend_bench_<rev> rt1170_blend_bench_<rev>_720x1280 \
+         rt1170_blend_bench_<rev>_ram; do
   python3 -I "$REPO/scripts/rt1170-blend-loop-check.py" "$BUILD/apps/$b/zephyr/zephyr.elf"
   echo "$b: exit $?"
 done
@@ -303,13 +313,17 @@ stack is in OCRAM instead of SDRAM. Quote them only with their `.code-itcm`
 case names, and keep them out of flash-code tables and the budget. It has 15
 cases, all on chip: none per frame and none for rows A1-A6.
 
-Build (**host only**), from `$ZEPHYR_WORKSPACE`:
+The image is the one step 1 built and loop-checked; there is no separate build:
 
 ```sh
-APP="$REPO/tests/board/rt1170_blend_bench"
-RAM="$BUILD/rt1170_blend_bench_ram"    # ..._A_ram for revision A
-west build -p always -b mimxrt1170_evk@<rev>/mimxrt1176/cm7 -d "$RAM" "$APP" -- \
-  -DEXTRA_DTC_OVERLAY_FILE="$APP/ram.overlay" -DEXTRA_CONF_FILE="$APP/ram.conf"
+RAM="$BUILD/apps/rt1170_blend_bench_<rev>_ram"
+```
+
+To build it again (**host only**), run the command below, which rebuilds every
+blend-bench image of both revisions, then repeat step 1's loop check:
+
+```sh
+sh "$REPO/scripts/build-rt1170-apps.sh" --app rt1170_blend_bench --out "$BUILD/apps"
 ```
 
 The rules of step 4 hold: **never `west flash` this directory**, and take SP and
