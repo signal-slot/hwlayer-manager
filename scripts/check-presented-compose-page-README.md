@@ -109,7 +109,12 @@ taken for a presented run.
 `docs/observed/presented-modes-<board>-<YYYY-MM-DD>.md` compares the blender
 modes. A file whose name starts `presented-modes-` is checked by these rules.
 Items 1, 3, 4 (rows present), 5 to 9, the metrics files of item 2, the bench
-rule and the `Outcome:` lines of item 10 apply as above.
+rule and the `Outcome:` lines of item 10 apply as above, except that a control
+log may carry a core tag: `control<tag>-run<N>.log`, `<tag>` being `[a-z0-9]*`
+(`controla76-run1.log`, as `presented-modes-board-run.sh --tag a76 --controls N`
+writes it). It is a control like `control-run<N>.log`: not a run, not a set, and
+enough for item 8. On a `presented-compose` page only the untagged name is a
+control.
 
 | Set | `mode=` of each compose record | `overlay=` of each step record |
 | --- | --- | --- |
@@ -122,7 +127,7 @@ rule and the `Outcome:` lines of item 10 apply as above.
 A set name may carry a tag `[a-z0-9]+` naming the core (`opdirecta55`). Besides
 the items above:
 
-- No other set than these five (and `control`, `bench`) is allowed.
+- No other set than these five (and `control<tag>`, `bench`) is allowed.
 - For at least one tag (or none) all five sets have 5 runs or more.
 - Every set present has 5 runs or more, unless a line starts
   `Short set: <set>` and gives the reason after the name. This does not lift the

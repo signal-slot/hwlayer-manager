@@ -255,6 +255,18 @@ run "$page"; check "12: path differs" 1 'fell back'
 echo 'The blender fell back to in place (synthetic).' >>"$page"
 run "$page"; check "12: path differs, page says so" 0 '^ok$'
 
+# the driver's --tag names: control<tag>-run<N>.log is a control
+mgen mtctl; rm "${raw:?}/control-run1.log"
+cp "$good/$name/control-run1.log" "$raw/controla76-run1.log"
+cp "$good/$name/control-run1.log" "$raw/controla55-run1.log"
+run "$page"; check "12: tagged control logs" 0 '^ok$'
+mgen mtnoctl; rm "${raw:?}/control-run1.log"
+run "$page"; check "12: no control log of any tag, no line" 1 'no control-run'
+mgen mtother; rm "${raw:?}/control-run1.log"
+cp "$good/$name/control-run1.log" "$raw/controla76-run1.log"
+mkset "$raw" ctrla76 5; echo 'Also ctrla76.' >>"$page"
+run "$page"; check "12: unknown set beside a tagged control" 1 'set ctrla76 is not one of'
+
 mgen mout; rm "${raw:?}"/op* "${raw:?}"/pm*; echo 'error: synthetic refusal' >"$raw/opinplace-run1.log"
 echo 'Outcome: not composed (synthetic).' >>"$page"
 run "$page"; check "12: outcome, one log, ok" 0 '^ok$'
