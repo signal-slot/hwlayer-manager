@@ -4,7 +4,7 @@
 Usage: rt1170-blend-bounds.py [--page PAGE] LOG
 
 The bounds are read from the tables of docs/rt1170-blend-expectation.md
-(sections "Bounds, `path=blend`" and "Bounds, `path=blend+sync`"); this file
+(headings "Bounds, `path=blend`" and "Bounds, `path=blend+sync`"); this file
 holds none of them. See rt1170-blend-bounds-README.md. Exit 0: every case is
 inside its bounds (plausible, not confirmed); 1: a case is below the floor,
 above "question above", not fully compared or without a bound; 2: usage or
@@ -51,8 +51,10 @@ BENCH = re.compile(
 END = re.compile(r"BENCH-END cases=(?P<cases>[0-9]+)$")
 DONE = re.compile(r"BENCH-DONE status=(?P<status>ok|fail) errors=[0-9]+$")
 
-SECTION = re.compile(r"##\s+(?:[0-9]+\.\s+)?Bounds, `path=(?P<path>blend\+sync|blend)`\s*$")
-LABELS = ("both builds", "1920x1080 build", "720x1280 build")
+SECTION = re.compile(r"###?\s+(?:[0-9.]+\s+)?Bounds, `path=(?P<path>blend\+sync|blend)`\s*$")
+RAM = "RAM image"  # its cases, and no others, have names ending in RAM_SUFFIX
+RAM_SUFFIX = ".code-itcm"
+LABELS = ("both builds", "1920x1080 build", "720x1280 build", RAM)
 BUILDS = {"1920x1080": "1920x1080 build", "720x1280": "720x1280 build"}
 COLUMNS = ("case", "floor cycles/px", "floor ns/px", "question above ns/px")
 
@@ -68,8 +70,9 @@ def cells(line):
 def read_page(text):
     """{(path, label): {case: (floor cycles, floor ns, question-above ns)}}
 
-    A table is found by its "## ... Bounds, `path=..`" heading, the bold build
-    label above it and its column names, never by its place in the file.
+    A table is found by its "## ... Bounds, `path=..`" heading (or "###"), the
+    bold build label above it and its column names, never by its place in the
+    file.
     """
     tables = {}
     path = label = None
@@ -84,8 +87,8 @@ def read_page(text):
             continue
         if line.startswith("#"):
             label = None
-            if not line.startswith("###"):
-                m = SECTION.match(line)
+            m = SECTION.match(line)
+            if m or not line.startswith("###"):
                 path = m.group("path") if m else None
         elif line.startswith("**") and line.strip("*") in LABELS:
             label = line.strip("*")
@@ -111,6 +114,12 @@ def read_page(text):
             if twice:
                 raise Bad("path=%s: in 'both builds' and in '%s': %s"
                           % (path, label, ", ".join(sorted(twice))))
+        for label in LABELS:
+            wrong = [n for n in tables[path, label]
+                     if n.endswith(RAM_SUFFIX) != (label == RAM)]
+            if wrong:
+                raise Bad("path=%s, %s: only and all '%s' cases end in %s: %s"
+                          % (path, label, RAM, RAM_SUFFIX, ", ".join(wrong)))
     return tables
 
 
@@ -246,7 +255,7 @@ def check(output, hz, cases, tables):
     for case in cases:
         bound = None
         if build:
-            for label in ("both builds", build):
+            for label in ("both builds", build, RAM):
                 bound = bound or tables[case["path"], label].get(case["name"])
         ns = case["median"] / case["covered"]
         row = [case["name"], case["path"], "%.2f" % ns]
@@ -281,6 +290,9 @@ def check(output, hz, cases, tables):
         "%d %s" % (n, k) for k, n in counts.items()))]
     out.append("A result inside the bounds is plausible, not confirmed "
                "(section 9 of the page lists faults the bounds do not catch).")
+    if any(case["name"].endswith(RAM_SUFFIX) for case in cases):
+        out.append("%s cases are of the RAM image: a D-cache that is off may stay inside "
+                   "these bounds, so read the CACHE line of the console log first." % RAM_SUFFIX)
     return "\n".join(out), counts.get("inside", 0) == len(cases)
 
 
