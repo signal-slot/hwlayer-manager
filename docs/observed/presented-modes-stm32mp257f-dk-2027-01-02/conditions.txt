@@ -1,0 +1,1480 @@
+Conditions of the session of 2027-01-02 (task machine, UTC), STM32MP257F-DK.
+The board clock is not synchronised: its stamps read 2027-01-01, 1 day 12 h 54 min behind.
+Work directory shown as <W>; a local address and a disk id are left out.
+
+## sha256 on the host
+897f9aab2408bd2cdf5e36bdbf3155eb06f075614ff1cfd0b00946977ee332c8  drm-harness
+f6e28a1643f0a091c3f696b20b5db2bf5fa93f8533b0402f3b921aed12c127fe  presented-modes-board-run.sh
+d8a07f39a5164cf1bbc02128e6b3b9e98667f6dc59becb7664538efc8f0aac1f  precompose-board-conditions.sh
+7c9978d14b056bf9149f5c0b5db288bc350c0ae18d89b2bdede164d4b116ee8a  precompose-bench-board-run.sh
+1c56835aa75b82055b14339b22a52eb413784f8e2b2264133c3e048c407fe518  display-guard.sh
+25b2dbaa0ec583f641c9394dd8bab600417f0e487be016266c2eef766d0595a5  linux-board-preflight.sh
+
+## sha256 on the board
+897f9aab2408bd2cdf5e36bdbf3155eb06f075614ff1cfd0b00946977ee332c8  drm-harness
+f6e28a1643f0a091c3f696b20b5db2bf5fa93f8533b0402f3b921aed12c127fe  presented-modes-board-run.sh
+d8a07f39a5164cf1bbc02128e6b3b9e98667f6dc59becb7664538efc8f0aac1f  precompose-board-conditions.sh
+7c9978d14b056bf9149f5c0b5db288bc350c0ae18d89b2bdede164d4b116ee8a  precompose-bench-board-run.sh
+1c56835aa75b82055b14339b22a52eb413784f8e2b2264133c3e048c407fe518  display-guard.sh
+25b2dbaa0ec583f641c9394dd8bab600417f0e487be016266c2eef766d0595a5  linux-board-preflight.sh
+
+## preflight and state found (thermal, cooling states, total_trans, module and kernel log lines)
+Filesystem                                                 1K-blocks   Used Available Use% Mounted on
+<root disk>   3917824 881508   2845112  24% /
+preflight: cards=card0
+preflight: connector.card0-HDMI-A-1=connected modes=10
+preflight: connected_connectors=1
+preflight: display_unit=display-manager.service,weston-graphical-session.service,seatd-weston.service
+preflight: harness=ok scenarios=modeset,recovery
+preflight: tmp_free_kb=1934000
+preflight: VERDICT=ok
+date=Fri Jan  1 00:47:28 UTC 2027
+policy0.related_cpus=0 1
+policy0.scaling_governor=schedutil
+policy0.scaling_available_governors=ondemand userspace performance schedutil 
+policy0.scaling_cur_freq=1500000
+policy0.cpuinfo_cur_freq=1500000
+policy0.scaling_min_freq=1200000
+policy0.scaling_max_freq=1500000
+thermal_zone0.type=soc-thermal
+thermal_zone0.temp=49316
+thermal_zone1.type=cpu-thermal
+thermal_zone1.temp=49854
+0
+0
+17284
+  122 mods.before
+  715 dmesg.before
+  837 total
+
+## display stop, smoke runs (30 frames, in no table)
+DISPLAY-GUARD stopped display-manager.service
+DISPLAY-GUARD stopped weston-graphical-session.service
+DISPLAY-GUARD stopped seatd-weston.service
+exit=0
+status=ok
+runs_ok=5
+runs_failed=0
+runs=5
+restore=ok
+exit=0
+smoke/opdirect-run1.log:VERDICT rotate PASS 30 frames, 3 buffers per plane, 59 releases in order, 0 dropped, 28 missed vblanks; composed 30 (layer 1 into layer 0, 15552000 pixels); blend mode direct (direct 30)
+smoke/opinplace-run1.log:VERDICT rotate PASS 30 frames, 3 buffers per plane, 59 releases in order, 0 dropped, 280 missed vblanks; composed 30 (layer 1 into layer 0, 15552000 pixels); blend mode in-place (in-place 30)
+smoke/pminplace-run1.log:VERDICT rotate PASS 30 frames, 3 buffers per plane, 59 releases in order, 0 dropped, 282 missed vblanks; composed 30 (layer 1 into layer 0, 15552000 pixels); blend mode in-place (in-place 30)
+smoke/pmshadows1-run1.log:VERDICT rotate PASS 30 frames, 3 buffers per plane, 59 releases in order, 0 dropped, 196 missed vblanks; composed 30 (layer 1 into layer 0, 15552000 pixels); blend mode shadow-s1 (shadow-s1 30)
+smoke/pmshadows3-run1.log:VERDICT rotate PASS 30 frames, 3 buffers per plane, 59 releases in order, 0 dropped, 112 missed vblanks; composed 30 (layer 1 into layer 0, 15552000 pixels); blend mode shadow-s3 (shadow-s3 30)
+output index=0 id=41 connector=HDMI-A-1 width=1920 height=1080 refresh_mhz=60000 mode=1920x1080 vrefresh=60 clock_khz=148500 selected=yes
+harness version=0.1.0 scenario=rotate args="--device /dev/dri/card0 --source kernel-lease --planes= --precompose --blend-mode in-place --overlay opaque --frame-records --frames 30 rotate"
+lease route=kernel device=/dev/dri/card0 lessee=1 connector=32 connector_name=HDMI-A-1 crtc=41 primary=34 overlays=- objects=3
+session scenario=rotate source=kernel-lease device=/dev/dri/card0 driver=stm profile=generic producers=local
+lease_check leased_planes=34 engine_planes=34 not_leased=- leased_not_seen=- outputs=1
+rotate_result frames=30 buffers_per_plane=3 presented=30 dropped=0 missed_vblanks=280 latch_timeouts=0 releases=59 order_violations=0 overwrite_avoided=0 assignment_changes=0 planes=34 refresh_mhz=60000 period_us=16666 warmup_frames=1 composed=30 blend_releases=30 latency_count=29 latency_min_us=176213 latency_median_us=177380 latency_p99_us=177570 latency_max_us=177570 latency_mean_us=177315 interval_count=28 interval_min_us=183266 interval_median_us=183333 interval_p99_us=183399 interval_max_us=183399 interval_mean_us=183334 validate_count=30 validate_min_us=77 validate_median_us=82 validate_p99_us=668 validate_max_us=668 validate_mean_us=106 commit_count=30 commit_min_us=167184 commit_median_us=167919 commit_p99_us=231370 commit_max_us=231370 commit_mean_us=170680
+VERDICT rotate PASS 30 frames, 3 buffers per plane, 59 releases in order, 0 dropped, 280 missed vblanks; composed 30 (layer 1 into layer 0, 15552000 pixels); blend mode in-place (in-place 30)
+     30 pixels=518400 mode=direct path=direct 
+     60 pixels=518400 mode=in-place path=in-place 
+     30 pixels=518400 mode=shadow-s1 path=shadow-s1 
+     30 pixels=518400 mode=shadow-s3 path=shadow-s3 
+RESTORE schedutil ok
+
+## smoke/meta.txt
+tag=
+pid=4131
+device=/dev/dri/card0
+connector=default
+affinity=taskset -c 0
+pin_requested=yes
+rounds=1 frames=30 controls=0 runs=5
+output_held_on=tmpfs
+start=2027-01-01T00:47:38Z
+pin=PIN performance
+run=opinplace-run1 exit=0 start=2027-01-01T00:47:38Z end=2027-01-01T00:47:44Z
+run=opdirect-run1 exit=0 start=2027-01-01T00:47:44Z end=2027-01-01T00:47:45Z
+run=pminplace-run1 exit=0 start=2027-01-01T00:47:45Z end=2027-01-01T00:47:51Z
+run=pmshadows1-run1 exit=0 start=2027-01-01T00:47:51Z end=2027-01-01T00:47:55Z
+run=pmshadows3-run1 exit=0 start=2027-01-01T00:47:55Z end=2027-01-01T00:47:58Z
+restore=ok
+end=2027-01-01T00:47:58Z
+
+## smoke/DONE
+status=ok
+runs_ok=5
+runs_failed=0
+runs=5
+restore=ok
+exit=0
+
+## dryrun.txt
+# affinity: taskset -c 0; 27 runs; <mem> is a directory on a memory filesystem
+sh <W>/precompose-board-conditions.sh pin 0 timed/state.txt
+sh <W>/precompose-board-conditions.sh snapshot > <mem>/control-run1.before.txt
+taskset -c 0 ./drm-harness --device /dev/dri/card0 --source master --frame-records --frames 300 rotate > <mem>/control-run1.log 2> <mem>/control-run1.err
+sh <W>/precompose-board-conditions.sh snapshot > <mem>/control-run1.after.txt
+cp <mem>/control-run1.* timed/ && sync
+sh <W>/precompose-board-conditions.sh snapshot > <mem>/opinplace-run1.before.txt
+taskset -c 0 ./drm-harness --device /dev/dri/card0 --source kernel-lease --planes= --precompose --blend-mode in-place --overlay opaque --frame-records --frames 300 rotate > <mem>/opinplace-run1.log 2> <mem>/opinplace-run1.err
+sh <W>/precompose-board-conditions.sh snapshot > <mem>/opinplace-run1.after.txt
+cp <mem>/opinplace-run1.* timed/ && sync
+sh <W>/precompose-board-conditions.sh snapshot > <mem>/opdirect-run1.before.txt
+taskset -c 0 ./drm-harness --device /dev/dri/card0 --source kernel-lease --planes= --precompose --blend-mode direct --overlay opaque --frame-records --frames 300 rotate > <mem>/opdirect-run1.log 2> <mem>/opdirect-run1.err
+sh <W>/precompose-board-conditions.sh snapshot > <mem>/opdirect-run1.after.txt
+cp <mem>/opdirect-run1.* timed/ && sync
+sh <W>/precompose-board-conditions.sh snapshot > <mem>/pminplace-run1.before.txt
+taskset -c 0 ./drm-harness --device /dev/dri/card0 --source kernel-lease --planes= --precompose --blend-mode in-place --overlay premultiplied --frame-records --frames 300 rotate > <mem>/pminplace-run1.log 2> <mem>/pminplace-run1.err
+sh <W>/precompose-board-conditions.sh snapshot > <mem>/pminplace-run1.after.txt
+cp <mem>/pminplace-run1.* timed/ && sync
+sh <W>/precompose-board-conditions.sh snapshot > <mem>/pmshadows1-run1.before.txt
+taskset -c 0 ./drm-harness --device /dev/dri/card0 --source kernel-lease --planes= --precompose --blend-mode shadow-s1 --overlay premultiplied --frame-records --frames 300 rotate > <mem>/pmshadows1-run1.log 2> <mem>/pmshadows1-run1.err
+sh <W>/precompose-board-conditions.sh snapshot > <mem>/pmshadows1-run1.after.txt
+cp <mem>/pmshadows1-run1.* timed/ && sync
+sh <W>/precompose-board-conditions.sh snapshot > <mem>/pmshadows3-run1.before.txt
+taskset -c 0 ./drm-harness --device /dev/dri/card0 --source kernel-lease --planes= --precompose --blend-mode shadow-s3 --overlay premultiplied --frame-records --frames 300 rotate > <mem>/pmshadows3-run1.log 2> <mem>/pmshadows3-run1.err
+sh <W>/precompose-board-conditions.sh snapshot > <mem>/pmshadows3-run1.after.txt
+cp <mem>/pmshadows3-run1.* timed/ && sync
+sh <W>/precompose-board-conditions.sh snapshot > <mem>/opdirect-run2.before.txt
+taskset -c 0 ./drm-harness --device /dev/dri/card0 --source kernel-lease --planes= --precompose --blend-mode direct --overlay opaque --frame-records --frames 300 rotate > <mem>/opdirect-run2.log 2> <mem>/opdirect-run2.err
+sh <W>/precompose-board-conditions.sh snapshot > <mem>/opdirect-run2.after.txt
+cp <mem>/opdirect-run2.* timed/ && sync
+sh <W>/precompose-board-conditions.sh snapshot > <mem>/pminplace-run2.before.txt
+taskset -c 0 ./drm-harness --device /dev/dri/card0 --source kernel-lease --planes= --precompose --blend-mode in-place --overlay premultiplied --frame-records --frames 300 rotate > <mem>/pminplace-run2.log 2> <mem>/pminplace-run2.err
+sh <W>/precompose-board-conditions.sh snapshot > <mem>/pminplace-run2.after.txt
+cp <mem>/pminplace-run2.* timed/ && sync
+sh <W>/precompose-board-conditions.sh snapshot > <mem>/pmshadows1-run2.before.txt
+taskset -c 0 ./drm-harness --device /dev/dri/card0 --source kernel-lease --planes= --precompose --blend-mode shadow-s1 --overlay premultiplied --frame-records --frames 300 rotate > <mem>/pmshadows1-run2.log 2> <mem>/pmshadows1-run2.err
+sh <W>/precompose-board-conditions.sh snapshot > <mem>/pmshadows1-run2.after.txt
+cp <mem>/pmshadows1-run2.* timed/ && sync
+sh <W>/precompose-board-conditions.sh snapshot > <mem>/pmshadows3-run2.before.txt
+taskset -c 0 ./drm-harness --device /dev/dri/card0 --source kernel-lease --planes= --precompose --blend-mode shadow-s3 --overlay premultiplied --frame-records --frames 300 rotate > <mem>/pmshadows3-run2.log 2> <mem>/pmshadows3-run2.err
+sh <W>/precompose-board-conditions.sh snapshot > <mem>/pmshadows3-run2.after.txt
+cp <mem>/pmshadows3-run2.* timed/ && sync
+sh <W>/precompose-board-conditions.sh snapshot > <mem>/opinplace-run2.before.txt
+taskset -c 0 ./drm-harness --device /dev/dri/card0 --source kernel-lease --planes= --precompose --blend-mode in-place --overlay opaque --frame-records --frames 300 rotate > <mem>/opinplace-run2.log 2> <mem>/opinplace-run2.err
+sh <W>/precompose-board-conditions.sh snapshot > <mem>/opinplace-run2.after.txt
+cp <mem>/opinplace-run2.* timed/ && sync
+sh <W>/precompose-board-conditions.sh snapshot > <mem>/control-run2.before.txt
+taskset -c 0 ./drm-harness --device /dev/dri/card0 --source master --frame-records --frames 300 rotate > <mem>/control-run2.log 2> <mem>/control-run2.err
+sh <W>/precompose-board-conditions.sh snapshot > <mem>/control-run2.after.txt
+cp <mem>/control-run2.* timed/ && sync
+sh <W>/precompose-board-conditions.sh snapshot > <mem>/pminplace-run3.before.txt
+taskset -c 0 ./drm-harness --device /dev/dri/card0 --source kernel-lease --planes= --precompose --blend-mode in-place --overlay premultiplied --frame-records --frames 300 rotate > <mem>/pminplace-run3.log 2> <mem>/pminplace-run3.err
+sh <W>/precompose-board-conditions.sh snapshot > <mem>/pminplace-run3.after.txt
+cp <mem>/pminplace-run3.* timed/ && sync
+sh <W>/precompose-board-conditions.sh snapshot > <mem>/pmshadows1-run3.before.txt
+taskset -c 0 ./drm-harness --device /dev/dri/card0 --source kernel-lease --planes= --precompose --blend-mode shadow-s1 --overlay premultiplied --frame-records --frames 300 rotate > <mem>/pmshadows1-run3.log 2> <mem>/pmshadows1-run3.err
+sh <W>/precompose-board-conditions.sh snapshot > <mem>/pmshadows1-run3.after.txt
+cp <mem>/pmshadows1-run3.* timed/ && sync
+sh <W>/precompose-board-conditions.sh snapshot > <mem>/pmshadows3-run3.before.txt
+taskset -c 0 ./drm-harness --device /dev/dri/card0 --source kernel-lease --planes= --precompose --blend-mode shadow-s3 --overlay premultiplied --frame-records --frames 300 rotate > <mem>/pmshadows3-run3.log 2> <mem>/pmshadows3-run3.err
+sh <W>/precompose-board-conditions.sh snapshot > <mem>/pmshadows3-run3.after.txt
+cp <mem>/pmshadows3-run3.* timed/ && sync
+sh <W>/precompose-board-conditions.sh snapshot > <mem>/opinplace-run3.before.txt
+taskset -c 0 ./drm-harness --device /dev/dri/card0 --source kernel-lease --planes= --precompose --blend-mode in-place --overlay opaque --frame-records --frames 300 rotate > <mem>/opinplace-run3.log 2> <mem>/opinplace-run3.err
+sh <W>/precompose-board-conditions.sh snapshot > <mem>/opinplace-run3.after.txt
+cp <mem>/opinplace-run3.* timed/ && sync
+sh <W>/precompose-board-conditions.sh snapshot > <mem>/opdirect-run3.before.txt
+taskset -c 0 ./drm-harness --device /dev/dri/card0 --source kernel-lease --planes= --precompose --blend-mode direct --overlay opaque --frame-records --frames 300 rotate > <mem>/opdirect-run3.log 2> <mem>/opdirect-run3.err
+sh <W>/precompose-board-conditions.sh snapshot > <mem>/opdirect-run3.after.txt
+cp <mem>/opdirect-run3.* timed/ && sync
+sh <W>/precompose-board-conditions.sh snapshot > <mem>/pmshadows1-run4.before.txt
+taskset -c 0 ./drm-harness --device /dev/dri/card0 --source kernel-lease --planes= --precompose --blend-mode shadow-s1 --overlay premultiplied --frame-records --frames 300 rotate > <mem>/pmshadows1-run4.log 2> <mem>/pmshadows1-run4.err
+sh <W>/precompose-board-conditions.sh snapshot > <mem>/pmshadows1-run4.after.txt
+cp <mem>/pmshadows1-run4.* timed/ && sync
+sh <W>/precompose-board-conditions.sh snapshot > <mem>/pmshadows3-run4.before.txt
+taskset -c 0 ./drm-harness --device /dev/dri/card0 --source kernel-lease --planes= --precompose --blend-mode shadow-s3 --overlay premultiplied --frame-records --frames 300 rotate > <mem>/pmshadows3-run4.log 2> <mem>/pmshadows3-run4.err
+sh <W>/precompose-board-conditions.sh snapshot > <mem>/pmshadows3-run4.after.txt
+cp <mem>/pmshadows3-run4.* timed/ && sync
+sh <W>/precompose-board-conditions.sh snapshot > <mem>/opinplace-run4.before.txt
+taskset -c 0 ./drm-harness --device /dev/dri/card0 --source kernel-lease --planes= --precompose --blend-mode in-place --overlay opaque --frame-records --frames 300 rotate > <mem>/opinplace-run4.log 2> <mem>/opinplace-run4.err
+sh <W>/precompose-board-conditions.sh snapshot > <mem>/opinplace-run4.after.txt
+cp <mem>/opinplace-run4.* timed/ && sync
+sh <W>/precompose-board-conditions.sh snapshot > <mem>/opdirect-run4.before.txt
+taskset -c 0 ./drm-harness --device /dev/dri/card0 --source kernel-lease --planes= --precompose --blend-mode direct --overlay opaque --frame-records --frames 300 rotate > <mem>/opdirect-run4.log 2> <mem>/opdirect-run4.err
+sh <W>/precompose-board-conditions.sh snapshot > <mem>/opdirect-run4.after.txt
+cp <mem>/opdirect-run4.* timed/ && sync
+sh <W>/precompose-board-conditions.sh snapshot > <mem>/pminplace-run4.before.txt
+taskset -c 0 ./drm-harness --device /dev/dri/card0 --source kernel-lease --planes= --precompose --blend-mode in-place --overlay premultiplied --frame-records --frames 300 rotate > <mem>/pminplace-run4.log 2> <mem>/pminplace-run4.err
+sh <W>/precompose-board-conditions.sh snapshot > <mem>/pminplace-run4.after.txt
+cp <mem>/pminplace-run4.* timed/ && sync
+sh <W>/precompose-board-conditions.sh snapshot > <mem>/pmshadows3-run5.before.txt
+taskset -c 0 ./drm-harness --device /dev/dri/card0 --source kernel-lease --planes= --precompose --blend-mode shadow-s3 --overlay premultiplied --frame-records --frames 300 rotate > <mem>/pmshadows3-run5.log 2> <mem>/pmshadows3-run5.err
+sh <W>/precompose-board-conditions.sh snapshot > <mem>/pmshadows3-run5.after.txt
+cp <mem>/pmshadows3-run5.* timed/ && sync
+sh <W>/precompose-board-conditions.sh snapshot > <mem>/opinplace-run5.before.txt
+taskset -c 0 ./drm-harness --device /dev/dri/card0 --source kernel-lease --planes= --precompose --blend-mode in-place --overlay opaque --frame-records --frames 300 rotate > <mem>/opinplace-run5.log 2> <mem>/opinplace-run5.err
+sh <W>/precompose-board-conditions.sh snapshot > <mem>/opinplace-run5.after.txt
+cp <mem>/opinplace-run5.* timed/ && sync
+sh <W>/precompose-board-conditions.sh snapshot > <mem>/opdirect-run5.before.txt
+taskset -c 0 ./drm-harness --device /dev/dri/card0 --source kernel-lease --planes= --precompose --blend-mode direct --overlay opaque --frame-records --frames 300 rotate > <mem>/opdirect-run5.log 2> <mem>/opdirect-run5.err
+sh <W>/precompose-board-conditions.sh snapshot > <mem>/opdirect-run5.after.txt
+cp <mem>/opdirect-run5.* timed/ && sync
+sh <W>/precompose-board-conditions.sh snapshot > <mem>/pminplace-run5.before.txt
+taskset -c 0 ./drm-harness --device /dev/dri/card0 --source kernel-lease --planes= --precompose --blend-mode in-place --overlay premultiplied --frame-records --frames 300 rotate > <mem>/pminplace-run5.log 2> <mem>/pminplace-run5.err
+sh <W>/precompose-board-conditions.sh snapshot > <mem>/pminplace-run5.after.txt
+cp <mem>/pminplace-run5.* timed/ && sync
+sh <W>/precompose-board-conditions.sh snapshot > <mem>/pmshadows1-run5.before.txt
+taskset -c 0 ./drm-harness --device /dev/dri/card0 --source kernel-lease --planes= --precompose --blend-mode shadow-s1 --overlay premultiplied --frame-records --frames 300 rotate > <mem>/pmshadows1-run5.log 2> <mem>/pmshadows1-run5.err
+sh <W>/precompose-board-conditions.sh snapshot > <mem>/pmshadows1-run5.after.txt
+cp <mem>/pmshadows1-run5.* timed/ && sync
+sh <W>/precompose-board-conditions.sh restore timed/state.txt
+write timed/DONE; sync
+
+## chain.sh (board-side helper)
+#!/bin/sh
+# timed runs, then the bench reference, detached; extra readings around them
+extra() { echo "extra $1 cooling=$(cat /sys/class/thermal/cooling_device*/cur_state | tr '\n' ' ') total_trans=$(cat /sys/devices/system/cpu/cpufreq/policy0/stats/total_trans)"; }
+extra before-timed
+sh ./presented-modes-board-run.sh --harness ./drm-harness --out timed --device /dev/dri/card0 --cpu 0 --pin-governor --controls 2 --delay 10
+echo "timed exit=$?"; extra after-timed
+sh precompose-bench-board-run.sh --harness ./drm-harness --out bench --label bench --runs 3 --cpu 0 --pin-governor -- --device /dev/dri/card0 --sizes 960x540 --paths blend,map,direct,shadow-frame,shadow-frame-copysrc --iterations 50
+echo "bench exit=$?"; extra after-bench
+: >chain.done
+
+## chain.out
+extra before-timed cooling=0 0  total_trans=17639
+timed exit=0
+extra after-timed cooling=0 0  total_trans=17639
+bench exit=0
+extra after-bench cooling=0 0  total_trans=17645
+
+## timed/meta.txt
+tag=
+pid=4518
+device=/dev/dri/card0
+connector=default
+affinity=taskset -c 0
+pin_requested=yes
+rounds=5 frames=300 controls=2 runs=27
+output_held_on=tmpfs
+start=2027-01-01T00:48:06Z
+pin=PIN performance
+run=control-run1 exit=0 start=2027-01-01T00:48:16Z end=2027-01-01T00:48:21Z
+run=opinplace-run1 exit=0 start=2027-01-01T00:48:21Z end=2027-01-01T00:49:16Z
+run=opdirect-run1 exit=0 start=2027-01-01T00:49:16Z end=2027-01-01T00:49:27Z
+run=pminplace-run1 exit=0 start=2027-01-01T00:49:27Z end=2027-01-01T00:50:22Z
+run=pmshadows1-run1 exit=0 start=2027-01-01T00:50:22Z end=2027-01-01T00:51:03Z
+run=pmshadows3-run1 exit=0 start=2027-01-01T00:51:03Z end=2027-01-01T00:51:28Z
+run=opdirect-run2 exit=0 start=2027-01-01T00:51:28Z end=2027-01-01T00:51:38Z
+run=pminplace-run2 exit=0 start=2027-01-01T00:51:39Z end=2027-01-01T00:52:34Z
+run=pmshadows1-run2 exit=0 start=2027-01-01T00:52:34Z end=2027-01-01T00:53:14Z
+run=pmshadows3-run2 exit=0 start=2027-01-01T00:53:15Z end=2027-01-01T00:53:40Z
+run=opinplace-run2 exit=0 start=2027-01-01T00:53:40Z end=2027-01-01T00:54:35Z
+run=control-run2 exit=0 start=2027-01-01T00:54:35Z end=2027-01-01T00:54:40Z
+run=pminplace-run3 exit=0 start=2027-01-01T00:54:41Z end=2027-01-01T00:55:36Z
+run=pmshadows1-run3 exit=0 start=2027-01-01T00:55:36Z end=2027-01-01T00:56:16Z
+run=pmshadows3-run3 exit=0 start=2027-01-01T00:56:16Z end=2027-01-01T00:56:42Z
+run=opinplace-run3 exit=0 start=2027-01-01T00:56:42Z end=2027-01-01T00:57:37Z
+run=opdirect-run3 exit=0 start=2027-01-01T00:57:37Z end=2027-01-01T00:57:47Z
+run=pmshadows1-run4 exit=0 start=2027-01-01T00:57:48Z end=2027-01-01T00:58:28Z
+run=pmshadows3-run4 exit=0 start=2027-01-01T00:58:28Z end=2027-01-01T00:58:53Z
+run=opinplace-run4 exit=0 start=2027-01-01T00:58:53Z end=2027-01-01T00:59:48Z
+run=opdirect-run4 exit=0 start=2027-01-01T00:59:49Z end=2027-01-01T00:59:59Z
+run=pminplace-run4 exit=0 start=2027-01-01T00:59:59Z end=2027-01-01T01:00:54Z
+run=pmshadows3-run5 exit=0 start=2027-01-01T01:00:54Z end=2027-01-01T01:01:19Z
+run=opinplace-run5 exit=0 start=2027-01-01T01:01:19Z end=2027-01-01T01:02:15Z
+run=opdirect-run5 exit=0 start=2027-01-01T01:02:15Z end=2027-01-01T01:02:25Z
+run=pminplace-run5 exit=0 start=2027-01-01T01:02:25Z end=2027-01-01T01:03:20Z
+run=pmshadows1-run5 exit=0 start=2027-01-01T01:03:21Z end=2027-01-01T01:04:01Z
+restore=ok
+end=2027-01-01T01:04:01Z
+
+## timed/pin.txt
+PIN performance
+
+## timed/state.txt
+policy=/sys/devices/system/cpu/cpufreq/policy0
+governor=schedutil
+
+## timed/restore.txt
+RESTORE schedutil ok
+
+## timed/DONE
+status=ok
+runs_ok=27
+runs_failed=0
+runs=27
+restore=ok
+exit=0
+
+## control-run1.before.txt
+date=Fri Jan  1 00:48:16 UTC 2027
+policy0.related_cpus=0 1
+policy0.scaling_governor=performance
+policy0.scaling_available_governors=ondemand userspace performance schedutil 
+policy0.scaling_cur_freq=1500000
+policy0.cpuinfo_cur_freq=1500000
+policy0.scaling_min_freq=1200000
+policy0.scaling_max_freq=1500000
+thermal_zone0.type=soc-thermal
+thermal_zone0.temp=47899
+thermal_zone1.type=cpu-thermal
+thermal_zone1.temp=48632
+
+## control-run1.after.txt
+date=Fri Jan  1 00:48:21 UTC 2027
+policy0.related_cpus=0 1
+policy0.scaling_governor=performance
+policy0.scaling_available_governors=ondemand userspace performance schedutil 
+policy0.scaling_cur_freq=1500000
+policy0.cpuinfo_cur_freq=1500000
+policy0.scaling_min_freq=1200000
+policy0.scaling_max_freq=1500000
+thermal_zone0.type=soc-thermal
+thermal_zone0.temp=48779
+thermal_zone1.type=cpu-thermal
+thermal_zone1.temp=49365
+
+## opinplace-run1.before.txt
+date=Fri Jan  1 00:48:21 UTC 2027
+policy0.related_cpus=0 1
+policy0.scaling_governor=performance
+policy0.scaling_available_governors=ondemand userspace performance schedutil 
+policy0.scaling_cur_freq=1500000
+policy0.cpuinfo_cur_freq=1500000
+policy0.scaling_min_freq=1200000
+policy0.scaling_max_freq=1500000
+thermal_zone0.type=soc-thermal
+thermal_zone0.temp=48632
+thermal_zone1.type=cpu-thermal
+thermal_zone1.temp=49218
+
+## opinplace-run1.after.txt
+date=Fri Jan  1 00:49:16 UTC 2027
+policy0.related_cpus=0 1
+policy0.scaling_governor=performance
+policy0.scaling_available_governors=ondemand userspace performance schedutil 
+policy0.scaling_cur_freq=1500000
+policy0.cpuinfo_cur_freq=1500000
+policy0.scaling_min_freq=1200000
+policy0.scaling_max_freq=1500000
+thermal_zone0.type=soc-thermal
+thermal_zone0.temp=49902
+thermal_zone1.type=cpu-thermal
+thermal_zone1.temp=50782
+
+## opdirect-run1.before.txt
+date=Fri Jan  1 00:49:16 UTC 2027
+policy0.related_cpus=0 1
+policy0.scaling_governor=performance
+policy0.scaling_available_governors=ondemand userspace performance schedutil 
+policy0.scaling_cur_freq=1500000
+policy0.cpuinfo_cur_freq=1500000
+policy0.scaling_min_freq=1200000
+policy0.scaling_max_freq=1500000
+thermal_zone0.type=soc-thermal
+thermal_zone0.temp=49854
+thermal_zone1.type=cpu-thermal
+thermal_zone1.temp=50733
+
+## opdirect-run1.after.txt
+date=Fri Jan  1 00:49:27 UTC 2027
+policy0.related_cpus=0 1
+policy0.scaling_governor=performance
+policy0.scaling_available_governors=ondemand userspace performance schedutil 
+policy0.scaling_cur_freq=1500000
+policy0.cpuinfo_cur_freq=1500000
+policy0.scaling_min_freq=1200000
+policy0.scaling_max_freq=1500000
+thermal_zone0.type=soc-thermal
+thermal_zone0.temp=49756
+thermal_zone1.type=cpu-thermal
+thermal_zone1.temp=50537
+
+## pminplace-run1.before.txt
+date=Fri Jan  1 00:49:27 UTC 2027
+policy0.related_cpus=0 1
+policy0.scaling_governor=performance
+policy0.scaling_available_governors=ondemand userspace performance schedutil 
+policy0.scaling_cur_freq=1500000
+policy0.cpuinfo_cur_freq=1500000
+policy0.scaling_min_freq=1200000
+policy0.scaling_max_freq=1500000
+thermal_zone0.type=soc-thermal
+thermal_zone0.temp=50098
+thermal_zone1.type=cpu-thermal
+thermal_zone1.temp=50879
+
+## pminplace-run1.after.txt
+date=Fri Jan  1 00:50:22 UTC 2027
+policy0.related_cpus=0 1
+policy0.scaling_governor=performance
+policy0.scaling_available_governors=ondemand userspace performance schedutil 
+policy0.scaling_cur_freq=1500000
+policy0.cpuinfo_cur_freq=1500000
+policy0.scaling_min_freq=1200000
+policy0.scaling_max_freq=1500000
+thermal_zone0.type=soc-thermal
+thermal_zone0.temp=50147
+thermal_zone1.type=cpu-thermal
+thermal_zone1.temp=50977
+
+## pmshadows1-run1.before.txt
+date=Fri Jan  1 00:50:22 UTC 2027
+policy0.related_cpus=0 1
+policy0.scaling_governor=performance
+policy0.scaling_available_governors=ondemand userspace performance schedutil 
+policy0.scaling_cur_freq=1500000
+policy0.cpuinfo_cur_freq=1500000
+policy0.scaling_min_freq=1200000
+policy0.scaling_max_freq=1500000
+thermal_zone0.type=soc-thermal
+thermal_zone0.temp=50342
+thermal_zone1.type=cpu-thermal
+thermal_zone1.temp=51026
+
+## pmshadows1-run1.after.txt
+date=Fri Jan  1 00:51:03 UTC 2027
+policy0.related_cpus=0 1
+policy0.scaling_governor=performance
+policy0.scaling_available_governors=ondemand userspace performance schedutil 
+policy0.scaling_cur_freq=1500000
+policy0.cpuinfo_cur_freq=1500000
+policy0.scaling_min_freq=1200000
+policy0.scaling_max_freq=1500000
+thermal_zone0.type=soc-thermal
+thermal_zone0.temp=49951
+thermal_zone1.type=cpu-thermal
+thermal_zone1.temp=50733
+
+## pmshadows3-run1.before.txt
+date=Fri Jan  1 00:51:03 UTC 2027
+policy0.related_cpus=0 1
+policy0.scaling_governor=performance
+policy0.scaling_available_governors=ondemand userspace performance schedutil 
+policy0.scaling_cur_freq=1500000
+policy0.cpuinfo_cur_freq=1500000
+policy0.scaling_min_freq=1200000
+policy0.scaling_max_freq=1500000
+thermal_zone0.type=soc-thermal
+thermal_zone0.temp=50537
+thermal_zone1.type=cpu-thermal
+thermal_zone1.temp=51319
+
+## pmshadows3-run1.after.txt
+date=Fri Jan  1 00:51:28 UTC 2027
+policy0.related_cpus=0 1
+policy0.scaling_governor=performance
+policy0.scaling_available_governors=ondemand userspace performance schedutil 
+policy0.scaling_cur_freq=1500000
+policy0.cpuinfo_cur_freq=1500000
+policy0.scaling_min_freq=1200000
+policy0.scaling_max_freq=1500000
+thermal_zone0.type=soc-thermal
+thermal_zone0.temp=50098
+thermal_zone1.type=cpu-thermal
+thermal_zone1.temp=50977
+
+## opdirect-run2.before.txt
+date=Fri Jan  1 00:51:28 UTC 2027
+policy0.related_cpus=0 1
+policy0.scaling_governor=performance
+policy0.scaling_available_governors=ondemand userspace performance schedutil 
+policy0.scaling_cur_freq=1500000
+policy0.cpuinfo_cur_freq=1500000
+policy0.scaling_min_freq=1200000
+policy0.scaling_max_freq=1500000
+thermal_zone0.type=soc-thermal
+thermal_zone0.temp=50635
+thermal_zone1.type=cpu-thermal
+thermal_zone1.temp=51319
+
+## opdirect-run2.after.txt
+date=Fri Jan  1 00:51:38 UTC 2027
+policy0.related_cpus=0 1
+policy0.scaling_governor=performance
+policy0.scaling_available_governors=ondemand userspace performance schedutil 
+policy0.scaling_cur_freq=1500000
+policy0.cpuinfo_cur_freq=1500000
+policy0.scaling_min_freq=1200000
+policy0.scaling_max_freq=1500000
+thermal_zone0.type=soc-thermal
+thermal_zone0.temp=49805
+thermal_zone1.type=cpu-thermal
+thermal_zone1.temp=50537
+
+## pminplace-run2.before.txt
+date=Fri Jan  1 00:51:39 UTC 2027
+policy0.related_cpus=0 1
+policy0.scaling_governor=performance
+policy0.scaling_available_governors=ondemand userspace performance schedutil 
+policy0.scaling_cur_freq=1500000
+policy0.cpuinfo_cur_freq=1500000
+policy0.scaling_min_freq=1200000
+policy0.scaling_max_freq=1500000
+thermal_zone0.type=soc-thermal
+thermal_zone0.temp=50098
+thermal_zone1.type=cpu-thermal
+thermal_zone1.temp=50782
+
+## pminplace-run2.after.txt
+date=Fri Jan  1 00:52:34 UTC 2027
+policy0.related_cpus=0 1
+policy0.scaling_governor=performance
+policy0.scaling_available_governors=ondemand userspace performance schedutil 
+policy0.scaling_cur_freq=1500000
+policy0.cpuinfo_cur_freq=1500000
+policy0.scaling_min_freq=1200000
+policy0.scaling_max_freq=1500000
+thermal_zone0.type=soc-thermal
+thermal_zone0.temp=50342
+thermal_zone1.type=cpu-thermal
+thermal_zone1.temp=50977
+
+## pmshadows1-run2.before.txt
+date=Fri Jan  1 00:52:34 UTC 2027
+policy0.related_cpus=0 1
+policy0.scaling_governor=performance
+policy0.scaling_available_governors=ondemand userspace performance schedutil 
+policy0.scaling_cur_freq=1500000
+policy0.cpuinfo_cur_freq=1500000
+policy0.scaling_min_freq=1200000
+policy0.scaling_max_freq=1500000
+thermal_zone0.type=soc-thermal
+thermal_zone0.temp=50733
+thermal_zone1.type=cpu-thermal
+thermal_zone1.temp=51417
+
+## pmshadows1-run2.after.txt
+date=Fri Jan  1 00:53:14 UTC 2027
+policy0.related_cpus=0 1
+policy0.scaling_governor=performance
+policy0.scaling_available_governors=ondemand userspace performance schedutil 
+policy0.scaling_cur_freq=1500000
+policy0.cpuinfo_cur_freq=1500000
+policy0.scaling_min_freq=1200000
+policy0.scaling_max_freq=1500000
+thermal_zone0.type=soc-thermal
+thermal_zone0.temp=50147
+thermal_zone1.type=cpu-thermal
+thermal_zone1.temp=51026
+
+## pmshadows3-run2.before.txt
+date=Fri Jan  1 00:53:15 UTC 2027
+policy0.related_cpus=0 1
+policy0.scaling_governor=performance
+policy0.scaling_available_governors=ondemand userspace performance schedutil 
+policy0.scaling_cur_freq=1500000
+policy0.cpuinfo_cur_freq=1500000
+policy0.scaling_min_freq=1200000
+policy0.scaling_max_freq=1500000
+thermal_zone0.type=soc-thermal
+thermal_zone0.temp=50537
+thermal_zone1.type=cpu-thermal
+thermal_zone1.temp=51368
+
+## pmshadows3-run2.after.txt
+date=Fri Jan  1 00:53:40 UTC 2027
+policy0.related_cpus=0 1
+policy0.scaling_governor=performance
+policy0.scaling_available_governors=ondemand userspace performance schedutil 
+policy0.scaling_cur_freq=1500000
+policy0.cpuinfo_cur_freq=1500000
+policy0.scaling_min_freq=1200000
+policy0.scaling_max_freq=1500000
+thermal_zone0.type=soc-thermal
+thermal_zone0.temp=50293
+thermal_zone1.type=cpu-thermal
+thermal_zone1.temp=51173
+
+## opinplace-run2.before.txt
+date=Fri Jan  1 00:53:40 UTC 2027
+policy0.related_cpus=0 1
+policy0.scaling_governor=performance
+policy0.scaling_available_governors=ondemand userspace performance schedutil 
+policy0.scaling_cur_freq=1500000
+policy0.cpuinfo_cur_freq=1500000
+policy0.scaling_min_freq=1200000
+policy0.scaling_max_freq=1500000
+thermal_zone0.type=soc-thermal
+thermal_zone0.temp=50879
+thermal_zone1.type=cpu-thermal
+thermal_zone1.temp=51514
+
+## opinplace-run2.after.txt
+date=Fri Jan  1 00:54:35 UTC 2027
+policy0.related_cpus=0 1
+policy0.scaling_governor=performance
+policy0.scaling_available_governors=ondemand userspace performance schedutil 
+policy0.scaling_cur_freq=1500000
+policy0.cpuinfo_cur_freq=1500000
+policy0.scaling_min_freq=1200000
+policy0.scaling_max_freq=1500000
+thermal_zone0.type=soc-thermal
+thermal_zone0.temp=50195
+thermal_zone1.type=cpu-thermal
+thermal_zone1.temp=50928
+
+## control-run2.before.txt
+date=Fri Jan  1 00:54:35 UTC 2027
+policy0.related_cpus=0 1
+policy0.scaling_governor=performance
+policy0.scaling_available_governors=ondemand userspace performance schedutil 
+policy0.scaling_cur_freq=1500000
+policy0.cpuinfo_cur_freq=1500000
+policy0.scaling_min_freq=1200000
+policy0.scaling_max_freq=1500000
+thermal_zone0.type=soc-thermal
+thermal_zone0.temp=50635
+thermal_zone1.type=cpu-thermal
+thermal_zone1.temp=51221
+
+## control-run2.after.txt
+date=Fri Jan  1 00:54:40 UTC 2027
+policy0.related_cpus=0 1
+policy0.scaling_governor=performance
+policy0.scaling_available_governors=ondemand userspace performance schedutil 
+policy0.scaling_cur_freq=1500000
+policy0.cpuinfo_cur_freq=1500000
+policy0.scaling_min_freq=1200000
+policy0.scaling_max_freq=1500000
+thermal_zone0.type=soc-thermal
+thermal_zone0.temp=49316
+thermal_zone1.type=cpu-thermal
+thermal_zone1.temp=50049
+
+## pminplace-run3.before.txt
+date=Fri Jan  1 00:54:41 UTC 2027
+policy0.related_cpus=0 1
+policy0.scaling_governor=performance
+policy0.scaling_available_governors=ondemand userspace performance schedutil 
+policy0.scaling_cur_freq=1500000
+policy0.cpuinfo_cur_freq=1500000
+policy0.scaling_min_freq=1200000
+policy0.scaling_max_freq=1500000
+thermal_zone0.type=soc-thermal
+thermal_zone0.temp=49316
+thermal_zone1.type=cpu-thermal
+thermal_zone1.temp=50000
+
+## pminplace-run3.after.txt
+date=Fri Jan  1 00:55:36 UTC 2027
+policy0.related_cpus=0 1
+policy0.scaling_governor=performance
+policy0.scaling_available_governors=ondemand userspace performance schedutil 
+policy0.scaling_cur_freq=1500000
+policy0.cpuinfo_cur_freq=1500000
+policy0.scaling_min_freq=1200000
+policy0.scaling_max_freq=1500000
+thermal_zone0.type=soc-thermal
+thermal_zone0.temp=50098
+thermal_zone1.type=cpu-thermal
+thermal_zone1.temp=50928
+
+## pmshadows1-run3.before.txt
+date=Fri Jan  1 00:55:36 UTC 2027
+policy0.related_cpus=0 1
+policy0.scaling_governor=performance
+policy0.scaling_available_governors=ondemand userspace performance schedutil 
+policy0.scaling_cur_freq=1500000
+policy0.cpuinfo_cur_freq=1500000
+policy0.scaling_min_freq=1200000
+policy0.scaling_max_freq=1500000
+thermal_zone0.type=soc-thermal
+thermal_zone0.temp=50684
+thermal_zone1.type=cpu-thermal
+thermal_zone1.temp=51319
+
+## pmshadows1-run3.after.txt
+date=Fri Jan  1 00:56:16 UTC 2027
+policy0.related_cpus=0 1
+policy0.scaling_governor=performance
+policy0.scaling_available_governors=ondemand userspace performance schedutil 
+policy0.scaling_cur_freq=1500000
+policy0.cpuinfo_cur_freq=1500000
+policy0.scaling_min_freq=1200000
+policy0.scaling_max_freq=1500000
+thermal_zone0.type=soc-thermal
+thermal_zone0.temp=50049
+thermal_zone1.type=cpu-thermal
+thermal_zone1.temp=50733
+
+## pmshadows3-run3.before.txt
+date=Fri Jan  1 00:56:17 UTC 2027
+policy0.related_cpus=0 1
+policy0.scaling_governor=performance
+policy0.scaling_available_governors=ondemand userspace performance schedutil 
+policy0.scaling_cur_freq=1500000
+policy0.cpuinfo_cur_freq=1500000
+policy0.scaling_min_freq=1200000
+policy0.scaling_max_freq=1500000
+thermal_zone0.type=soc-thermal
+thermal_zone0.temp=50489
+thermal_zone1.type=cpu-thermal
+thermal_zone1.temp=51173
+
+## pmshadows3-run3.after.txt
+date=Fri Jan  1 00:56:42 UTC 2027
+policy0.related_cpus=0 1
+policy0.scaling_governor=performance
+policy0.scaling_available_governors=ondemand userspace performance schedutil 
+policy0.scaling_cur_freq=1500000
+policy0.cpuinfo_cur_freq=1500000
+policy0.scaling_min_freq=1200000
+policy0.scaling_max_freq=1500000
+thermal_zone0.type=soc-thermal
+thermal_zone0.temp=50195
+thermal_zone1.type=cpu-thermal
+thermal_zone1.temp=51075
+
+## opinplace-run3.before.txt
+date=Fri Jan  1 00:56:42 UTC 2027
+policy0.related_cpus=0 1
+policy0.scaling_governor=performance
+policy0.scaling_available_governors=ondemand userspace performance schedutil 
+policy0.scaling_cur_freq=1500000
+policy0.cpuinfo_cur_freq=1500000
+policy0.scaling_min_freq=1200000
+policy0.scaling_max_freq=1500000
+thermal_zone0.type=soc-thermal
+thermal_zone0.temp=50782
+thermal_zone1.type=cpu-thermal
+thermal_zone1.temp=51563
+
+## opinplace-run3.after.txt
+date=Fri Jan  1 00:57:37 UTC 2027
+policy0.related_cpus=0 1
+policy0.scaling_governor=performance
+policy0.scaling_available_governors=ondemand userspace performance schedutil 
+policy0.scaling_cur_freq=1500000
+policy0.cpuinfo_cur_freq=1500000
+policy0.scaling_min_freq=1200000
+policy0.scaling_max_freq=1500000
+thermal_zone0.type=soc-thermal
+thermal_zone0.temp=50098
+thermal_zone1.type=cpu-thermal
+thermal_zone1.temp=51026
+
+## opdirect-run3.before.txt
+date=Fri Jan  1 00:57:37 UTC 2027
+policy0.related_cpus=0 1
+policy0.scaling_governor=performance
+policy0.scaling_available_governors=ondemand userspace performance schedutil 
+policy0.scaling_cur_freq=1500000
+policy0.cpuinfo_cur_freq=1500000
+policy0.scaling_min_freq=1200000
+policy0.scaling_max_freq=1500000
+thermal_zone0.type=soc-thermal
+thermal_zone0.temp=50537
+thermal_zone1.type=cpu-thermal
+thermal_zone1.temp=51221
+
+## opdirect-run3.after.txt
+date=Fri Jan  1 00:57:47 UTC 2027
+policy0.related_cpus=0 1
+policy0.scaling_governor=performance
+policy0.scaling_available_governors=ondemand userspace performance schedutil 
+policy0.scaling_cur_freq=1500000
+policy0.cpuinfo_cur_freq=1500000
+policy0.scaling_min_freq=1200000
+policy0.scaling_max_freq=1500000
+thermal_zone0.type=soc-thermal
+thermal_zone0.temp=49854
+thermal_zone1.type=cpu-thermal
+thermal_zone1.temp=50733
+
+## pmshadows1-run4.before.txt
+date=Fri Jan  1 00:57:48 UTC 2027
+policy0.related_cpus=0 1
+policy0.scaling_governor=performance
+policy0.scaling_available_governors=ondemand userspace performance schedutil 
+policy0.scaling_cur_freq=1500000
+policy0.cpuinfo_cur_freq=1500000
+policy0.scaling_min_freq=1200000
+policy0.scaling_max_freq=1500000
+thermal_zone0.type=soc-thermal
+thermal_zone0.temp=50489
+thermal_zone1.type=cpu-thermal
+thermal_zone1.temp=51124
+
+## pmshadows1-run4.after.txt
+date=Fri Jan  1 00:58:28 UTC 2027
+policy0.related_cpus=0 1
+policy0.scaling_governor=performance
+policy0.scaling_available_governors=ondemand userspace performance schedutil 
+policy0.scaling_cur_freq=1500000
+policy0.cpuinfo_cur_freq=1500000
+policy0.scaling_min_freq=1200000
+policy0.scaling_max_freq=1500000
+thermal_zone0.type=soc-thermal
+thermal_zone0.temp=50391
+thermal_zone1.type=cpu-thermal
+thermal_zone1.temp=51173
+
+## pmshadows3-run4.before.txt
+date=Fri Jan  1 00:58:28 UTC 2027
+policy0.related_cpus=0 1
+policy0.scaling_governor=performance
+policy0.scaling_available_governors=ondemand userspace performance schedutil 
+policy0.scaling_cur_freq=1500000
+policy0.cpuinfo_cur_freq=1500000
+policy0.scaling_min_freq=1200000
+policy0.scaling_max_freq=1500000
+thermal_zone0.type=soc-thermal
+thermal_zone0.temp=50782
+thermal_zone1.type=cpu-thermal
+thermal_zone1.temp=51612
+
+## pmshadows3-run4.after.txt
+date=Fri Jan  1 00:58:53 UTC 2027
+policy0.related_cpus=0 1
+policy0.scaling_governor=performance
+policy0.scaling_available_governors=ondemand userspace performance schedutil 
+policy0.scaling_cur_freq=1500000
+policy0.cpuinfo_cur_freq=1500000
+policy0.scaling_min_freq=1200000
+policy0.scaling_max_freq=1500000
+thermal_zone0.type=soc-thermal
+thermal_zone0.temp=50440
+thermal_zone1.type=cpu-thermal
+thermal_zone1.temp=51270
+
+## opinplace-run4.before.txt
+date=Fri Jan  1 00:58:53 UTC 2027
+policy0.related_cpus=0 1
+policy0.scaling_governor=performance
+policy0.scaling_available_governors=ondemand userspace performance schedutil 
+policy0.scaling_cur_freq=1500000
+policy0.cpuinfo_cur_freq=1500000
+policy0.scaling_min_freq=1200000
+policy0.scaling_max_freq=1500000
+thermal_zone0.type=soc-thermal
+thermal_zone0.temp=50831
+thermal_zone1.type=cpu-thermal
+thermal_zone1.temp=51563
+
+## opinplace-run4.after.txt
+date=Fri Jan  1 00:59:48 UTC 2027
+policy0.related_cpus=0 1
+policy0.scaling_governor=performance
+policy0.scaling_available_governors=ondemand userspace performance schedutil 
+policy0.scaling_cur_freq=1500000
+policy0.cpuinfo_cur_freq=1500000
+policy0.scaling_min_freq=1200000
+policy0.scaling_max_freq=1500000
+thermal_zone0.type=soc-thermal
+thermal_zone0.temp=50293
+thermal_zone1.type=cpu-thermal
+thermal_zone1.temp=51124
+
+## opdirect-run4.before.txt
+date=Fri Jan  1 00:59:49 UTC 2027
+policy0.related_cpus=0 1
+policy0.scaling_governor=performance
+policy0.scaling_available_governors=ondemand userspace performance schedutil 
+policy0.scaling_cur_freq=1500000
+policy0.cpuinfo_cur_freq=1500000
+policy0.scaling_min_freq=1200000
+policy0.scaling_max_freq=1500000
+thermal_zone0.type=soc-thermal
+thermal_zone0.temp=50782
+thermal_zone1.type=cpu-thermal
+thermal_zone1.temp=51563
+
+## opdirect-run4.after.txt
+date=Fri Jan  1 00:59:59 UTC 2027
+policy0.related_cpus=0 1
+policy0.scaling_governor=performance
+policy0.scaling_available_governors=ondemand userspace performance schedutil 
+policy0.scaling_cur_freq=1500000
+policy0.cpuinfo_cur_freq=1500000
+policy0.scaling_min_freq=1200000
+policy0.scaling_max_freq=1500000
+thermal_zone0.type=soc-thermal
+thermal_zone0.temp=50147
+thermal_zone1.type=cpu-thermal
+thermal_zone1.temp=50831
+
+## pminplace-run4.before.txt
+date=Fri Jan  1 00:59:59 UTC 2027
+policy0.related_cpus=0 1
+policy0.scaling_governor=performance
+policy0.scaling_available_governors=ondemand userspace performance schedutil 
+policy0.scaling_cur_freq=1500000
+policy0.cpuinfo_cur_freq=1500000
+policy0.scaling_min_freq=1200000
+policy0.scaling_max_freq=1500000
+thermal_zone0.type=soc-thermal
+thermal_zone0.temp=50684
+thermal_zone1.type=cpu-thermal
+thermal_zone1.temp=51466
+
+## pminplace-run4.after.txt
+date=Fri Jan  1 01:00:54 UTC 2027
+policy0.related_cpus=0 1
+policy0.scaling_governor=performance
+policy0.scaling_available_governors=ondemand userspace performance schedutil 
+policy0.scaling_cur_freq=1500000
+policy0.cpuinfo_cur_freq=1500000
+policy0.scaling_min_freq=1200000
+policy0.scaling_max_freq=1500000
+thermal_zone0.type=soc-thermal
+thermal_zone0.temp=50537
+thermal_zone1.type=cpu-thermal
+thermal_zone1.temp=51270
+
+## pmshadows3-run5.before.txt
+date=Fri Jan  1 01:00:54 UTC 2027
+policy0.related_cpus=0 1
+policy0.scaling_governor=performance
+policy0.scaling_available_governors=ondemand userspace performance schedutil 
+policy0.scaling_cur_freq=1500000
+policy0.cpuinfo_cur_freq=1500000
+policy0.scaling_min_freq=1200000
+policy0.scaling_max_freq=1500000
+thermal_zone0.type=soc-thermal
+thermal_zone0.temp=50928
+thermal_zone1.type=cpu-thermal
+thermal_zone1.temp=51661
+
+## pmshadows3-run5.after.txt
+date=Fri Jan  1 01:01:19 UTC 2027
+policy0.related_cpus=0 1
+policy0.scaling_governor=performance
+policy0.scaling_available_governors=ondemand userspace performance schedutil 
+policy0.scaling_cur_freq=1500000
+policy0.cpuinfo_cur_freq=1500000
+policy0.scaling_min_freq=1200000
+policy0.scaling_max_freq=1500000
+thermal_zone0.type=soc-thermal
+thermal_zone0.temp=50440
+thermal_zone1.type=cpu-thermal
+thermal_zone1.temp=51319
+
+## opinplace-run5.before.txt
+date=Fri Jan  1 01:01:19 UTC 2027
+policy0.related_cpus=0 1
+policy0.scaling_governor=performance
+policy0.scaling_available_governors=ondemand userspace performance schedutil 
+policy0.scaling_cur_freq=1500000
+policy0.cpuinfo_cur_freq=1500000
+policy0.scaling_min_freq=1200000
+policy0.scaling_max_freq=1500000
+thermal_zone0.type=soc-thermal
+thermal_zone0.temp=50928
+thermal_zone1.type=cpu-thermal
+thermal_zone1.temp=51710
+
+## opinplace-run5.after.txt
+date=Fri Jan  1 01:02:15 UTC 2027
+policy0.related_cpus=0 1
+policy0.scaling_governor=performance
+policy0.scaling_available_governors=ondemand userspace performance schedutil 
+policy0.scaling_cur_freq=1500000
+policy0.cpuinfo_cur_freq=1500000
+policy0.scaling_min_freq=1200000
+policy0.scaling_max_freq=1500000
+thermal_zone0.type=soc-thermal
+thermal_zone0.temp=50391
+thermal_zone1.type=cpu-thermal
+thermal_zone1.temp=51221
+
+## opdirect-run5.before.txt
+date=Fri Jan  1 01:02:15 UTC 2027
+policy0.related_cpus=0 1
+policy0.scaling_governor=performance
+policy0.scaling_available_governors=ondemand userspace performance schedutil 
+policy0.scaling_cur_freq=1500000
+policy0.cpuinfo_cur_freq=1500000
+policy0.scaling_min_freq=1200000
+policy0.scaling_max_freq=1500000
+thermal_zone0.type=soc-thermal
+thermal_zone0.temp=51075
+thermal_zone1.type=cpu-thermal
+thermal_zone1.temp=51759
+
+## opdirect-run5.after.txt
+date=Fri Jan  1 01:02:25 UTC 2027
+policy0.related_cpus=0 1
+policy0.scaling_governor=performance
+policy0.scaling_available_governors=ondemand userspace performance schedutil 
+policy0.scaling_cur_freq=1500000
+policy0.cpuinfo_cur_freq=1500000
+policy0.scaling_min_freq=1200000
+policy0.scaling_max_freq=1500000
+thermal_zone0.type=soc-thermal
+thermal_zone0.temp=50147
+thermal_zone1.type=cpu-thermal
+thermal_zone1.temp=50977
+
+## pminplace-run5.before.txt
+date=Fri Jan  1 01:02:25 UTC 2027
+policy0.related_cpus=0 1
+policy0.scaling_governor=performance
+policy0.scaling_available_governors=ondemand userspace performance schedutil 
+policy0.scaling_cur_freq=1500000
+policy0.cpuinfo_cur_freq=1500000
+policy0.scaling_min_freq=1200000
+policy0.scaling_max_freq=1500000
+thermal_zone0.type=soc-thermal
+thermal_zone0.temp=50440
+thermal_zone1.type=cpu-thermal
+thermal_zone1.temp=51270
+
+## pminplace-run5.after.txt
+date=Fri Jan  1 01:03:20 UTC 2027
+policy0.related_cpus=0 1
+policy0.scaling_governor=performance
+policy0.scaling_available_governors=ondemand userspace performance schedutil 
+policy0.scaling_cur_freq=1500000
+policy0.cpuinfo_cur_freq=1500000
+policy0.scaling_min_freq=1200000
+policy0.scaling_max_freq=1500000
+thermal_zone0.type=soc-thermal
+thermal_zone0.temp=50244
+thermal_zone1.type=cpu-thermal
+thermal_zone1.temp=51026
+
+## pmshadows1-run5.before.txt
+date=Fri Jan  1 01:03:21 UTC 2027
+policy0.related_cpus=0 1
+policy0.scaling_governor=performance
+policy0.scaling_available_governors=ondemand userspace performance schedutil 
+policy0.scaling_cur_freq=1500000
+policy0.cpuinfo_cur_freq=1500000
+policy0.scaling_min_freq=1200000
+policy0.scaling_max_freq=1500000
+thermal_zone0.type=soc-thermal
+thermal_zone0.temp=50635
+thermal_zone1.type=cpu-thermal
+thermal_zone1.temp=51270
+
+## pmshadows1-run5.after.txt
+date=Fri Jan  1 01:04:01 UTC 2027
+policy0.related_cpus=0 1
+policy0.scaling_governor=performance
+policy0.scaling_available_governors=ondemand userspace performance schedutil 
+policy0.scaling_cur_freq=1500000
+policy0.cpuinfo_cur_freq=1500000
+policy0.scaling_min_freq=1200000
+policy0.scaling_max_freq=1500000
+thermal_zone0.type=soc-thermal
+thermal_zone0.temp=50049
+thermal_zone1.type=cpu-thermal
+thermal_zone1.temp=50879
+
+## bench/bench-meta.txt
+label=bench
+pid=7163
+runs=3
+affinity=taskset -c 0
+pin_requested=yes
+interval=1
+args=--device /dev/dri/card0 --sizes 960x540 --paths blend,map,direct,shadow-frame,shadow-frame-copysrc --iterations 50
+start=2027-01-01T01:04:02Z
+pin=PIN performance
+run1.start=2027-01-01T01:04:02Z
+run1.end=2027-01-01T01:04:53Z
+run1.exit=0
+run2.start=2027-01-01T01:04:53Z
+run2.end=2027-01-01T01:05:44Z
+run2.exit=0
+run3.start=2027-01-01T01:05:44Z
+run3.end=2027-01-01T01:06:35Z
+run3.exit=0
+restore=ok
+end=2027-01-01T01:06:35Z
+
+## bench/bench-pin.txt
+PIN performance
+
+## bench/bench-state.txt
+policy=/sys/devices/system/cpu/cpufreq/policy0
+governor=schedutil
+
+## bench/bench-restore.txt
+RESTORE schedutil ok
+
+## bench/bench.DONE
+status=ok
+runs_ok=3
+runs=3
+restore=ok
+exit=0
+
+## bench/bench-snap-before.txt
+date=Fri Jan  1 01:04:02 UTC 2027
+policy0.related_cpus=0 1
+policy0.scaling_governor=schedutil
+policy0.scaling_available_governors=ondemand userspace performance schedutil 
+policy0.scaling_cur_freq=1500000
+policy0.cpuinfo_cur_freq=1500000
+policy0.scaling_min_freq=1200000
+policy0.scaling_max_freq=1500000
+thermal_zone0.type=soc-thermal
+thermal_zone0.temp=50098
+thermal_zone1.type=cpu-thermal
+thermal_zone1.temp=51124
+
+## bench/bench-snap-after.txt
+date=Fri Jan  1 01:06:35 UTC 2027
+policy0.related_cpus=0 1
+policy0.scaling_governor=schedutil
+policy0.scaling_available_governors=ondemand userspace performance schedutil 
+policy0.scaling_cur_freq=1200000
+policy0.cpuinfo_cur_freq=1200000
+policy0.scaling_min_freq=1200000
+policy0.scaling_max_freq=1500000
+thermal_zone0.type=soc-thermal
+thermal_zone0.temp=49658
+thermal_zone1.type=cpu-thermal
+thermal_zone1.temp=50244
+
+## bench/bench-sample.txt
+1798765442 1500000 50342 51173
+1798765443 1500000 50098 50879
+1798765444 1500000 49951 50586
+1798765445 1500000 49902 50684
+1798765446 1500000 49854 50635
+1798765447 1500000 49854 50586
+1798765448 1500000 49902 50635
+1798765449 1500000 49902 50684
+1798765450 1500000 49805 50586
+1798765451 1500000 50098 50782
+1798765452 1500000 49902 50586
+1798765453 1500000 50098 50733
+1798765454 1500000 49854 50733
+1798765455 1500000 49902 50635
+1798765456 1500000 49902 50684
+1798765457 1500000 49902 50635
+1798765458 1500000 49951 50635
+1798765459 1500000 49951 50831
+1798765460 1500000 49902 50782
+1798765461 1500000 49805 50635
+1798765462 1500000 49805 50635
+1798765463 1500000 49854 50586
+1798765464 1500000 49658 50586
+1798765465 1500000 49805 50586
+1798765466 1500000 49805 50489
+1798765467 1500000 49756 50537
+1798765468 1500000 49756 50586
+1798765469 1500000 49756 50684
+1798765470 1500000 49902 50537
+1798765471 1500000 49902 50684
+1798765472 1500000 49854 50586
+1798765473 1500000 49854 50635
+1798765474 1500000 49902 50489
+1798765475 1500000 49756 50537
+1798765476 1500000 49854 50635
+1798765477 1500000 49854 50635
+1798765478 1500000 49854 50635
+1798765479 1500000 49805 50537
+1798765480 1500000 49707 50440
+1798765481 1500000 49756 50489
+1798765482 1500000 49756 50489
+1798765483 1500000 49707 50586
+1798765485 1500000 49609 50440
+1798765486 1500000 49658 50537
+1798765487 1500000 49707 50489
+1798765488 1500000 49658 50537
+1798765489 1500000 49658 50440
+1798765490 1500000 49707 50440
+1798765491 1500000 49805 50684
+1798765492 1500000 49805 50635
+1798765493 1500000 49658 50489
+1798765494 1500000 49854 50537
+1798765495 1500000 49707 50440
+1798765496 1500000 49658 50391
+1798765497 1500000 49756 50391
+1798765498 1500000 49805 50391
+1798765499 1500000 49707 50440
+1798765500 1500000 49756 50537
+1798765501 1500000 50000 50733
+1798765502 1500000 49854 50537
+1798765503 1500000 49756 50391
+1798765504 1500000 49756 50489
+1798765505 1500000 49658 50440
+1798765506 1500000 49756 50489
+1798765507 1500000 49756 50440
+1798765508 1500000 49707 50489
+1798765509 1500000 49756 50537
+1798765510 1500000 49951 50684
+1798765511 1500000 49902 50635
+1798765512 1500000 49805 50489
+1798765513 1500000 49756 50489
+1798765514 1500000 49658 50440
+1798765515 1500000 49707 50537
+1798765516 1500000 49756 50489
+1798765517 1500000 49756 50489
+1798765518 1500000 49756 50489
+1798765519 1500000 49951 50782
+1798765520 1500000 49756 50489
+1798765521 1500000 50000 50782
+1798765522 1500000 49707 50489
+1798765523 1500000 49902 50733
+1798765524 1500000 49756 50391
+1798765525 1500000 49951 50537
+1798765526 1500000 49658 50391
+1798765527 1500000 49902 50684
+1798765528 1500000 49756 50537
+1798765529 1500000 49805 50635
+1798765530 1500000 49854 50684
+1798765531 1500000 49658 50586
+1798765532 1500000 49707 50440
+1798765533 1500000 49707 50440
+1798765534 1500000 49560 50391
+1798765535 1500000 49707 50440
+1798765536 1500000 49560 50342
+1798765537 1500000 49707 50586
+1798765538 1500000 49707 50391
+1798765539 1500000 49707 50440
+1798765540 1500000 49707 50342
+1798765541 1500000 49707 50440
+1798765542 1500000 49805 50489
+1798765543 1500000 49805 50586
+1798765544 1500000 49756 50489
+1798765545 1500000 49707 50391
+1798765546 1500000 49609 50342
+1798765547 1500000 49707 50391
+1798765548 1500000 49756 50391
+1798765549 1500000 49609 50391
+1798765550 1500000 49658 50244
+1798765551 1500000 49756 50440
+1798765552 1500000 49609 50293
+1798765553 1500000 49805 50391
+1798765554 1500000 49756 50440
+1798765555 1500000 49805 50440
+1798765556 1500000 49707 50244
+1798765557 1500000 49707 50440
+1798765558 1500000 49756 50342
+1798765559 1500000 49560 50391
+1798765560 1500000 49756 50537
+1798765561 1500000 49707 50489
+1798765562 1500000 49609 50293
+1798765563 1500000 49707 50195
+1798765564 1500000 49512 50244
+1798765565 1500000 49609 50391
+1798765566 1500000 49609 50195
+1798765567 1500000 49512 50147
+1798765568 1500000 49609 50244
+1798765569 1500000 49512 50244
+1798765570 1500000 49609 50244
+1798765571 1500000 49512 50195
+1798765572 1500000 49560 50244
+1798765573 1500000 49463 50293
+1798765574 1500000 49560 50293
+1798765575 1500000 49560 50293
+1798765576 1500000 49609 50342
+1798765577 1500000 49609 50244
+1798765578 1500000 49707 50489
+1798765579 1500000 49609 50537
+1798765580 1500000 49658 50489
+1798765581 1500000 49707 50293
+1798765582 1500000 49609 50195
+1798765583 1500000 49609 50244
+1798765585 1500000 49512 50293
+1798765586 1500000 49609 50293
+1798765587 1500000 49414 50342
+1798765588 1500000 49560 50293
+1798765589 1500000 49560 50293
+1798765590 1500000 49512 50244
+1798765591 1500000 49609 50195
+1798765592 1500000 49658 50244
+1798765593 1500000 49658 50440
+1798765594 1500000 49658 50440
+1798765595 1500000 49512 50244
+
+## still.sh (board-side helper)
+#!/bin/sh
+# still.sh <set> <mode> <overlay> <frames>: one untimed run for a KVM picture
+sh precompose-board-conditions.sh snapshot >stills/$1.before.txt
+echo "start uptime=$(cut -d' ' -f1 /proc/uptime) date=$(date -u +%FT%TZ)" >stills/$1.time
+taskset -c 0 ./drm-harness --device /dev/dri/card0 --source kernel-lease --planes= --precompose --blend-mode $2 --overlay $3 --frame-records --frames $4 rotate >stills/still-$1.log 2>stills/still-$1.err
+echo "exit=$? end uptime=$(cut -d' ' -f1 /proc/uptime)" >>stills/$1.time
+sh precompose-board-conditions.sh snapshot >stills/$1.after.txt
+
+## stills/opinplace.before.txt
+date=Fri Jan  1 01:08:19 UTC 2027
+policy0.related_cpus=0 1
+policy0.scaling_governor=schedutil
+policy0.scaling_available_governors=ondemand userspace performance schedutil 
+policy0.scaling_cur_freq=1500000
+policy0.cpuinfo_cur_freq=1500000
+policy0.scaling_min_freq=1200000
+policy0.scaling_max_freq=1500000
+thermal_zone0.type=soc-thermal
+thermal_zone0.temp=48095
+thermal_zone1.type=cpu-thermal
+thermal_zone1.temp=48730
+
+## stills/opinplace.time
+start uptime=4072.35 date=2027-01-01T01:08:19Z
+exit=0 end uptime=4133.20
+
+## stills/opinplace.after.txt
+date=Fri Jan  1 01:09:20 UTC 2027
+policy0.related_cpus=0 1
+policy0.scaling_governor=schedutil
+policy0.scaling_available_governors=ondemand userspace performance schedutil 
+policy0.scaling_cur_freq=1500000
+policy0.cpuinfo_cur_freq=1500000
+policy0.scaling_min_freq=1200000
+policy0.scaling_max_freq=1500000
+thermal_zone0.type=soc-thermal
+thermal_zone0.temp=49658
+thermal_zone1.type=cpu-thermal
+thermal_zone1.temp=50440
+
+## stills/opdirect.before.txt
+date=Fri Jan  1 01:09:20 UTC 2027
+policy0.related_cpus=0 1
+policy0.scaling_governor=schedutil
+policy0.scaling_available_governors=ondemand userspace performance schedutil 
+policy0.scaling_cur_freq=1500000
+policy0.cpuinfo_cur_freq=1500000
+policy0.scaling_min_freq=1200000
+policy0.scaling_max_freq=1500000
+thermal_zone0.type=soc-thermal
+thermal_zone0.temp=49951
+thermal_zone1.type=cpu-thermal
+thermal_zone1.temp=50782
+
+## stills/opdirect.time
+start uptime=4133.65 date=2027-01-01T01:09:20Z
+exit=0 end uptime=4167.07
+
+## stills/opdirect.after.txt
+date=Fri Jan  1 01:09:54 UTC 2027
+policy0.related_cpus=0 1
+policy0.scaling_governor=schedutil
+policy0.scaling_available_governors=ondemand userspace performance schedutil 
+policy0.scaling_cur_freq=1500000
+policy0.cpuinfo_cur_freq=1500000
+policy0.scaling_min_freq=1200000
+policy0.scaling_max_freq=1500000
+thermal_zone0.type=soc-thermal
+thermal_zone0.temp=49170
+thermal_zone1.type=cpu-thermal
+thermal_zone1.temp=50049
+
+## stills/pminplace.before.txt
+date=Fri Jan  1 01:09:55 UTC 2027
+policy0.related_cpus=0 1
+policy0.scaling_governor=schedutil
+policy0.scaling_available_governors=ondemand userspace performance schedutil 
+policy0.scaling_cur_freq=1500000
+policy0.cpuinfo_cur_freq=1500000
+policy0.scaling_min_freq=1200000
+policy0.scaling_max_freq=1500000
+thermal_zone0.type=soc-thermal
+thermal_zone0.temp=49756
+thermal_zone1.type=cpu-thermal
+thermal_zone1.temp=50684
+
+## stills/pminplace.time
+start uptime=4168.12 date=2027-01-01T01:09:55Z
+exit=0 end uptime=4201.38
+
+## stills/pminplace.after.txt
+date=Fri Jan  1 01:10:28 UTC 2027
+policy0.related_cpus=0 1
+policy0.scaling_governor=schedutil
+policy0.scaling_available_governors=ondemand userspace performance schedutil 
+policy0.scaling_cur_freq=1500000
+policy0.cpuinfo_cur_freq=1500000
+policy0.scaling_min_freq=1200000
+policy0.scaling_max_freq=1500000
+thermal_zone0.type=soc-thermal
+thermal_zone0.temp=49707
+thermal_zone1.type=cpu-thermal
+thermal_zone1.temp=50537
+
+## stills/pmshadows1.before.txt
+date=Fri Jan  1 01:10:29 UTC 2027
+policy0.related_cpus=0 1
+policy0.scaling_governor=schedutil
+policy0.scaling_available_governors=ondemand userspace performance schedutil 
+policy0.scaling_cur_freq=1500000
+policy0.cpuinfo_cur_freq=1500000
+policy0.scaling_min_freq=1200000
+policy0.scaling_max_freq=1500000
+thermal_zone0.type=soc-thermal
+thermal_zone0.temp=49805
+thermal_zone1.type=cpu-thermal
+thermal_zone1.temp=50684
+
+## stills/pmshadows1.time
+start uptime=4201.85 date=2027-01-01T01:10:29Z
+exit=0 end uptime=4219.39
+
+## stills/pmshadows1.after.txt
+date=Fri Jan  1 01:10:46 UTC 2027
+policy0.related_cpus=0 1
+policy0.scaling_governor=schedutil
+policy0.scaling_available_governors=ondemand userspace performance schedutil 
+policy0.scaling_cur_freq=1500000
+policy0.cpuinfo_cur_freq=1500000
+policy0.scaling_min_freq=1200000
+policy0.scaling_max_freq=1500000
+thermal_zone0.type=soc-thermal
+thermal_zone0.temp=49756
+thermal_zone1.type=cpu-thermal
+thermal_zone1.temp=50586
+
+## stills/pmshadows3.before.txt
+date=Fri Jan  1 01:10:47 UTC 2027
+policy0.related_cpus=0 1
+policy0.scaling_governor=schedutil
+policy0.scaling_available_governors=ondemand userspace performance schedutil 
+policy0.scaling_cur_freq=1500000
+policy0.cpuinfo_cur_freq=1500000
+policy0.scaling_min_freq=1200000
+policy0.scaling_max_freq=1500000
+thermal_zone0.type=soc-thermal
+thermal_zone0.temp=49805
+thermal_zone1.type=cpu-thermal
+thermal_zone1.temp=50733
+
+## stills/pmshadows3.time
+start uptime=4220.19 date=2027-01-01T01:10:47Z
+exit=0 end uptime=4237.09
+
+## stills/pmshadows3.after.txt
+date=Fri Jan  1 01:11:04 UTC 2027
+policy0.related_cpus=0 1
+policy0.scaling_governor=schedutil
+policy0.scaling_available_governors=ondemand userspace performance schedutil 
+policy0.scaling_cur_freq=1500000
+policy0.cpuinfo_cur_freq=1500000
+policy0.scaling_min_freq=1200000
+policy0.scaling_max_freq=1500000
+thermal_zone0.type=soc-thermal
+thermal_zone0.temp=49951
+thermal_zone1.type=cpu-thermal
+thermal_zone1.temp=50879
+
+## end state, display restore
+display-manager.service
+weston-graphical-session.service
+seatd-weston.service
+DISPLAY-GUARD restored seatd-weston.service active
+DISPLAY-GUARD restored weston-graphical-session.service active
+DISPLAY-GUARD restored display-manager.service active
+guard_exit=0
+active
+active
+active
+running
+date=Fri Jan  1 01:11:20 UTC 2027
+policy0.related_cpus=0 1
+policy0.scaling_governor=schedutil
+policy0.scaling_available_governors=ondemand userspace performance schedutil 
+policy0.scaling_cur_freq=1500000
+policy0.cpuinfo_cur_freq=1500000
+policy0.scaling_min_freq=1200000
+policy0.scaling_max_freq=1500000
+thermal_zone0.type=soc-thermal
+thermal_zone0.temp=49316
+thermal_zone1.type=cpu-thermal
+thermal_zone1.temp=50049
+cooling 0 0
+MODULES-SAME
+NO-REBOOT
+715
+752
+     37 icmp: detected local route for <address> during ICMP s
+
+## end state, after removing the work directory
+leftovers-checked
+schedutil
+active
+active
+active
+Fri Jan  1 01:11:28 UTC 2027
