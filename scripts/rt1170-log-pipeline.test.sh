@@ -18,7 +18,11 @@
 # trials per part from delay_eighths[], FOLLOW_CALLS and its Kconfig. Each app
 # also gets a run whose cycle counter stops partway, as its guard prints it,
 # which the tools must refuse. The latch probe also gets a run that ends status=ok without a figure,
-# which its report must accept.
+# which its report must accept. The blend check's cases, CRCs and repeats are
+# read from its src/vectors.h and places[], the vsync probe's constants from its
+# #defines and Kconfig, and the latch probe's trial sequence from its
+# TRIAL_FRAMES, EXTRA_FRAMES, SEQ_SEED and pick_extra(). The blend check has no
+# cycle counter, so it has no stopped-counter run.
 #
 # The latch probe's log is shortened: 2 trials per write offset in place of the
 # 50 and 100 of its Kconfig (about 300 kB on a board, inferred). The LCDIFv2
@@ -37,6 +41,8 @@
 #   capture -> rt1170-latch-report.py
 #   capture -> rt1170-lcdifv2-report.py
 #   capture -> rt1170-elcdif-underflow-report.py
+#   capture -> rt1170-blend-check-report.py
+#   capture -> rt1170-vsync-report.py
 here=$(cd "$(dirname "$0")" && pwd)
 repo=$(cd "$here/.." && pwd)
 command -v python3 >/dev/null 2>&1 || { echo "skip: python3 missing"; exit 0; }
@@ -463,7 +469,7 @@ def producer_log(noisy=(), stop=None):
 
 def define(app, name):
     """The number of a `#define name <n>[u]`."""
-    return int(app.table(r"\n#define %s (\d+)u?\b" % name, "#define " + name))
+    return int(app.table(r"\n#define %s +(\d+)u?\b" % name, "#define " + name))
 
 
 def frame_cases(app):
@@ -559,6 +565,24 @@ LATCH_REPS = 2
 LINE_NS = 14000
 
 
+def latch_extra(app, n_off):
+    """pick_extra() of the latch probe: which trials start a frame later."""
+    body = app.table(r"\bvoid pick_extra\([^)]*\)\n\{(.*?)\n\}", "pick_extra()")
+    rule = ("uint32_t x = SEQ_SEED, need = EXTRA_FRAMES; "
+            "for (size_t i = 0; i < n_off; i++) { x = x * 1103515245u + 12345u; "
+            "bool take = (x >> 16) % (n_off - i) < need; "
+            "extra[i] = take ? '1' : '0'; need -= take; } extra[n_off] = '\\0';")
+    if " ".join(body.split()) != rule:
+        sys.exit("FAIL: the latch probe's pick_extra() changed")
+    x, need, out = define(app, "SEQ_SEED"), define(app, "EXTRA_FRAMES"), ""
+    for i in range(n_off):
+        x = (x * 1103515245 + 12345) & 0xffffffff
+        take = (x >> 16) % (n_off - i) < need
+        out += "1" if take else "0"
+        need -= take
+    return out
+
+
 def latch_log(kind="figure", noisy=()):
     """One run; returns (bytes, LATCH-OFFSET lines). kind "figure": pass 1 and 2
     give a pair of offsets. "none": every write is taken at the next boundary,
@@ -587,8 +611,11 @@ def latch_log(kind="figure", noisy=()):
         app.line("LATCH-CAL vsync_after_done n=", define(app, "CAL_FRAMES"),
                  1000, 2000, 3000),
         app.line("LATCH-CAL crc_a=", 0x1234abcd, 0x4321dcba, 1, 1),
-        app.line("LATCH-CAL irq_latency_ns=%", 2000)]
+        app.line("LATCH-CAL irq_latency_ns=%", 2000),
+        app.line("LATCH-CAL poll_gap_ns_max=", 300)]
     offsets = 0
+    frames = define(app, "TRIAL_FRAMES")
+    frame = 1000  # number of the frame that ended at the last F1
 
     def lines_str(o):
         m = abs(o)
@@ -598,7 +625,7 @@ def latch_log(kind="figure", noisy=()):
     def run_pass(number, units):
         """units: offsets in 1/8 lines. Next up to -26, later from -8, one of
         each in between."""
-        nonlocal offsets
+        nonlocal offsets, frame
         rows, trials = [], []
         for o in units:
             ws = [o * LINE_NS // unit + rep * 1000 for rep in range(LATCH_REPS)]
@@ -610,8 +637,16 @@ def latch_log(kind="figure", noisy=()):
                         + tuple(got.count(c) for c in classes)
                         + (0, 0, ws[0], ws[-1]))
             trials.append((o, ws, got))
+        extra = latch_extra(app, len(units))
+        steps = [frames + int(c) for c in extra]
+        # parity[offset][even or odd f1][class]
+        parity = [[[0] * len(classes) for _ in range(2)] for _ in units]
+        f1s = []
         for rep in range(LATCH_REPS):
-            for o, ws, got in trials:
+            for i, (o, ws, got) in enumerate(trials):
+                frame += steps[i]
+                f1s.append(frame)
+                parity[i][frame % 2][classes.index(got[rep])] += 1
                 cur, crc = (("AAB", "AAB") if got[rep] == "later"
                             else ("ABB", "ABB"))
                 lines.append(
@@ -619,8 +654,24 @@ def latch_log(kind="figure", noisy=()):
                               ws[rep], ws[rep] - 500)
                     + app.start("%d", ws[rep] + 500)
                     + app.line(" cur=", cur, crc, got[rep]))
+        lines.append(app.line("LATCH-SEQ ", number, define(app, "SEQ_SEED"),
+                              frames, extra, sum(steps), f1s[0], f1s[-1]))
         for row in rows:
             lines.append(app.line("LATCH-OFFSET ", *row))
+        dependent = 0
+        for o, (even, odd) in zip(units, parity):
+            text = app.start("LATCH-PARITY pass=%d o_lines=", number, lines_str(o))
+            for q, counts in (("even", even), ("odd", odd)):
+                for name, count in zip(classes, counts):
+                    text += app.start(" %s_%s=", q, name, count)
+            # parity_matters() of the app.
+            n, m = sum(even), sum(odd)
+            matters = n >= 2 and m >= 2 and any(
+                4 * abs(a * m - b * n) >= 3 * n * m for a, b in zip(even, odd))
+            lines.append(text + app.line(" depends=", matters))
+            dependent += matters
+        lines.append(app.line("LATCH-PARITY pass=%d dependent_offsets=", number,
+                              dependent))
         offsets += len(rows)
 
     status = "ok"
@@ -916,6 +967,97 @@ def underflow_log(noisy=(), stop=None):
     return end("ok")
 
 
+def blend_check_rows():
+    """(seed, rows) of the blend check's src/vectors.h; a row is (name, subset,
+    count, crc)."""
+    with open(os.path.join(board, "rt1170_blend_check", "src", "vectors.h")) as f:
+        text = re.sub(r"/\*.*?\*/", " ", f.read(), flags=re.S)
+    seed = int(re.search(r"#define BLEND_CHECK_SEED (0x\w+?)u", text).group(1), 16)
+    body = re.search(r"blend_check_cases\[\] = \{(.*?)\n\};", text, re.S).group(1)
+    rows = []
+    for row in re.findall(r"\{([^{}]*)\}", body):
+        f = [v.strip() for v in row.split(",") if v.strip()]
+        rows.append((f[0].strip('"'), f[5] == "1", int(f[-2], 0), int(f[-1], 0)))
+    return seed, rows
+
+
+def blend_check_log(noisy=()):
+    """One run in which every case gives the expected CRC and count; returns
+    (bytes, cases)."""
+    app = App("rt1170_blend_check")
+    seed, rows = blend_check_rows()
+    suffixes = re.findall(r'\{"([^"]*)", \w+_dst,', app.table(
+        r"\bplaces\[\] = \{(.*?)\n\};", "places[]"))
+    lines = app.boot() + [
+        app.line("BLEND-CHECK v1", BOARD, len(rows), seed, 1)]
+    cases = 0
+    for p, suffix in enumerate(suffixes):
+        for name, subset, count, crc in rows:
+            if p and not subset:
+                continue
+            lines.append(app.line("CHECK case=%s%s crc=%08x", name, suffix, crc,
+                                  crc, count, "ok"))
+            cases += 1
+    lines.append(app.line("CHECK-DONE status=%s", "ok", cases, 0))
+    return console(lines, noisy), cases
+
+
+def vsync_log(noisy=(), stop=False):
+    """One run; returns (bytes, intervals). Even intervals are 16000 us and odd
+    ones 16200 us, so the mean is 16100 us and the report sees them alternate.
+    stop: the cycle counter does not count in the start-up check, the app's
+    only guard against it."""
+    name = "rt1170_vsync_probe"
+    app = App(name)
+    intervals = kconfig_default(name, "VSYNC_PROBE_INTERVALS")
+    warmup = define(app, "WARMUP")
+    w, h = 720, 1280
+    # Devicetree: 62 MHz and 762 x 1308; the SoC divides 528 MHz by 9.
+    dt_hz, div, clocks = 62000000, 9, 762 * 1308
+    pll = 528000000
+    root = pll // div
+
+    def scale(n, mul, hz):
+        return (n * mul + hz // 2) // hz
+
+    ns_a = scale(clocks, 10**9, dt_hz)
+    ns_b = scale(clocks * div, 10**9, pll)
+    lines = [app.line("VSYNC-BOOT ")] + app.boot() + [
+        app.line("VSYNC-PROBE v1", BOARD, "himax,hx8394", w, h, intervals),
+        app.line("VSYNC-INFO display=", "display", 1, "panel", 1),
+        app.line("VSYNC-INFO core_hz=", HZ, HZ),
+        app.line("VSYNC-INFO lcdif_root_hz=", root, 4, div, clocks,
+                 scale(clocks, 10**9, root)),
+        app.line("VSYNC-INFO candidate_a_ns=", ns_a, ns_b, div),
+        app.line("VSYNC-INFO dwt_cycles_in_1ms_busy_wait=",
+                 0 if stop else HZ // 1000)]
+    if stop:
+        lines.append(app.line("VSYNC-ERROR DWT"))
+        lines.append(app.line("VSYNC-DONE status=%s", "fail"))
+        return console(lines, noisy), 0
+
+    # Cycles at 996 MHz of 16000 us and 16200 us; half are each.
+    low, high = 16000 * 996, 16200 * 996
+    mean = (low + high) // 2 * 1000 // 996  # ns
+    frames = warmup + intervals + 1
+    nearest, cand = min((("a", ns_a), ("b", ns_b)), key=lambda c: abs(mean - c[1]))
+    lines += [
+        app.line("VSYNC-INFO pattern"),
+        app.line("VSYNC-START ", warmup),
+        app.line("VSYNC-STOP ", frames, (frames - 1) * mean // 1000),
+        app.line("VSYNC-INFO writes=", frames, frames, 0),
+        # The lower of the two middle values is the median; half the
+        # intervals, the odd ones, are more than 1 % above it.
+        app.line("VSYNC-CYCLES ", low, low, high, HZ, intervals // 2),
+        app.line("VSYNC intervals=", intervals, low // 996, low // 996,
+                 high // 996),
+        app.line("VSYNC-PARITY ", low * 1000 // 996, high * 1000 // 996, mean),
+        app.line("VSYNC-NEAREST ", nearest, cand, mean,
+                 scale(abs(mean - cand), 10**6, cand)),
+        app.line("VSYNC-DONE status=%s", "ok")]
+    return console(lines, noisy), intervals
+
+
 # --- the tools ---------------------------------------------------------------
 
 def capture(name, data, done, timeout="30"):
@@ -991,6 +1133,8 @@ FRAME = "scripts/rt1170-frame-bench-report.py"
 LATCH = "scripts/rt1170-latch-report.py"
 LCDIFV2 = "scripts/rt1170-lcdifv2-report.py"
 UNDERFLOW = "scripts/rt1170-elcdif-underflow-report.py"
+CHECKREP = "scripts/rt1170-blend-check-report.py"
+VSYNC = "scripts/rt1170-vsync-report.py"
 DATED = ("--date", "2026-12-30")
 CASE = r"\| (64x64|256x256|1920x120|1920x1080|960x540)-"
 
@@ -1179,6 +1323,16 @@ check("| latch.log | 1 | -55000 | -14000 | - |" in text
       and "| latch.log | 2 | -44500 | -14000 | - |" in text
       and "| latch.log | 2 | 42500 | 2000 | the frame-done event |" in text,
       "latch report: result lines and g from the fine pass")
+# The parity section lists the offsets that were next in only some trials: -2
+# lines of pass 1 and five of pass 2. A report that found no parity lines says so.
+section = text.split("## Even and odd frames")[-1].split("\n## ")[0]
+listed = re.findall(r"^\| latch\.log \| ([12]) \| (-?\d+\.\d{3}) \| [01] of \d "
+                    r"\| [01] of \d \| no \|$", section, re.M)
+check(got.count(b"LATCH-SEQ ") == 2 and got.count(b"LATCH-PARITY ") == 37
+      and listed == [("1", "-2.000"), ("2", "-2.875"), ("2", "-2.500"),
+                     ("2", "-2.125"), ("2", "-1.750"), ("2", "-1.375")]
+      and "has no LATCH-SEQ" not in text,
+      "latch report: the parity section, 6 offsets listed")
 
 data, count = latch_log("none")
 rc, path, got = capture("latch-none", data, "LATCH-DONE")
@@ -1234,6 +1388,35 @@ check("**(a) holds:**" in text and "**The path exists:**" in text
       and "follow-short: not_latched_by_seq=20,0,0,0,0: the second write waited"
       in text, "underflow report: readings of parts 1, 3 and 4")
 
+data, count = blend_check_log(noisy=("BLEND-CHECK",))
+rc, check_path, got = capture("blend-check", data, "CHECK-DONE")
+seed_rows = blend_check_rows()[1]
+subset = sum(r[1] for r in seed_rows)
+check(rc == 0 and got == data and count == len(seed_rows) + 2 * subset,
+      "blend check: capture exit 0, every case and its two repeats of the subset")
+check_boot("blend check", got)
+rc, text = tool(CHECKREP, *DATED, check_path)
+check(rc == 0 and "**Verdict: pass.** All %d cases" % count in text
+      and "| SDRAM | none | %d | %d | 0 |" % (len(seed_rows), len(seed_rows)) in text
+      and "| DTCM | `.dtcm` | %d | %d | 0 |" % (subset, subset) in text
+      and "| OCRAM | `.ocram` | %d | %d | 0 |" % (subset, subset) in text
+      and "Board target: `%s`." % BOARD in text,
+      "capture -> blend check report: exit 0, verdict pass, cases per memory")
+
+data, count = vsync_log(noisy=("VSYNC-PROBE",))
+rc, vsync_path, got = capture("vsync", data, "VSYNC-DONE")
+check(rc == 0 and got == data and count == 600,
+      "vsync probe: capture exit 0, 600 intervals")
+check_boot("vsync probe", got)
+rc, text = tool(VSYNC, *DATED, vsync_path)
+check(rc == 0 and "# RT1170 vsync probe, 2026-12-30" in text
+      and "**The interval alternates between frames**" in text
+      and "| all measured intervals | 16100.000 |" in text
+      and "| even intervals (0, 2, ...) | 16000.000 |" in text
+      and "| odd intervals (1, 3, ...) | 16200.000 |" in text
+      and "Nearest: **" in text,
+      "capture -> vsync report: exit 0, both parities and the mean")
+
 # --- dates in 2027 -----------------------------------------------------------
 
 # The board sessions may run in 2027: the same captures through every tool that
@@ -1254,7 +1437,9 @@ for label, args in (("engine", (EP, engine_path)),
                     ("frame", (FRAME, frame_path)),
                     ("latch", (LATCH, latch_path)),
                     ("LCDIFv2", (LCDIFV2, lcdifv2_path)),
-                    ("underflow", (UNDERFLOW, underflow_path))):
+                    ("underflow", (UNDERFLOW, underflow_path)),
+                    ("blend check", (CHECKREP, check_path)),
+                    ("vsync", (VSYNC, vsync_path))):
     rc, text = tool(args[0], "--date", new_year, args[1])
     check(rc == 0 and new_year in text and "2026-" not in text,
           "2027: %s report dated %s" % (label, new_year))
@@ -1270,6 +1455,7 @@ for name, (data, count), done, want in (
         ("producer", producer_log(stop=4), "PRODUCER-DONE", 4),
         ("frame", frame_log(stop=3), "FRAME-DONE", 3),
         ("latch", latch_log("stopped"), "LATCH-DONE", 0),
+        ("vsync", vsync_log(stop=True), "VSYNC-DONE", 0),
         ("lcdifv2", lcdifv2_log(stop=3), "LCDIFV2-DONE", 3),
         # 20 flag trials and 5 control trials.
         ("underflow", underflow_log(stop=5), "ELCDIF-UF-DONE", 25)):
@@ -1300,7 +1486,9 @@ for label, why, args in (
         ("LCDIFv2 report", "cycle counter stopped",
          (LCDIFV2,) + DATED + (stopped["lcdifv2"],)),
         ("underflow report", "cycle counter stopped",
-         (UNDERFLOW,) + DATED + (stopped["underflow"],))):
+         (UNDERFLOW,) + DATED + (stopped["underflow"],)),
+        ("vsync report", "DWT CYCCNT does not count",
+         (VSYNC,) + DATED + (stopped["vsync"],))):
     rc, text = tool(*args)
     check(rc == 1 and text == "" and why in tool.err,
           "stopped-counter log refused: " + label)
@@ -1370,7 +1558,9 @@ for name, data, done in (("blend", blend_log()[0], b"BENCH-DONE"),
                          ("frame", frame_log()[0], b"FRAME-DONE"),
                          ("latch", latch_log()[0], b"LATCH-DONE"),
                          ("lcdifv2", lcdifv2_log()[0], b"LCDIFV2-DONE"),
-                         ("underflow", underflow_log()[0], b"ELCDIF-UF-DONE")):
+                         ("underflow", underflow_log()[0], b"ELCDIF-UF-DONE"),
+                         ("blend-check", blend_check_log()[0], b"CHECK-DONE"),
+                         ("vsync", vsync_log()[0], b"VSYNC-DONE")):
     data = data[:data.index(done)]
     rc, cuts[name], got = capture("cut-" + name, data, done.decode(), "2")
     check(rc == 2 and got == data,
@@ -1387,6 +1577,8 @@ for label, args in (
         ("producer report", (EP,) + DATED + (cuts["producer"],)),
         ("frame report", (FRAME,) + DATED + (cuts["frame"],)),
         ("latch report", (LATCH,) + DATED + (cuts["latch"],)),
+        ("blend check report", (CHECKREP,) + DATED + (cuts["blend-check"],)),
+        ("vsync report", (VSYNC,) + DATED + (cuts["vsync"],)),
         ("LCDIFv2 report", (LCDIFV2,) + DATED + (cuts["lcdifv2"],))):
     rc, text = tool(*args)
     check(rc == 1 and text == "", "truncated log refused: " + label)
