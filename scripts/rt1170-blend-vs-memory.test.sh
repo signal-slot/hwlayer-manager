@@ -44,7 +44,7 @@ case_lines() {
 
 # mem_line REGION OP BYTES CYCLES
 mem_line() {
-	echo "MEM case=$1-$2-$3 region=$1 op=$2 bytes=$3 cycles_min=$4 cycles_median=$4 cycles_max=$4"
+	echo "MEM case=$1-$2-$3 region=$1 op=$2 bytes=$3 cycles_min=$4 cycles_median=$4 cycles_max=$4 ns_median=$4"
 }
 
 {
@@ -90,7 +90,8 @@ refused "failed blend log" "$tmp/fail-blend.log" "$tmp/mem.log" "reported a fail
 sed 's/^MEM-DONE status=ok/MEM-DONE status=fail/' "$tmp/mem.log" >"$tmp/fail-mem.log"
 refused "failed mem log" "$tmp/blend.log" "$tmp/fail-mem.log" "reported a failure"
 
-sed 's/core_hz=1000000000/core_hz=996000000/' "$tmp/mem.log" >"$tmp/clock.log"
+# One Hz less: ns_median still agrees with the cycles at this core_hz.
+sed 's/core_hz=1000000000/core_hz=999999999/' "$tmp/mem.log" >"$tmp/clock.log"
 refused "different clocks" "$tmp/blend.log" "$tmp/clock.log" "different core clocks"
 
 grep -v 'region=dtcm' "$tmp/mem.log" | sed 's/cases=6/cases=5/' >"$tmp/nodtcm.log"

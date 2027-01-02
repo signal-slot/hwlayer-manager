@@ -90,11 +90,11 @@ end with `SYNC-DONE status=fail cases=0 errors=1`:
 
 `host/summary.py` refuses both logs (exit 1) and repeats the error lines.
 
-## Emulated run, 2026-12-31
+## Emulated run, 2027-01-02
 
 Zephyr v4.5.0, Zephyr SDK 1.0.1, QEMU 8.2.2 (`1:8.2.2+ds-0ubuntu1.20`). The
 build exited 0 without warnings. The console output, below a header that marks
-it as emulated, is in [`qemu-run-2026-12-31.txt`](qemu-run-2026-12-31.txt). It
+it as emulated, is in [`qemu-run-2027-01-02.txt`](qemu-run-2027-01-02.txt). It
 ends with:
 
 ```
@@ -106,15 +106,18 @@ for the six cases that write and `control=none` for the two empty ones.
 `covered`, `ranges`, `rect_lines` and `range_lines` are those of the table in
 the RT1170 README.
 
-That the check can fail was tried on a scratch copy of the source (not kept)
-whose `clean_ranges` left out the last range: `ranges=fail` in all six cases
-that write, `SYNC-DONE status=fail cases=2 errors=6`, and `host/summary.py`
-exited 1.
+The fake clock is 1 GHz, so here every `ns_median` equals its `cycles_median`:
+the run does not exercise the rounding.
+
+That the check can fail was tried on 2026-12-31 on a scratch copy of the source
+(not kept) whose `clean_ranges` left out the last range: `ranges=fail` in all six
+cases that write, `SYNC-DONE status=fail cases=2 errors=6`, and
+`host/summary.py` exited 1.
 
 One script reads this log, run from the repository root:
 
 ```sh
-python3 -I tests/board/rt1170_sync_bench/host/summary.py tests/board/mps2_an500_sync_bench/qemu-run-2026-12-31.txt
+python3 -I tests/board/rt1170_sync_bench/host/summary.py tests/board/mps2_an500_sync_bench/qemu-run-2027-01-02.txt
 ```
 
 It exits 0 with 8 rows of facts and 48 rows of times, and does not complain.

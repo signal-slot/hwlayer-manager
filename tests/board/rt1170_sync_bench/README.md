@@ -47,6 +47,9 @@ commands exit 0 with no compiler warning in the app. Link report:
 | `...@A/...` | 63760 B of 16 MB | 10384992 B of 64 MB | 32 KB of 256 KB | 256 KB of 512 KB | 257 KB of 512 KB |
 | `...@B/...` | 63952 B of 64 MB | 10384992 B of 64 MB | 32 KB of 256 KB | 256 KB of 512 KB | 257 KB of 512 KB |
 
+Host build of 2027-01-02, with `ns_median`: both commands exit 0, FLASH 63840 B
+(`@A`) and 64036 B (`@B`), RAM unchanged.
+
 ## Capture and summary
 
 `prj.conf` sets `CONFIG_BOOT_DELAY=45000`, so that the console can be attached
@@ -176,11 +179,18 @@ it proves that the result in memory is right, not that every range is needed.
 SYNC-BENCH v1 board=<target> core_hz=<n> clock_from=<m7_root|sys_clock> dcache=<on|off> icache=<on|off> dcache_bytes=<n> iterations=<n>
 SYNC-BENCH info ...                           clock, buffer addresses, ABI checks, DWT check
 SYNC-BENCH case=<name> dst=<mem> src=<mem> map=<mem> surface=<WxH> rect=<WxH> at=<x>,<y> covered=<n> alpha_px=<n> ranges=<n> rect_lines=<n> range_lines=<n>
-SYNC-BENCH time case=<name> op=<op> cycles_min=<n> cycles_median=<n> cycles_max=<n>          (six per case)
+SYNC-BENCH time case=<name> op=<op> cycles_min=<n> cycles_median=<n> cycles_max=<n> ns_median=<n>   (six per case)
 SYNC-BENCH check case=<name> rect=<ok|fail> ranges=<ok|fail> all=<ok|fail> control=<differs|same|none> crc=<hex>
 SYNC-BENCH error ...                          what failed
 SYNC-DONE status=<ok|fail> cases=<n> errors=<n>
 ```
+
+`ns_median` is `cycles_median` at `core_hz` in ns, rounded:
+`(cycles_median * 10^9 + core_hz / 2) / core_hz` in integers, as the other
+benches compute it. The app computes it after the last timed pass of a case. It
+is there so that a digit lost from either figure (or from `core_hz`) is noticed:
+`host/summary.py` refuses a line whose two values disagree. The minimum and the
+maximum have no ns form.
 
 `cases` counts the cases that completed with an ok check: 8 in a good run. The
 app stops before the first case, with `status=fail`, if `CE_ABI_CHECK_BLEND()`

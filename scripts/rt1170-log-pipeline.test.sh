@@ -234,6 +234,10 @@ def blend_log(offset=0, noisy=(), stop=None):
     return console(lines, noisy), emitted
 
 
+def ns_of(cycles):
+    return (cycles * 10**9 + HZ // 2) // HZ
+
+
 def mem_log(stop=None):
     """stop: the cycle counter stops after that many result lines."""
     app = App("rt1170_mem_bench")
@@ -257,7 +261,7 @@ def mem_log(stop=None):
             return
         med = size // 4 * per_word[op]
         lines.append(app.line("MEM case=", region, op, size, region, op, size,
-                              med - 100, med, med + 100))
+                              med - 100, med, med + 100, ns_of(med)))
         count += 1
 
     # main() and run_region() of the app.
@@ -311,7 +315,7 @@ def sync_log(stop=None):
                 continue
             for op, med in medians:
                 lines.append(app.line("SYNC-BENCH time ", name, op, med - 1000,
-                                      med, med + 1000))
+                                      med, med + 1000, ns_of(med)))
             lines.append(app.line("SYNC-BENCH check ", name, "ok", "ok", "ok",
                                   "differs" if part else "none", 0x1234abcd))
             count += 1

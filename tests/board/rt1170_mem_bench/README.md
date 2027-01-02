@@ -35,6 +35,9 @@ commands exit 0 with no compiler warning in the app. Link report:
 | `...@A/...` | 46972 B of 16 MB | 4202048 B of 64 MB | 256 KB of 256 KB | 128 KB of 512 KB | 128 KB of 512 KB |
 | `...@B/...` | 47168 B of 64 MB | 4202048 B of 64 MB | 256 KB of 256 KB | 128 KB of 512 KB | 128 KB of 512 KB |
 
+Host build of 2027-01-02, with `ns_median`: both commands exit 0, FLASH 47060 B
+(`@A`) and 47256 B (`@B`), RAM unchanged.
+
 The two DTCM buffers fill the whole 256 KiB of the devicetree. That the board's
 FlexRAM split really gives that much is not checked from source
 (`docs/rt1170-cm7-memory-source.md` §1); if it does not, the DTCM cases fault.
@@ -129,10 +132,17 @@ after a compiler change.
 ```
 MEM-BENCH v1 board=<target> core_hz=<n> clock_from=<m7_root|sys_clock> dcache=<on|off> icache=<on|off> dcache_bytes=<n> iterations=<n>
 MEM-INFO ...                                  buffer addresses, DWT check
-MEM case=<region>-<op>-<bytes> region=<r> op=<op> bytes=<n> cycles_min=<n> cycles_median=<n> cycles_max=<n>
+MEM case=<region>-<op>-<bytes> region=<r> op=<op> bytes=<n> cycles_min=<n> cycles_median=<n> cycles_max=<n> ns_median=<n>
 MEM-ERROR ...                                 what failed
 MEM-DONE status=<ok|fail> cases=<n> errors=<n>
 ```
+
+`ns_median` is `cycles_median` at `core_hz` in ns, rounded:
+`(cycles_median * 10^9 + core_hz / 2) / core_hz` in integers, as the other
+benches compute it. The app computes it after the last timed pass of a case. It
+is there so that a digit lost from either figure (or from `core_hz`) is noticed:
+`host/summary.py` refuses a line whose two values disagree. The minimum and the
+maximum have no ns form.
 
 [`host/summary.py`](host/summary.py) (standard library only) turns a captured
 log into a Markdown table with cycles per word and MB/s (10^6 bytes) from the
@@ -144,7 +154,8 @@ python3 -I tests/board/rt1170_mem_bench/host/summary.py console.log
 
 It exits 1, with nothing on stdout, for a log that is incomplete (no header, no
 `MEM-DONE`, fewer case lines than `cases=`), failed (`MEM-ERROR`,
-`status=fail`) or inconsistent (a garbled or repeated line, two runs), and 2
+`status=fail`) or inconsistent (a garbled or repeated line, two runs, an
+`ns_median` that is not `cycles_median` at `core_hz`), and 2
 for usage or a read error. Its test uses **synthetic** logs written by hand:
 
 ```sh

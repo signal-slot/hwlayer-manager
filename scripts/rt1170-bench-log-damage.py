@@ -115,7 +115,7 @@ DIGIT_LIMITS = [
     ("(engine)", r"ENGINE-INFO at=end", "main_stack_size main_stack_unused", "stack figures"),
     ("(producer)", r"PRODUCER-BENCH ", "board iterations", "board name and iteration count"),
     ("frame-bench-report", r"FRAME-INFO app=", "board", "board name"),
-    ("mem_bench", r"MEM-BENCH ", "board core_hz dcache_bytes iterations", "header facts"),
+    ("mem_bench", r"MEM-BENCH ", "board dcache_bytes iterations", "header facts"),
     ("mem_bench", r"MEM case=", "cycles_min", "a smaller minimum"),
     ("sync_bench", r"SYNC-BENCH v1 ", "board dcache_bytes iterations", "header facts"),
     ("sync_bench", r"SYNC-BENCH time ", "cycles_min", "a smaller minimum"),

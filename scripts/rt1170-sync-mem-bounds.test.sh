@@ -198,7 +198,7 @@ for app, rows in (("mem", MEM), ("sync", SYNC)):
 
     # The committed emulator log parses; its board is not judged.
     emu = os.path.join(root, "tests", "board", "mps2_an500_%s_bench" % app,
-                       "qemu-run-2026-12-31.txt")
+                       "qemu-run-2027-01-02.txt")
     rc, out, err = run(emu)
     expect("%s emulator log parses, no row judged" % app,
            rc == 1 and not err and set(rows_of(out, sync).values()) == {"not judged"}
