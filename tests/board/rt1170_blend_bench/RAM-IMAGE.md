@@ -92,10 +92,14 @@ image is not the figure of the flash build's case of the same size.** Quote it
 with the `.code-itcm` suffix of its name, and do not put it in a table or a
 budget as a flash-code figure.
 
-Because of the suffix,
 [`rt1170-blend-bounds.py`](../../../scripts/rt1170-blend-bounds-README.md)
-finds `no bound` for every case and exits 1: the bounds were worked out for the
-flash build. That is not a failed run.
+compares the `.code-itcm` cases with bounds of their own
+([section 13 of the expectation page](../../../docs/rt1170-blend-expectation.md)),
+never with the flash build's. Run it on the console log:
+`python3 -I scripts/rt1170-blend-bounds.py LOG`, from the repository root. **Read
+the log's `CACHE` line first:** the script does not, and with the D-cache off any
+case of this image can stay inside. Exit 0 means that every case is inside, which
+is plausible and not confirmed.
 
 ## Load and capture: not run on a board
 

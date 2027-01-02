@@ -111,6 +111,7 @@ first in `main()`, which busy-waits until 45000 ms of uptime (read from source).
 | latch-probe | 45 s of uptime | `LATCH-BOOT`, display driver messages, Zephyr's two lines |
 | lcdifv2-latch-probe | 45 s of uptime | the probe's boot line, display driver messages, Zephyr's two lines |
 | elcdif-underflow-probe | 45 s of uptime | `ELCDIF-UF-BOOT`, display driver messages, Zephyr's two lines |
+| event-delay | 45 s of uptime | `EVENT-DELAY-BOOT`, display driver messages, Zephyr's two lines |
 | tcm-bench (both images) | 45 s of uptime | Zephyr's two lines |
 
 - Zephyr's own wait for `CONFIG_BOOT_DELAY` is one `k_busy_wait` before `main`
@@ -124,7 +125,7 @@ first in `main()`, which busy-waits until 45000 ms of uptime (read from source).
 
 On the console, with each line's text from the source (**not seen on a board**):
 
-1. The four display probes only: their boot line (for example `LATCH-BOOT ...`)
+1. The four display probes and event-delay only: their boot line (for example `LATCH-BOOT ...`)
    and any errors their display drivers print while they start.
 2. `***** delaying boot 45000ms (per build configuration) *****` (read from source)
 3. About 1.9 s of silence (inferred).
@@ -331,8 +332,19 @@ python3 -I scripts/rt1170-blend-bench-report.py "$OUT/blend-bench-ram.log"
 python3 -I scripts/rt1170-clock-check.py "$OUT/blend-bench-ram.log" "$OUT/blend-bench-ram.times"
 ```
 
-Expected: `BENCH-DONE status=ok errors=0`, 15 cases. The blend bounds script has
-no bound for any `.code-itcm` case and exits 1; that is not a failed run.
+Expected: `BENCH-DONE status=ok errors=0`, 15 cases. Then the
+[blend bounds](../scripts/rt1170-blend-bounds-README.md). **Read the `CACHE` line
+first:** the script does not, and with the D-cache off any case of this image can
+stay inside.
+
+```sh
+grep -a 'CACHE dcache=' "$OUT/blend-bench-ram.log"
+python3 -I scripts/rt1170-blend-bounds.py "$OUT/blend-bench-ram.log"
+```
+
+Exit 0: every case is inside (plausible, not confirmed). Exit 1: a case is not;
+explain it (step 7g). Exit 2: usage or read error, or a log or page that does not
+parse.
 
 ## 5. Flash, power-cycle, attach, capture
 
@@ -376,9 +388,9 @@ time to attach is not measured. The power cycle was the reset, so **do nothing
 at `ready`**.
 
 - **Every app:** the capture must be running within 45 s of power-on.
-- **The four display probes** (vsync, latch, LCDIFv2, eLCDIF underflow): their
-  boot line and the display drivers' messages come before the wait (step 1), so
-  expect to lose them (inferred).
+- **The four display probes** (vsync, latch, LCDIFv2, eLCDIF underflow) and
+  **event-delay**: their boot line and the display drivers' messages come before
+  the wait (step 1), so expect to lose them (inferred).
 
 The capture, on the board's console (**not run on a board**):
 
@@ -412,6 +424,9 @@ two inverse buffers, not a fault.
 0.25 MB (inferred): use 600 s. Both flicker a block at the top left of an
 attached panel.
 
+**Event-delay:** `--done EVENT-DELAY-DONE --timeout 300`. Its README expects
+about 80 s from reset to the last line (inferred).
+
 **If the header line is missing, power-cycle and try again**: attach, and
 capture into a new file. The same way gives a repeat. If the attach keeps taking
 longer than the 45 s wait, record the loss and report it.
@@ -429,8 +444,9 @@ Exit 0: agrees within the limit it prints. Exit 1: it does not, so the ns figure
 are suspect; repeat the run before concluding. Exit 2: it cannot tell, for
 example a run under about 10 s between the two lines (not a failure), or a
 missing or repeated line. blend-check, mem-bench and sync-bench print no such
-pair. The script does not read the vsync or underflow probe; their READMEs say
-what their logs offer, and the times file holds the arrival times.
+pair. The script does not read the vsync or underflow probe, nor event-delay;
+their READMEs say what their logs offer, and the times file holds the arrival
+times.
 
 | App | Header line starts with | A log that misses lines |
 |---|---|---|
@@ -446,6 +462,7 @@ what their logs offer, and the times file holds the arrival times.
 | latch-probe | `LATCH-BOOT` | `LATCH-BOOT` alone may be lost. Without `LATCH-PROBE v1` the report script refuses; without the `LATCH-INFO` lines it may say `not in the log` for the core clock or underflow figures: rerun |
 | lcdifv2-latch-probe | see its README | its boot line may be lost; its report script refuses a log without the other lines it needs: rerun |
 | elcdif-underflow-probe | `ELCDIF-UF-BOOT` | `ELCDIF-UF-BOOT` may be lost. The report script refuses a log without the other lines it needs: rerun |
+| event-delay | `EVENT-DELAY-BOOT` | `EVENT-DELAY-BOOT` may be lost. The report script refuses a log without the other lines it needs: rerun |
 
 Capture exit codes: 0 `status=ok`; 1 another status; 2 timeout, lost port or
 setup error. An existing `--out` file is refused; keep failed logs and use a new
@@ -484,6 +501,7 @@ use. The `--done` prefix is the first word of the done line.
 | [rt1170_latch_probe](../tests/board/rt1170_latch_probe/README.md) (latch) | `@<rev>`; default shield `rk055hdmipi4ma0`, add `--shield rk055hdmipi4m` for that panel label (own directory) | `LATCH-DONE status=ok`, 600 | 2200 `LATCH-TRIAL` lines with the default repeats when both passes run | `latch-probe` |
 | [rt1170_lcdifv2_latch_probe](../tests/board/rt1170_lcdifv2_latch_probe/README.md) (latch) | `@<rev>`, `--shield rk055hdmipi4ma0` only (also the default) | `LCDIFV2-DONE status=ok`, 900 | see its README | `lcdifv2-latch` |
 | [rt1170_elcdif_underflow_probe](../tests/board/rt1170_elcdif_underflow_probe/README.md) (latch) | `@<rev>`, `--shield rk055hdmipi4ma0` (also the default) | `ELCDIF-UF-DONE status=ok`, 600 | `cases=980` with the defaults | `elcdif-underflow` |
+| [rt1170_event_delay](../tests/board/rt1170_event_delay/README.md) (latch) | `@<rev>`; default shield `rk055hdmipi4ma0`, add `--shield rk055hdmipi4m` for that panel label (own directory) | `EVENT-DELAY-DONE status=ok`, 300 | 3 `EVENT-DELAY-RUN` and 14 `EVENT-DELAY-CASE` lines | `event-delay` |
 
 If the underflow probe's display does not start or its first writes hang, its
 README gives a build with `-- -DCONFIG_MCUX_ELCDIF_FB_NUM=2`. The hello app
@@ -600,6 +618,17 @@ Read each script's page before quoting it
 [underflow](../scripts/rt1170-elcdif-underflow-report-README.md)). For all four,
 a run that ended `status=ok` does not by itself mean that a result was found.
 
+Event-delay ([report script](../scripts/rt1170-event-delay-report-README.md);
+the session's page is `docs/rt1170-event-delay.md`):
+
+```sh
+python3 -I scripts/rt1170-event-delay-report.py --date DAY "$OUT/event-delay.log" > "$OUT/event-delay.md"
+```
+
+Its times count from the frame-done handler, not from the latch; the
+[app's README](../tests/board/rt1170_event_delay/README.md#what-part-of-d-this-measures)
+says how to add the offset, and how not to count it twice.
+
 ### 7g. Checks against the expected bounds
 
 **Read the log's `CACHE` line first: neither bounds script reads it.** A run with
@@ -615,7 +644,8 @@ python3 -I scripts/rt1170-frame-bounds.py "$OUT/frame-bench.log"
 ```
 
 - [Blend bounds](../scripts/rt1170-blend-bounds-README.md): give it the console
-  log, which states the clock. tcm-bench and RAM-image cases have no bound.
+  log, which states the clock. tcm-bench cases have no bound. The RAM image of
+  blend-bench has bounds of its own (step 4a).
 - [Frame, engine and producer bounds](../scripts/rt1170-frame-bounds-README.md):
   one log per call.
 - Exit 1 is a finding to explain, not a failed board. Inside the bounds is
