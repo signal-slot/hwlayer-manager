@@ -153,10 +153,11 @@ bench uses. Blocks are in execution order; addresses are those of the image.
 - **Loads:** 12 of the 14 read the stack or structures on it; an `ldrd` counts
   once. The other two are the source and the destination pixel. The destination
   is read for opaque sources too.
-- **78, not 80:** [`composition-blend-thumbv7em-codegen.md`](composition-blend-thumbv7em-codegen.md)
-  counts 80 in a standalone build of the crate. A standalone build of today
-  still loads the constant 32767 twice per pixel (`movw`). The library linked
-  here keeps it in `lr`. The other instruction counts are the same.
+- **78, as on the codegen page:**
+  [`composition-blend-thumbv7em-codegen.md`](composition-blend-thumbv7em-codegen.md)
+  counts 78 too, for a standalone build of the crate. A build with
+  `--emit asm,link` loads the constant 32767 twice per pixel (`movw`) and counts
+  80. The library linked here keeps it in `lr`.
 
 A premultiplied case also rebuilds the coverage map. That scan costs 6
 instructions per transparent source pixel:
