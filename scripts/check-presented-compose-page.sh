@@ -83,6 +83,12 @@ elif fdate:
         fail(page, title[0], "title carries a second date %s that differs "
              "from the file name date" % other)
 
+def is_control(name):
+    # presented-modes-board-run.sh --tag writes control<tag>-run<N>.log
+    return name == "control" or (
+        modes and re.fullmatch(r"control[a-z0-9]*", name) is not None)
+
+
 # (2) raw directory, runs, metrics files
 raw = page[:-3] if page.endswith(".md") else page + ".raw"
 logs, runs, sets = [], [], {}
@@ -104,7 +110,7 @@ else:
                     break
             continue
         logs.append(name[:-4])
-        if m.group(1) != "control":
+        if not is_control(m.group(1)):
             runs.append(name[:-4])
             sets[m.group(1)] = sets.get(m.group(1), 0) + 1
     if outcome:
@@ -310,7 +316,7 @@ if not has(r"end[ -]state"):
     fail(page, 1, "no line recording the end state")
 
 # (8) control
-if "control" not in [log.rsplit("-run", 1)[0] for log in logs] and not has(
+if not any(is_control(log.rsplit("-run", 1)[0]) for log in logs) and not has(
         r"\bcontrol\b", r"not measured|not possible"):
     fail(page, 1, "no control-run<N>.log and no 'control' line saying "
          "'not measured' or 'not possible'")
