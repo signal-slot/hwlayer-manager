@@ -1,7 +1,8 @@
 #!/bin/sh
-# Check dated i.MX RT1170 pages. Two shapes, chosen by the file name:
+# Check i.MX RT1170 pages. Three shapes, chosen by the file name:
 #   rt1170-board-session-YYYY-MM-DD.md  (board facts of a session)
 #   rt1170-blend-bench-YYYY-MM-DD.md    (a blend-bench run)
+#   rt1170-<name>.md, names listed below (a results page)
 # Usage: sh scripts/check-rt1170-pages.sh <page.md>...
 # Output: 'ok' or one 'fail <file>:<line>: <reason>' line per problem.
 # Exit 0 ok, 1 fail, 2 usage error. See check-rt1170-pages-README.md.
@@ -207,23 +208,32 @@ add_key() { # name, '<...>' placeholder pattern or .suffix
     esac
 }
 
+link_hits() { # page: one '<line>:<link>' line per link or reference definition
+    grep -noE '\]\([^)]*\)' "$1"
+    grep -nE '^[[:space:]]*\[[^]]+\]:' "$1"
+}
+
+link_target() { # '<line>:<link>': sets $at and $target
+    at=${1%%:*}
+    target=${1#*:}
+    case $target in
+    ']('*) target=${target#??}; target=${target%)} ;;
+    *) target=${target#*]:} ;;
+    esac
+    trim "$target"
+    target=${t%% *}
+    target=${target%%#*}
+    target=${target#<}
+    target=${target%>}
+}
+
 logs() { # page: check every linked rt1170-blend-bench/bench-*.log
     pdir=.
     case $1 in */*) pdir=${1%/*} ;; esac
     seen=$nl
     while IFS= read -r hit; do
         [ -n "$hit" ] || continue
-        at=${hit%%:*}
-        target=${hit#*:}
-        case $target in
-        ']('*) target=${target#??}; target=${target%)} ;;
-        *) target=${target#*]:} ;;
-        esac
-        trim "$target"
-        target=${t%% *}
-        target=${target%%#*}
-        target=${target#<}
-        target=${target%>}
+        link_target "$hit"
         case ${target##*/} in bench-*.log) ;; *) continue ;; esac
         case ${target%/*} in rt1170-blend-bench | */rt1170-blend-bench) ;; *) continue ;; esac
         log=$pdir/$target
@@ -246,7 +256,7 @@ logs() { # page: check every linked rt1170-blend-bench/bench-*.log
             fail "$1" "$at" "linked log $target is not accepted by precompose-bench-summary.py: $out"
         fi
     done <<EOF
-$(grep -noE '\]\([^)]*\)' "$1"; grep -nE '^[[:space:]]*\[[^]]+\]:' "$1")
+$(link_hits "$1")
 EOF
 }
 
@@ -263,6 +273,68 @@ bench_page() { # page
     logs "$1"
 }
 
+valid_date() { # YYYY-MM-DD
+    case $1 in
+    ????-0[1-9]-0[1-9] | ????-0[1-9]-1[0-9] | ????-0[1-9]-2[0-8]) ;;
+    ????-1[0-2]-0[1-9] | ????-1[0-2]-1[0-9] | ????-1[0-2]-2[0-8]) ;;
+    ????-0[13-9]-29 | ????-0[13-9]-30 | ????-1[0-2]-29 | ????-1[0-2]-30) ;;
+    ????-0[13578]-31 | ????-1[02]-31) ;;
+    ??0[48]-02-29 | ??[2468][048]-02-29 | ??[13579][26]-02-29) ;;
+    0[48]00-02-29 | [2468][048]00-02-29 | [13579][26]00-02-29) ;;
+    *) return 1 ;;
+    esac
+}
+
+observed() { # page: at least one 'observed <date>' tag with a date that exists
+    while IFS= read -r hit; do
+        hit=${hit#*[Dd] }
+        valid_date "${hit%"${hit#??????????}"}" && return
+    done <<EOF
+$(grep -aoiE "(^|[^A-Za-z])observed $date_re(\$|[^0-9])" "$1")
+EOF
+    fail "$1" 1 "no 'observed <YYYY-MM-DD>' tag with a valid date"
+}
+
+to_fill() { # page
+    while IFS= read -r hit; do
+        [ -z "$hit" ] || fail "$1" "${hit%%:*}" "'TO FILL' line left over"
+    done <<EOF
+$(grep -anF 'TO FILL' "$1")
+EOF
+}
+
+raw_logs() { # page: at least one linked <page name>/*.log exists; scan each one
+    pdir=.
+    case $1 in */*) pdir=${1%/*} ;; esac
+    stem=${1##*/}
+    stem=${stem%.md}
+    seen=$nl
+    found=0
+    while IFS= read -r hit; do
+        [ -n "$hit" ] || continue
+        link_target "$hit"
+        target=${target#./}
+        case $target in "$stem"/*.log) ;; *) continue ;; esac
+        case ${target#"$stem"/} in */*) continue ;; esac
+        log=$pdir/$target
+        case $seen in *"$nl$log$nl"*) continue ;; esac
+        seen=$seen$log$nl
+        [ -f "$log" ] && [ -r "$log" ] || continue
+        found=1
+        privacy "$log"
+    done <<EOF
+$(link_hits "$1")
+EOF
+    [ "$found" -eq 1 ] ||
+        fail "$1" 1 "no link to a raw log that exists in $stem/ ($stem/<name>.log)"
+}
+
+results_page() { # page
+    observed "$1"
+    to_fill "$1"
+    raw_logs "$1"
+}
+
 for f in "$@"; do
     base=${f##*/}
     shape=
@@ -275,19 +347,27 @@ for f in "$@"; do
         shape=bench
         fdate=${base#rt1170-blend-bench-}
         ;;
+    rt1170-blend-bench-runs.md | rt1170-probes.md | rt1170-sync-bench.md | \
+        rt1170-engine-producer-bench.md | rt1170-latch-probe.md | \
+        rt1170-tcm-bench.md | rt1170-lcdifv2-latch-probe.md | \
+        rt1170-elcdif-underflow.md | rt1170-event-delay.md)
+        shape=results
+        ;;
     *)
         fail "$f" 1 "file name is neither rt1170-board-session-<YYYY-MM-DD>.md nor rt1170-blend-bench-<YYYY-MM-DD>.md"
         ;;
     esac
     privacy "$f"
     [ -n "$shape" ] || continue
-    fdate=${fdate%.md}
-    title=$(grep -n -m1 '^# ' "$f")
-    if [ -z "$title" ]; then
-        fail "$f" 1 "no title line ('# ...')"
-    else
-        printf '%s\n' "${title#*:}" | grep -Eq "(^|[^0-9])$fdate([^0-9]|\$)" ||
-            fail "$f" "${title%%:*}" "title has no date equal to the file name date $fdate"
+    if [ "$shape" != results ]; then
+        fdate=${fdate%.md}
+        title=$(grep -n -m1 '^# ' "$f")
+        if [ -z "$title" ]; then
+            fail "$f" 1 "no title line ('# ...')"
+        else
+            printf '%s\n' "${title#*:}" | grep -Eq "(^|[^0-9])$fdate([^0-9]|\$)" ||
+                fail "$f" "${title%%:*}" "title has no date equal to the file name date $fdate"
+        fi
     fi
     statements "$f"
     "${shape}_page" "$f"
