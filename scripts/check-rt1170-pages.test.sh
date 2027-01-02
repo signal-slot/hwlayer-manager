@@ -170,6 +170,75 @@ run "$page"; check "merged case names" 0 '^ok$'
 printf '| 64x64-opaque-blend.unmapped | 64x64 | blend |\n' >>"$page"
 run "$page"; check "unmapped case name" 1 "case row '64x64-opaque-blend.unmapped'"
 
+# Results pages: one synthetic page under each listed name.
+results='blend-bench-runs probes sync-bench engine-producer-bench latch-probe
+tcm-bench lcdifv2-latch-probe elcdif-underflow event-delay'
+rname=rt1170-probes.md
+rlog=rt1170-probes/raw.log
+for r in $results; do
+    mkdir -p "$work/good/rt1170-$r"
+    echo 'SYNTHETIC raw console log' >"$work/good/rt1170-$r/raw.log"
+    cat >"$work/good/rt1170-$r.md" <<EOF
+# SYNTHETIC RT1170 results
+
+SYNTHETIC fixture, not a board run (observed 2026-12-30). Portability and timing
+evidence only; it never counts toward M1 to M3. The M3-06 third target stays the
+owner's decision.
+
+Raw log: [console](rt1170-$r/raw.log).
+EOF
+    run "$work/good/rt1170-$r.md"; check "good results page $r" 0 '^ok$'
+done
+run "$board" "$bench" "$work/good/$rname"; check "all three shapes at once" 0 '^ok$'
+
+bad "results: no observed tag" $rname 's/observed 2026-12-30/seen 2026-12-30/' 'with a valid date'
+bad "results: observed without date" $rname 's/observed 2026-12-30/observed today/' 'with a valid date'
+for d in 2026-13-01 2026-00-10 2026-04-31 2027-02-29 2100-02-29 2026-12-00 2026-12-301; do
+    bad "results: invalid date $d" $rname "s/observed 2026-12-30/observed $d/" 'with a valid date'
+done
+for d in 2028-02-29 2000-02-29 2027-01-31 2027-04-30; do
+    good "results: valid date $d" $rname "s/observed 2026-12-30/observed $d/"
+done
+gen case "$rname" 's/ (observed 2026-12-30)//'
+printf 'observed 2026-12-30\n' >>"$page"
+run "$page"; check "results: tag at the end of a line" 0 '^ok$'
+good "results: one valid tag among invalid" $rname '$a\
+observed 2026-13-01, observed 2027-01-02'
+bad "results: no evidence-only statement" $rname 's/^evidence only/evidence/' 'evidence only'
+bad "results: no never-counts statement" $rname 's/never counts/counts/' 'never counts toward'
+bad "results: no owner statement" $rname "s/owner's/team's/" "owner's decision"
+bad "results: no log link" $rname '/^Raw log/d' 'no link to a raw log'
+bad "results: linked log missing" $rname 's/raw\.log/none.log/' 'no link to a raw log'
+bad "results: log in another page's directory" $rname 's,(rt1170-probes/,(rt1170-tcm-bench/,' 'no link to a raw log'
+bad "results: linked file is not a log" $rname 's/raw\.log/raw.txt/' 'no link to a raw log'
+good "results: reference-style link" $rname 's,^Raw log.*,[console]: ./rt1170-probes/raw.log,'
+good "results: second link is the existing one" $rname '$a\
+[old](rt1170-probes/none.log)'
+bad "results: TO FILL left over" $rname '$a\
+Verdict: TO FILL' "$rname:[0-9]*: 'TO FILL' line left over"
+ip=$(printf '%s.%s.%s.%s' 192 0 2 1)
+bad "results: IPv4" $rname "\$a\\
+at $ip" 'IPv4 address found'
+bad "results: *.local" $rname "\$a\\
+host x$(printf .local) up" '\.local found'
+tn=$(printf '.%s.%s' ts net)
+bad "results: tailnet host name" $rname "\$a\\
+host x.y$tn up" 'tailnet host name found'
+bad "results: tty path" $rname "\$a\\
+on /dev/$(printf tty)X" 'tty path found'
+gen case "$rname" ''
+printf 'at %s\n' "$ip" >>"$work/case/$rlog"
+run "$work/case/$rname"; check "results: IPv4 in the linked log" 1 'raw.log:2: IPv4 address found'
+
+# 'TO FILL' still passes in a blend-bench draft.
+good "bench: TO FILL draft" $pname '$a\
+Verdict: TO FILL'
+
+for r in rt1170-probe.md rt1170-probes-2026-12-30.md rt1170-blend-bench-run.md; do
+    cp "$work/good/$rname" "$work/good/$r"
+    run "$work/good/$r"; check "unlisted name $r" 1 'file name is neither'
+done
+
 cp "$board" "$work/page.md"
 run "$work/page.md"; check "other file name" 1 'file name is neither'
 run "$board" "$work/page.md"; check "one bad page of two" 1 'file name is neither'

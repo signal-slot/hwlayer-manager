@@ -1,9 +1,14 @@
 # check-rt1170-pages.sh
 
-Mechanical check of the dated i.MX RT1170 pages. The file name chooses the shape:
+Mechanical check of the i.MX RT1170 pages. The file name chooses the shape:
 
 - board session page: `docs/rt1170-board-session-<YYYY-MM-DD>.md`
 - bench page: `docs/rt1170-blend-bench-<YYYY-MM-DD>.md`
+- results page: `docs/<name>.md`, where `<name>` is exactly one of
+  `rt1170-blend-bench-runs`, `rt1170-probes`, `rt1170-sync-bench`,
+  `rt1170-engine-producer-bench`, `rt1170-latch-probe`, `rt1170-tcm-bench`,
+  `rt1170-lcdifv2-latch-probe`, `rt1170-elcdif-underflow`,
+  `rt1170-event-delay`
 
 ```
 sh scripts/check-rt1170-pages.sh <page.md>...
@@ -16,11 +21,12 @@ missing item is reported at line 1. Exit 0 ok, 1 fail, 2 usage error (no
 argument, an argument starting with `-`, an unreadable page). POSIX sh, grep
 and `python3` with `precompose-bench-summary.py`. It does not check the figures.
 
-## Both shapes
+## All shapes
 
-1. The file name is one of the two above; any other name fails (only the privacy
+1. The file name is one of those above; any other name fails (only the privacy
    rule is then applied as well).
-2. The first `# ` line contains the file name's date.
+2. Board session and bench pages only: the first `# ` line contains the file
+   name's date.
 3. Three statements. Each paragraph is joined into one line first (a sentence may
    wrap; leading `>` and every `*` are removed), and matching ignores case:
    - `portability evidence only`, `timing evidence only`, or both words joined by
@@ -47,6 +53,23 @@ For each item below, one line (or table row) matches the pattern **and** carries
 | console | the word `console` |
 
 One line may serve several items.
+
+## Results page
+
+Besides the statements and the privacy rule above:
+
+1. At least one `observed <YYYY-MM-DD>` tag, on one line, with a date that
+   exists (2027-02-29 does not). Case is ignored. Other tags are not checked.
+2. At least one link (a `](target)` link or a `[label]: target` line) to
+   `<name>/<file>.log` or `./<name>/<file>.log`, relative to the page, where
+   `<name>` is the page name without `.md` and the file exists. So the raw logs
+   of `docs/rt1170-probes.md` are in `docs/rt1170-probes/`, not in a
+   subdirectory of it. The privacy rule applies to every such linked log that
+   exists; a second link to a missing log is not reported.
+3. No line contains `TO FILL` (in capitals). This rule is for results pages
+   only: a bench page draft with `TO FILL` lines still passes.
+
+No title date, board fact, summary table or log content is required or checked.
 
 ## Bench page
 
