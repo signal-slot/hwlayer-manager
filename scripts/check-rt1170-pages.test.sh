@@ -172,7 +172,8 @@ run "$page"; check "unmapped case name" 1 "case row '64x64-opaque-blend.unmapped
 
 # Results pages: one synthetic page under each listed name.
 results='blend-bench-runs probes sync-bench engine-producer-bench latch-probe
-tcm-bench lcdifv2-latch-probe elcdif-underflow event-delay'
+tcm-bench lcdifv2-latch-probe elcdif-underflow event-delay scanout-bench
+copy-bench'
 rname=rt1170-probes.md
 rlog=rt1170-probes/raw.log
 for r in $results; do

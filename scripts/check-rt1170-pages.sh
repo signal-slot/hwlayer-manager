@@ -350,7 +350,8 @@ for f in "$@"; do
     rt1170-blend-bench-runs.md | rt1170-probes.md | rt1170-sync-bench.md | \
         rt1170-engine-producer-bench.md | rt1170-latch-probe.md | \
         rt1170-tcm-bench.md | rt1170-lcdifv2-latch-probe.md | \
-        rt1170-elcdif-underflow.md | rt1170-event-delay.md)
+        rt1170-elcdif-underflow.md | rt1170-event-delay.md | \
+        rt1170-scanout-bench.md | rt1170-copy-bench.md)
         shape=results
         ;;
     *)
