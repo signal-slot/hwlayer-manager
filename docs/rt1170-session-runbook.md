@@ -3,7 +3,7 @@
 **Portability and timing evidence only.** Nothing from these sessions counts
 toward M1 to M3. The choice of the M3-06 third target is the owner's decision.
 
-Date: 2026-12-30, apps, readers and checks updated 2027-01-01.
+Date: 2026-12-30, apps, readers and checks updated 2027-01-02.
 **No board command on this page has been run on a board**;
 each is marked so. Follow the steps in order. The reasons are in the
 [flash path page](rt1170-flash-path.md), the
@@ -83,11 +83,16 @@ Zephyr SDK's objdump, from `$ZEPHYR_SDK_INSTALL_DIR`):
 ```sh
 for b in rt1170_blend_bench_<rev> rt1170_blend_bench_<rev>_720x1280; do
   python3 -I "$REPO/scripts/rt1170-blend-loop-check.py" "$BUILD/apps/$b/zephyr/zephyr.elf"
+  echo "$b: exit $?"
 done
 ```
 
-Exit 0: the same loop. Exit 1: the blend bounds of step 7g do not apply to this
-build; say so on the page.
+Exit 0: the expected pixel loop. Exit 1: a different loop; you may still measure,
+but record the difference the script prints on the session's page, and do not
+read the blend bounds of step 7g as applying to that image. Exit 2: the check did
+not run (usage error, no objdump, unreadable file or symbol not found); fix that
+and run it again before comparing any figure with those bounds. An image built
+again needs a new check.
 
 **Boot delay.** The apps of step 7 that are in this tree set
 `CONFIG_BOOT_DELAY=45000` in `prj.conf`, and each calls `wait_boot_delay()`
@@ -553,6 +558,21 @@ python3 -I tests/board/rt1170_sync_bench/host/summary.py "$OUT/sync-bench.log"
 The [second](../scripts/rt1170-blend-vs-memory-README.md) needs the blend-bench
 log too.
 
+Then [the memory and sync bounds check](../scripts/rt1170-sync-mem-bounds-README.md),
+once per captured log:
+
+```sh
+python3 -I scripts/rt1170-sync-mem-bounds.py "$OUT/mem-bench.log"
+python3 -I scripts/rt1170-sync-mem-bounds.py "$OUT/sync-bench.log"
+```
+
+Exit 0: every row is `within` and each row of the page has a figure. Exit 1:
+another verdict or a missing figure; a finding to explain (section 7 of
+[the expectation page](rt1170-sync-mem-expectation.md)). Exit 2: usage or read
+error, a page without a needed table or column, or a log that does not parse, was
+cut or reports a failure; no table is printed. It does not repeat `summary.py`'s
+checks of a sync case's geometry.
+
 ### 7e. engine, producer and frame benches
 
 One app per call ([engine and producer](../scripts/rt1170-engine-producer-report-README.md),
@@ -641,6 +661,25 @@ python3 -I scripts/precomposition-budget.py "$OUT/scenarios.json"
 
 Read the notes on stderr before quoting a figure. `d` (latch to engine) is not
 measured by any app here, so no scenario can say `fits`.
+
+### 7j. Largest covered area (optional)
+
+After 7i, [the max-covered script](../scripts/precomposition-max-covered-README.md)
+gives how many covered pixels still fit before the next latch. Its input is a
+JSON file written by hand: scenarios of the budget script **without `t_blend`**,
+each with `frame` (`width`, `height`) and `cost` (`per_pixel`, the measured time
+per covered pixel; optionally `per_call`). `scenarios.json` of 7i is not that
+input as it stands. Start from
+[the example](../scripts/precomposition-max-covered-example.json), whose figures
+are not this session's:
+
+```sh
+python3 -I scripts/precomposition-max-covered.py "$OUT/max-covered.json"
+```
+
+Exit 0: table printed. Exit 1: bad input. Exit 2: usage or read error. Name the
+coverage pattern and conditions of the cost in the scenario's `name`; the area
+holds for them only. An `upper bound` never says that an area fits.
 
 ## 8. Failures
 
