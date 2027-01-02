@@ -11,6 +11,8 @@ Tags: **observed 2027-01-01** (printed on the board or seen in a KVM still in th
 values), **inferred** (a subtraction, a ratio or a conclusion), **read from source**, **not measured**. Host names,
 addresses, serial numbers, UART paths and credentials are left out.
 
+Recomputed 2027-01-02 from the raw logs and `conditions.txt` with `compose-latch-metrics.py`, `presented-compose-summary.py`, `presented-frame-terms.py` (also `--periods-from-flips`), `presented-periods.py` and one-off calculations; `presented-modes-table.py` does not accept these file names.
+
 ## Result in short
 
 - The board composes: 300 of 300 frames in each of the 10 runs, 518400 pixels per frame, 0 dropped (observed 2027-01-01).
@@ -70,7 +72,8 @@ and temperature inside a run are not measured.
 | `perf` 1 to 5 | `performance` | 1600000 in all 10 | 52 to 54 / 55 to 56 | observed 2027-01-01 |
 | bench 1 to 3 | `performance` | 1600000 in all 6 | 54 / 55 to 57 | observed 2027-01-01 |
 | `asfound` 1 to 5 | `ondemand` | 1600000 in 5, 1200000 in 5 | 53 to 54 / 55 to 56 | observed 2027-01-01 |
-| end | `ondemand` | 1600000 | 52 / 55 | observed 2027-01-01 |
+| end of the timed runs | `ondemand` | 1200000 | 54 / 56 | observed 2027-01-01 |
+| end of the session, after the still run and clean-up | `ondemand` | 1600000 | 52 / 55 | observed 2027-01-01 |
 
 The range of the clock is 1200000 to 1600000 kHz (observed 2027-01-01). Every snapshot of each run is in `conditions.txt`.
 
@@ -164,7 +167,7 @@ Where the 8 periods come from (inferred), with the time from the previous flip t
   not the blend's cost; its split is not measured.
 - The median commit returns 12.0 ms (`perf`) and 12.3 ms (`asfound`) too late for the 7th flip, and 4.6 ms and 4.4 ms
   before the 8th.
-- Reaching 1 period needs the return 112.0 ms earlier. With the harness's 4.3 ms redraw and the 0.2 ms rest of the commit
+- Reaching 1 period needs the median return 112.0 ms (`perf`) and 112.3 ms (`asfound`) earlier. With the harness's 4.3 ms redraw and the 0.2 ms rest of the commit
   unchanged, the blend would have to take about 12 ms at most (inferred; the exact cut-off before a flip is not measured).
 
 ## Sequence number against time
@@ -213,7 +216,7 @@ Submission 1 is not in the frame counts. "Late" is a frame that took more than t
 | asfound-run4 | 298 | 1 | 298 | 1 | 0 | 2087 | 0 |
 
 The flip-to-flip columns are inferred, the others observed 2027-01-01. Against a refresh of 60 Hz every composed frame is late,
-by 7 periods.
+by 7 periods; the one 9-period frame below is late by 8.
 
 The late frame is submission 60 of `asfound-run4`: its blend took 127.5 ms and its commit started 5.6 ms after the
 previous flip (usual: 124.3 and 4.3). It returned 133.30 ms after that flip, 0.04 ms before the 8th, and was shown at the
