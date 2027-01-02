@@ -1,0 +1,35 @@
+# Options of the RT1170 scanout bench (tests/board/rt1170_scanout_bench).
+
+mainmenu "RT1170 blend time with the scanout off and on"
+
+config SCANOUT_BENCH_SAMPLES
+	int "Timed blends per block"
+	default 16
+	range 4 64
+	help
+	  Their start times are spread evenly over one frame period.
+
+config SCANOUT_BENCH_ROUNDS
+	int "Rounds of four blocks (off, on, on, off) per case"
+	default 2
+	range 1 8
+
+choice SCANOUT_BENCH_SCAN_FORMAT
+	prompt "Pixel format of the buffer on screen"
+	default SCANOUT_BENCH_SCAN_XRGB8888
+
+config SCANOUT_BENCH_SCAN_XRGB8888
+	bool "XRGB8888, 4 bytes per pixel"
+	help
+	  The format of a blended destination, so what the eLCDIF would read if
+	  that destination were on screen.
+
+config SCANOUT_BENCH_SCAN_RGB565
+	bool "RGB565, 2 bytes per pixel"
+	help
+	  The shield's default format, as the other eLCDIF probes use. Half the
+	  bytes per frame.
+
+endchoice
+
+source "Kconfig.zephyr"
