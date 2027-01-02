@@ -53,8 +53,19 @@ and [`sow-traceability.md`](sow-traceability.md).
 - [`precomposition-q10-stopped-producer.md`](precomposition-q10-stopped-producer.md): decision note for §10 (b), overlay changes while the producer of the destination has stopped; `Engine::fill_buffer`.
 - [`precomposition-q10-multi.md`](precomposition-q10-multi.md): decision note for §10 (c), two compositions per frame (opt-in) and the refusal of blends into a layer other than the lowest of a run.
 - [`precomposition-latch-budget.md`](precomposition-latch-budget.md): the time a CPU blend has before the next latch (from source and existing figures; no board was run and no new timing is claimed).
-- [`composition-blend-thumbv7em-codegen.md`](composition-blend-thumbv7em-codegen.md): composition-blend inner loop on thumbv7em-none-eabihf: code size, instruction mix, inferred (not measured) cycles per pixel.
+- [`precomposition-ffi-fill-stack.md`](precomposition-ffi-fill-stack.md): stack frames of `ce_present_multi` and `ce_fill_buffer`: host-build compiler figures (armv7r, and thumbv7em 2026-12-30), not board figures.
+- [`precomposition-presented-frames.md`](precomposition-presented-frames.md): what a presented composed frame (CPU blend) costs on six boards: a host-only summary of pages observed 2026-12-31, with inferred ratios; never counts toward M1 to M3.
+- [`precomposition-presented-frames/`](precomposition-presented-frames/): per-board tables of the terms of a presented frame.
+- [`presented-blend-vs-bench-source.md`](presented-blend-vs-bench-source.md): why a presented frame's blend time is longer than the bench's `blend` path, read from source (no board run; the comparisons are inferred).
+- [`presented-frame-flip-time-source.md`](presented-frame-flip-time-source.md): what `flip_ns` and `flip_sequence` mean on the six presented-frame boards, read from source (no measured figure of its own).
+- [`presented-frame-late-frames.md`](presented-frame-late-frames.md): presented composed frames that took extra or fewer refresh periods, from the committed logs observed 2026-12-31 (no board contacted for the page).
+- [`precompose-overlay-sizes-source.md`](precompose-overlay-sizes-source.md): overlay sizes the `--precompose` rows A1-A6 blend, read from source (nothing was run for the page).
+- [`composition-blend-thumbv7em-codegen.md`](composition-blend-thumbv7em-codegen.md): composition-blend inner loop on thumbv7em-none-eabihf: code size, instruction mix, inferred (not measured) cycles per pixel; and what `copy_opaque` costs there, counted from the compiled code (no board run).
 - [`imx8mp-dumb-buffer-cpu-access-source.md`](imx8mp-dumb-buffer-cpu-access-source.md): CPU mapping of i.MX8M Plus LCDIF dumb buffers and DMA-BUFs (write-combine, no sync maintenance) and what it means for the blend, read from Linux v6.12 source, not measured.
+- [`dumb-buffer-mapping-cache-source.md`](dumb-buffer-mapping-cache-source.md): CPU cache attributes of dumb-buffer mappings per board driver, read from kernel source (nothing measured).
+- [`dumb-buffer-mapping-attribute-readout-source.md`](dumb-buffer-mapping-attribute-readout-source.md): where a running kernel shows the attribute of a dumb-buffer mapping, read from source (nothing measured).
+- [`drm-blender-modes-expectation.md`](drm-blender-modes-expectation.md): what the blender modes should show on each board, written before the runs (inferred; no board was run).
+- [`drm-blender-shadow-options.md`](drm-blender-shadow-options.md): an optional shadow buffer for `DrmBlender`: options, rules and figures observed 2026-12-30 and 2026-12-31 (nothing decided or implemented).
 - [`priority-vs-ownership.md`](priority-vs-ownership.md): Requested priority versus enforced ownership (SoW §7, safety paragraph).
 - [`proc-cpu-rss-resolution-source.md`](proc-cpu-rss-resolution-source.md): /proc CPU time and RSS: resolution and meaning (source note).
 - [`producer-crash-source.md`](producer-crash-source.md): What happens to a plane's buffer when its producer is SIGKILLed.
@@ -409,6 +420,8 @@ and [`sow-traceability.md`](sow-traceability.md).
 - [`stm32mp257-adv7535-bridge-source.md`](stm32mp257-adv7535-bridge-source.md): ADV7535 bridge (adv7511 driver): modeset, hotplug detect and connector naming, read from one pinned source.
 - [`stm32mp257-adv7535-edid-source.md`](stm32mp257-adv7535-edid-source.md): ADV7535 bridge: EDID read, mode list and mode filtering, read from source.
 - [`stm32mp257-board-scenarios-2026-12-08.md`](stm32mp257-board-scenarios-2026-12-08.md): STM32MP257F-DK board scenarios A1-A6 with `--trace`, third run, 2026-12-08.
+- [`stm32mp257-board-scenarios-2026-12-26.md`](stm32mp257-board-scenarios-2026-12-26.md): STM32MP257F-DK board scenarios A1-A6 with `--trace` and KVM picture hooks, all rows PASS, observed 2026-12-26 (portability evidence only).
+- [`stm32mp257-board-scenarios-2026-12-26/`](stm32mp257-board-scenarios-2026-12-26/): logs and pictures of that run, observed 2026-12-26.
 - [`stm32mp257-display-clock-source.md`](stm32mp257-display-clock-source.md): STM32MP257 display clock tree: LTDC pixel clock, DSI and LVDS PHY clocks, read from source.
 - [`stm32mp257-dk-dt-display-source.md`](stm32mp257-dk-dt-display-source.md): STM32MP257F-DK device tree: LTDC, DSI, ADV7535 and LVDS, read from source
 - [`stm32mp257-drm-debugfs-crc-st-vs-mainline-2026-12-14.md`](stm32mp257-drm-debugfs-crc-st-vs-mainline-2026-12-14.md): STM32MP257: ST `v6.6-stm32mp` copy of `drm_debugfs_crc.c` against mainline v6.6, read from source
@@ -431,6 +444,7 @@ and [`sow-traceability.md`](sow-traceability.md).
 - [`stm32mp257-ltdc-crtc-props-source.md`](stm32mp257-ltdc-crtc-props-source.md): STM32MP257 LTDC: CRTC properties (gamma, CTM, background colour), read from source.
 - [`stm32mp257-ltdc-cursor-source.md`](stm32mp257-ltdc-cursor-source.md): STM32MP257 LTDC: plane types and the cursor plane, read from source.
 - [`stm32mp257-ltdc-debugfs-source.md`](stm32mp257-ltdc-debugfs-source.md): STM32MP257 LTDC: debugfs entries the driver provides, read from one pinned source
+- [`stm32mp257-ltdc-dmesg-lines.md`](stm32mp257-ltdc-dmesg-lines.md): STM32MP257 LTDC: the driver's error and warning lines in dmesg (Q-08), read from source (nothing observed).
 - [`stm32mp257-ltdc-fence-source.md`](stm32mp257-ltdc-fence-source.md): STM32MP257 LTDC: explicit sync, implicit fences and the nonblocking commit path, read from source.
 - [`stm32mp257-ltdc-flip-event-timing-source.md`](stm32mp257-ltdc-flip-event-timing-source.md): STM32MP257 LTDC: when the page-flip event is sent, read from source.
 - [`stm32mp257-ltdc-formats-source.md`](stm32mp257-ltdc-formats-source.md): STM32MP257 LTDC: pixel formats per layer, read from source.
@@ -453,6 +467,10 @@ and [`sow-traceability.md`](sow-traceability.md).
 - [`stm32mp257-ltdc-session-c-2026-11-28.md`](stm32mp257-ltdc-session-c-2026-11-28.md): board session C, 2026-11-28.
 - [`stm32mp257-ltdc-session-c-outputs-2026-11-28.md`](stm32mp257-ltdc-session-c-outputs-2026-11-28.md): session C, other outputs and scaler layers per variant.
 - [`stm32mp257-ltdc-session-d-2026-11-30.md`](stm32mp257-ltdc-session-d-2026-11-30.md): STM32MP257F-DK (LTDC): board session D, 2026-11-30.
+- [`stm32mp257-ltdc-session-e-q01-q02-2026-12-26.md`](stm32mp257-ltdc-session-e-q01-q02-2026-12-26.md): STM32MP257F-DK (LTDC): session E part 1, Q-01 twoplane colours and Q-02 plane-34 transforms, observed 2026-12-26.
+- [`stm32mp257-ltdc-session-e-q01-q02-2026-12-26/`](stm32mp257-ltdc-session-e-q01-q02-2026-12-26/): stills, logs and camera-check output of session E part 1, observed 2026-12-26.
+- [`stm32mp257-ltdc-session-e-q03-q05-2026-12-26.md`](stm32mp257-ltdc-session-e-q03-q05-2026-12-26.md): STM32MP257F-DK (LTDC): session E part 2, Q-03 reflections, Q-04 NV12, Q-05 plane-34 upscale, observed 2026-12-26.
+- [`stm32mp257-ltdc-session-e-q03-q05-2026-12-26/`](stm32mp257-ltdc-session-e-q03-q05-2026-12-26/): stills, logs and camera-check output of session E part 2, observed 2026-12-26.
 - [`stm32mp257-ltdc-source-diff-6.6.md`](stm32mp257-ltdc-source-diff-6.6.md): ST v6.18 source rows against ST's 6.6 kernel.
 - [`stm32mp257-ltdc-source-full.md`](stm32mp257-ltdc-source-full.md): full LTDC source read.
 - [`stm32mp257-ltdc-sync-source.md`](stm32mp257-ltdc-sync-source.md): sync semantics, from source.
@@ -465,7 +483,12 @@ and [`sow-traceability.md`](sow-traceability.md).
 - [`stm32mp257-lvds-source.md`](stm32mp257-lvds-source.md): STM32MP257 LVDS bridge (stm32 lvds driver): enable path, modes, panel binding, read from source.
 - [`stm32mp257-m33-display-short.md`](stm32mp257-m33-display-short.md): STM32MP257: can the Cortex-M33 drive an LTDC layer? (public sources, short).
 - [`stm32mp257-nv12-colour-props-gap.md`](stm32mp257-nv12-colour-props-gap.md): STM32MP257 LTDC: does the engine set COLOR_ENCODING and COLOR_RANGE for NV12?.
+- [`stm32mp257-nv12-colour-prediction.md`](stm32mp257-nv12-colour-prediction.md): STM32MP257 NV12 quadrants: predicted RGB per COLOR_ENCODING / COLOR_RANGE (Q-04), a host-side prediction (inferred; not a board result).
 - [`stm32mp257-nv12-producers-source.md`](stm32mp257-nv12-producers-source.md): STM32MP257: which blocks produce NV12 for LTDC plane 42, read from source.
+- [`stm32mp257-session-e-expect/`](stm32mp257-session-e-expect/): camera-check EXPECT files for session E: predictions (inferred), not board results.
+- [`stm32mp257-transform-prediction.md`](stm32mp257-transform-prediction.md): STM32MP257F-DK: predicted pictures for the Q-02 and Q-03 transforms, written before the run (predicted; no board was used).
+- [`stm32mp257-twoplane-alpha-prediction.md`](stm32mp257-twoplane-alpha-prediction.md): STM32MP257 twoplane: predicted pictures for Q-01, written before the run (inferred; no board result).
+- [`stm32mp257-upscale-prediction.md`](stm32mp257-upscale-prediction.md): STM32MP257F-DK session E, Q-05: predicted picture for the plane-34 upscale, written before the run (inferred; no board was touched).
 - [`stm32mp257-offscreen-transform-defect.md`](stm32mp257-offscreen-transform-defect.md): Planner accepts off-screen layers with an unsupported transform (defect note).
 - [`stm32mp257-open-questions.md`](stm32mp257-open-questions.md): STM32MP257F-DK portability: open questions, 2026-11-29
 - [`stm32mp257-plane34-rotation-defect.md`](stm32mp257-plane34-rotation-defect.md): Stm32Ltdc plane 34: 90/270 rotation is not stripped (defect note).
@@ -495,6 +518,7 @@ and [`sow-traceability.md`](sow-traceability.md).
 - [`imx8mp-x2-board.md`](imx8mp-x2-board.md): Armadillo-X2, DRM/KMS as the kernel exposes it.
 - [`imx8mp-x2-display-atomic-check-source.md`](imx8mp-x2-display-atomic-check-source.md): i.MX8M Plus (Armadillo-X2) imx-lcdifv3: every reason plane or CRTC atomic check refuses (read from source, 2026-12-20)
 - [`imx8mp-x2-gl-modifier-source.md`](imx8mp-x2-gl-modifier-source.md): i.MX8MP (Armadillo-X2): the buffer modifier a Wayland EGL client gets, read from source
+- [`imx8mp-flip-sequence-source.md`](imx8mp-flip-sequence-source.md): why the flip sequence on the Armadillo-X2 gains one extra count per flip, read from source (no board contacted).
 
 ## Fences
 
@@ -513,6 +537,10 @@ and [`sow-traceability.md`](sow-traceability.md).
 - [`board-regression/`](board-regression/): output and baseline of the latest board-regression run per board, read by `scripts/check-board-regression-all.sh`.
 - [`board-regression-armadillo-x2-2026-12-20.md`](board-regression-armadillo-x2-2026-12-20.md): Board regression run: Armadillo-X2 (i.MX8M Plus, LCDIFv3), HDMI sink back, rows FAIL on the plane limit, observed 2026-12-20
 - [`board-regression-armadillo-x2-precompose-2026-12-24.md`](board-regression-armadillo-x2-precompose-2026-12-24.md): Board regression run: Armadillo-X2 with CPU pre-composition (`--precompose`), rows A1-A6 all PASS, and the first §9 blend timing on the A53 (about 237 ns per covered pixel), observed 2026-12-24; portability evidence only, never M1-M3
+- [`board-regression-imx8m-nano-evk-2026-12-24.md`](board-regression-imx8m-nano-evk-2026-12-24.md): Board regression run: i.MX 8M Nano EVK (imx-drm, LCDIF), rows FAIL on the one-plane card, observed 2026-12-24
+- [`board-regression-imx8m-nano-evk-precompose-2026-12-26.md`](board-regression-imx8m-nano-evk-precompose-2026-12-26.md): Board regression run: i.MX 8M Nano EVK with CPU pre-composition, A1-A4 and A6 PASS, A5 FAIL on its picture leg, observed 2026-12-26 and 2026-12-27
+- [`precompose-bench-imx8m-nano-evk-2026-12-24.md`](precompose-bench-imx8m-nano-evk-2026-12-24.md): `precompose-bench` on the i.MX 8M Nano EVK Cortex-A53: CPU blend time per frame and per covered pixel, observed 2026-12-24
+- [`precompose-bench-imx8m-nano-evk-2026-12-24/`](precompose-bench-imx8m-nano-evk-2026-12-24/): log and summary of that `precompose-bench` run, observed 2026-12-24.
 - [`board-regression-imx95-2026-12-03.md`](board-regression-imx95-2026-12-03.md): Verdin iMX95 Linux DRM path regression run, observed 2026-12-03.
 - [`board-regression-nanopc-t6-2026-12-19.md`](board-regression-nanopc-t6-2026-12-19.md): Board regression run: NanoPC-T6 (RK3588, rockchip VOP2), KVM capture, observed 2026-12-19
 - [`board-regression-ok3572-c-2026-12-19.md`](board-regression-ok3572-c-2026-12-19.md): Board regression run: OK3572-C (RK3572, VOP2), HDMI-A-1, KVM capture, observed 2026-12-19
@@ -727,6 +755,9 @@ and [`sow-traceability.md`](sow-traceability.md).
 - [`rt1170-cm7-memory-source.md`](rt1170-cm7-memory-source.md): i.MX RT1170 cm7 memory regions, section placement, cache/MPU defaults and core clock in Zephyr v4.5.0, read from source.
 - [`composition-blend-loop-study.md`](composition-blend-loop-study.md): what a specialised pixel loop would save in `composition-blend` on thumbv7em (host-only instruction counts from listings; no board was run and nothing was timed).
 - [`rt1170-blend-cache-clean-source.md`](rt1170-blend-cache-clean-source.md): what the D-cache clean after a blend consists of on the RT1170 cm7, read from source (no measurement).
+- [`rt1170-ranges-merge-study.md`](rt1170-ranges-merge-study.md): RT1170 cm7: would merging neighbouring ranges make the cache clean after a sparse blend cheaper? Host-only study (nothing measured, library unchanged; costs inferred).
+- [`rt1170-sync-mem-expectation.md`](rt1170-sync-mem-expectation.md): RT1170 cm7: what the sync and memory benches should show, worked out before the measurement (inferred, nothing measured).
+- [`rt1170-scanout-contention-source.md`](rt1170-scanout-contention-source.md): RT1170: how much the panel's scanout should slow a blend in SDRAM, read from source (inferred, nothing measured).
 - [`rt1170-elcdif-latch-source.md`](rt1170-elcdif-latch-source.md): when the RT1170's eLCDIF takes a new frame buffer and how to measure it, read from source (nothing built or run).
 - [`rt1170-flash-path.md`](rt1170-flash-path.md): how to flash and reset the RT1170 EVKB cm7 from a task machine (host preparation only; its board commands are not run on a board).
 - [`rt1170-pxp-blend-source.md`](rt1170-pxp-blend-source.md): whether the RT1170's PXP could do the pre-composition blend, read from source (not measured).
@@ -737,6 +768,7 @@ and [`sow-traceability.md`](sow-traceability.md).
 - [`sl1680-display-source-limits.md`](sl1680-display-source-limits.md): SL1680 (Synaptics Astra) VPP plane, CPCB and scaler limits, read from source.
 - [`sl1680-display-source.md`](sl1680-display-source.md): SL1680 (Synaptics Astra) display stack: desk source evaluation
 - [`sl1680-sow54-readiness-r2.md`](sl1680-sow54-readiness-r2.md): SL1680 readiness against SoW §5.4, revision 2 (host only).
+- [`sl1680-yuv-overlay-source.md`](sl1680-yuv-overlay-source.md): SL1680: a YUV layer on overlay plane 32, read from source (no board touched; board behaviour not measured).
 
 ## Removed material
 
