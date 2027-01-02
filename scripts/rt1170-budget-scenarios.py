@@ -3,7 +3,8 @@
 
 Usage: rt1170-budget-scenarios.py [--blend LOG DATE]... [--producer LOG DATE]...
            [--engine LOG DATE]... [--frame LOG DATE]... [--latch LOG DATE]...
-           [--vsync LOG DATE]... [--period-from vsync|latch] [--test-logs]
+           [--vsync LOG DATE]... [--event-delay LOG DATE]...
+           [--period-from vsync|latch] [--test-logs]
 
 Prints the JSON that precomposition-budget.py reads. DATE is the day of that
 run, YYYY-MM-DD. A term whose log is not given is "not measured". Which line
@@ -21,13 +22,17 @@ import sys
 
 PROG = "rt1170-budget-scenarios"
 HERE = os.path.dirname(os.path.abspath(__file__))
-APPS = ("blend", "producer", "engine", "frame", "latch", "vsync")
+APPS = ("blend", "producer", "engine", "frame", "latch", "vsync", "event-delay")
+DISPLAY = ("latch", "vsync", "event-delay")  # the logs that give a frame period
 NOT_MEASURED = "not measured"
 # CONFIG_BOARD_TARGET of the cm7 build, with or without a board revision.
 RT1170 = re.compile(r"mimxrt1170_evk(@[A-Za-z0-9.]+)?/mimxrt1176/cm7")
 TEST_MARK = "TEST INPUT, NOT AN RT1170 RESULT: "
 OUTPUT = "720x1280"  # the panel T and g belong to
 OVERLAY = "360x640"  # the A1-A6 overlay on that output
+# The event-delay case that gives d: the client sleeps until the frame-done
+# handler wakes it, and no blend runs then, as in every scenario here.
+DELAY_CASE = "woken"
 
 
 class Refused(Exception):
@@ -49,8 +54,9 @@ bench_report = load("rt1170-engine-producer-report")
 frame_report = load("rt1170-frame-bench-report")
 latch_report = load("rt1170-latch-report")
 vsync_report = load("rt1170-vsync-report")
+delay_report = load("rt1170-event-delay-report")
 REPORT_ERRORS = tuple(m.Bad for m in (blend_report, bench_report, frame_report, latch_report,
-                                      vsync_report))
+                                      vsync_report, delay_report))
 
 
 def note(text):
@@ -125,6 +131,36 @@ def read_vsync(data):
             "notes": notes}
 
 
+def poll_moved(v):
+    """(ns, period) if the event moved through only a part of the polling period
+    during the case `poll`, else None. The condition of the report's warning,
+    which the report does not print for an emulated log."""
+    period = v["period"]["ns"]
+    step = v["poll", delay_report.INTERVAL]["ns_median"] % period
+    moved = min(step, period - step) * v["header"]["frames"]
+    return (moved, period) if moved < period else None
+
+
+def read_event_delay(data):
+    v = delay_report.check(delay_report.parse(data))
+    header, counts, notes = v["header"], v[DELAY_CASE], []
+    part = poll_moved(v)
+    if part:
+        notes.append("case poll: the event moved by only %d of %d ns of the polling period, so "
+                     "its waits cover a part of their range and their maximum is no bound; d does "
+                     "not use them, it is of case %s" % (*part, DELAY_CASE))
+    if counts["late"]:
+        notes.append("case %s: late=%d, latches reported after a further frame event; their times "
+                     "are in the maximum of d" % (DELAY_CASE, counts["late"]))
+    if counts["underflows"]:
+        notes.append("case %s: underflows=%d; the app's README distrusts a case with many"
+                     % (DELAY_CASE, counts["underflows"]))
+    return {"board": header["board"], "output": "%dx%d" % (header["w"], header["h"]),
+            "period": v[DELAY_CASE, delay_report.INTERVAL]["ns_median"],
+            "engine": v[DELAY_CASE, delay_report.SUM],
+            "before": v[DELAY_CASE, delay_report.BOUND], "notes": notes}
+
+
 READERS = {
     "blend": read_blend,
     "producer": lambda data: read_bench("producer", data),
@@ -132,6 +168,7 @@ READERS = {
     "frame": read_frame,
     "latch": read_latch,
     "vsync": read_vsync,
+    "event-delay": read_event_delay,
 }
 
 
@@ -147,22 +184,24 @@ def check_set(logs, test):
             if not test and not RT1170.fullmatch(board):
                 raise Refused("%s: board %s is not an RT1170 cm7" % (run["path"], board))
             boards.setdefault(board, run["path"])
-            if app in ("latch", "vsync") and run["output"] != OUTPUT:
+            if app in DISPLAY and run["output"] != OUTPUT:
                 raise Refused("%s: output %s, not %s" % (run["path"], run["output"], OUTPUT))
     if len(boards) > 1:
         raise Refused("logs of different boards: " +
                       ", ".join("%s (%s)" % b for b in boards.items()))
-    display = [r for app in ("latch", "vsync") if app in logs for r in logs[app]["runs"]]
-    if len({r["panel"] for r in display}) > 1:
+    display = [r for app in DISPLAY if app in logs for r in logs[app]["runs"]]
+    # The event-delay log does not name its panel.
+    if len({r["panel"] for r in display if "panel" in r}) > 1:
         raise Refused("latch and vsync logs of builds for different panels")
     periods = [r["period"] for r in display]
     if periods and (max(periods) - min(periods)) * 100 > min(periods):
-        raise Refused("the frame periods in the latch and vsync logs differ by more than 1 %%: "
-                      "%d to %d ns" % (min(periods), max(periods)))
+        names = "latch, vsync and event-delay" if "event-delay" in logs else "latch and vsync"
+        raise Refused("the frame periods in the %s logs differ by more than 1 %%: "
+                      "%d to %d ns" % (names, min(periods), max(periods)))
     for run in display:
         for text in run.get("notes", ()):
             note("%s: %s" % (run["path"], text))
-        if run["underflows"]:
+        if run.get("underflows"):
             note("%s: underflow_events=%d; the app's README distrusts a run with many"
                  % (run["path"], run["underflows"]))
 
@@ -233,6 +272,53 @@ def latch_term(log):
     return observed(max(min(lows), 0), max(highs), log["date"])
 
 
+def delay_term(log, latch):
+    """(d, its path and start for the scenario names). d starts at the point that
+    g is measured back from: the README, "How d, g and T fit together"."""
+    if log is None:
+        return NOT_MEASURED, ""
+
+    def missing(text):
+        note("d is not measured: " + text)
+        return NOT_MEASURED, ""
+
+    if latch is None:
+        return missing("no latch log (--latch), so where the latch lies against the frame-done "
+                       "handler is not known")
+    firsts, lasts, backs, flag = [], [], [], False
+    for run in latch["runs"]:
+        g, latency, last_pass = latch_report.window(run)
+        if g is None:
+            return missing("%s has no latch window (%s)" % (run["path"], latency))
+        if "underflow" not in run["facts"]:
+            return missing("%s has no store_ns_max, so the latest latch is not known" % run["path"])
+        result = run["results"][last_pass]
+        # Both against the handler; the interrupt latency is not needed.
+        firsts.append(int(result["first"]) + int(run["facts"]["underflow"]["store"]))
+        lasts.append(int(result["last"]))
+        backs.append(g)
+        flag = flag or latency is not None
+    low = min(run["engine"]["ns_min"] for run in log["runs"])
+    high = max(run["engine"]["ns_max"] for run in log["runs"])
+    latest = max(firsts)
+    if latest > low:
+        return missing("the latch can come up to %d ns after the frame-done handler, and the "
+                       "engine reported it after %d ns: that report may be before the latch. What "
+                       "is missing is the delay of a backend that knows of the latch itself"
+                       % (latest, low))
+    if latest > 0:
+        note("the latch can come up to %d ns after the frame-done handler; d holds only for a "
+             "backend that looks for it when the client asks, not in the handler" % latest)
+    path = "; d: client woken by the frame-done handler, counted from the %s"
+    if max(backs) <= 0:  # g is 0: T and d start at the latch
+        return ({"min": low - latest, "max": high - min(lasts), "unit": "ns", "tag": "inferred"},
+                path % "latch")
+    if not flag:  # g was measured back from the handler, so nothing comes before it
+        return observed(low, high, log["date"]), path % "handler"
+    high = max(run["engine"]["ns_max"] + run["before"]["ns_max"] for run in log["runs"])
+    return observed(low, high, log["date"]), path % "frame-done flag"
+
+
 def blend_term(log, kind):
     """The blend+sync case: blend and clean in one reading."""
     if log is None:
@@ -253,8 +339,8 @@ def blend_term(log, kind):
 
 
 def scenarios(logs, period_from, test):
-    common = {"T": period_term(logs.get(period_from)), "g": latch_term(logs.get("latch")),
-              "d": NOT_MEASURED}
+    common = {"T": period_term(logs.get(period_from)), "g": latch_term(logs.get("latch"))}
+    common["d"], delay_path = delay_term(logs.get("event-delay"), logs.get("latch"))
     blend, producer, engine, frame = (
         logs.get(a) for a in ("blend", "producer", "engine", "frame"))
     for run in blend["runs"] if blend else ():
@@ -280,7 +366,8 @@ def scenarios(logs, period_from, test):
 
     def add(name, terms):
         out.append({
-            "name": "%sRT1170 cm7, %s; c without a real backend" % (TEST_MARK if test else "", name),
+            "name": "%sRT1170 cm7, %s; c without a real backend%s" % (
+                TEST_MARK if test else "", name, delay_path),
             "producer": "released", "one_cpu": True, "terms": dict(common, **terms)})
 
     for kind in ("opaque", "premul"):
@@ -321,7 +408,8 @@ def main(argv):
                     help="accept logs of other boards and mark every scenario name")
     args = ap.parse_args(argv)  # exits 2 on a usage error
 
-    given = {app: getattr(args, app) for app in APPS if getattr(args, app)}
+    given = {app: getattr(args, app.replace("-", "_")) for app in APPS}
+    given = {app: pairs for app, pairs in given.items() if pairs}
     for app, pairs in given.items():
         for pair in pairs:
             try:
