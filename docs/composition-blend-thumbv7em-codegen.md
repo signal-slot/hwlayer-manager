@@ -17,6 +17,10 @@ board was run, and every cycle figure is *inferred* and *not measured*.
 - Caveat: a Zephyr build links the crate through a different final crate and
   may inline `blend` into a caller (the bench calls it from the FFI entry
   point). Treat sizes and counts as those of this standalone build.
+- The `--emit asm,link` flags of that command change the pixel loop. The
+  per-pixel counts below are of the build without them (corrected 2027-01-02,
+  see [the note](#correction-2027-01-02)). The code sizes and the listing
+  excerpts are still of the build with them.
 
 ## Code size (observed, bytes of `.text`, whole object 3560)
 
@@ -31,7 +35,8 @@ board was run, and every cycle figure is *inferred* and *not measured*.
 | `CoverageMap::rebuild_damage` | 0x1f6 = 502 |
 
 `is_set`, `for_each_span`, `scan_run`, `blend_px` and `div65535` are inlined.
-`blend` plus its closure is 1328 bytes.
+`blend` plus its closure is 1328 bytes. Without `--emit asm,link` the closure
+is 446 bytes and the object 3558.
 
 ## Structure (observed)
 
@@ -109,30 +114,44 @@ clamps, then `cmp.w r12,#0 ; bne` on the destination format.
 
 | path | instructions | loads | stores | mul-class (`mul`/`mla`/`umull`) | `udiv` | bounds checks |
 |---|---|---|---|---|---|---|
-| Opaque over Xrgb8888 (plane 0xFFFF) | 80 | 14 | 1 | 11 | 0 | 2 |
-| Premultiplied over Xrgb8888 | 80 | 14 | 1 | 11 | 0 | 2 |
+| Opaque over Xrgb8888 (plane 0xFFFF) | 78 | 14 | 1 | 11 | 0 | 2 |
+| Premultiplied over Xrgb8888 | 78 | 14 | 1 | 11 | 0 | 2 |
 | Premultiplied, source alpha 0 (skipped pixel) | 28 | 13 | 1 | 0 | 0 | 2 |
-| any, Argb8888 destination (adds `.LBB0_2`, 12 more, minus 2) | about 90 | 14 | 1 | 13 | 0 | 2 |
+| any, Argb8888 destination (adds `.LBB0_2`, 13 more, minus 2) | 89 | 14 | 1 | 13 | 0 | 2 |
 
 Derivation: `.LBB0_5` 23 (opaque: through `movs`/`b`) or 21+2 (`.LBB0_9`,
-non-opaque), `.LBB0_10` 48, `.LBB0_3` 4, `.LBB0_4` 5. Skip: 21+2+5. The
+non-opaque), `.LBB0_10` 46, `.LBB0_3` 4, `.LBB0_4` 5. Skip: 21+2+5. The
 11 mul-class instructions are 4 `umull` (alpha and three channels) and 7
 `mul`/`mla`. The `ldr` count is of load instructions; `ldrd` loads two
-words. The same 80-instruction body serves all three modes.
+words. The same 78-instruction body serves all three modes.
 
-Note: the image linked by the bench has **78** instructions per pixel, according
-to [`rt1170-blend-expectation.md`](rt1170-blend-expectation.md) (section 2). That
-is the opaque path, or premultiplied with source alpha not 0, over Xrgb8888, in
-the `zephyr.elf` of `tests/board/rt1170_blend_bench` (board revision B, commit
-`28efcea556ca`, host-only, 2026-12-30). The figures on this page are those of the
-standalone build.
+### Correction, 2027-01-02
+
+The table gave 80 instructions for the opaque and premultiplied paths; it now
+gives **78**. The Argb8888 row said "about 90" and now says 89.
+
+- **Recount (observed, commit `d07c47c5ad7e`, same toolchain):** with
+  `--emit asm,link` the loop is 23 + 48 + 4 + 5 = **80**. Without those flags,
+  `cargo build -p composition-blend --release --target thumbv7em-none-eabihf`,
+  it is 23 + 46 + 4 + 5 = **78**.
+- **Why they differ:** the build with the flags loads the constant 32767 inside
+  the loop twice per pixel (two `movw`). The build without them keeps it in
+  `lr`. The listing excerpts on this page show the first form.
+- **So the old count matched its listing**, but that listing is not what an
+  ordinary build produces. The library the RT1170 bench links also has 78
+  ([`rt1170-blend-expectation.md`](rt1170-blend-expectation.md), section 2).
+- **Recomputed from it:** the cycle table and the arithmetic below it.
+
+To repeat the count without the flags, take the object out of
+`libcomposition_blend.rlib` with `arm-zephyr-eabi-ar x` and disassemble it with
+`arm-zephyr-eabi-objdump -d`.
 
 Findings for the questions asked:
 
 - **Opaque is not a copy loop.** It goes pixel by pixel through the full
   `blend_px` arithmetic (`sa = 255` is the only shortcut; the plane-alpha
   `0xFFFF` identity is not recognised), so the cost equals the premultiplied
-  path (80 instructions against a `memcpy` of about 2 per pixel).
+  path (78 instructions against a `memcpy` of about 2 per pixel).
 - **Alpha-0 skip** is per pixel: it still loads `s` and `d`, does both bounds
   checks and writes `d` back. Only the coverage map avoids this, by skipping
   whole 16-pixel runs before the closure is called.
@@ -154,15 +173,15 @@ dependency-heavy mix:
 
 | path | instructions | inferred cycles/pixel (not measured) |
 |---|---|---|
-| Opaque or Premultiplied over Xrgb8888 | 80 | about 50 to 80, plus any data-cache miss on `s` and `d` |
+| Opaque or Premultiplied over Xrgb8888 | 78 | about 49 to 78, plus any data-cache miss on `s` and `d` |
 | alpha-0 pixel, no map | 28 | about 18 to 28 |
 | alpha-0 run skipped by the map | about 10 per 16 pixels | below 1, plus a run-scan cost per row |
 
-For scale (inferred): 1920x1080 at about 65 cycles per pixel is about
-135 Mcycles, which is 0.3 s at 400 MHz (a figure for an RT1170 cm7, to be
+For scale (inferred): 1920x1080 at about 63 cycles per pixel is about
+131 Mcycles, which is 0.33 s at 400 MHz (a figure for an RT1170 cm7, to be
 confirmed by the board run), so the blend of a full output frame does not
 fit in a 60 Hz period on this code as written. A 64x64 overlay (4096
-pixels) is about 0.27 Mcycles. These are arithmetic on the table, not
+pixels) is about 0.26 Mcycles. These are arithmetic on the table, not
 timings; the real figures come from the bench run.
 
 ## Suggestions only (the crate is not changed)
@@ -170,7 +189,7 @@ timings; the real figures come from the bench run.
 - Opaque with `plane_alpha == 0xFFFF` and an Xrgb8888 destination could
   copy the row with `copy_from_slice` and OR in `0xFF000000` (or just
   `memcpy` for a source that already carries `0xFF`). `reads_destination`
-  already knows this case. Expected: from about 65 to a few cycles per pixel.
+  already knows this case. Expected: from about 63 to a few cycles per pixel.
 - Hoist `mode`, `dst_format` and `plane` out of the pixel loop (a generic
   or `match` over the three cases, so the compiler specialises it); this
   removes the per-pixel `ldrb`/`cmp` and the stack reloads.
@@ -256,10 +275,10 @@ instruction always counts, and "mul" is `mul`/`mla`/`umull`.
 | | `premul_lanes` | **16.1** | 1.3 | 0.7 | 0.7 | **15.9** | 1.3 | 0.7 | 0.7 |
 
 - **The present loop is the one the RT1170 bench links.** Its pixel loop has the
-  same instructions here as in `libcomposition_engine.a`. It is 78, not the 80 of
-  the older table above, and agrees with
+  same instructions here as in `libcomposition_engine.a`. It is 78, as in the
+  first table above and in
   [`rt1170-blend-expectation.md`](rt1170-blend-expectation.md) section 2. For
-  Argb8888 it is 89, where the older table says "about 90".
+  Argb8888 it is 89.
 - **The opaque loop never loads the destination**: its loads are the source only.
 - **Instructions are not cycles.** The candidates branch on each pixel's alpha.
   What a mispredicted branch costs on mixed rows is not in these counts.
@@ -586,11 +605,12 @@ left out and symbol hashes removed:
   relocations.
 - **Sizes are the same** as in the code size table. The whole object is no longer
   3560 bytes: with `copy_opaque` and its constants it is 4522.
-- So the sizes and counts of `blend()` still hold as far as they held before. The
-  emulated run gives 78 instructions per opaque pixel, as the study section and
-  [`rt1170-blend-expectation.md`](rt1170-blend-expectation.md) say. The 80 of the
-  first per-pixel table is 2 higher; the code did not change, so that hand count
-  was high.
+- So the sizes of `blend()` still hold as far as they held before. The emulated
+  run gives 78 instructions per opaque pixel, as the study section and
+  [`rt1170-blend-expectation.md`](rt1170-blend-expectation.md) say. The first
+  per-pixel table said 80 until 2027-01-02: that was the count of the
+  `--emit asm,link` build, not a slip in counting
+  ([correction](#correction-2027-01-02)).
 
 ### Commands
 
