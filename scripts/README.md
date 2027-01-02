@@ -70,6 +70,7 @@ Data that tests read is under [`testdata/`](testdata/).
 - [`check-prefix-deps`](check-prefix-deps-README.md)
 - [`check-profile-tags`](check-profile-tags-README.md)
 - [`check-readme-docs`](check-readme-docs-README.md)
+- [`check-rt1170-pages`](check-rt1170-pages-README.md)
 - [`check-scenario-rows`](check-scenario-rows-README.md)
 - [`check-signoff`](check-signoff-README.md)
 - [`check-sow-linux-quality-audit`](check-sow-linux-quality-audit-README.md)
@@ -193,6 +194,9 @@ Data that tests read is under [`testdata/`](testdata/).
 - [`rt1170-blend-bounds.py`](rt1170-blend-bounds-README.md): checks a blend-bench log against the bounds worked out before the measurement.
 - [`rt1170-frame-bounds.py`](rt1170-frame-bounds-README.md): checks frame, engine and producer bench logs against the bounds worked out before the measurement.
 - [`rt1170-tcm-compare.py`](rt1170-tcm-compare-README.md): one table comparing the two tcm-bench images with the expected differences.
+- [`rt1170-blend-loop-check.py`](rt1170-blend-loop-check-README.md): checks that an RT1170 build links the blend pixel loop that the bounds describe.
+- [`rt1170-latch-log-damage`](rt1170-latch-log-damage-README.md): damages every line of a synthetic latch-probe log and checks that its reader prints no wrong figure, apart from the listed limits.
+- [`rt1170-sync-mem-bounds.py`](rt1170-sync-mem-bounds-README.md): checks a mem-bench or sync-bench log against the bounds worked out before the measurement.
 
 ## libliftoff cross-check
 
