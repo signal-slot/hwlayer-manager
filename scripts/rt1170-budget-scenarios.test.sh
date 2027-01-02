@@ -270,7 +270,7 @@ text = re.sub(r"(?m)^(LATCH-TRIAL|LATCH-SEQ|LATCH-PARITY|LATCH-(OFFSET|RESULT) p
 text = re.sub(r"(?m)^(LATCH-OFFSET pass=1 .* n=(\d+) )next=\d+ later=\d+", r"\1next=0 later=\2", text)
 text = re.sub(r"(?m)^(LATCH-RESULT pass=1 ).*$",
               r"\1none reason=no_offset_all_next monotonic=1", text)
-none = variant("latch", text)
+none = variant("latch", text, "none")
 got, err = run("no latch figure", args_of(none))
 check(got[OPAQUE]["g"] == NM and "no_offset_all_next" in err, "no latch figure: g not measured, a note")
 got, _ = run("one of two latch runs has no figure",
@@ -339,6 +339,181 @@ refused("vsync log of another panel", args_of(variant(
     "vsync", setline(v, "VSYNC-PROBE", panel="raydium,rm68200"))), needle="different panels")
 refused("frame periods of two displays", args_of(variant(
     "vsync", vsync(16035000, 16035354, 16036000, 16035354, 16035354))), needle="differ by more than")
+# --- d from an event-delay log ---
+DELAYS = sorted(glob.glob(os.path.join(BOARD, "mps2_an500_event_delay", "qemu-run-*.txt")))
+if len(DELAYS) < 2:
+    sys.exit("FAIL: no committed logs of event_delay")
+with open(DELAYS[0], encoding="utf-8", newline="") as f:
+    emu_delay = f.read()
+D_DAY = "2027-02-07"
+SPAN = "EVENT-DELAY-CASE case=%s span=%s "
+FROM = "; d: client woken by the frame-done handler, counted from the "
+
+
+def delay(wait=(3000, 4000, 9000), poll=(20000, 25000, 40000), before=(500, 600, 2000),
+          interval=17041000, **counts):
+    """A SYNTHETIC event-delay log of a 1 GHz core (cycles are ns). The times of
+    `woken` are wait + poll; the other two cases get far longer ones."""
+    text = swap(emu_delay, "board=mps2/an500", "board=" + RT)
+    text = setline(text, "CLOCK m7_root_hz=", m7_root_hz=10**9, sys_clock_hw_cycles_per_sec=10**9)
+    text = setline(text, "CLOCK ns_from=", hz=10**9)
+    for case in ("woken", "poll", "woken-blend"):
+        own = case == "woken"
+        a = wait if own else (100000, 500000, 900000)
+        b = poll if own else (200000, 300000, 400000)
+        spans = {"frame_interval": (interval - 100, interval, interval + 100),
+                 "handler_to_thread": a, "thread_to_engine": b,
+                 "handler_to_engine": [x + y for x, y in zip(a, b)]}
+        if case != "woken-blend":
+            spans["event_to_handler_at_most"] = before if own else (70000, 80000, 90000)
+        for span, (lo, med, hi) in spans.items():
+            text = setline(text, SPAN % (case, span), cycles_min=lo, cycles_median=med,
+                           cycles_max=hi, ns_min=lo, ns_median=med, ns_max=hi)
+    if counts:
+        text = setline(text, "EVENT-DELAY-RUN case=woken ", **counts)
+    return setline(text, "EVENT-DELAY-INFO at=end", uptime_ms=32000)
+
+
+def with_d(text, name="delay", day=D_DAY):
+    return ["--event-delay", write(name + ".log", text), day]
+
+
+def no_d(what, args, needle):
+    """d not measured with a note, and the scenarios as without the log."""
+    got, err = run(what, args)
+    check(got and all(t["d"] == NM for t in got.values()) and "d: client" not in str(got)
+          and "note: d is not measured: " in err and needle in err,
+          what + ": d not measured, never 0, and a note says why")
+    return got
+
+
+D = with_d(delay())
+got, err = run("with an event-delay log", args_of(logs) + D)
+d = obs(D_DAY, 23000, 51000)  # 49000 after the handler, 2000 before it
+check(err == "" and got == {n + FROM + "frame-done flag": dict(t, d=d) for n, t in full.items()},
+      "latch before the event: d from the flag, the path in the name, nothing else changed")
+rc, table, _ = call(BUDGET, os.path.join(work, "out.json"))
+check(rc == 0 and "0.023 to 0.051" in table and "| none |" in table,
+      "precomposition-budget.py takes d, and no term is missing")
+more = with_d(delay(wait=(1000, 4000, 9000), before=(500, 600, 4000)), "delay2")
+got, _ = run("two event-delay runs", args_of(logs) + D + more)
+check(got[OPAQUE + FROM + "frame-done flag"]["d"] == obs(D_DAY, 21000, 53000),
+      "two event-delay runs: range over both")
+refused("event-delay runs of different days", args_of(logs) + D + more[:2] + ["2027-02-08"],
+        needle="different days")
+
+# What is missing for d.
+base, _ = run("no latch log", args_of(logs, "latch"))
+check(no_d("event-delay without a latch log", args_of(logs, "latch") + D, "--latch") == base,
+      "event-delay without a latch log: nothing else changed")
+no_d("event-delay, latch log without a window", args_of(none) + D, "no_offset_all_next")
+no_d("event-delay, one of two latch logs without a window",
+     args_of(logs) + ["--latch", none["latch"], DAY["latch"]] + D, "no_offset_all_next")
+# Only a log from before the parity lines may lack it.
+old = re.sub(r"(?m)^(LATCH-INFO underflow_events=|LATCH-SEQ |LATCH-PARITY ).*\n", "", src["latch"])
+no_d("event-delay, latch log without store_ns_max", args_of(variant("latch", old)) + D,
+     "no store_ns_max")
+
+# The latch window across and after the event. By the latency: only the flag moves.
+got, _ = run("window over the event, with d", args_of(variant("latch", latency(g - 1))) + D)
+check(got[OPAQUE + FROM + "frame-done flag"]["d"] == d
+      and got[OPAQUE + FROM + "frame-done flag"]["g"] == obs(DAY["latch"], 0, 1),
+      "window over the event: d from the flag")
+store = int(re.search(r"store_ns_max=(\d+)", src["latch"]).group(1))
+last, first = map(int, re.search(r"^LATCH-RESULT pass=2 last_all_next_w_ns=(-?\d+) "
+                                 r"first_no_next_w_ns=(-?\d+)", src["latch"], re.M).groups())
+got, err = run("window after the event, with d", args_of(variant("latch", latency(g + 5))) + D)
+check(got[OPAQUE + FROM + "latch"]["d"] == {
+    "min": 23000 - first - store, "max": 49000 - last, "unit": "ns", "tag": "inferred"}
+    and got[OPAQUE + FROM + "latch"]["g"] == ZERO,
+    "window after the event: g 0 and d from the latch, inferred, without the handler's bound")
+text = re.sub(r"(?m)^LATCH-CAL irq_latency_ns=.*$",
+              "LATCH-CAL irq_latency_ns=unavailable (test)", src["latch"])
+text = re.sub(r"(?m)^LATCH-CAL poll_gap_ns_max=.*\n", "", text)
+got, _ = run("no interrupt latency, with d", args_of(variant("latch", text)) + D)
+t = got.get(OPAQUE + FROM + "handler", {})
+check(t.get("g") == obs(DAY["latch"], 0, -last) and t.get("d") == obs(D_DAY, 23000, 49000),
+      "no interrupt latency: g and d from the handler, its bound not added")
+
+
+def later(lines):
+    """The latch log without its trials, the fine pass so many lines later.
+    Also gives last_all_next_w_ns and the latest latch of that pass."""
+    text = re.sub(r"(?m)^(LATCH-TRIAL|LATCH-SEQ|LATCH-PARITY).*\n", "", src["latch"])
+
+    def move(m):
+        row = re.sub(r"(?<=o_lines=)\S+", lambda o: "%.3f" % (float(o[0]) + lines), m[0])
+        return re.sub(r"(w_ns(?:_min|_max)?=)(-?\d+)",
+                      lambda w: w[1] + str(int(w[2]) + lines * line), row)
+    text = re.sub(r"(?m)^LATCH-(OFFSET|RESULT) pass=2.*$", move, text)
+    return text, last + lines * line, first + lines * line + store
+
+
+text, _, latest = later(5)
+check(0 < latest < 23000, "the shifted window goes over the event")
+got, err = run("latch around the handler", args_of(variant("latch", text)) + D)
+check(got.get(OPAQUE + FROM + "frame-done flag", {}).get("d") == d
+      and "up to %d ns after the frame-done handler" % latest in err,
+      "window over the event and the handler: d from the flag, a note on the backend")
+text, near_h, latest = later(6)
+check(0 < near_h < latest < 23000, "the shifted window lies after the handler")
+got, err = run("latch after the handler", args_of(variant("latch", text)) + D)
+t = got.get(OPAQUE + FROM + "latch", {})
+check(t.get("g") == ZERO and t.get("d") == {"min": 23000 - latest, "max": 49000 - near_h,
+                                             "unit": "ns", "tag": "inferred"}
+      and "up to %d ns after the frame-done handler" % latest in err,
+      "latch after the handler: d from the latch, a note on the backend")
+text, _, latest = later(7)
+check(latest > 23000, "the shifted window ends after the engine's report")
+no_d("latch after the engine's report", args_of(variant("latch", text)) + D,
+     "may be before the latch")
+
+# What the event-delay report warns of.
+REPORT = os.path.join(here, "rt1170-event-delay-report.py")
+for interval, part in ((17001000, True), (16999000, True), (17002000, False), (17041000, False)):
+    args = with_d(delay(interval=interval), "poll")
+    got, err = run("poll period against %d ns" % interval, args_of(logs) + args)
+    rc, out, _ = call(REPORT, "--date", D_DAY, args[1])
+    check(rc == 0 and ("are a part of the possible range" in out) == part == ("no bound" in err)
+          and got[OPAQUE + FROM + "frame-done flag"]["d"] == d,
+          "poll period against %d ns: %s, as in the report; d is not of that case"
+          % (interval, "a note" if part else "no note"))
+_, err = run("underflows", args_of(logs) + with_d(delay(underflows=7)))
+check("underflows=7" in err, "underflows in the case used: a note")
+
+# The committed emulated logs.
+both = [a for path in DELAYS for a in ("--event-delay", path, "2027-01-02")]
+refused("emulated event-delay log without --test-logs", both[:3], needle="not an RT1170")
+got, err = run("emulated event-delay logs with --test-logs", args_of(emu) + both + ["--test-logs"])
+ns = []
+for path in DELAYS:
+    with open(path, encoding="utf-8") as f:
+        text = f.read()
+    ns.append([tuple(map(int, re.search("^" + SPAN % ("woken", span) + r".* ns_min=(\d+) .*ns_max=(\d+)",
+                                        text, re.M).groups()))
+               for span in ("handler_to_engine", "event_to_handler_at_most")])
+want = obs("2027-01-02", min(s[0] for s, _ in ns), max(s[1] + b[1] for s, b in ns))
+check(got and all(n.startswith(MARK) and n.endswith("flag") and t["d"] == want
+                  for n, t in got.items()) and "late=6" in err,
+      "emulated event-delay logs: d under the marker, and a note on the late latches")
+
+# Refused event-delay logs, by the same rules as the others.
+text = delay()
+at = text.rindex("EVENT-DELAY-DONE")
+refused("--event-delay without a date", ["--event-delay", D[1]], 2)
+refused("--event-delay with a bad date", ["--event-delay", D[1], "2027-02-30"], 2, "not a date")
+refused("a missing event-delay log", ["--event-delay", os.path.join(work, "none.log"), D_DAY], 2)
+refused("a latch log as --event-delay", ["--event-delay", logs["latch"], D_DAY])
+for what, bad, needle in (
+        ("cut", text[:at], "no EVENT-DELAY-DONE"),
+        ("damaged", swap(text, "cycles_min=23000 ", "cycles_min=23001 "), "ns_min"),
+        ("failed", text[:at] + "EVENT-DELAY-ERROR x\n", "the app reported"),
+        ("cm4", text.replace("/cm7", "/cm4"), "not an RT1170"),
+        ("other revision", text.replace("@B", "@A"), "different boards"),
+        ("other output", setline(text, "EVENT-DELAY v1", output="1280x720", overlay="640x360"),
+         "output 1280x720"),
+        ("other frame period", delay(interval=16035000), "event-delay logs differ by more than")):
+    refused("event-delay log: " + what, args_of(logs) + with_d(bad, "bad"), needle=needle)
 sys.exit(1 if failed else 0)
 PY
 python3 -I "$work/check.py" "$here" "$work"
