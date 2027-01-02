@@ -139,6 +139,38 @@ temperature: presented 60.1 ms and 61.9 ms, bench 58.4 ms and 60.4 ms (observed 
 effect on other boards is not measured unless a page about that board says otherwise. Do these six things in every
 session; they fit between steps 6 and 10 of the [session](#session), in `$W`, with the display clients stopped.
 
+### Per board
+
+Find your board first. **A row wins over the general rules below.** Levels are medians of the **in-place** `blend_us`,
+observed 2027-01-01; warm-up advice and temperature margins are **inferred** on the linked pages. Each level belongs to
+that session's binary, overlay opaque, `performance`; compare modes within your own session. The response of the
+`direct` and `shadow` modes to temperature is **not measured**. **Every board keeps an in-place run in every round as
+the level check**, also where no warm-up is needed.
+
+| board, core | warm-up before timed rounds | in-place level and conditions | record | source |
+|---|---|---|---|---|
+| Raspberry Pi 4, core 2 | **yes**: in-place runs without pause until at least 70 °C, at least 5 runs; again if it reads below 70 °C | 61.9 ms, not 60.1 ms (540x540 overlay, 1080x1080 output); bench 60.4 ms, not 58.4 ms | temperature, clock, `throttled` | [drift](../docs/observed/rpi4-blend-drift-2027-01-01.md) |
+| Raspberry Pi 5, core 2 | no | 99728 to 99740 us, at 45 to 51 °C, fan working; above about 55 °C or without fan: unknown | temperature, fan, clock, `throttled` | [rpi5](../docs/observed/blend-warmup-rpi5-2027-01-01.md) |
+| OK3572-C, A73 core 6 / A53 core 0 | no | A73 141.460 to 141.815 ms, A53 147.763 to 147.905 ms; soc 37.9 to 41.6 °C, hottest zone up to 43.5 °C; under about 0.25 % is no difference | all five thermal zones, clock | [ok3572-c](../docs/observed/blend-warmup-ok3572-c-2027-01-01.md) |
+| Luna SL1680, core 3 | no | 117327 to 117375 us, at 34 to 36 °C, fan running; higher: not measured | temperature, fan, clock | [sl1680](../docs/observed/blend-warmup-sl1680-2027-01-01.md) |
+| STM32MP257F-DK, core 0 | no | 167484 to 167703 us, `cpu-thermal` 47 to 51 °C; above: not measured | `cpu-thermal`, clock, cooling states | [stm32mp257f-dk](../docs/observed/blend-warmup-stm32mp257f-dk-2027-01-01.md) |
+| reTerminal CM4, core 2 | **yes**: 5 composed runs of 300 frames back to back (about 3.5 minutes) | 114.95 ms, not 113.2 ms, in the last warm-up run from end to end; bench 111.2 ms, not 109.5 ms. Check blend time, not temperature (43 °C is only a hint). Repeat a round that reads 113.2 ms or is mixed | temperature, clock, `throttled` | [reterminal](../docs/observed/blend-warmup-reterminal-2027-01-01.md) |
+| Armadillo-X2, unpinned (no `taskset`) | no | 123624 to 123708 us, soc 50 to 53 °C (cpu 52 to 56 °C); above about 58 °C: unknown; across sessions no finer than about 0.5 ms | temperature, clock, `cooling_device0` | [armadillo-x2](../docs/observed/blend-warmup-armadillo-x2-2027-01-01.md) |
+| NanoPC-T6, A76 and A55 | **not measured**: general rule (point 2) | **not measured** | temperature, fan, clock | not measured |
+
+The driver's snapshots hold governor, clock and temperature zones only. Read fan, `throttled` and cooling states by hand
+(for example before and after the timed runs; no login while they run). Where a row says "no", skip point 2 and the
+warm-up of point 4.
+
+### Log location
+
+Hold a run's output in `/dev/shm` while it runs and copy it off afterwards. With logs on the SD card, 160 of 7475 steady
+frames on the Raspberry Pi 5 took extra periods, with the blend time unchanged
+([page](../docs/observed/blend-warmup-rpi5-2027-01-01.md#frames-over-7-periods), observed 2027-01-01). The driver does
+this by default (read from source): `--memdir` is the first writable memory filesystem of `/dev/shm`, `/run`, `/tmp`,
+and `output_held_on=` in the meta file names its type. The hand-run loop of point 2 writes to `$W` on disk: use its blend
+times, not its period counts.
+
 ### 1. Follow the board's page
 
 Look for `docs/observed/blend-warmup-<board>-*.md`; on the Raspberry Pi 4, `docs/observed/rpi4-blend-drift-*.md`. If
@@ -199,7 +231,8 @@ host, after the timed runs:
         python3 -I scripts/compose-latch-metrics.py --refresh-us R "$f" | grep '^STAT metric=blend_us '
     done
 
-Compare each median with the median of the same set (and tag) over all rounds. If either in-place run of a round differs
+Compare each median with the median of the same set (and tag) over all rounds, and with the level where the
+[board's row](#per-board) asks for one (a whole session on the lower level agrees with itself). If either in-place run of a round differs
 by more than 1 %, **repeat the whole round** and say so on the page, with both medians. Warm up again if point 4 asks for
 it, then, here for round 3 and with the `--connector` and `--tag` of the timed runs:
 
