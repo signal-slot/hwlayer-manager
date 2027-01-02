@@ -6,7 +6,7 @@ with or without `--precompose`, into sums of the terms of the latch budget
 §2). Python 3, standard library only; it reads logs and runs nothing on a
 board.
 
-    python3 -I scripts/presented-frame-terms.py --refresh-us R LOG [LOG...]
+    python3 -I scripts/presented-frame-terms.py [--periods-from-flips] --refresh-us R LOG [LOG...]
 
 **A CPU blend is not hardware composition and never counts toward M1, M2 or
 M3.**
@@ -17,7 +17,8 @@ same `R`.
 
 The log parser and its checks are those of
 [`compose-latch-metrics.py`](compose-latch-metrics-README.md), which must lie
-beside this script. A log is one harness output (and, optionally, its trace).
+beside this script (with `--periods-from-flips`, also
+[`presented-periods.py`](presented-periods-README.md)). A log is one harness output (and, optionally, its trace).
 Give the logs of **one configuration** (board, core, mode, options) per call:
 the "over the logs" tables separate composed from uncomposed logs and nothing
 else. Do not pass bench logs.
@@ -47,8 +48,7 @@ run, in µs, rounded down:
 flips: on the Armadillo-X2 it read one more (observed 2027-01-01). There
 `interval_minus_seq_periods` is about one period below 0 and `predicted_periods`
 is not to be compared with it.
-[`presented-periods.py`](presented-periods-README.md) counts the periods from
-`flip_ns`.
+Use `--periods-from-flips` there (below).
 
 `flip_to_commit + blend + commit_rest + return_to_flip = flip_interval`
 (`blend` is 0 in a run without composition). The residual line gives
@@ -56,6 +56,40 @@ is not to be compared with it.
 is 0 or 1 µs. It checks the arithmetic only: the four terms share the same
 timestamps, so it says nothing about whether those are right (read from
 source).
+
+## Periods from flip timestamps (`--periods-from-flips`)
+
+Use it where `flip_seq_diff` does not count refreshes (the Armadillo-X2), or
+has not been shown to on that board and driver. It changes nothing by default,
+and no board is treated specially: nothing is ever subtracted from the counter.
+
+The observed periods of a frame are `(flip_ns[k] - flip_ns[k-1]) / R` rounded
+to the nearest whole number, half up. The comparison itself is that of
+[`presented-periods.py`](presented-periods-README.md), with its tolerance (a
+frame more than 0.1 period from a whole number is listed and still counted)
+and its unusable frames (no `frame_times` record of the previous submission,
+`flip_ns=-` or `flip_sequence=-` in either, a flip not after the previous one).
+Give `R` with its decimals: the error of a rounded `R` grows with the number of
+periods between two flips.
+
+The output then differs as follows:
+
+- A line after the header names the source of the observed periods.
+- The "Periods" line of each log compares `predicted_periods` with the periods
+  from `flip_ns`. A frame is n/a there if either is missing; `predicted_periods`
+  is also missing where the flip time is before the commit start.
+- Below it: how many frames have each number of periods, and each value of
+  `flip_seq_diff` minus that number (1 is one extra count), the largest
+  distance from a whole number, and the frames not compared. A counter that did
+  not move shows here as a negative value, although the table has it as n/a.
+- The "over the logs" sections give the same counts summed over their logs.
+- The line of submission 2 gets `periods_from_flip_ns` and
+  `flip_seq_diff_minus_periods`.
+
+Submission 2 is in none of these counts, as it is in no statistic here;
+`presented-periods.py` does count it. The tables, `predicted_periods`,
+`flip_seq_diff` and `interval_minus_seq_periods` are as without the option.
+The count is inferred from the time stamps (`R` is taken as the true period).
 
 ## Which budget terms each value holds
 
