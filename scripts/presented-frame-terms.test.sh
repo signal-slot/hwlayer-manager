@@ -114,6 +114,53 @@ for v in flip_to_commit blend commit_rest return_to_flip flip_to_seen flip_inter
 done
 has "$tmp/live" "Largest residual of terms 1 to 4 (flip_interval minus their sum): 1 us over 59 frames; rounding allows 0 or 1 us." "live: residual"
 
+# --periods-from-flips. Log X (synthetic): the sequence gains one extra count
+# per flip. Submissions 3, 4 and 5 flip 1, 2 and 1 periods after the previous
+# one, as predicted.
+{
+	compose 1 9000; ftimes 1 1000000000 9400 1016000000 10 16200
+	compose 2 9100; ftimes 2 1017000000 9500 1032667000 12 15700
+	compose 3 9000; ftimes 3 1034000000 9400 1049334000 14 15400
+	compose 4 20000; ftimes 4 1051000000 20400 1082668000 17 31700
+	compose 5 9000; ftimes 5 1084000000 9400 1099335000 19 15400
+} >"$tmp/x.log"
+# Log Y: the same without the extra count.
+sed 's/flip_sequence=12 /flip_sequence=11 /; s/flip_sequence=14 /flip_sequence=12 /; s/flip_sequence=17 /flip_sequence=14 /; s/flip_sequence=19 /flip_sequence=15 /' "$tmp/x.log" >"$tmp/y.log"
+for l in x y; do
+	run --refresh-us 16667 "$tmp/$l.log" >"$tmp/$l" || bad "log $l exit"
+	run --periods-from-flips --refresh-us 16667 "$tmp/$l.log" >"$tmp/${l}f" || bad "log $l exit with flips"
+	has "$tmp/${l}f" "Periods, observed from \`flip_ns\` against predicted: equal 3, observed more 0, observed fewer 0, n/a 0." "$l: from flips equal"
+	grepq "$tmp/${l}f" "Source of the observed periods: flip timestamps (--periods-from-flips)" "$l: source named"
+	has "$tmp/${l}f" "Periods from \`flip_ns\` (value: frames): 1: 2, 2: 1." "$l: periods"
+done
+has "$tmp/x" "Periods, observed \`flip_seq_diff\` against predicted: equal 0, observed more 3, observed fewer 0, n/a 0." "x: default differs by one"
+has "$tmp/y" "Periods, observed \`flip_seq_diff\` against predicted: equal 3, observed more 0, observed fewer 0, n/a 0." "y: default agrees"
+has "$tmp/xf" "\`flip_seq_diff\` minus periods from \`flip_ns\` (value: frames): 1: 3." "x: extra count visible"
+has "$tmp/yf" "\`flip_seq_diff\` minus periods from \`flip_ns\` (value: frames): 0: 3." "y: no extra count"
+grepq "$tmp/xf" "periods_from_flip_ns=1 flip_seq_diff_minus_periods=1" "x: submission 2"
+if grep -q 'flip timestamps\|from `flip_ns`\|from_flip' "$tmp/x"; then bad "default: nothing of the option"; else ok "default: nothing of the option"; fi
+
+# Default output unchanged: checksum of log A's and the control's report as the
+# script printed it before the option existed (the path lines left out).
+sum=$(run --refresh-us 16667 "$tmp/a.log" "$tmp/c.log" | grep -v '^## /\|^## \./' | cksum)
+if [ "$sum" = "687837206 5103" ]; then ok "default output unchanged"; else bad "default output unchanged ($sum)"; fi
+
+# Submission 5 flips 1.3 periods after 4 (listed, still counted as 1, as in
+# presented-periods.py); 6 has no flip_sequence and 7 follows it: not compared.
+{
+	cat "$tmp/y.log" | sed 's/flip_ns=1099335000/flip_ns=1104335000/'
+	compose 6 9000; ftimes 6 1106000000 9400 1121002000 - 15400
+	compose 7 9000; ftimes 7 1123000000 9400 1137669000 17 15400
+} >"$tmp/f.log"
+run --periods-from-flips --refresh-us 16667 "$tmp/f.log" >"$tmp/f" || bad "far exit"
+has "$tmp/f" "Periods, observed from \`flip_ns\` against predicted: equal 3, observed more 0, observed fewer 0, n/a 2." "far: counted by the nearest"
+has "$tmp/f" "Largest distance from a whole number of periods: 0.3000; frames above 0.10 periods (still counted): 1." "far: distance"
+has "$tmp/f" "- run 1 submission 5: flip to flip 21667000 ns, periods 1, distance 0.3000" "far: listed"
+has "$tmp/f" "- not compared: 2 frames: flip_sequence=- in this frame or the previous one" "far: unusable"
+python3 -I presented-periods.py --refresh-us 16667 "$tmp/f.log" >"$tmp/pp" || bad "presented-periods on log f"
+grepq "$tmp/pp" "Frames with a distance above 0.10 periods: 1" "far: presented-periods agrees"
+has "$tmp/pp" "- not compared: 2 frames: flip_sequence=- in this frame or the previous one" "far: same treatment"
+
 # Malformed input: exit 1, a reason on stderr, nothing on stdout.
 malformed() {
 	run --refresh-us 16667 "$tmp/a.log" "$tmp/bad.log" >"$tmp/out" 2>"$tmp/err"
