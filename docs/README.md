@@ -59,12 +59,14 @@ and [`sow-traceability.md`](sow-traceability.md).
 - [`presented-blend-vs-bench-source.md`](presented-blend-vs-bench-source.md): why a presented frame's blend time is longer than the bench's `blend` path, read from source (no board run; the comparisons are inferred).
 - [`presented-frame-flip-time-source.md`](presented-frame-flip-time-source.md): what `flip_ns` and `flip_sequence` mean on the six presented-frame boards, read from source (no measured figure of its own).
 - [`presented-frame-late-frames.md`](presented-frame-late-frames.md): presented composed frames that took extra or fewer refresh periods, from the committed logs observed 2026-12-31 (no board contacted for the page).
+- [`presented-blend-variation.md`](presented-blend-variation.md): whether the presented blend time depends on the destination buffer or on the frame's position in the run: an analysis of committed logs (no board run; groupings and explanations inferred).
 - [`precompose-overlay-sizes-source.md`](precompose-overlay-sizes-source.md): overlay sizes the `--precompose` rows A1-A6 blend, read from source (nothing was run for the page).
 - [`composition-blend-thumbv7em-codegen.md`](composition-blend-thumbv7em-codegen.md): composition-blend inner loop on thumbv7em-none-eabihf: code size, instruction mix, inferred (not measured) cycles per pixel; and what `copy_opaque` costs there, counted from the compiled code (no board run).
 - [`imx8mp-dumb-buffer-cpu-access-source.md`](imx8mp-dumb-buffer-cpu-access-source.md): CPU mapping of i.MX8M Plus LCDIF dumb buffers and DMA-BUFs (write-combine, no sync maintenance) and what it means for the blend, read from Linux v6.12 source, not measured.
 - [`dumb-buffer-mapping-cache-source.md`](dumb-buffer-mapping-cache-source.md): CPU cache attributes of dumb-buffer mappings per board driver, read from kernel source (nothing measured).
 - [`dumb-buffer-mapping-attribute-readout-source.md`](dumb-buffer-mapping-attribute-readout-source.md): where a running kernel shows the attribute of a dumb-buffer mapping, read from source (nothing measured).
 - [`drm-blender-modes-expectation.md`](drm-blender-modes-expectation.md): what the blender modes should show on each board, written before the runs (inferred; no board was run).
+- [`drm-blender-modes.md`](drm-blender-modes.md): `DrmBlender` blend modes: what was built, how to switch them on, what they cost.
 - [`drm-blender-shadow-options.md`](drm-blender-shadow-options.md): an optional shadow buffer for `DrmBlender`: options, rules and figures observed 2026-12-30 and 2026-12-31 (nothing decided or implemented).
 - [`priority-vs-ownership.md`](priority-vs-ownership.md): Requested priority versus enforced ownership (SoW §7, safety paragraph).
 - [`proc-cpu-rss-resolution-source.md`](proc-cpu-rss-resolution-source.md): /proc CPU time and RSS: resolution and meaning (source note).
@@ -758,6 +760,8 @@ and [`sow-traceability.md`](sow-traceability.md).
 - [`rt1170-ranges-merge-study.md`](rt1170-ranges-merge-study.md): RT1170 cm7: would merging neighbouring ranges make the cache clean after a sparse blend cheaper? Host-only study (nothing measured, library unchanged; costs inferred).
 - [`rt1170-sync-mem-expectation.md`](rt1170-sync-mem-expectation.md): RT1170 cm7: what the sync and memory benches should show, worked out before the measurement (inferred, nothing measured).
 - [`rt1170-scanout-contention-source.md`](rt1170-scanout-contention-source.md): RT1170: how much the panel's scanout should slow a blend in SDRAM, read from source (inferred, nothing measured).
+- [`rt1170-latch-expectation.md`](rt1170-latch-expectation.md): RT1170 cm7: what the latch and underflow probes should show, worked out before the measurement (inferred, nothing measured).
+- [`rt1170-event-delay-expectation.md`](rt1170-event-delay-expectation.md): RT1170 cm7: how long after the frame event the engine should know of a latch, worked out before the measurement (inferred, nothing measured).
 - [`rt1170-elcdif-latch-source.md`](rt1170-elcdif-latch-source.md): when the RT1170's eLCDIF takes a new frame buffer and how to measure it, read from source (nothing built or run).
 - [`rt1170-flash-path.md`](rt1170-flash-path.md): how to flash and reset the RT1170 EVKB cm7 from a task machine (host preparation only; its board commands are not run on a board).
 - [`rt1170-pxp-blend-source.md`](rt1170-pxp-blend-source.md): whether the RT1170's PXP could do the pre-composition blend, read from source (not measured).
