@@ -102,17 +102,22 @@ partial write adds a whole-frame copy (D:124-132). A backend that writes
 Read from the app's source and README. The README states **host build only, not
 run on a board** (2027-01-01), so it has produced no figure.
 
+Names in the "Where" column are in the app's `src/main.c`, except the Kconfig
+option.
+
 | It gives, once run | Where | Tag |
 |---|---|---|
-| The frame period `T`, the mean of 600 intervals between frame-done callbacks, and the means of the even and the odd ones, timed with `CYCCNT` | `tests/board/rt1170_vsync_probe/src/main.c:113-136`, `:364-396` | read from source |
-| A check that `CYCCNT` counts, the core and LCDIF root clocks, and the nearer of the two candidate periods | `main.c:288-310`, `:320-324`, `:384-387`, `:397-400` | read from source |
-| That the public frame-done, VSYNC and underflow events arrive; VSYNC and underflow are only counted | `main.c:130-134`, `:330-333`, `:357-358` | read from source |
-| A way to keep the core out of WFI while waiting | `main.c:221-246` | read from source |
+| The frame period `T` as the mean of the intervals between frame-done callbacks (`CONFIG_VSYNC_PROBE_INTERVALS` of them, 600 by default), after the first `WARMUP` frames (8) are dropped, printed as `mean_ns` on the `VSYNC-PARITY` line, timed with `CYCCNT` | `on_event`, `cycles`, `mean_ns`, `main`, `CONFIG_VSYNC_PROBE_INTERVALS` | read from source |
+| The means of the even and of the odd intervals (`even_ns`, `odd_ns` on the same line). If they differ, the log cannot tell whether the frame length changes or the callback is delayed on every second frame. A pattern over three or more frames does not show (README) | `mean_ns`, `main` | read from source; the limits inferred |
+| A check that `CYCCNT` counts, the core and LCDIF root clocks, and the candidate period nearer to the mean (`VSYNC-NEAREST`) | `main` (`dwt_cycles_in_1ms_busy_wait`, `core_hz`, `lcdif_hz`, `ns_a`, `ns_b`) | read from source |
+| That the public frame-done, VSYNC and underflow events arrive; VSYNC and underflow are only counted | `on_event`, `vsync_events`, `underflow_events` | read from source |
+| A way to keep the core out of WFI while waiting | `wait_for_stamps` | read from source |
 
 It does **not** give: the VSYNC edge's position relative to frame-done, any
 write of `NEXT_BUF` at a chosen time, any read of `CUR_BUF`, or anything on
-`g`, `d` or `c`. It writes the same buffer every time (`main.c:153-154`), so
-the driver's `CUR_BUF` test cannot tell an old frame from a new one (inferred).
+`g`, `d` or `c`. Its `writer` thread passes the same buffer, `frame`, to every
+`display_write`, so the driver's `CUR_BUF` test cannot tell an old frame from a
+new one (inferred).
 
 ## 5. Design of the measurement
 
