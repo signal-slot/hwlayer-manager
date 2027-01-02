@@ -1,0 +1,84 @@
+#### EMULATED RUN, QEMU 8.2.2 mps2-an500, NOT AN RT1170 AND NOT A BOARD. ####
+#### Every cycle, ns and ms value below is MEANINGLESS: the clock, the cycle ####
+#### counter and the cache state are stand-ins (README.md). Do not quote any. ####
+#### Console output from here to the closing mark, CR removed. ####
+***** delaying boot 100ms (per build configuration) *****
+*** Booting Zephyr OS build v4.5.0 (delayed boot 100ms) ***
+BENCH-INFO app=rt1170_copy_bench board=mps2/an500 output=1280x720 iterations=20
+BENCH-INFO buffers sdram_dst=0x607096c0 sdram_src=0x603856c0 ref=0x600016c0
+BENCH-INFO buffers dtcm_dst=0x20004000 dtcm_src=0x20000000 ocram_dst=0x20240000 ocram_src=0x202c0000
+BENCH-INFO placement ce_blend=0x4286 ce_blend_copy_opaque=0x45ae main_stack=0x60a906e8
+BENCH-INFO abi_check_blend=1
+CLOCK m7_root_hz=25000000 sys_clock_hw_cycles_per_sec=25000000 SystemCoreClock=0 (unused)
+CLOCK ns_from=m7_root hz=25000000
+CACHE dcache=on icache=on ccr=0x00030210 (board default, not changed by the app)
+DWT lsr=0x00000000 unlocked=0 ctrl=0x00000001 count_check_cycles=1414 read_overhead_cycles=15
+BENCH-INFO at=header uptime_ms=100
+PRECOMPOSE-BENCH v1 date=@DATE@ soc=an500 output=1280x720 format=XR24 iterations=20
+CASE-MEM case=1280x720-opaque dst=SDRAM src=SDRAM map=none dst_surface=1280x720 at=0,0
+CASE-CHECK case=1280x720-opaque ok blend_returned=921600 copy_returned=921600 pixels=921600 differ=0 blend_wrong=0
+CASE-RESULT case=1280x720-opaque-blend ok wrong=0
+CASE-CYCLES case=1280x720-opaque-blend covered=921600 min=14389720 median=14389869 max=14389870
+BENCH case=1280x720-opaque-blend dst=1280x720 src=1280x720 covered=921600 path=blend ns_min=575588800 ns_median=575594760 ns_max=575594800
+CASE-RESULT case=1280x720-opaque-copy ok wrong=0
+COPY-BENCH path=copy case=1280x720-opaque-copy dst=1280x720 src=1280x720 covered=921600 cycles_min=696471 cycles_median=696472 cycles_max=696621 ns_min=27858840 ns_median=27858880 ns_max=27864840
+CASE-SYNC case=1280x720-opaque-blend+sync clean=dst rows=720 row_bytes=5120 calls=1 start=after_untimed_ce_blend src_invalidate=none
+CASE-RESULT case=1280x720-opaque-blend+sync ok wrong=0
+CASE-CYCLES case=1280x720-opaque-blend+sync covered=921600 min=14505076 median=14505076 max=14505225
+BENCH case=1280x720-opaque-blend+sync dst=1280x720 src=1280x720 covered=921600 path=blend+sync ns_min=580203040 ns_median=580203040 ns_max=580209000
+CASE-SYNC case=1280x720-opaque-copy+sync clean=dst rows=720 row_bytes=5120 calls=1 start=after_untimed_ce_blend_copy_opaque src_invalidate=none
+CASE-RESULT case=1280x720-opaque-copy+sync ok wrong=0
+COPY-BENCH path=copy+sync case=1280x720-opaque-copy+sync dst=1280x720 src=1280x720 covered=921600 cycles_min=811678 cycles_median=811679 cycles_max=811828 ns_min=32467120 ns_median=32467160 ns_max=32473120
+CASE-MEM case=960x540-opaque dst=SDRAM src=SDRAM map=none dst_surface=1280x720 at=160,90
+CASE-CHECK case=960x540-opaque ok blend_returned=518400 copy_returned=518400 pixels=921600 differ=0 blend_wrong=0
+CASE-RESULT case=960x540-opaque-blend ok wrong=0
+CASE-CYCLES case=960x540-opaque-blend covered=518400 min=8095888 median=8095888 max=8096037
+BENCH case=960x540-opaque-blend dst=960x540 src=960x540 covered=518400 path=blend ns_min=323835520 ns_median=323835520 ns_max=323841480
+CASE-RESULT case=960x540-opaque-copy ok wrong=0
+COPY-BENCH path=copy case=960x540-opaque-copy dst=960x540 src=960x540 covered=518400 cycles_min=392663 cycles_median=392811 cycles_max=392812 ns_min=15706520 ns_median=15712440 ns_max=15712480
+CASE-SYNC case=960x540-opaque-blend+sync clean=dst rows=540 row_bytes=3840 calls=540 start=after_untimed_ce_blend src_invalidate=none
+CASE-RESULT case=960x540-opaque-blend+sync ok wrong=0
+CASE-CYCLES case=960x540-opaque-blend+sync covered=518400 min=8163174 median=8163175 max=8163324
+BENCH case=960x540-opaque-blend+sync dst=960x540 src=960x540 covered=518400 path=blend+sync ns_min=326526960 ns_median=326527000 ns_max=326532960
+CASE-SYNC case=960x540-opaque-copy+sync clean=dst rows=540 row_bytes=3840 calls=540 start=after_untimed_ce_blend_copy_opaque src_invalidate=none
+CASE-RESULT case=960x540-opaque-copy+sync ok wrong=0
+COPY-BENCH path=copy+sync case=960x540-opaque-copy+sync dst=960x540 src=960x540 covered=518400 cycles_min=459949 cycles_median=460098 cycles_max=460098 ns_min=18397960 ns_median=18403920 ns_max=18403920
+CASE-MEM case=64x64-opaque dst=SDRAM src=SDRAM map=none dst_surface=1280x720 at=608,328
+CASE-CHECK case=64x64-opaque ok blend_returned=4096 copy_returned=4096 pixels=921600 differ=0 blend_wrong=0
+CASE-RESULT case=64x64-opaque-blend ok wrong=0
+CASE-CYCLES case=64x64-opaque-blend covered=4096 min=64745 median=64745 max=64894
+BENCH case=64x64-opaque-blend dst=64x64 src=64x64 covered=4096 path=blend ns_min=2589800 ns_median=2589800 ns_max=2595760
+CASE-RESULT case=64x64-opaque-copy ok wrong=0
+COPY-BENCH path=copy case=64x64-opaque-copy dst=64x64 src=64x64 covered=4096 cycles_min=3602 cycles_median=3603 cycles_max=3603 ns_min=144080 ns_median=144120 ns_max=144120
+CASE-SYNC case=64x64-opaque-blend+sync clean=dst rows=64 row_bytes=256 calls=64 start=after_untimed_ce_blend src_invalidate=none
+CASE-RESULT case=64x64-opaque-blend+sync ok wrong=0
+CASE-CYCLES case=64x64-opaque-blend+sync covered=4096 min=65553 median=65554 max=65703
+BENCH case=64x64-opaque-blend+sync dst=64x64 src=64x64 covered=4096 path=blend+sync ns_min=2622120 ns_median=2622160 ns_max=2628120
+CASE-SYNC case=64x64-opaque-copy+sync clean=dst rows=64 row_bytes=256 calls=64 start=after_untimed_ce_blend_copy_opaque src_invalidate=none
+CASE-RESULT case=64x64-opaque-copy+sync ok wrong=0
+COPY-BENCH path=copy+sync case=64x64-opaque-copy+sync dst=64x64 src=64x64 covered=4096 cycles_min=4411 cycles_median=4411 cycles_max=4560 ns_min=176440 ns_median=176440 ns_max=182400
+CASE-MEM case=64x64-opaque.dtcm dst=DTCM src=DTCM map=none dst_surface=64x64 at=0,0
+CASE-CHECK case=64x64-opaque.dtcm ok blend_returned=4096 copy_returned=4096 pixels=4096 differ=0 blend_wrong=0
+CASE-RESULT case=64x64-opaque-blend.dtcm ok wrong=0
+CASE-CYCLES case=64x64-opaque-blend.dtcm covered=4096 min=64745 median=64745 max=64894
+BENCH case=64x64-opaque-blend.dtcm dst=64x64 src=64x64 covered=4096 path=blend ns_min=2589800 ns_median=2589800 ns_max=2595760
+CASE-RESULT case=64x64-opaque-copy.dtcm ok wrong=0
+COPY-BENCH path=copy case=64x64-opaque-copy.dtcm dst=64x64 src=64x64 covered=4096 cycles_min=3602 cycles_median=3603 cycles_max=3603 ns_min=144080 ns_median=144120 ns_max=144120
+CASE-MEM case=64x64-opaque.ocram dst=OCRAM src=OCRAM map=none dst_surface=64x64 at=0,0
+CASE-CHECK case=64x64-opaque.ocram ok blend_returned=4096 copy_returned=4096 pixels=4096 differ=0 blend_wrong=0
+CASE-RESULT case=64x64-opaque-blend.ocram ok wrong=0
+CASE-CYCLES case=64x64-opaque-blend.ocram covered=4096 min=64743 median=64744 max=64892
+BENCH case=64x64-opaque-blend.ocram dst=64x64 src=64x64 covered=4096 path=blend ns_min=2589720 ns_median=2589760 ns_max=2595680
+CASE-RESULT case=64x64-opaque-copy.ocram ok wrong=0
+COPY-BENCH path=copy case=64x64-opaque-copy.ocram dst=64x64 src=64x64 covered=4096 cycles_min=3602 cycles_median=3602 cycles_max=3602 ns_min=144080 ns_median=144080 ns_max=144080
+CASE-SYNC case=64x64-opaque-blend+sync.ocram clean=dst rows=64 row_bytes=256 calls=1 start=after_untimed_ce_blend src_invalidate=none
+CASE-RESULT case=64x64-opaque-blend+sync.ocram ok wrong=0
+CASE-CYCLES case=64x64-opaque-blend+sync.ocram covered=4096 min=65262 median=65262 max=65412
+BENCH case=64x64-opaque-blend+sync.ocram dst=64x64 src=64x64 covered=4096 path=blend+sync ns_min=2610480 ns_median=2610480 ns_max=2616480
+CASE-SYNC case=64x64-opaque-copy+sync.ocram clean=dst rows=64 row_bytes=256 calls=1 start=after_untimed_ce_blend_copy_opaque src_invalidate=none
+CASE-RESULT case=64x64-opaque-copy+sync.ocram ok wrong=0
+COPY-BENCH path=copy+sync case=64x64-opaque-copy+sync.ocram dst=64x64 src=64x64 covered=4096 cycles_min=4121 cycles_median=4121 cycles_max=4121 ns_min=164840 ns_median=164840 ns_max=164840
+BENCH-INFO at=end uptime_ms=62307 copy_lines=9
+BENCH-END cases=9
+COPY-BENCH-DONE status=ok errors=0
+#### END OF THE EMULATED RUN. No time or cycle value above has a meaning. ####
