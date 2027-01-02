@@ -68,6 +68,10 @@ last four ended in `status=fail`. So did two copies of the source with a planted
 error, in the sum of the read loop and in the pixels expected under the
 transparent rows. That checks the app's logic and says nothing about the RT1170.
 
+The unchanged source also runs under QEMU, with a simulated controller that is
+in this repository:
+[`../mps2_an500_scanout_bench`](../mps2_an500_scanout_bench/README.md).
+
 ## Cases
 
 | Case | Source, blend | Buffers |
@@ -200,6 +204,9 @@ SCANOUT-DONE status=ok errors=0
 ```
 
 ## How to read a result
+
+[`scripts/rt1170-scanout-report.py`](../../../scripts/rt1170-scanout-report-README.md)
+checks a log, prints the tables and applies points 1 to 7.
 
 1. `status=ok`, and the `period_ns` close to `nominal_ns`. Otherwise stop.
 2. **`off_minus_pre` near 0** in every case: a stopped controller costs the same

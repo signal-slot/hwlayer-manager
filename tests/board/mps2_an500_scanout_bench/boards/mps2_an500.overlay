@@ -1,0 +1,25 @@
+/*
+ * Applied after ../mps2_an500_latch_probe/boards/mps2_an500.overlay, which
+ * makes QEMU's 16 MiB at 0x60000000 the RAM (here the RT1170's SDRAM) and puts
+ * the eLCDIF's registers at 0x20000000. ../rt1170_scanout_bench/src/main.c also
+ * needs zephyr,dtcm: cut out of the same 4 MiB at 0x20000000, above those
+ * registers, with the RT1170's size. Ordinary RAM: nothing is tightly coupled.
+ */
+
+/ {
+	chosen {
+		zephyr,dtcm = &dtcm;
+	};
+
+	cpus {
+		cpu@0 {
+			d-cache-line-size = <32>;
+		};
+	};
+
+	dtcm: memory@20040000 {
+		compatible = "zephyr,memory-region", "arm,dtcm";
+		reg = <0x20040000 DT_SIZE_K(256)>;
+		zephyr,memory-region = "DTCM";
+	};
+};
