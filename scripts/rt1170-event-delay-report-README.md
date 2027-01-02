@@ -56,7 +56,7 @@ app's order. Optional are `EVENT-DELAY-BOOT`, printed before the 45 s wait, and
 | `CACHE` | `dcache` and `icache` as bits 16 and 17 of `ccr` |
 | `DWT` | the counter is there, enabled, and counted |
 | `EVENT-DELAY-POLL` | `ticks` and `period_ns` recomputed |
-| `EVENT-DELAY-RUN` | `rounds` not 0; `late` and `inside_poll` at most `frames`; with `inside_poll`, the least `handler_to_thread` is 0; `late` is 0 exactly when no latch took longer than a frame (to 1 %, and not checked with underflows) |
+| `EVENT-DELAY-RUN` | `rounds` not 0; `late` and `inside_poll` at most `frames`; the minimum, median and maximum of `handler_to_thread` are 0 exactly where `inside_poll` zero samples put them; `late` is 0 exactly when no latch took longer than a frame (to 1 %, and not checked with underflows) |
 | `EVENT-DELAY-CASE` | `count` as the header; min, median, max in order; each ns value recomputed from its cycles; no span but `handler_to_thread` is 0 |
 | `handler_to_engine` | each value within what the two parts allow, since it is their sum frame by frame |
 | uptimes | the time between them holds the measured frame intervals, and is not longer than the cycle values can account for |
@@ -66,7 +66,10 @@ A wrong digit in any figure of an `EVENT-DELAY-CASE` line is always noticed; the
 test tries each one. **Not noticed**, because no other line determines them:
 damage to `rounds`, `empty_wakes`, `underflows`, `lcdif_root_hz`, `lsr`,
 `read_overhead_cycles`, the stack values, a small change of an uptime, and a
-`late` or `inside_poll` that is wrong but still not 0.
+`late` or `inside_poll` that is wrong but still not 0 (for `inside_poll`: and on
+the same side of half the frames). Nor a few other things that
+[`rt1170-event-delay-log-damage.test.sh`](rt1170-event-delay-log-damage-README.md)
+finds; its README has the full list.
 
 ## Exit codes
 

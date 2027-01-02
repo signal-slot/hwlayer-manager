@@ -246,8 +246,12 @@ def check(run):
         for name in ("late", "inside"):
             if r[name] > n:
                 bad(case, "%s=%d, more than frames=%d" % (name, r[name], n))
-        if r["inside"] and a["min"] != 0:
-            bad(case, "inside_poll=%d, but the least handler_to_thread is not 0" % r["inside"])
+        # handler_to_thread is 0 for the events inside the poll and no others:
+        # that gives its order statistics with rank 0, (n - 1) // 2 and n - 1.
+        for name, rank in (("min", 0), ("median", (n - 1) // 2), ("max", n - 1)):
+            if (a[name] == 0) != (r["inside"] > rank):
+                bad(case, "inside_poll=%d, but handler_to_thread cycles_%s=%d" %
+                    (r["inside"], name, a[name]))
         # A late latch took a frame or more, and only a late one did. An
         # underflow may change a frame's length: not checked then. 1 % for
         # events whose interval is not among the samples.
