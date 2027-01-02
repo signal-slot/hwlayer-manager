@@ -14,6 +14,9 @@ Derived figures recomputed from the raw logs on 2027-01-01 with `compose-latch-m
 `presented-frame-terms.py` and a throwaway calculation over the `frame_times` records; no new measurement. Not checkable,
 as the raw files do not hold them: board model, kernel version, source commit, smoke test.
 
+Updated on 2027-01-02, from the same raw logs and from the later [drift page](rpi4-blend-drift-2027-01-01.md): the two
+blend levels are named, and presented and bench times are compared on the same level only. No new measurement.
+
 ## Result in short
 
 - The board composes: 300 of 300 frames in each of the 5 runs, 0 dropped (observed 2027-01-01).
@@ -23,7 +26,10 @@ as the raw files do not hold them: board model, kernel version, source commit, s
   per second (inferred).
 - Without the first frame, the blend takes 60.0 to 62.0 ms (run medians; median 61.9 ms, observed 2027-01-01). The rest of
   the commit call takes 0.2 ms, which includes printing the `compose` record (inferred).
-- The blend became about 1.9 ms (3 %) slower at the start of run 3 and stayed so. Cause: not measured.
+- The blend has two levels. Runs 1 and 2 are on the lower one (about 60.1 ms), runs 4 and 5 on the upper one (about
+  61.9 ms); run 3 starts on the lower and is on the upper from submission 5 (observed 2027-01-01; naming the levels
+  inferred). The [drift page](rpi4-blend-drift-2027-01-01.md) found that the level follows the board's temperature, with
+  hysteresis (inferred). The likely cause is the memory refresh rate (inferred, not measured).
 - The commit returns 67.4 ms (runs 1 and 2) or 69.3 ms (runs 3 to 5) after the previous flip. That misses 4 periods
   (66.6 ms) by 0.8 or 2.7 ms (inferred).
 - Periods counted from the flip timestamps (flip-to-flip time over R, rounded) equal `flip_seq_diff` in every steady
@@ -140,11 +146,26 @@ Medians over submissions 2 to 300 of each run, then the median, lowest and highe
 
 The control has no blend, so it has no `blend_us` or `commit_minus_blend_us`.
 
-**The blend has two levels.** In `perf-run3` `blend_us` is 60067 and 59999 in submissions 2 and 3, 60935 in submission 4
-and 61843 in submission 5; it stays near 61.9 ms from there to the end of run 5 (observed 2027-01-01). The step is about
-1.9 ms, 3 % (inferred). The clock read the same 1800000 kHz before and after every run and no throttling flag was set;
-the temperature was 68.65 °C just before run 3 (observed 2027-01-01). The cause is not measured. The change did not alter
-the period count.
+**The blend has two levels** ([drift page](rpi4-blend-drift-2027-01-01.md): about 60.1 ms and 61.9 ms). By run, from the
+`compose` records, without submission 1:
+
+| Run | Level | Median blend_us |
+| --- | --- | --- |
+| perf-run1, perf-run2 | lower | 60058, 60049 |
+| perf-run3, submissions 2 and 3 | lower | 60067 and 59999 (single values) |
+| perf-run3, submission 4 | in the step | 60935 |
+| perf-run3, submissions 5 to 300 | upper | near 61.9 ms; the run median is 61942.5 |
+| perf-run4, perf-run5 | upper | 61954.5, 61982 |
+
+The times are observed 2027-01-01, the level names inferred. A few single frames in runs 1 and 2 are above 61 ms, never
+more than two in a row (observed 2027-01-01): spikes, not a change of level (inferred). The step is about 1.9 ms, 3 %
+(inferred). The clock read the same 1800000 kHz before and after every run and no throttling flag was set; the temperature
+was 68.65 °C just before run 3 (observed 2027-01-01). The change did not alter the period count.
+
+The [drift page](rpi4-blend-drift-2027-01-01.md) repeated this run later the same day. It saw the same step inside a run,
+and saw it undone by cooling and come back. It found that the level follows the SoC temperature with hysteresis, and that
+the bench has the same step (inferred there). The likely cause is that the firmware refreshes the SDRAM more often when it
+is warm (inferred, not measured).
 
 Where the 5 periods come from (inferred):
 
@@ -208,17 +229,21 @@ Kind `opaque`, 100 iterations per run, observed 2027-01-01. The bench commits no
 | 960x540, 518400 | blend+sync | 107.316 / 107.282 / 107.286 | 107.286 | 107.135 | 113.995 |
 | 960x540, 518400 | shadow-frame (refresh, blend and copy) | 82.735 / 82.768 / 82.759 | 82.759 | 82.552 | 89.237 |
 
+All three bench runs here are on the **upper** level: 60.345 to 60.358 ms, against 60.4 ms upper and 58.4 ms lower on the
+[drift page](rpi4-blend-drift-2027-01-01.md) (inferred). This session has **no bench on the lower level**.
+
 | Comparison | Value | Tag |
 | --- | --- | --- |
-| Presented blend / bench `blend`, 540x540, all five runs | 61.943 / 60.357 = 1.026 | inferred |
-| The same, runs 1 and 2 (60.049 to 60.058 ms) | 0.995 | inferred |
-| The same, runs 3 to 5 (61.943 to 61.982 ms) | 1.026 to 1.027 | inferred |
-| Bench `shadow-frame` / bench `blend`, 540x540 | 0.778 | inferred |
-| Bench `shadow-frame` / bench `blend`, 960x540 | 0.771 | inferred |
+| Upper level, both sides: presented blend, median of the run medians of runs 3 to 5 / bench `blend`, 540x540 | 61.955 / 60.357 = 1.026 | inferred |
+| Upper level, both sides: the same, each of runs 3 to 5 (61.943 to 61.982 ms) | 1.026 to 1.027 | inferred |
+| Lower level, both sides, from the drift page (not this session): presented / bench | 60.0885 / 58.435 = 1.028 | inferred |
+| Bench, upper level: `shadow-frame` / `blend`, 540x540 | 0.778 | inferred |
+| Bench, upper level: `shadow-frame` / `blend`, 960x540 (level inferred from the run order and the 540x540 cases) | 0.771 | inferred |
 
-The bench ran after the presented runs, at a higher temperature; which of the two blend levels it belongs to is not
-measured, so the ratio is uncertain by that 3 %. A presented frame through a shadow buffer: not measured, `DrmBlender` has
-none. The logs also hold the bench's two premultiplied kinds, not used here.
+An earlier version of this page gave 0.995 for runs 1 and 2. That divided presented times on the lower level by a bench on
+the upper level, so it is withdrawn. The drift page's ratios are 1.026 on the upper level, as here, and 1.028 on the lower
+one. A presented frame through a shadow buffer: not measured, `DrmBlender` had none in the source of this session. The logs
+also hold the bench's two premultiplied kinds, not used here.
 
 ## Picture
 
@@ -257,5 +282,6 @@ snapshots around every run, kernel log and module comparison, end state, driver 
 
 The picture; the governor as found (`ondemand`); a 1920x1080 output (the sink has one mode, 1080x1080, on the
 [2026-12-21 page](../board-regression-rpi4-2026-12-21.md)); other cores, sizes and formats; clock and temperature during a run;
-the cause of the 3 % step; a presented frame through a shadow buffer; the split of `blend_us` into mapping and blending;
+whether the memory refresh rate causes the 3 % step (see the
+[drift page](rpi4-blend-drift-2027-01-01.md)); a presented frame through a shadow buffer; the split of `blend_us` into mapping and blending;
 the latest commit time that still makes a flip.
