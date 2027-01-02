@@ -1,0 +1,615 @@
+harness version=0.1.0 scenario=rotate args="--device /dev/dri/card1 --source kernel-lease --planes= --precompose --frame-records --frames 300 rotate"
+lease route=kernel device=/dev/dri/card1 lessee=1 connector=41 connector_name=HDMI-A-1 crtc=37 primary=35 overlays=- objects=3
+session scenario=rotate source=kernel-lease device=/dev/dri/card1 driver=imx-drm profile=generic producers=local
+output index=0 id=37 connector=HDMI-A-1 width=1920 height=1080 refresh_mhz=60000 mode=1920x1080 vrefresh=60 clock_khz=148500 selected=yes
+plane id=35 kind=primary zpos=fixed:0 on_output=yes alpha=false blend_mask=2 scaling=false formats=XR24,AR24,RG16,XB24,AB24,AR15,XR15
+lease_check leased_planes=35 engine_planes=35 not_leased=- leased_not_seen=- outputs=1
+step label=rotate frames=300 buffers_per_plane=3 period_us=16666 expect="white bars sweep across the blue background and the red rectangle"
+assign step=rotate layer=0 buffer=1 plane=35 kind=primary zpos=0 alpha=0xffff blend=Opaque src=0,0,1920x1080 dst=0,0,1920x1080
+plan step=rotate layers=2 assigned=1 planes=35
+compose submission=1 destination=0 destination_buffer=1 blended=1 pixels=518400 blend_us=123709 result=ok
+frame_times step=rotate submission=1 commit_start_ns=1947138160931 commit_us=124193 flip_clock=monotonic flip_ns=1947262248000 flip_sequence=25089 latency_us=124211
+compose submission=2 destination=0 destination_buffer=2 blended=1 pixels=518400 blend_us=123622 result=ok
+frame_times step=rotate submission=2 commit_start_ns=1947266574120 commit_us=123808 flip_clock=monotonic flip_ns=1947395581000 flip_sequence=25098 latency_us=129041
+compose submission=3 destination=0 destination_buffer=3 blended=1 pixels=518400 blend_us=123807 result=ok
+frame_times step=rotate submission=3 commit_start_ns=1947399806753 commit_us=123985 flip_clock=monotonic flip_ns=1947528945000 flip_sequence=25107 latency_us=129171
+compose submission=4 destination=0 destination_buffer=1 blended=1 pixels=518400 blend_us=123577 result=ok
+frame_times step=rotate submission=4 commit_start_ns=1947533227888 commit_us=123749 flip_clock=monotonic flip_ns=1947662279000 flip_sequence=25116 latency_us=129087
+compose submission=5 destination=0 destination_buffer=2 blended=1 pixels=518400 blend_us=123544 result=ok
+frame_times step=rotate submission=5 commit_start_ns=1947666521522 commit_us=123710 flip_clock=monotonic flip_ns=1947795611000 flip_sequence=25125 latency_us=129124
+compose submission=6 destination=0 destination_buffer=3 blended=1 pixels=518400 blend_us=123688 result=ok
+frame_times step=rotate submission=6 commit_start_ns=1947799853406 commit_us=123932 flip_clock=monotonic flip_ns=1947928943000 flip_sequence=25134 latency_us=129124
+compose submission=7 destination=0 destination_buffer=1 blended=1 pixels=518400 blend_us=124501 result=ok
+frame_times step=rotate submission=7 commit_start_ns=1947933192665 commit_us=124760 flip_clock=monotonic flip_ns=1948062277000 flip_sequence=25143 latency_us=129118
+compose submission=8 destination=0 destination_buffer=2 blended=1 pixels=518400 blend_us=123573 result=ok
+frame_times step=rotate submission=8 commit_start_ns=1948066524674 commit_us=123805 flip_clock=monotonic flip_ns=1948195610000 flip_sequence=25152 latency_us=129121
+compose submission=9 destination=0 destination_buffer=3 blended=1 pixels=518400 blend_us=123729 result=ok
+frame_times step=rotate submission=9 commit_start_ns=1948199826307 commit_us=123919 flip_clock=monotonic flip_ns=1948328947000 flip_sequence=25161 latency_us=129455
+compose submission=10 destination=0 destination_buffer=1 blended=1 pixels=518400 blend_us=123597 result=ok
+frame_times step=rotate submission=10 commit_start_ns=1948333517821 commit_us=123777 flip_clock=monotonic flip_ns=1948462280000 flip_sequence=25170 latency_us=129101
+compose submission=11 destination=0 destination_buffer=2 blended=1 pixels=518400 blend_us=123680 result=ok
+frame_times step=rotate submission=11 commit_start_ns=1948466889206 commit_us=123867 flip_clock=monotonic flip_ns=1948595610000 flip_sequence=25179 latency_us=129055
+compose submission=12 destination=0 destination_buffer=3 blended=1 pixels=518400 blend_us=123581 result=ok
+frame_times step=rotate submission=12 commit_start_ns=1948600196715 commit_us=123747 flip_clock=monotonic flip_ns=1948728943000 flip_sequence=25188 latency_us=129080
+compose submission=13 destination=0 destination_buffer=1 blended=1 pixels=518400 blend_us=123739 result=ok
+frame_times step=rotate submission=13 commit_start_ns=1948733493598 commit_us=123926 flip_clock=monotonic flip_ns=1948862278000 flip_sequence=25197 latency_us=129113
+compose submission=14 destination=0 destination_buffer=2 blended=1 pixels=518400 blend_us=123642 result=ok
+frame_times step=rotate submission=14 commit_start_ns=1948866835732 commit_us=123818 flip_clock=monotonic flip_ns=1948995332000 flip_sequence=25206 latency_us=128829
+compose submission=15 destination=0 destination_buffer=3 blended=1 pixels=518400 blend_us=123601 result=ok
+frame_times step=rotate submission=15 commit_start_ns=1948999923363 commit_us=123783 flip_clock=monotonic flip_ns=1949128943000 flip_sequence=25215 latency_us=129353
+compose submission=16 destination=0 destination_buffer=1 blended=1 pixels=518400 blend_us=123596 result=ok
+frame_times step=rotate submission=16 commit_start_ns=1949133497625 commit_us=123761 flip_clock=monotonic flip_ns=1949262002000 flip_sequence=25224 latency_us=128832
+compose submission=17 destination=0 destination_buffer=2 blended=1 pixels=518400 blend_us=123633 result=ok
+frame_times step=rotate submission=17 commit_start_ns=1949266579631 commit_us=123824 flip_clock=monotonic flip_ns=1949395639000 flip_sequence=25233 latency_us=129452
+compose submission=18 destination=0 destination_buffer=3 blended=1 pixels=518400 blend_us=123851 result=ok
+frame_times step=rotate submission=18 commit_start_ns=1949400237144 commit_us=124045 flip_clock=monotonic flip_ns=1949528973000 flip_sequence=25242 latency_us=129065
+compose submission=19 destination=0 destination_buffer=1 blended=1 pixels=518400 blend_us=123707 result=ok
+frame_times step=rotate submission=19 commit_start_ns=1949533543653 commit_us=123900 flip_clock=monotonic flip_ns=1949662306000 flip_sequence=25251 latency_us=129092
+compose submission=20 destination=0 destination_buffer=2 blended=1 pixels=518400 blend_us=123542 result=ok
+frame_times step=rotate submission=20 commit_start_ns=1949666883162 commit_us=123700 flip_clock=monotonic flip_ns=1949795639000 flip_sequence=25260 latency_us=129085
+compose submission=21 destination=0 destination_buffer=3 blended=1 pixels=518400 blend_us=123642 result=ok
+frame_times step=rotate submission=21 commit_start_ns=1949800186921 commit_us=123831 flip_clock=monotonic flip_ns=1949928971000 flip_sequence=25269 latency_us=129121
+compose submission=22 destination=0 destination_buffer=1 blended=1 pixels=518400 blend_us=123652 result=ok
+frame_times step=rotate submission=22 commit_start_ns=1949933536680 commit_us=123826 flip_clock=monotonic flip_ns=1950062304000 flip_sequence=25278 latency_us=129107
+compose submission=23 destination=0 destination_buffer=2 blended=1 pixels=518400 blend_us=123692 result=ok
+frame_times step=rotate submission=23 commit_start_ns=1950066885689 commit_us=123879 flip_clock=monotonic flip_ns=1950195638000 flip_sequence=25287 latency_us=129090
+compose submission=24 destination=0 destination_buffer=3 blended=1 pixels=518400 blend_us=123613 result=ok
+frame_times step=rotate submission=24 commit_start_ns=1950200217323 commit_us=123797 flip_clock=monotonic flip_ns=1950328970000 flip_sequence=25296 latency_us=129084
+compose submission=25 destination=0 destination_buffer=1 blended=1 pixels=518400 blend_us=123615 result=ok
+frame_times step=rotate submission=25 commit_start_ns=1950333531457 commit_us=123802 flip_clock=monotonic flip_ns=1950462302000 flip_sequence=25305 latency_us=129102
+compose submission=26 destination=0 destination_buffer=2 blended=1 pixels=518400 blend_us=123609 result=ok
+frame_times step=rotate submission=26 commit_start_ns=1950466859716 commit_us=123778 flip_clock=monotonic flip_ns=1950595636000 flip_sequence=25314 latency_us=129107
+compose submission=27 destination=0 destination_buffer=3 blended=1 pixels=518400 blend_us=123616 result=ok
+frame_times step=rotate submission=27 commit_start_ns=1950600232725 commit_us=123807 flip_clock=monotonic flip_ns=1950728970000 flip_sequence=25323 latency_us=129069
+compose submission=28 destination=0 destination_buffer=1 blended=1 pixels=518400 blend_us=123596 result=ok
+frame_times step=rotate submission=28 commit_start_ns=1950733506984 commit_us=123768 flip_clock=monotonic flip_ns=1950862025000 flip_sequence=25332 latency_us=128848
+compose submission=29 destination=0 destination_buffer=2 blended=1 pixels=518400 blend_us=123711 result=ok
+frame_times step=rotate submission=29 commit_start_ns=1950866575739 commit_us=123898 flip_clock=monotonic flip_ns=1950995636000 flip_sequence=25341 latency_us=129387
+compose submission=30 destination=0 destination_buffer=3 blended=1 pixels=518400 blend_us=123667 result=ok
+frame_times step=rotate submission=30 commit_start_ns=1951000176252 commit_us=123865 flip_clock=monotonic flip_ns=1951128998000 flip_sequence=25350 latency_us=129161
+compose submission=31 destination=0 destination_buffer=1 blended=1 pixels=518400 blend_us=123540 result=ok
+frame_times step=rotate submission=31 commit_start_ns=1951133604137 commit_us=123700 flip_clock=monotonic flip_ns=1951262332000 flip_sequence=25359 latency_us=129065
+compose submission=32 destination=0 destination_buffer=2 blended=1 pixels=518400 blend_us=123758 result=ok
+frame_times step=rotate submission=32 commit_start_ns=1951266881270 commit_us=123945 flip_clock=monotonic flip_ns=1951395664000 flip_sequence=25368 latency_us=129145
+compose submission=33 destination=0 destination_buffer=3 blended=1 pixels=518400 blend_us=123677 result=ok
+frame_times step=rotate submission=33 commit_start_ns=1951400282905 commit_us=123889 flip_clock=monotonic flip_ns=1951528999000 flip_sequence=25377 latency_us=129096
+compose submission=34 destination=0 destination_buffer=1 blended=1 pixels=518400 blend_us=123537 result=ok
+frame_times step=rotate submission=34 commit_start_ns=1951533625289 commit_us=123701 flip_clock=monotonic flip_ns=1951662330000 flip_sequence=25386 latency_us=129035
+compose submission=35 destination=0 destination_buffer=2 blended=1 pixels=518400 blend_us=123533 result=ok
+frame_times step=rotate submission=35 commit_start_ns=1951666886422 commit_us=123672 flip_clock=monotonic flip_ns=1951795661000 flip_sequence=25395 latency_us=129108
+compose submission=36 destination=0 destination_buffer=3 blended=1 pixels=518400 blend_us=123721 result=ok
+frame_times step=rotate submission=36 commit_start_ns=1951800306933 commit_us=123906 flip_clock=monotonic flip_ns=1951928706000 flip_sequence=25404 latency_us=128438
+compose submission=37 destination=0 destination_buffer=1 blended=1 pixels=518400 blend_us=123564 result=ok
+frame_times step=rotate submission=37 commit_start_ns=1951933009808 commit_us=123738 flip_clock=monotonic flip_ns=1952062326000 flip_sequence=25413 latency_us=129349
+compose submission=38 destination=0 destination_buffer=2 blended=1 pixels=518400 blend_us=123592 result=ok
+frame_times step=rotate submission=38 commit_start_ns=1952066620571 commit_us=123771 flip_clock=monotonic flip_ns=1952195662000 flip_sequence=25422 latency_us=129401
+compose submission=39 destination=0 destination_buffer=3 blended=1 pixels=518400 blend_us=123504 result=ok
+frame_times step=rotate submission=39 commit_start_ns=1952200267209 commit_us=123638 flip_clock=monotonic flip_ns=1952328995000 flip_sequence=25431 latency_us=129066
+compose submission=40 destination=0 destination_buffer=1 blended=1 pixels=518400 blend_us=123637 result=ok
+frame_times step=rotate submission=40 commit_start_ns=1952333578968 commit_us=123822 flip_clock=monotonic flip_ns=1952462331000 flip_sequence=25440 latency_us=129089
+compose submission=41 destination=0 destination_buffer=2 blended=1 pixels=518400 blend_us=123531 result=ok
+frame_times step=rotate submission=41 commit_start_ns=1952466986228 commit_us=123690 flip_clock=monotonic flip_ns=1952595665000 flip_sequence=25449 latency_us=129060
+compose submission=42 destination=0 destination_buffer=3 blended=1 pixels=518400 blend_us=123525 result=ok
+frame_times step=rotate submission=42 commit_start_ns=1952600365863 commit_us=123713 flip_clock=monotonic flip_ns=1952728992000 flip_sequence=25458 latency_us=128659
+compose submission=43 destination=0 destination_buffer=1 blended=1 pixels=518400 blend_us=123578 result=ok
+frame_times step=rotate submission=43 commit_start_ns=1952733273991 commit_us=123746 flip_clock=monotonic flip_ns=1952862356000 flip_sequence=25467 latency_us=129116
+compose submission=44 destination=0 destination_buffer=2 blended=1 pixels=518400 blend_us=123644 result=ok
+frame_times step=rotate submission=44 commit_start_ns=1952866703751 commit_us=123825 flip_clock=monotonic flip_ns=1952995692000 flip_sequence=25476 latency_us=129335
+compose submission=45 destination=0 destination_buffer=3 blended=1 pixels=518400 blend_us=124332 result=ok
+frame_times step=rotate submission=45 commit_start_ns=1953000563017 commit_us=124529 flip_clock=monotonic flip_ns=1953129022000 flip_sequence=25485 latency_us=128792
+compose submission=46 destination=0 destination_buffer=1 blended=1 pixels=518400 blend_us=123607 result=ok
+frame_times step=rotate submission=46 commit_start_ns=1953133613272 commit_us=123795 flip_clock=monotonic flip_ns=1953262356000 flip_sequence=25494 latency_us=129075
+compose submission=47 destination=0 destination_buffer=2 blended=1 pixels=518400 blend_us=123516 result=ok
+frame_times step=rotate submission=47 commit_start_ns=1953266975282 commit_us=123649 flip_clock=monotonic flip_ns=1953395689000 flip_sequence=25503 latency_us=129066
+compose submission=48 destination=0 destination_buffer=3 blended=1 pixels=518400 blend_us=123637 result=ok
+frame_times step=rotate submission=48 commit_start_ns=1953400276290 commit_us=123844 flip_clock=monotonic flip_ns=1953529022000 flip_sequence=25512 latency_us=129078
+compose submission=49 destination=0 destination_buffer=1 blended=1 pixels=518400 blend_us=123517 result=ok
+frame_times step=rotate submission=49 commit_start_ns=1953533621175 commit_us=123655 flip_clock=monotonic flip_ns=1953662355000 flip_sequence=25521 latency_us=129065
+compose submission=50 destination=0 destination_buffer=2 blended=1 pixels=518400 blend_us=123590 result=ok
+frame_times step=rotate submission=50 commit_start_ns=1953667000059 commit_us=123755 flip_clock=monotonic flip_ns=1953795686000 flip_sequence=25530 latency_us=128721
+compose submission=51 destination=0 destination_buffer=3 blended=1 pixels=518400 blend_us=123700 result=ok
+frame_times step=rotate submission=51 commit_start_ns=1953799967438 commit_us=123893 flip_clock=monotonic flip_ns=1953929023000 flip_sequence=25539 latency_us=129386
+compose submission=52 destination=0 destination_buffer=1 blended=1 pixels=518400 blend_us=123744 result=ok
+frame_times step=rotate submission=52 commit_start_ns=1953933664702 commit_us=123933 flip_clock=monotonic flip_ns=1954062070000 flip_sequence=25548 latency_us=128438
+compose submission=53 destination=0 destination_buffer=2 blended=1 pixels=518400 blend_us=123783 result=ok
+frame_times step=rotate submission=53 commit_start_ns=1954066385703 commit_us=123969 flip_clock=monotonic flip_ns=1954195405000 flip_sequence=25557 latency_us=129358
+compose submission=54 destination=0 destination_buffer=3 blended=1 pixels=518400 blend_us=123668 result=ok
+frame_times step=rotate submission=54 commit_start_ns=1954200023841 commit_us=123859 flip_clock=monotonic flip_ns=1954329023000 flip_sequence=25566 latency_us=129329
+compose submission=55 destination=0 destination_buffer=1 blended=1 pixels=518400 blend_us=123637 result=ok
+frame_times step=rotate submission=55 commit_start_ns=1954333618229 commit_us=123823 flip_clock=monotonic flip_ns=1954462356000 flip_sequence=25575 latency_us=129073
+compose submission=56 destination=0 destination_buffer=2 blended=1 pixels=518400 blend_us=123702 result=ok
+frame_times step=rotate submission=56 commit_start_ns=1954467110240 commit_us=123887 flip_clock=monotonic flip_ns=1954595683000 flip_sequence=25584 latency_us=128606
+compose submission=57 destination=0 destination_buffer=3 blended=1 pixels=518400 blend_us=123613 result=ok
+frame_times step=rotate submission=57 commit_start_ns=1954599957367 commit_us=123780 flip_clock=monotonic flip_ns=1954729048000 flip_sequence=25593 latency_us=129129
+compose submission=58 destination=0 destination_buffer=1 blended=1 pixels=518400 blend_us=123709 result=ok
+frame_times step=rotate submission=58 commit_start_ns=1954733364002 commit_us=123897 flip_clock=monotonic flip_ns=1954862081000 flip_sequence=25602 latency_us=128753
+compose submission=59 destination=0 destination_buffer=2 blended=1 pixels=518400 blend_us=123644 result=ok
+frame_times step=rotate submission=59 commit_start_ns=1954866430007 commit_us=123823 flip_clock=monotonic flip_ns=1954995416000 flip_sequence=25611 latency_us=129309
+compose submission=60 destination=0 destination_buffer=3 blended=1 pixels=518400 blend_us=123706 result=ok
+frame_times step=rotate submission=60 commit_start_ns=1955000045520 commit_us=123895 flip_clock=monotonic flip_ns=1955129048000 flip_sequence=25620 latency_us=129335
+compose submission=61 destination=0 destination_buffer=1 blended=1 pixels=518400 blend_us=123948 result=ok
+frame_times step=rotate submission=61 commit_start_ns=1955133695159 commit_us=124141 flip_clock=monotonic flip_ns=1955262088000 flip_sequence=25629 latency_us=128713
+compose submission=62 destination=0 destination_buffer=2 blended=1 pixels=518400 blend_us=123707 result=ok
+frame_times step=rotate submission=62 commit_start_ns=1955266697163 commit_us=123903 flip_clock=monotonic flip_ns=1955395623000 flip_sequence=25638 latency_us=129273
+compose submission=63 destination=0 destination_buffer=3 blended=1 pixels=518400 blend_us=123660 result=ok
+frame_times step=rotate submission=63 commit_start_ns=1955400459928 commit_us=123860 flip_clock=monotonic flip_ns=1955529047000 flip_sequence=25647 latency_us=128926
+compose submission=64 destination=0 destination_buffer=1 blended=1 pixels=518400 blend_us=123789 result=ok
+frame_times step=rotate submission=64 commit_start_ns=1955533665811 commit_us=123988 flip_clock=monotonic flip_ns=1955662382000 flip_sequence=25656 latency_us=129052
+compose submission=65 destination=0 destination_buffer=2 blended=1 pixels=518400 blend_us=123594 result=ok
+frame_times step=rotate submission=65 commit_start_ns=1955667008945 commit_us=123761 flip_clock=monotonic flip_ns=1955795713000 flip_sequence=25665 latency_us=129059
+compose submission=66 destination=0 destination_buffer=3 blended=1 pixels=518400 blend_us=123646 result=ok
+frame_times step=rotate submission=66 commit_start_ns=1955800354954 commit_us=123817 flip_clock=monotonic flip_ns=1955929046000 flip_sequence=25674 latency_us=129022
+compose submission=67 destination=0 destination_buffer=1 blended=1 pixels=518400 blend_us=123649 result=ok
+frame_times step=rotate submission=67 commit_start_ns=1955933667713 commit_us=123824 flip_clock=monotonic flip_ns=1956062379000 flip_sequence=25683 latency_us=129045
+compose submission=68 destination=0 destination_buffer=2 blended=1 pixels=518400 blend_us=123719 result=ok
+frame_times step=rotate submission=68 commit_start_ns=1956066956471 commit_us=123984 flip_clock=monotonic flip_ns=1956195712000 flip_sequence=25692 latency_us=129110
+compose submission=69 destination=0 destination_buffer=3 blended=1 pixels=518400 blend_us=123649 result=ok
+frame_times step=rotate submission=69 commit_start_ns=1956200319730 commit_us=123906 flip_clock=monotonic flip_ns=1956329048000 flip_sequence=25701 latency_us=129060
+compose submission=70 destination=0 destination_buffer=1 blended=1 pixels=518400 blend_us=123648 result=ok
+frame_times step=rotate submission=70 commit_start_ns=1956333591739 commit_us=123905 flip_clock=monotonic flip_ns=1956462409000 flip_sequence=25710 latency_us=129152
+compose submission=71 destination=0 destination_buffer=2 blended=1 pixels=518400 blend_us=123634 result=ok
+frame_times step=rotate submission=71 commit_start_ns=1956466947373 commit_us=123873 flip_clock=monotonic flip_ns=1956595440000 flip_sequence=25719 latency_us=128827
+compose submission=72 destination=0 destination_buffer=3 blended=1 pixels=518400 blend_us=123646 result=ok
+frame_times step=rotate submission=72 commit_start_ns=1956600030003 commit_us=123910 flip_clock=monotonic flip_ns=1956729073000 flip_sequence=25728 latency_us=129081
+compose submission=73 destination=0 destination_buffer=1 blended=1 pixels=518400 blend_us=123610 result=ok
+frame_times step=rotate submission=73 commit_start_ns=1956733316512 commit_us=123840 flip_clock=monotonic flip_ns=1956862406000 flip_sequence=25737 latency_us=129125
+compose submission=74 destination=0 destination_buffer=2 blended=1 pixels=518400 blend_us=123642 result=ok
+frame_times step=rotate submission=74 commit_start_ns=1956866694021 commit_us=123902 flip_clock=monotonic flip_ns=1956995741000 flip_sequence=25746 latency_us=129400
+compose submission=75 destination=0 destination_buffer=3 blended=1 pixels=518400 blend_us=123658 result=ok
+frame_times step=rotate submission=75 commit_start_ns=1957000302659 commit_us=123927 flip_clock=monotonic flip_ns=1957129074000 flip_sequence=25755 latency_us=129107
+compose submission=76 destination=0 destination_buffer=1 blended=1 pixels=518400 blend_us=123678 result=ok
+frame_times step=rotate submission=76 commit_start_ns=1957133606793 commit_us=123936 flip_clock=monotonic flip_ns=1957262407000 flip_sequence=25764 latency_us=129138
+compose submission=77 destination=0 destination_buffer=2 blended=1 pixels=518400 blend_us=123886 result=ok
+frame_times step=rotate submission=77 commit_start_ns=1957266945427 commit_us=124148 flip_clock=monotonic flip_ns=1957395451000 flip_sequence=25773 latency_us=128539
+compose submission=78 destination=0 destination_buffer=3 blended=1 pixels=518400 blend_us=123700 result=ok
+frame_times step=rotate submission=78 commit_start_ns=1957399882680 commit_us=124000 flip_clock=monotonic flip_ns=1957528786000 flip_sequence=25782 latency_us=128946
+compose submission=79 destination=0 destination_buffer=1 blended=1 pixels=518400 blend_us=123651 result=ok
+frame_times step=rotate submission=79 commit_start_ns=1957533114688 commit_us=123927 flip_clock=monotonic flip_ns=1957662404000 flip_sequence=25791 latency_us=129323
+compose submission=80 destination=0 destination_buffer=2 blended=1 pixels=518400 blend_us=123503 result=ok
+frame_times step=rotate submission=80 commit_start_ns=1957666672075 commit_us=123639 flip_clock=monotonic flip_ns=1957795738000 flip_sequence=25800 latency_us=129409
+compose submission=81 destination=0 destination_buffer=3 blended=1 pixels=518400 blend_us=123675 result=ok
+frame_times step=rotate submission=81 commit_start_ns=1957800348214 commit_us=123865 flip_clock=monotonic flip_ns=1957928790000 flip_sequence=25809 latency_us=128777
+compose submission=82 destination=0 destination_buffer=1 blended=1 pixels=518400 blend_us=124350 result=ok
+frame_times step=rotate submission=82 commit_start_ns=1957933371469 commit_us=124546 flip_clock=monotonic flip_ns=1958062403000 flip_sequence=25818 latency_us=129364
+compose submission=83 destination=0 destination_buffer=2 blended=1 pixels=518400 blend_us=123653 result=ok
+frame_times step=rotate submission=83 commit_start_ns=1958066983482 commit_us=123839 flip_clock=monotonic flip_ns=1958195462000 flip_sequence=25827 latency_us=128814
+compose submission=84 destination=0 destination_buffer=3 blended=1 pixels=518400 blend_us=123523 result=ok
+frame_times step=rotate submission=84 commit_start_ns=1958200052112 commit_us=123666 flip_clock=monotonic flip_ns=1958329098000 flip_sequence=25836 latency_us=129082
+compose submission=85 destination=0 destination_buffer=1 blended=1 pixels=518400 blend_us=123703 result=ok
+frame_times step=rotate submission=85 commit_start_ns=1958333370371 commit_us=123889 flip_clock=monotonic flip_ns=1958462431000 flip_sequence=25845 latency_us=129093
+compose submission=86 destination=0 destination_buffer=2 blended=1 pixels=518400 blend_us=123525 result=ok
+frame_times step=rotate submission=86 commit_start_ns=1958466750380 commit_us=123683 flip_clock=monotonic flip_ns=1958595769000 flip_sequence=25854 latency_us=129384
+compose submission=87 destination=0 destination_buffer=3 blended=1 pixels=518400 blend_us=123632 result=ok
+frame_times step=rotate submission=87 commit_start_ns=1958600486520 commit_us=123820 flip_clock=monotonic flip_ns=1958729099000 flip_sequence=25863 latency_us=128954
+compose submission=88 destination=0 destination_buffer=1 blended=1 pixels=518400 blend_us=123588 result=ok
+frame_times step=rotate submission=88 commit_start_ns=1958733682777 commit_us=123753 flip_clock=monotonic flip_ns=1958862433000 flip_sequence=25872 latency_us=129086
+compose submission=89 destination=0 destination_buffer=2 blended=1 pixels=518400 blend_us=123600 result=ok
+frame_times step=rotate submission=89 commit_start_ns=1958867056037 commit_us=123780 flip_clock=monotonic flip_ns=1958995767000 flip_sequence=25881 latency_us=129060
+compose submission=90 destination=0 destination_buffer=3 blended=1 pixels=518400 blend_us=123657 result=ok
+frame_times step=rotate submission=90 commit_start_ns=1959000363920 commit_us=123844 flip_clock=monotonic flip_ns=1959128808000 flip_sequence=25890 latency_us=128758
+compose submission=91 destination=0 destination_buffer=1 blended=1 pixels=518400 blend_us=123671 result=ok
+frame_times step=rotate submission=91 commit_start_ns=1959133377425 commit_us=123858 flip_clock=monotonic flip_ns=1959262143000 flip_sequence=25899 latency_us=129082
+compose submission=92 destination=0 destination_buffer=2 blended=1 pixels=518400 blend_us=123537 result=ok
+frame_times step=rotate submission=92 commit_start_ns=1959266726184 commit_us=123694 flip_clock=monotonic flip_ns=1959395766000 flip_sequence=25908 latency_us=129382
+compose submission=93 destination=0 destination_buffer=3 blended=1 pixels=518400 blend_us=123702 result=ok
+frame_times step=rotate submission=93 commit_start_ns=1959400359822 commit_us=123894 flip_clock=monotonic flip_ns=1959529097000 flip_sequence=25917 latency_us=129071
+compose submission=94 destination=0 destination_buffer=1 blended=1 pixels=518400 blend_us=123645 result=ok
+frame_times step=rotate submission=94 commit_start_ns=1959533696832 commit_us=123825 flip_clock=monotonic flip_ns=1959662431000 flip_sequence=25926 latency_us=129064
+compose submission=95 destination=0 destination_buffer=2 blended=1 pixels=518400 blend_us=123543 result=ok
+frame_times step=rotate submission=95 commit_start_ns=1959667037716 commit_us=123711 flip_clock=monotonic flip_ns=1959795763000 flip_sequence=25935 latency_us=129072
+compose submission=96 destination=0 destination_buffer=3 blended=1 pixels=518400 blend_us=123883 result=ok
+frame_times step=rotate submission=96 commit_start_ns=1959800351349 commit_us=124074 flip_clock=monotonic flip_ns=1959929097000 flip_sequence=25944 latency_us=129083
+compose submission=97 destination=0 destination_buffer=1 blended=1 pixels=518400 blend_us=123654 result=ok
+frame_times step=rotate submission=97 commit_start_ns=1959933714609 commit_us=123841 flip_clock=monotonic flip_ns=1960062431000 flip_sequence=25953 latency_us=129045
+compose submission=98 destination=0 destination_buffer=2 blended=1 pixels=518400 blend_us=123601 result=ok
+frame_times step=rotate submission=98 commit_start_ns=1960066990742 commit_us=123768 flip_clock=monotonic flip_ns=1960195792000 flip_sequence=25962 latency_us=129149
+compose submission=99 destination=0 destination_buffer=3 blended=1 pixels=518400 blend_us=123798 result=ok
+frame_times step=rotate submission=99 commit_start_ns=1960200321126 commit_us=123996 flip_clock=monotonic flip_ns=1960329127000 flip_sequence=25971 latency_us=129137
+compose submission=100 destination=0 destination_buffer=1 blended=1 pixels=518400 blend_us=123615 result=ok
+frame_times step=rotate submission=100 commit_start_ns=1960333672885 commit_us=123799 flip_clock=monotonic flip_ns=1960462190000 flip_sequence=25980 latency_us=128859
+progress frames=100 presented=100 releases=199 violations=0
+compose submission=101 destination=0 destination_buffer=2 blended=1 pixels=518400 blend_us=123694 result=ok
+frame_times step=rotate submission=101 commit_start_ns=1960466803641 commit_us=123880 flip_clock=monotonic flip_ns=1960595791000 flip_sequence=25989 latency_us=129339
+compose submission=102 destination=0 destination_buffer=3 blended=1 pixels=518400 blend_us=123579 result=ok
+frame_times step=rotate submission=102 commit_start_ns=1960600346153 commit_us=123757 flip_clock=monotonic flip_ns=1960729124000 flip_sequence=25998 latency_us=129115
+compose submission=103 destination=0 destination_buffer=1 blended=1 pixels=518400 blend_us=123658 result=ok
+frame_times step=rotate submission=103 commit_start_ns=1960733670537 commit_us=123846 flip_clock=monotonic flip_ns=1960862166000 flip_sequence=26007 latency_us=128810
+compose submission=104 destination=0 destination_buffer=2 blended=1 pixels=518400 blend_us=123611 result=ok
+frame_times step=rotate submission=104 commit_start_ns=1960866681542 commit_us=123792 flip_clock=monotonic flip_ns=1960995791000 flip_sequence=26016 latency_us=129455
+compose submission=105 destination=0 destination_buffer=3 blended=1 pixels=518400 blend_us=123599 result=ok
+frame_times step=rotate submission=105 commit_start_ns=1961000385681 commit_us=123787 flip_clock=monotonic flip_ns=1961129123000 flip_sequence=26025 latency_us=129069
+compose submission=106 destination=0 destination_buffer=1 blended=1 pixels=518400 blend_us=123577 result=ok
+frame_times step=rotate submission=106 commit_start_ns=1961133658689 commit_us=123745 flip_clock=monotonic flip_ns=1961262457000 flip_sequence=26034 latency_us=129127
+compose submission=107 destination=0 destination_buffer=2 blended=1 pixels=518400 blend_us=123559 result=ok
+frame_times step=rotate submission=107 commit_start_ns=1961266971323 commit_us=123715 flip_clock=monotonic flip_ns=1961395789000 flip_sequence=26043 latency_us=129174
+compose submission=108 destination=0 destination_buffer=3 blended=1 pixels=518400 blend_us=123651 result=ok
+frame_times step=rotate submission=108 commit_start_ns=1961400328332 commit_us=123848 flip_clock=monotonic flip_ns=1961529122000 flip_sequence=26052 latency_us=129125
+compose submission=109 destination=0 destination_buffer=1 blended=1 pixels=518400 blend_us=123641 result=ok
+frame_times step=rotate submission=109 commit_start_ns=1961533684717 commit_us=123829 flip_clock=monotonic flip_ns=1961662455000 flip_sequence=26061 latency_us=129108
+compose submission=110 destination=0 destination_buffer=2 blended=1 pixels=518400 blend_us=123586 result=ok
+frame_times step=rotate submission=110 commit_start_ns=1961667009226 commit_us=123759 flip_clock=monotonic flip_ns=1961795788000 flip_sequence=26070 latency_us=129129
+compose submission=111 destination=0 destination_buffer=3 blended=1 pixels=518400 blend_us=123715 result=ok
+frame_times step=rotate submission=111 commit_start_ns=1961800357235 commit_us=123905 flip_clock=monotonic flip_ns=1961929152000 flip_sequence=26079 latency_us=129134
+compose submission=112 destination=0 destination_buffer=1 blended=1 pixels=518400 blend_us=123612 result=ok
+frame_times step=rotate submission=112 commit_start_ns=1961933737369 commit_us=123790 flip_clock=monotonic flip_ns=1962062485000 flip_sequence=26088 latency_us=129087
+compose submission=113 destination=0 destination_buffer=2 blended=1 pixels=518400 blend_us=123760 result=ok
+frame_times step=rotate submission=113 commit_start_ns=1962067019878 commit_us=123948 flip_clock=monotonic flip_ns=1962195815000 flip_sequence=26097 latency_us=128830
+compose submission=114 destination=0 destination_buffer=3 blended=1 pixels=518400 blend_us=123704 result=ok
+frame_times step=rotate submission=114 commit_start_ns=1962200076508 commit_us=123888 flip_clock=monotonic flip_ns=1962329149000 flip_sequence=26106 latency_us=129109
+compose submission=115 destination=0 destination_buffer=1 blended=1 pixels=518400 blend_us=123599 result=ok
+frame_times step=rotate submission=115 commit_start_ns=1962333383976 commit_us=123790 flip_clock=monotonic flip_ns=1962462483000 flip_sequence=26115 latency_us=129441
+compose submission=116 destination=0 destination_buffer=2 blended=1 pixels=518400 blend_us=123576 result=ok
+frame_times step=rotate submission=116 commit_start_ns=1962467028070 commit_us=123740 flip_clock=monotonic flip_ns=1962595817000 flip_sequence=26124 latency_us=129144
+compose submission=117 destination=0 destination_buffer=3 blended=1 pixels=518400 blend_us=123515 result=ok
+frame_times step=rotate submission=117 commit_start_ns=1962600384911 commit_us=123695 flip_clock=monotonic flip_ns=1962728905000 flip_sequence=26133 latency_us=128858
+compose submission=118 destination=0 destination_buffer=1 blended=1 pixels=518400 blend_us=123728 result=ok
+frame_times step=rotate submission=118 commit_start_ns=1962733453747 commit_us=123918 flip_clock=monotonic flip_ns=1962862197000 flip_sequence=26142 latency_us=129090
+compose submission=119 destination=0 destination_buffer=2 blended=1 pixels=518400 blend_us=123687 result=ok
+frame_times step=rotate submission=119 commit_start_ns=1962866767962 commit_us=123873 flip_clock=monotonic flip_ns=1962995816000 flip_sequence=26151 latency_us=129397
+compose submission=120 destination=0 destination_buffer=3 blended=1 pixels=518400 blend_us=124413 result=ok
+frame_times step=rotate submission=120 commit_start_ns=1963000396556 commit_us=124602 flip_clock=monotonic flip_ns=1963129150000 flip_sequence=26160 latency_us=129092
+compose submission=121 destination=0 destination_buffer=1 blended=1 pixels=518400 blend_us=123556 result=ok
+frame_times step=rotate submission=121 commit_start_ns=1963133718771 commit_us=123725 flip_clock=monotonic flip_ns=1963262199000 flip_sequence=26169 latency_us=128818
+compose submission=122 destination=0 destination_buffer=2 blended=1 pixels=518400 blend_us=123757 result=ok
+frame_times step=rotate submission=122 commit_start_ns=1963266733732 commit_us=123948 flip_clock=monotonic flip_ns=1963395814000 flip_sequence=26178 latency_us=129426
+compose submission=123 destination=0 destination_buffer=3 blended=1 pixels=518400 blend_us=123696 result=ok
+frame_times step=rotate submission=123 commit_start_ns=1963400402076 commit_us=123891 flip_clock=monotonic flip_ns=1963529146000 flip_sequence=26187 latency_us=129083
+compose submission=124 destination=0 destination_buffer=1 blended=1 pixels=518400 blend_us=123568 result=ok
+frame_times step=rotate submission=124 commit_start_ns=1963533732666 commit_us=123733 flip_clock=monotonic flip_ns=1963662480000 flip_sequence=26196 latency_us=129086
+compose submission=125 destination=0 destination_buffer=2 blended=1 pixels=518400 blend_us=123732 result=ok
+frame_times step=rotate submission=125 commit_start_ns=1963667042506 commit_us=123922 flip_clock=monotonic flip_ns=1963795845000 flip_sequence=26205 latency_us=129143
+compose submission=126 destination=0 destination_buffer=3 blended=1 pixels=518400 blend_us=123695 result=ok
+frame_times step=rotate submission=126 commit_start_ns=1963800393096 commit_us=123883 flip_clock=monotonic flip_ns=1963929175000 flip_sequence=26214 latency_us=129115
+compose submission=127 destination=0 destination_buffer=1 blended=1 pixels=518400 blend_us=123650 result=ok
+frame_times step=rotate submission=127 commit_start_ns=1963933740062 commit_us=123824 flip_clock=monotonic flip_ns=1964062508000 flip_sequence=26223 latency_us=129102
+compose submission=128 destination=0 destination_buffer=2 blended=1 pixels=518400 blend_us=123641 result=ok
+frame_times step=rotate submission=128 commit_start_ns=1964067078777 commit_us=123824 flip_clock=monotonic flip_ns=1964195842000 flip_sequence=26232 latency_us=129110
+compose submission=129 destination=0 destination_buffer=3 blended=1 pixels=518400 blend_us=123622 result=ok
+frame_times step=rotate submission=129 commit_start_ns=1964200440492 commit_us=123792 flip_clock=monotonic flip_ns=1964329174000 flip_sequence=26241 latency_us=129067
+compose submission=130 destination=0 destination_buffer=1 blended=1 pixels=518400 blend_us=123681 result=ok
+frame_times step=rotate submission=130 commit_start_ns=1964333711957 commit_us=123866 flip_clock=monotonic flip_ns=1964462216000 flip_sequence=26250 latency_us=128820
+compose submission=131 destination=0 destination_buffer=2 blended=1 pixels=518400 blend_us=123575 result=ok
+frame_times step=rotate submission=131 commit_start_ns=1964466832419 commit_us=123737 flip_clock=monotonic flip_ns=1964595842000 flip_sequence=26259 latency_us=129369
+compose submission=132 destination=0 destination_buffer=3 blended=1 pixels=518400 blend_us=123667 result=ok
+frame_times step=rotate submission=132 commit_start_ns=1964600646640 commit_us=123840 flip_clock=monotonic flip_ns=1964728886000 flip_sequence=26268 latency_us=128550
+compose submission=133 destination=0 destination_buffer=1 blended=1 pixels=518400 blend_us=123667 result=ok
+frame_times step=rotate submission=133 commit_start_ns=1964733510599 commit_us=123850 flip_clock=monotonic flip_ns=1964862223000 flip_sequence=26277 latency_us=129050
+compose submission=134 destination=0 destination_buffer=2 blended=1 pixels=518400 blend_us=123659 result=ok
+frame_times step=rotate submission=134 commit_start_ns=1964866881315 commit_us=123837 flip_clock=monotonic flip_ns=1964995557000 flip_sequence=26286 latency_us=129013
+compose submission=135 destination=0 destination_buffer=3 blended=1 pixels=518400 blend_us=123681 result=ok
+frame_times step=rotate submission=135 commit_start_ns=1965000216030 commit_us=123876 flip_clock=monotonic flip_ns=1965128892000 flip_sequence=26295 latency_us=129011
+compose submission=136 destination=0 destination_buffer=1 blended=1 pixels=518400 blend_us=123744 result=ok
+frame_times step=rotate submission=136 commit_start_ns=1965133557120 commit_us=123930 flip_clock=monotonic flip_ns=1965262227000 flip_sequence=26304 latency_us=129005
+compose submission=137 destination=0 destination_buffer=2 blended=1 pixels=518400 blend_us=123616 result=ok
+frame_times step=rotate submission=137 commit_start_ns=1965266873210 commit_us=123776 flip_clock=monotonic flip_ns=1965395838000 flip_sequence=26313 latency_us=129312
+compose submission=138 destination=0 destination_buffer=3 blended=1 pixels=518400 blend_us=123718 result=ok
+frame_times step=rotate submission=138 commit_start_ns=1965400457178 commit_us=123904 flip_clock=monotonic flip_ns=1965529202000 flip_sequence=26322 latency_us=129076
+compose submission=139 destination=0 destination_buffer=1 blended=1 pixels=518400 blend_us=123564 result=ok
+frame_times step=rotate submission=139 commit_start_ns=1965533848269 commit_us=123696 flip_clock=monotonic flip_ns=1965662534000 flip_sequence=26331 latency_us=129015
+compose submission=140 destination=0 destination_buffer=2 blended=1 pixels=518400 blend_us=123721 result=ok
+frame_times step=rotate submission=140 commit_start_ns=1965667143859 commit_us=123911 flip_clock=monotonic flip_ns=1965795867000 flip_sequence=26340 latency_us=128758
+compose submission=141 destination=0 destination_buffer=3 blended=1 pixels=518400 blend_us=123767 result=ok
+frame_times step=rotate submission=141 commit_start_ns=1965800241446 commit_us=123959 flip_clock=monotonic flip_ns=1965929202000 flip_sequence=26349 latency_us=129298
+compose submission=142 destination=0 destination_buffer=1 blended=1 pixels=518400 blend_us=123817 result=ok
+frame_times step=rotate submission=142 commit_start_ns=1965933847539 commit_us=124005 flip_clock=monotonic flip_ns=1966062535000 flip_sequence=26358 latency_us=129024
+compose submission=143 destination=0 destination_buffer=2 blended=1 pixels=518400 blend_us=123615 result=ok
+frame_times step=rotate submission=143 commit_start_ns=1966067240880 commit_us=123777 flip_clock=monotonic flip_ns=1966195864000 flip_sequence=26367 latency_us=128656
+compose submission=144 destination=0 destination_buffer=3 blended=1 pixels=518400 blend_us=123905 result=ok
+frame_times step=rotate submission=144 commit_start_ns=1966200186340 commit_us=124099 flip_clock=monotonic flip_ns=1966328910000 flip_sequence=26376 latency_us=128767
+compose submission=145 destination=0 destination_buffer=1 blended=1 pixels=518400 blend_us=123709 result=ok
+frame_times step=rotate submission=145 commit_start_ns=1966333305177 commit_us=123896 flip_clock=monotonic flip_ns=1966462245000 flip_sequence=26385 latency_us=128986
+compose submission=146 destination=0 destination_buffer=2 blended=1 pixels=518400 blend_us=123763 result=ok
+frame_times step=rotate submission=146 commit_start_ns=1966466616267 commit_us=123952 flip_clock=monotonic flip_ns=1966595865000 flip_sequence=26394 latency_us=129601
+compose submission=147 destination=0 destination_buffer=3 blended=1 pixels=518400 blend_us=123640 result=ok
+frame_times step=rotate submission=147 commit_start_ns=1966600540865 commit_us=123806 flip_clock=monotonic flip_ns=1966729199000 flip_sequence=26403 latency_us=128987
+compose submission=148 destination=0 destination_buffer=1 blended=1 pixels=518400 blend_us=123819 result=ok
+frame_times step=rotate submission=148 commit_start_ns=1966733879330 commit_us=124006 flip_clock=monotonic flip_ns=1966862250000 flip_sequence=26412 latency_us=128706
+compose submission=149 destination=0 destination_buffer=2 blended=1 pixels=518400 blend_us=123585 result=ok
+frame_times step=rotate submission=149 commit_start_ns=1966866945667 commit_us=123764 flip_clock=monotonic flip_ns=1966995865000 flip_sequence=26421 latency_us=129264
+compose submission=150 destination=0 destination_buffer=3 blended=1 pixels=518400 blend_us=123652 result=ok
+frame_times step=rotate submission=150 commit_start_ns=1967000400009 commit_us=123836 flip_clock=monotonic flip_ns=1967129197000 flip_sequence=26430 latency_us=129130
+compose submission=151 destination=0 destination_buffer=1 blended=1 pixels=518400 blend_us=123757 result=ok
+frame_times step=rotate submission=151 commit_start_ns=1967133750599 commit_us=123944 flip_clock=monotonic flip_ns=1967262530000 flip_sequence=26439 latency_us=129108
+compose submission=152 destination=0 destination_buffer=2 blended=1 pixels=518400 blend_us=123618 result=ok
+frame_times step=rotate submission=152 commit_start_ns=1967267066939 commit_us=123804 flip_clock=monotonic flip_ns=1967395893000 flip_sequence=26448 latency_us=129176
+compose submission=153 destination=0 destination_buffer=3 blended=1 pixels=518400 blend_us=123658 result=ok
+frame_times step=rotate submission=153 commit_start_ns=1967400442404 commit_us=123843 flip_clock=monotonic flip_ns=1967529226000 flip_sequence=26457 latency_us=129115
+compose submission=154 destination=0 destination_buffer=1 blended=1 pixels=518400 blend_us=123678 result=ok
+frame_times step=rotate submission=154 commit_start_ns=1967533786495 commit_us=123862 flip_clock=monotonic flip_ns=1967662558000 flip_sequence=26466 latency_us=129107
+compose submission=155 destination=0 destination_buffer=2 blended=1 pixels=518400 blend_us=123582 result=ok
+frame_times step=rotate submission=155 commit_start_ns=1967667099084 commit_us=123816 flip_clock=monotonic flip_ns=1967795893000 flip_sequence=26475 latency_us=129141
+compose submission=156 destination=0 destination_buffer=3 blended=1 pixels=518400 blend_us=123596 result=ok
+frame_times step=rotate submission=156 commit_start_ns=1967800432299 commit_us=123838 flip_clock=monotonic flip_ns=1967929226000 flip_sequence=26484 latency_us=129132
+compose submission=157 destination=0 destination_buffer=1 blended=1 pixels=518400 blend_us=124389 result=ok
+frame_times step=rotate submission=157 commit_start_ns=1967933760264 commit_us=124652 flip_clock=monotonic flip_ns=1968062558000 flip_sequence=26493 latency_us=129129
+compose submission=158 destination=0 destination_buffer=2 blended=1 pixels=518400 blend_us=123643 result=ok
+frame_times step=rotate submission=158 commit_start_ns=1968067057104 commit_us=123906 flip_clock=monotonic flip_ns=1968195891000 flip_sequence=26502 latency_us=129180
+compose submission=159 destination=0 destination_buffer=3 blended=1 pixels=518400 blend_us=123577 result=ok
+frame_times step=rotate submission=159 commit_start_ns=1968200509696 commit_us=123812 flip_clock=monotonic flip_ns=1968329226000 flip_sequence=26511 latency_us=129047
+compose submission=160 destination=0 destination_buffer=1 blended=1 pixels=518400 blend_us=123623 result=ok
+frame_times step=rotate submission=160 commit_start_ns=1968333753410 commit_us=123874 flip_clock=monotonic flip_ns=1968462556000 flip_sequence=26520 latency_us=129142
+compose submission=161 destination=0 destination_buffer=2 blended=1 pixels=518400 blend_us=123512 result=ok
+frame_times step=rotate submission=161 commit_start_ns=1968467133125 commit_us=123738 flip_clock=monotonic flip_ns=1968595608000 flip_sequence=26529 latency_us=128810
+compose submission=162 destination=0 destination_buffer=3 blended=1 pixels=518400 blend_us=123569 result=ok
+frame_times step=rotate submission=162 commit_start_ns=1968600163336 commit_us=123801 flip_clock=monotonic flip_ns=1968729220000 flip_sequence=26538 latency_us=129097
+compose submission=163 destination=0 destination_buffer=1 blended=1 pixels=518400 blend_us=123673 result=ok
+frame_times step=rotate submission=163 commit_start_ns=1968733458676 commit_us=123938 flip_clock=monotonic flip_ns=1968862558000 flip_sequence=26547 latency_us=129430
+compose submission=164 destination=0 destination_buffer=2 blended=1 pixels=518400 blend_us=123677 result=ok
+frame_times step=rotate submission=164 commit_start_ns=1968867086645 commit_us=123936 flip_clock=monotonic flip_ns=1968995612000 flip_sequence=26556 latency_us=128559
+compose submission=165 destination=0 destination_buffer=3 blended=1 pixels=518400 blend_us=123619 result=ok
+frame_times step=rotate submission=165 commit_start_ns=1968999926103 commit_us=123868 flip_clock=monotonic flip_ns=1969129252000 flip_sequence=26565 latency_us=129658
+compose submission=166 destination=0 destination_buffer=1 blended=1 pixels=518400 blend_us=123654 result=ok
+frame_times step=rotate submission=166 commit_start_ns=1969133751450 commit_us=123908 flip_clock=monotonic flip_ns=1969262585000 flip_sequence=26574 latency_us=129163
+compose submission=167 destination=0 destination_buffer=2 blended=1 pixels=518400 blend_us=123880 result=ok
+frame_times step=rotate submission=167 commit_start_ns=1969267112166 commit_us=124142 flip_clock=monotonic flip_ns=1969395916000 flip_sequence=26583 latency_us=128838
+compose submission=168 destination=0 destination_buffer=3 blended=1 pixels=518400 blend_us=123682 result=ok
+frame_times step=rotate submission=168 commit_start_ns=1969400129501 commit_us=123962 flip_clock=monotonic flip_ns=1969528953000 flip_sequence=26592 latency_us=129147
+compose submission=169 destination=0 destination_buffer=1 blended=1 pixels=518400 blend_us=123575 result=ok
+frame_times step=rotate submission=169 commit_start_ns=1969533533967 commit_us=123808 flip_clock=monotonic flip_ns=1969662584000 flip_sequence=26601 latency_us=129380
+compose submission=170 destination=0 destination_buffer=2 blended=1 pixels=518400 blend_us=123634 result=ok
+frame_times step=rotate submission=170 commit_start_ns=1969667081435 commit_us=123897 flip_clock=monotonic flip_ns=1969795917000 flip_sequence=26610 latency_us=128871
+compose submission=171 destination=0 destination_buffer=3 blended=1 pixels=518400 blend_us=123686 result=ok
+frame_times step=rotate submission=171 commit_start_ns=1969800167647 commit_us=123966 flip_clock=monotonic flip_ns=1969929251000 flip_sequence=26619 latency_us=129421
+compose submission=172 destination=0 destination_buffer=1 blended=1 pixels=518400 blend_us=123580 result=ok
+frame_times step=rotate submission=172 commit_start_ns=1969933760116 commit_us=123823 flip_clock=monotonic flip_ns=1970062583000 flip_sequence=26628 latency_us=129163
+compose submission=173 destination=0 destination_buffer=2 blended=1 pixels=518400 blend_us=123630 result=ok
+frame_times step=rotate submission=173 commit_start_ns=1970067120206 commit_us=123881 flip_clock=monotonic flip_ns=1970195913000 flip_sequence=26637 latency_us=128828
+compose submission=174 destination=0 destination_buffer=3 blended=1 pixels=518400 blend_us=123576 result=ok
+frame_times step=rotate submission=174 commit_start_ns=1970200141917 commit_us=123802 flip_clock=monotonic flip_ns=1970329246000 flip_sequence=26646 latency_us=129142
+compose submission=175 destination=0 destination_buffer=1 blended=1 pixels=518400 blend_us=123662 result=ok
+frame_times step=rotate submission=175 commit_start_ns=1970333479257 commit_us=123920 flip_clock=monotonic flip_ns=1970462298000 flip_sequence=26655 latency_us=129155
+compose submission=176 destination=0 destination_buffer=2 blended=1 pixels=518400 blend_us=123523 result=ok
+frame_times step=rotate submission=176 commit_start_ns=1970466835222 commit_us=123748 flip_clock=monotonic flip_ns=1970595634000 flip_sequence=26664 latency_us=129143
+compose submission=177 destination=0 destination_buffer=3 blended=1 pixels=518400 blend_us=123597 result=ok
+frame_times step=rotate submission=177 commit_start_ns=1970600343315 commit_us=123857 flip_clock=monotonic flip_ns=1970729247000 flip_sequence=26673 latency_us=129243
+compose submission=178 destination=0 destination_buffer=1 blended=1 pixels=518400 blend_us=123617 result=ok
+frame_times step=rotate submission=178 commit_start_ns=1970733758281 commit_us=123855 flip_clock=monotonic flip_ns=1970862581000 flip_sequence=26682 latency_us=129157
+compose submission=179 destination=0 destination_buffer=2 blended=1 pixels=518400 blend_us=123648 result=ok
+frame_times step=rotate submission=179 commit_start_ns=1970867107621 commit_us=123898 flip_clock=monotonic flip_ns=1970995942000 flip_sequence=26691 latency_us=128867
+compose submission=180 destination=0 destination_buffer=3 blended=1 pixels=518400 blend_us=123639 result=ok
+frame_times step=rotate submission=180 commit_start_ns=1971000171333 commit_us=123916 flip_clock=monotonic flip_ns=1971128975000 flip_sequence=26700 latency_us=128841
+compose submission=181 destination=0 destination_buffer=1 blended=1 pixels=518400 blend_us=123654 result=ok
+frame_times step=rotate submission=181 commit_start_ns=1971133207044 commit_us=123910 flip_clock=monotonic flip_ns=1971262607000 flip_sequence=26709 latency_us=129434
+compose submission=182 destination=0 destination_buffer=2 blended=1 pixels=518400 blend_us=123678 result=ok
+frame_times step=rotate submission=182 commit_start_ns=1971266789387 commit_us=123927 flip_clock=monotonic flip_ns=1971395645000 flip_sequence=26718 latency_us=129178
+compose submission=183 destination=0 destination_buffer=3 blended=1 pixels=518400 blend_us=123691 result=ok
+frame_times step=rotate submission=183 commit_start_ns=1971400186228 commit_us=123962 flip_clock=monotonic flip_ns=1971529275000 flip_sequence=26727 latency_us=129421
+compose submission=184 destination=0 destination_buffer=1 blended=1 pixels=518400 blend_us=123505 result=ok
+frame_times step=rotate submission=184 commit_start_ns=1971533802197 commit_us=123683 flip_clock=monotonic flip_ns=1971662607000 flip_sequence=26736 latency_us=129136
+compose submission=185 destination=0 destination_buffer=2 blended=1 pixels=518400 blend_us=123625 result=ok
+frame_times step=rotate submission=185 commit_start_ns=1971667206163 commit_us=123897 flip_clock=monotonic flip_ns=1971795939000 flip_sequence=26745 latency_us=128767
+compose submission=186 destination=0 destination_buffer=3 blended=1 pixels=518400 blend_us=123711 result=ok
+frame_times step=rotate submission=186 commit_start_ns=1971800215374 commit_us=123994 flip_clock=monotonic flip_ns=1971929274000 flip_sequence=26754 latency_us=129391
+compose submission=187 destination=0 destination_buffer=1 blended=1 pixels=518400 blend_us=123704 result=ok
+frame_times step=rotate submission=187 commit_start_ns=1971933829968 commit_us=123892 flip_clock=monotonic flip_ns=1972062606000 flip_sequence=26763 latency_us=129108
+compose submission=188 destination=0 destination_buffer=2 blended=1 pixels=518400 blend_us=123536 result=ok
+frame_times step=rotate submission=188 commit_start_ns=1972067116807 commit_us=123702 flip_clock=monotonic flip_ns=1972195939000 flip_sequence=26772 latency_us=129171
+compose submission=189 destination=0 destination_buffer=3 blended=1 pixels=518400 blend_us=123636 result=ok
+frame_times step=rotate submission=189 commit_start_ns=1972200538024 commit_us=123828 flip_clock=monotonic flip_ns=1972329274000 flip_sequence=26781 latency_us=129074
+compose submission=190 destination=0 destination_buffer=1 blended=1 pixels=518400 blend_us=123607 result=ok
+frame_times step=rotate submission=190 commit_start_ns=1972333870989 commit_us=123786 flip_clock=monotonic flip_ns=1972462605000 flip_sequence=26790 latency_us=129074
+compose submission=191 destination=0 destination_buffer=2 blended=1 pixels=518400 blend_us=123650 result=ok
+frame_times step=rotate submission=191 commit_start_ns=1972467306080 commit_us=123838 flip_clock=monotonic flip_ns=1972595936000 flip_sequence=26799 latency_us=128663
+compose submission=192 destination=0 destination_buffer=3 blended=1 pixels=518400 blend_us=123497 result=ok
+frame_times step=rotate submission=192 commit_start_ns=1972600204789 commit_us=123654 flip_clock=monotonic flip_ns=1972729269000 flip_sequence=26808 latency_us=129102
+compose submission=193 destination=0 destination_buffer=1 blended=1 pixels=518400 blend_us=123742 result=ok
+frame_times step=rotate submission=193 commit_start_ns=1972733535504 commit_us=123929 flip_clock=monotonic flip_ns=1972862633000 flip_sequence=26817 latency_us=129131
+compose submission=194 destination=0 destination_buffer=2 blended=1 pixels=518400 blend_us=123612 result=ok
+frame_times step=rotate submission=194 commit_start_ns=1972866838469 commit_us=123790 flip_clock=monotonic flip_ns=1972995667000 flip_sequence=26826 latency_us=129153
+compose submission=195 destination=0 destination_buffer=3 blended=1 pixels=518400 blend_us=124423 result=ok
+frame_times step=rotate submission=195 commit_start_ns=1973000240310 commit_us=124616 flip_clock=monotonic flip_ns=1973129300000 flip_sequence=26835 latency_us=129393
+compose submission=196 destination=0 destination_buffer=1 blended=1 pixels=518400 blend_us=123607 result=ok
+frame_times step=rotate submission=196 commit_start_ns=1973133846404 commit_us=123777 flip_clock=monotonic flip_ns=1973262634000 flip_sequence=26844 latency_us=129117
+compose submission=197 destination=0 destination_buffer=2 blended=1 pixels=518400 blend_us=123522 result=ok
+frame_times step=rotate submission=197 commit_start_ns=1973267191494 commit_us=123659 flip_clock=monotonic flip_ns=1973395965000 flip_sequence=26853 latency_us=129122
+compose submission=198 destination=0 destination_buffer=3 blended=1 pixels=518400 blend_us=123642 result=ok
+frame_times step=rotate submission=198 commit_start_ns=1973400465458 commit_us=123829 flip_clock=monotonic flip_ns=1973529299000 flip_sequence=26862 latency_us=129165
+compose submission=199 destination=0 destination_buffer=1 blended=1 pixels=518400 blend_us=123683 result=ok
+frame_times step=rotate submission=199 commit_start_ns=1973533865174 commit_us=123869 flip_clock=monotonic flip_ns=1973662632000 flip_sequence=26871 latency_us=129098
+compose submission=200 destination=0 destination_buffer=2 blended=1 pixels=518400 blend_us=123637 result=ok
+frame_times step=rotate submission=200 commit_start_ns=1973667243140 commit_us=123828 flip_clock=monotonic flip_ns=1973795965000 flip_sequence=26880 latency_us=128769
+progress frames=200 presented=200 releases=399 violations=0
+compose submission=201 destination=0 destination_buffer=3 blended=1 pixels=518400 blend_us=123615 result=ok
+frame_times step=rotate submission=201 commit_start_ns=1973800307351 commit_us=123794 flip_clock=monotonic flip_ns=1973929296000 flip_sequence=26889 latency_us=129026
+compose submission=202 destination=0 destination_buffer=1 blended=1 pixels=518400 blend_us=123605 result=ok
+frame_times step=rotate submission=202 commit_start_ns=1973933527065 commit_us=123780 flip_clock=monotonic flip_ns=1974062631000 flip_sequence=26898 latency_us=129434
+compose submission=203 destination=0 destination_buffer=2 blended=1 pixels=518400 blend_us=123651 result=ok
+frame_times step=rotate submission=203 commit_start_ns=1974067216535 commit_us=123835 flip_clock=monotonic flip_ns=1974195962000 flip_sequence=26907 latency_us=128780
+compose submission=204 destination=0 destination_buffer=3 blended=1 pixels=518400 blend_us=123581 result=ok
+frame_times step=rotate submission=204 commit_start_ns=1974200264246 commit_us=123763 flip_clock=monotonic flip_ns=1974329295000 flip_sequence=26916 latency_us=129066
+compose submission=205 destination=0 destination_buffer=1 blended=1 pixels=518400 blend_us=123679 result=ok
+frame_times step=rotate submission=205 commit_start_ns=1974333612336 commit_us=123864 flip_clock=monotonic flip_ns=1974462627000 flip_sequence=26925 latency_us=129049
+compose submission=206 destination=0 destination_buffer=2 blended=1 pixels=518400 blend_us=123588 result=ok
+frame_times step=rotate submission=206 commit_start_ns=1974466873050 commit_us=123751 flip_clock=monotonic flip_ns=1974595690000 flip_sequence=26934 latency_us=129165
+compose submission=207 destination=0 destination_buffer=3 blended=1 pixels=518400 blend_us=123577 result=ok
+frame_times step=rotate submission=207 commit_start_ns=1974600363518 commit_us=123748 flip_clock=monotonic flip_ns=1974729328000 flip_sequence=26943 latency_us=129295
+compose submission=208 destination=0 destination_buffer=1 blended=1 pixels=518400 blend_us=123629 result=ok
+frame_times step=rotate submission=208 commit_start_ns=1974733853610 commit_us=123812 flip_clock=monotonic flip_ns=1974862361000 flip_sequence=26952 latency_us=128831
+compose submission=209 destination=0 destination_buffer=2 blended=1 pixels=518400 blend_us=123708 result=ok
+frame_times step=rotate submission=209 commit_start_ns=1974866999322 commit_us=123895 flip_clock=monotonic flip_ns=1974995695000 flip_sequence=26961 latency_us=129028
+compose submission=210 destination=0 destination_buffer=3 blended=1 pixels=518400 blend_us=123654 result=ok
+frame_times step=rotate submission=210 commit_start_ns=1975000229911 commit_us=123848 flip_clock=monotonic flip_ns=1975129329000 flip_sequence=26970 latency_us=129447
+compose submission=211 destination=0 destination_buffer=1 blended=1 pixels=518400 blend_us=123593 result=ok
+frame_times step=rotate submission=211 commit_start_ns=1975134039633 commit_us=123766 flip_clock=monotonic flip_ns=1975262365000 flip_sequence=26979 latency_us=128643
+compose submission=212 destination=0 destination_buffer=2 blended=1 pixels=518400 blend_us=123740 result=ok
+frame_times step=rotate submission=212 commit_start_ns=1975266880841 commit_us=123926 flip_clock=monotonic flip_ns=1975395991000 flip_sequence=26988 latency_us=129460
+compose submission=213 destination=0 destination_buffer=3 blended=1 pixels=518400 blend_us=123793 result=ok
+frame_times step=rotate submission=213 commit_start_ns=1975400602562 commit_us=123985 flip_clock=monotonic flip_ns=1975529325000 flip_sequence=26997 latency_us=129055
+compose submission=214 destination=0 destination_buffer=1 blended=1 pixels=518400 blend_us=123639 result=ok
+frame_times step=rotate submission=214 commit_start_ns=1975533886401 commit_us=123808 flip_clock=monotonic flip_ns=1975662371000 flip_sequence=27006 latency_us=128795
+compose submission=215 destination=0 destination_buffer=2 blended=1 pixels=518400 blend_us=123703 result=ok
+frame_times step=rotate submission=215 commit_start_ns=1975666987738 commit_us=123903 flip_clock=monotonic flip_ns=1975795993000 flip_sequence=27015 latency_us=129349
+compose submission=216 destination=0 destination_buffer=3 blended=1 pixels=518400 blend_us=123624 result=ok
+frame_times step=rotate submission=216 commit_start_ns=1975800547706 commit_us=123812 flip_clock=monotonic flip_ns=1975929320000 flip_sequence=27024 latency_us=128809
+compose submission=217 destination=0 destination_buffer=1 blended=1 pixels=518400 blend_us=123659 result=ok
+frame_times step=rotate submission=217 commit_start_ns=1975933622668 commit_us=123919 flip_clock=monotonic flip_ns=1976062652000 flip_sequence=27033 latency_us=129064
+compose submission=218 destination=0 destination_buffer=2 blended=1 pixels=518400 blend_us=123642 result=ok
+frame_times step=rotate submission=218 commit_start_ns=1976066878382 commit_us=123895 flip_clock=monotonic flip_ns=1976195991000 flip_sequence=27042 latency_us=129460
+compose submission=219 destination=0 destination_buffer=3 blended=1 pixels=518400 blend_us=123522 result=ok
+frame_times step=rotate submission=219 commit_start_ns=1976200655728 commit_us=123704 flip_clock=monotonic flip_ns=1976329320000 flip_sequence=27051 latency_us=129002
+compose submission=220 destination=0 destination_buffer=1 blended=1 pixels=518400 blend_us=123666 result=ok
+frame_times step=rotate submission=220 commit_start_ns=1976333829191 commit_us=123922 flip_clock=monotonic flip_ns=1976462684000 flip_sequence=27060 latency_us=129195
+compose submission=221 destination=0 destination_buffer=2 blended=1 pixels=518400 blend_us=123664 result=ok
+frame_times step=rotate submission=221 commit_start_ns=1976467265657 commit_us=123897 flip_clock=monotonic flip_ns=1976596015000 flip_sequence=27069 latency_us=129080
+compose submission=222 destination=0 destination_buffer=3 blended=1 pixels=518400 blend_us=123753 result=ok
+frame_times step=rotate submission=222 commit_start_ns=1976600714999 commit_us=124016 flip_clock=monotonic flip_ns=1976729349000 flip_sequence=27078 latency_us=128667
+compose submission=223 destination=0 destination_buffer=1 blended=1 pixels=518400 blend_us=123643 result=ok
+frame_times step=rotate submission=223 commit_start_ns=1976733654708 commit_us=123886 flip_clock=monotonic flip_ns=1976862682000 flip_sequence=27087 latency_us=129061
+compose submission=224 destination=0 destination_buffer=2 blended=1 pixels=518400 blend_us=123646 result=ok
+frame_times step=rotate submission=224 commit_start_ns=1976866928673 commit_us=123904 flip_clock=monotonic flip_ns=1976995723000 flip_sequence=27096 latency_us=129131
+compose submission=225 destination=0 destination_buffer=3 blended=1 pixels=518400 blend_us=123700 result=ok
+frame_times step=rotate submission=225 commit_start_ns=1977000337639 commit_us=123962 flip_clock=monotonic flip_ns=1977129351000 flip_sequence=27105 latency_us=129352
+compose submission=226 destination=0 destination_buffer=1 blended=1 pixels=518400 blend_us=123651 result=ok
+frame_times step=rotate submission=226 commit_start_ns=1977133967983 commit_us=123895 flip_clock=monotonic flip_ns=1977262685000 flip_sequence=27114 latency_us=129057
+compose submission=227 destination=0 destination_buffer=2 blended=1 pixels=518400 blend_us=123707 result=ok
+frame_times step=rotate submission=227 commit_start_ns=1977267297823 commit_us=123969 flip_clock=monotonic flip_ns=1977396012000 flip_sequence=27123 latency_us=129059
+compose submission=228 destination=0 destination_buffer=3 blended=1 pixels=518400 blend_us=123701 result=ok
+frame_times step=rotate submission=228 commit_start_ns=1977400584038 commit_us=123945 flip_clock=monotonic flip_ns=1977529346000 flip_sequence=27132 latency_us=128795
+compose submission=229 destination=0 destination_buffer=1 blended=1 pixels=518400 blend_us=123565 result=ok
+frame_times step=rotate submission=229 commit_start_ns=1977533617373 commit_us=123782 flip_clock=monotonic flip_ns=1977662679000 flip_sequence=27141 latency_us=129096
+compose submission=230 destination=0 destination_buffer=2 blended=1 pixels=518400 blend_us=123579 result=ok
+frame_times step=rotate submission=230 commit_start_ns=1977666926088 commit_us=123806 flip_clock=monotonic flip_ns=1977796015000 flip_sequence=27150 latency_us=129406
+compose submission=231 destination=0 destination_buffer=3 blended=1 pixels=518400 blend_us=123741 result=ok
+frame_times step=rotate submission=231 commit_start_ns=1977800624058 commit_us=123996 flip_clock=monotonic flip_ns=1977929349000 flip_sequence=27159 latency_us=129053
+compose submission=232 destination=0 destination_buffer=1 blended=1 pixels=518400 blend_us=123748 result=ok
+frame_times step=rotate submission=232 commit_start_ns=1977933892648 commit_us=123998 flip_clock=monotonic flip_ns=1978062408000 flip_sequence=27168 latency_us=128886
+compose submission=233 destination=0 destination_buffer=2 blended=1 pixels=518400 blend_us=123884 result=ok
+frame_times step=rotate submission=233 commit_start_ns=1978067374740 commit_us=124145 flip_clock=monotonic flip_ns=1978196043000 flip_sequence=27177 latency_us=129008
+compose submission=234 destination=0 destination_buffer=3 blended=1 pixels=518400 blend_us=123681 result=ok
+frame_times step=rotate submission=234 commit_start_ns=1978200600078 commit_us=123940 flip_clock=monotonic flip_ns=1978329375000 flip_sequence=27186 latency_us=128809
+compose submission=235 destination=0 destination_buffer=1 blended=1 pixels=518400 blend_us=123623 result=ok
+frame_times step=rotate submission=235 commit_start_ns=1978333670165 commit_us=123866 flip_clock=monotonic flip_ns=1978462710000 flip_sequence=27195 latency_us=129389
+compose submission=236 destination=0 destination_buffer=2 blended=1 pixels=518400 blend_us=123655 result=ok
+frame_times step=rotate submission=236 commit_start_ns=1978467385010 commit_us=123906 flip_clock=monotonic flip_ns=1978596041000 flip_sequence=27204 latency_us=128995
+compose submission=237 destination=0 destination_buffer=3 blended=1 pixels=518400 blend_us=123588 result=ok
+frame_times step=rotate submission=237 commit_start_ns=1978600644474 commit_us=123817 flip_clock=monotonic flip_ns=1978729373000 flip_sequence=27213 latency_us=128762
+compose submission=238 destination=0 destination_buffer=1 blended=1 pixels=518400 blend_us=123714 result=ok
+frame_times step=rotate submission=238 commit_start_ns=1978733647185 commit_us=123963 flip_clock=monotonic flip_ns=1978862707000 flip_sequence=27222 latency_us=129093
+compose submission=239 destination=0 destination_buffer=2 blended=1 pixels=518400 blend_us=123651 result=ok
+frame_times step=rotate submission=239 commit_start_ns=1978866982275 commit_us=123895 flip_clock=monotonic flip_ns=1978996042000 flip_sequence=27231 latency_us=129354
+compose submission=240 destination=0 destination_buffer=3 blended=1 pixels=518400 blend_us=123811 result=ok
+frame_times step=rotate submission=240 commit_start_ns=1979000574368 commit_us=124071 flip_clock=monotonic flip_ns=1979129375000 flip_sequence=27240 latency_us=129140
+compose submission=241 destination=0 destination_buffer=1 blended=1 pixels=518400 blend_us=123677 result=ok
+frame_times step=rotate submission=241 commit_start_ns=1979133964709 commit_us=123936 flip_clock=monotonic flip_ns=1979262421000 flip_sequence=27249 latency_us=128774
+compose submission=242 destination=0 destination_buffer=2 blended=1 pixels=518400 blend_us=123776 result=ok
+frame_times step=rotate submission=242 commit_start_ns=1979266971795 commit_us=124032 flip_clock=monotonic flip_ns=1979396038000 flip_sequence=27258 latency_us=129408
+compose submission=243 destination=0 destination_buffer=3 blended=1 pixels=518400 blend_us=123635 result=ok
+frame_times step=rotate submission=243 commit_start_ns=1979400640640 commit_us=123882 flip_clock=monotonic flip_ns=1979529370000 flip_sequence=27267 latency_us=128762
+compose submission=244 destination=0 destination_buffer=1 blended=1 pixels=518400 blend_us=123752 result=ok
+frame_times step=rotate submission=244 commit_start_ns=1979533600099 commit_us=124002 flip_clock=monotonic flip_ns=1979662703000 flip_sequence=27276 latency_us=129138
+compose submission=245 destination=0 destination_buffer=2 blended=1 pixels=518400 blend_us=123569 result=ok
+frame_times step=rotate submission=245 commit_start_ns=1979666984315 commit_us=123796 flip_clock=monotonic flip_ns=1979796040000 flip_sequence=27285 latency_us=129340
+compose submission=246 destination=0 destination_buffer=3 blended=1 pixels=518400 blend_us=123628 result=ok
+frame_times step=rotate submission=246 commit_start_ns=1979800584159 commit_us=123864 flip_clock=monotonic flip_ns=1979929372000 flip_sequence=27294 latency_us=129119
+compose submission=247 destination=0 destination_buffer=1 blended=1 pixels=518400 blend_us=123626 result=ok
+frame_times step=rotate submission=247 commit_start_ns=1979934008750 commit_us=123893 flip_clock=monotonic flip_ns=1980062736000 flip_sequence=27303 latency_us=129056
+compose submission=248 destination=0 destination_buffer=2 blended=1 pixels=518400 blend_us=123615 result=ok
+frame_times step=rotate submission=248 commit_start_ns=1980067355341 commit_us=123877 flip_clock=monotonic flip_ns=1980196068000 flip_sequence=27312 latency_us=129044
+compose submission=249 destination=0 destination_buffer=3 blended=1 pixels=518400 blend_us=123613 result=ok
+frame_times step=rotate submission=249 commit_start_ns=1980200638430 commit_us=123780 flip_clock=monotonic flip_ns=1980329401000 flip_sequence=27321 latency_us=129096
+compose submission=250 destination=0 destination_buffer=1 blended=1 pixels=518400 blend_us=123630 result=ok
+frame_times step=rotate submission=250 commit_start_ns=1980333972145 commit_us=123813 flip_clock=monotonic flip_ns=1980462731000 flip_sequence=27330 latency_us=128792
+compose submission=251 destination=0 destination_buffer=2 blended=1 pixels=518400 blend_us=123629 result=ok
+frame_times step=rotate submission=251 commit_start_ns=1980467002606 commit_us=123804 flip_clock=monotonic flip_ns=1980595773000 flip_sequence=27339 latency_us=129108
+compose submission=252 destination=0 destination_buffer=3 blended=1 pixels=518400 blend_us=123569 result=ok
+frame_times step=rotate submission=252 commit_start_ns=1980600376697 commit_us=123748 flip_clock=monotonic flip_ns=1980729397000 flip_sequence=27348 latency_us=129057
+compose submission=253 destination=0 destination_buffer=1 blended=1 pixels=518400 blend_us=123677 result=ok
+frame_times step=rotate submission=253 commit_start_ns=1980733745912 commit_us=123874 flip_clock=monotonic flip_ns=1980862445000 flip_sequence=27357 latency_us=128741
+compose submission=254 destination=0 destination_buffer=2 blended=1 pixels=518400 blend_us=123702 result=ok
+frame_times step=rotate submission=254 commit_start_ns=1980866728497 commit_us=123892 flip_clock=monotonic flip_ns=1980996065000 flip_sequence=27366 latency_us=129674
+compose submission=255 destination=0 destination_buffer=3 blended=1 pixels=518400 blend_us=123609 result=ok
+frame_times step=rotate submission=255 commit_start_ns=1981000635595 commit_us=123791 flip_clock=monotonic flip_ns=1981129396000 flip_sequence=27375 latency_us=128791
+compose submission=256 destination=0 destination_buffer=1 blended=1 pixels=518400 blend_us=123554 result=ok
+frame_times step=rotate submission=256 commit_start_ns=1981133624056 commit_us=123709 flip_clock=monotonic flip_ns=1981262729000 flip_sequence=27384 latency_us=129137
+compose submission=257 destination=0 destination_buffer=2 blended=1 pixels=518400 blend_us=123691 result=ok
+frame_times step=rotate submission=257 commit_start_ns=1981267013147 commit_us=123881 flip_clock=monotonic flip_ns=1981396066000 flip_sequence=27393 latency_us=129342
+compose submission=258 destination=0 destination_buffer=3 blended=1 pixels=518400 blend_us=123695 result=ok
+frame_times step=rotate submission=258 commit_start_ns=1981400583365 commit_us=123881 flip_clock=monotonic flip_ns=1981529118000 flip_sequence=27402 latency_us=128870
+compose submission=259 destination=0 destination_buffer=1 blended=1 pixels=518400 blend_us=123626 result=ok
+frame_times step=rotate submission=259 commit_start_ns=1981533730202 commit_us=123805 flip_clock=monotonic flip_ns=1981662730000 flip_sequence=27411 latency_us=129332
+compose submission=260 destination=0 destination_buffer=2 blended=1 pixels=518400 blend_us=123672 result=ok
+frame_times step=rotate submission=260 commit_start_ns=1981667326921 commit_us=123862 flip_clock=monotonic flip_ns=1981796064000 flip_sequence=27420 latency_us=129068
+compose submission=261 destination=0 destination_buffer=3 blended=1 pixels=518400 blend_us=123660 result=ok
+frame_times step=rotate submission=261 commit_start_ns=1981800691887 commit_us=123844 flip_clock=monotonic flip_ns=1981929424000 flip_sequence=27429 latency_us=128766
+compose submission=262 destination=0 destination_buffer=1 blended=1 pixels=518400 blend_us=123565 result=ok
+frame_times step=rotate submission=262 commit_start_ns=1981933647597 commit_us=123737 flip_clock=monotonic flip_ns=1982062759000 flip_sequence=27438 latency_us=129450
+compose submission=263 destination=0 destination_buffer=2 blended=1 pixels=518400 blend_us=123598 result=ok
+frame_times step=rotate submission=263 commit_start_ns=1982067333692 commit_us=123778 flip_clock=monotonic flip_ns=1982196094000 flip_sequence=27447 latency_us=129101
+compose submission=264 destination=0 destination_buffer=3 blended=1 pixels=518400 blend_us=123511 result=ok
+frame_times step=rotate submission=264 commit_start_ns=1982200630531 commit_us=123639 flip_clock=monotonic flip_ns=1982329422000 flip_sequence=27456 latency_us=128826
+compose submission=265 destination=0 destination_buffer=1 blended=1 pixels=518400 blend_us=123515 result=ok
+frame_times step=rotate submission=265 commit_start_ns=1982333675992 commit_us=123644 flip_clock=monotonic flip_ns=1982462755000 flip_sequence=27465 latency_us=129111
+compose submission=266 destination=0 destination_buffer=2 blended=1 pixels=518400 blend_us=123565 result=ok
+frame_times step=rotate submission=266 commit_start_ns=1982466944831 commit_us=123716 flip_clock=monotonic flip_ns=1982596091000 flip_sequence=27474 latency_us=129403
+compose submission=267 destination=0 destination_buffer=3 blended=1 pixels=518400 blend_us=123600 result=ok
+frame_times step=rotate submission=267 commit_start_ns=1982600616051 commit_us=123773 flip_clock=monotonic flip_ns=1982729135000 flip_sequence=27483 latency_us=128832
+compose submission=268 destination=0 destination_buffer=1 blended=1 pixels=518400 blend_us=123530 result=ok
+frame_times step=rotate submission=268 commit_start_ns=1982733658637 commit_us=123691 flip_clock=monotonic flip_ns=1982862470000 flip_sequence=27492 latency_us=129119
+compose submission=269 destination=0 destination_buffer=2 blended=1 pixels=518400 blend_us=123617 result=ok
+frame_times step=rotate submission=269 commit_start_ns=1982867062853 commit_us=123795 flip_clock=monotonic flip_ns=1982996090000 flip_sequence=27501 latency_us=129281
+compose submission=270 destination=0 destination_buffer=3 blended=1 pixels=518400 blend_us=124374 result=ok
+frame_times step=rotate submission=270 commit_start_ns=1983000539445 commit_us=124571 flip_clock=monotonic flip_ns=1983129424000 flip_sequence=27510 latency_us=129214
+compose submission=271 destination=0 destination_buffer=1 blended=1 pixels=518400 blend_us=123593 result=ok
+frame_times step=rotate submission=271 commit_start_ns=1983133997537 commit_us=123776 flip_clock=monotonic flip_ns=1983262755000 flip_sequence=27519 latency_us=129089
+compose submission=272 destination=0 destination_buffer=2 blended=1 pixels=518400 blend_us=123517 result=ok
+frame_times step=rotate submission=272 commit_start_ns=1983267277127 commit_us=123649 flip_clock=monotonic flip_ns=1983396089000 flip_sequence=27528 latency_us=129063
+compose submission=273 destination=0 destination_buffer=3 blended=1 pixels=518400 blend_us=123702 result=ok
+frame_times step=rotate submission=273 commit_start_ns=1983400555216 commit_us=123889 flip_clock=monotonic flip_ns=1983529421000 flip_sequence=27537 latency_us=129197
+compose submission=274 destination=0 destination_buffer=1 blended=1 pixels=518400 blend_us=123595 result=ok
+frame_times step=rotate submission=274 commit_start_ns=1983533954057 commit_us=123753 flip_clock=monotonic flip_ns=1983662784000 flip_sequence=27546 latency_us=129161
+compose submission=275 destination=0 destination_buffer=2 blended=1 pixels=518400 blend_us=123562 result=ok
+frame_times step=rotate submission=275 commit_start_ns=1983667342148 commit_us=123726 flip_clock=monotonic flip_ns=1983796118000 flip_sequence=27555 latency_us=128999
+compose submission=276 destination=0 destination_buffer=3 blended=1 pixels=518400 blend_us=123732 result=ok
+frame_times step=rotate submission=276 commit_start_ns=1983800530111 commit_us=123922 flip_clock=monotonic flip_ns=1983929450000 flip_sequence=27564 latency_us=129259
+compose submission=277 destination=0 destination_buffer=1 blended=1 pixels=518400 blend_us=123690 result=ok
+frame_times step=rotate submission=277 commit_start_ns=1983934071954 commit_us=123880 flip_clock=monotonic flip_ns=1984062784000 flip_sequence=27573 latency_us=129050
+compose submission=278 destination=0 destination_buffer=2 blended=1 pixels=518400 blend_us=123593 result=ok
+frame_times step=rotate submission=278 commit_start_ns=1984067372543 commit_us=123770 flip_clock=monotonic flip_ns=1984196116000 flip_sequence=27582 latency_us=129086
+compose submission=279 destination=0 destination_buffer=3 blended=1 pixels=518400 blend_us=123619 result=ok
+frame_times step=rotate submission=279 commit_start_ns=1984200698383 commit_us=123806 flip_clock=monotonic flip_ns=1984329449000 flip_sequence=27591 latency_us=128789
+compose submission=280 destination=0 destination_buffer=1 blended=1 pixels=518400 blend_us=123570 result=ok
+frame_times step=rotate submission=280 commit_start_ns=1984333687219 commit_us=123751 flip_clock=monotonic flip_ns=1984462780000 flip_sequence=27600 latency_us=129125
+compose submission=281 destination=0 destination_buffer=2 blended=1 pixels=518400 blend_us=123667 result=ok
+frame_times step=rotate submission=281 commit_start_ns=1984467065434 commit_us=123850 flip_clock=monotonic flip_ns=1984596115000 flip_sequence=27609 latency_us=129273
+compose submission=282 destination=0 destination_buffer=3 blended=1 pixels=518400 blend_us=123602 result=ok
+frame_times step=rotate submission=282 commit_start_ns=1984600553527 commit_us=123768 flip_clock=monotonic flip_ns=1984729448000 flip_sequence=27618 latency_us=129230
+compose submission=283 destination=0 destination_buffer=1 blended=1 pixels=518400 blend_us=123753 result=ok
+frame_times step=rotate submission=283 commit_start_ns=1984734039869 commit_us=123936 flip_clock=monotonic flip_ns=1984862781000 flip_sequence=27627 latency_us=129077
+compose submission=284 destination=0 destination_buffer=2 blended=1 pixels=518400 blend_us=123650 result=ok
+frame_times step=rotate submission=284 commit_start_ns=1984867374584 commit_us=123827 flip_clock=monotonic flip_ns=1984996126000 flip_sequence=27636 latency_us=129080
+compose submission=285 destination=0 destination_buffer=3 blended=1 pixels=518400 blend_us=123604 result=ok
+frame_times step=rotate submission=285 commit_start_ns=1985000703049 commit_us=123783 flip_clock=monotonic flip_ns=1985129448000 flip_sequence=27645 latency_us=129083
+compose submission=286 destination=0 destination_buffer=1 blended=1 pixels=518400 blend_us=123692 result=ok
+frame_times step=rotate submission=286 commit_start_ns=1985133979263 commit_us=123875 flip_clock=monotonic flip_ns=1985262782000 flip_sequence=27654 latency_us=129130
+compose submission=287 destination=0 destination_buffer=2 blended=1 pixels=518400 blend_us=123543 result=ok
+frame_times step=rotate submission=287 commit_start_ns=1985267350604 commit_us=123700 flip_clock=monotonic flip_ns=1985396113000 flip_sequence=27663 latency_us=129093
+compose submission=288 destination=0 destination_buffer=3 blended=1 pixels=518400 blend_us=123553 result=ok
+frame_times step=rotate submission=288 commit_start_ns=1985400640568 commit_us=123709 flip_clock=monotonic flip_ns=1985529473000 flip_sequence=27672 latency_us=128864
+compose submission=289 destination=0 destination_buffer=1 blended=1 pixels=518400 blend_us=123607 result=ok
+frame_times step=rotate submission=289 commit_start_ns=1985533714655 commit_us=123771 flip_clock=monotonic flip_ns=1985662809000 flip_sequence=27681 latency_us=129430
+compose submission=290 destination=0 destination_buffer=2 blended=1 pixels=518400 blend_us=123568 result=ok
+frame_times step=rotate submission=290 commit_start_ns=1985667340374 commit_us=123729 flip_clock=monotonic flip_ns=1985796142000 flip_sequence=27690 latency_us=129134
+compose submission=291 destination=0 destination_buffer=3 blended=1 pixels=518400 blend_us=123611 result=ok
+frame_times step=rotate submission=291 commit_start_ns=1985800720090 commit_us=123772 flip_clock=monotonic flip_ns=1985929472000 flip_sequence=27699 latency_us=128786
+compose submission=292 destination=0 destination_buffer=1 blended=1 pixels=518400 blend_us=123612 result=ok
+frame_times step=rotate submission=292 commit_start_ns=1985933723175 commit_us=123778 flip_clock=monotonic flip_ns=1986062805000 flip_sequence=27708 latency_us=129116
+compose submission=293 destination=0 destination_buffer=2 blended=1 pixels=518400 blend_us=123617 result=ok
+frame_times step=rotate submission=293 commit_start_ns=1986067063390 commit_us=123804 flip_clock=monotonic flip_ns=1986196142000 flip_sequence=27717 latency_us=129270
+compose submission=294 destination=0 destination_buffer=3 blended=1 pixels=518400 blend_us=123576 result=ok
+frame_times step=rotate submission=294 commit_start_ns=1986200535607 commit_us=123735 flip_clock=monotonic flip_ns=1986329473000 flip_sequence=27726 latency_us=129274
+compose submission=295 destination=0 destination_buffer=1 blended=1 pixels=518400 blend_us=123671 result=ok
+frame_times step=rotate submission=295 commit_start_ns=1986334047575 commit_us=123859 flip_clock=monotonic flip_ns=1986462808000 flip_sequence=27735 latency_us=129090
+compose submission=296 destination=0 destination_buffer=2 blended=1 pixels=518400 blend_us=123555 result=ok
+frame_times step=rotate submission=296 commit_start_ns=1986467337789 commit_us=123725 flip_clock=monotonic flip_ns=1986595855000 flip_sequence=27744 latency_us=128875
+compose submission=297 destination=0 destination_buffer=3 blended=1 pixels=518400 blend_us=123601 result=ok
+frame_times step=rotate submission=297 commit_start_ns=1986600474252 commit_us=123762 flip_clock=monotonic flip_ns=1986729472000 flip_sequence=27753 latency_us=129330
+compose submission=298 destination=0 destination_buffer=1 blended=1 pixels=518400 blend_us=123580 result=ok
+frame_times step=rotate submission=298 commit_start_ns=1986733998344 commit_us=123740 flip_clock=monotonic flip_ns=1986862527000 flip_sequence=27762 latency_us=128876
+compose submission=299 destination=0 destination_buffer=2 blended=1 pixels=518400 blend_us=123764 result=ok
+frame_times step=rotate submission=299 commit_start_ns=1986867160432 commit_us=123955 flip_clock=monotonic flip_ns=1986996151000 flip_sequence=27771 latency_us=129309
+compose submission=300 destination=0 destination_buffer=3 blended=1 pixels=518400 blend_us=123633 result=ok
+frame_times step=rotate submission=300 commit_start_ns=1987000708275 commit_us=123818 flip_clock=monotonic flip_ns=1987129469000 flip_sequence=27780 latency_us=128795
+progress frames=300 presented=300 releases=599 violations=0
+rotate_result frames=300 buffers_per_plane=3 presented=300 dropped=0 missed_vblanks=2086 latch_timeouts=0 releases=599 order_violations=0 overwrite_avoided=0 assignment_changes=0 planes=35 refresh_mhz=60000 period_us=16666 warmup_frames=1 composed=300 blend_releases=300 latency_count=299 latency_min_us=128438 latency_median_us=129096 latency_p99_us=129601 latency_max_us=129674 latency_mean_us=129086 interval_count=298 interval_min_us=132739 interval_median_us=133333 interval_p99_us=133915 interval_max_us=133938 interval_mean_us=133334 validate_count=300 validate_min_us=49 validate_median_us=59 validate_p99_us=98 validate_max_us=124 validate_mean_us=61 commit_count=300 commit_min_us=123638 commit_median_us=123840 commit_p99_us=124602 commit_max_us=124760 commit_mean_us=123860
+resources scenario=rotate wall_ms=40019 cpu_user_ms=37020 cpu_sys_ms=1360 cpu_pct=95.9 rss_kib=1848 peak_rss_kib=1848
+VERDICT rotate PASS 300 frames, 3 buffers per plane, 599 releases in order, 0 dropped, 2086 missed vblanks; composed 300 (layer 1 into layer 0, 155520000 pixels)
