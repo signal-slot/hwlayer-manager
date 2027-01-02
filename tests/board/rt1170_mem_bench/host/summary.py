@@ -5,7 +5,8 @@ Usage: python3 -I summary.py CONSOLE_LOG
 
 Anything before a line's keyword (a log prefix, serial noise) is ignored, as
 are CR line ends and other lines. Cycles per word and MB/s (1 MB = 10^6 bytes)
-come from the median. `bytes` is the size of the range: for copy and rmw the
+come from the median. A case line says the median a second time in ns,
+(cycles * 10^9 + core_hz / 2) // core_hz; the two must agree. `bytes` is the size of the range: for copy and rmw the
 bytes of the destination, not the bus traffic.
 
 Exit: 0 table written; 1 the log is incomplete, failed or inconsistent
@@ -21,7 +22,7 @@ HEADER = re.compile(
 )
 CASE = re.compile(
     r"MEM case=(\S+) region=(\S+) op=(\S+) bytes=(\d+) "
-    r"cycles_min=(\d+) cycles_median=(\d+) cycles_max=(\d+)$"
+    r"cycles_min=(\d+) cycles_median=(\d+) cycles_max=(\d+) ns_median=(\d+)$"
 )
 DONE = re.compile(r"MEM-DONE status=(ok|fail) cases=(\d+) errors=(\d+)$")
 KEYWORD = re.compile(r"MEM-BENCH |MEM-DONE |MEM-ERROR |MEM case=")
@@ -35,6 +36,7 @@ def parse(text):
     header = None
     done = None
     cases = []
+    medians = []  # (cycles_median, ns_median, line) of the cases
     names = set()
     errors = []
     bad = []
@@ -64,7 +66,7 @@ def parse(text):
             match = CASE.match(line)
             if match and header and not done:
                 name, region, op = match.group(1, 2, 3)
-                size, low, median, high = (int(v) for v in match.group(4, 5, 6, 7))
+                size, low, median, high, ns = (int(v) for v in match.group(4, 5, 6, 7, 8))
                 if name != "%s-%s-%d" % (region, op, size):
                     raise Refused("case name does not match its fields: " + line)
                 if name in names:
@@ -72,6 +74,7 @@ def parse(text):
                 if size == 0 or size % 4 or not 0 < low <= median <= high:
                     raise Refused("impossible figures: " + line)
                 names.add(name)
+                medians.append((median, ns, line))
                 cases.append((name, region, op, size, low, median, high))
                 continue
         bad.append(line)
@@ -86,6 +89,10 @@ def parse(text):
         raise Refused("no MEM-DONE line: the run did not finish or the capture was cut")
     if int(header[1]) == 0:
         raise Refused("core_hz is 0")
+    hz = int(header[1])
+    for median, ns, line in medians:
+        if ns != (median * 10**9 + hz // 2) // hz:
+            raise Refused("cycles_median and ns_median disagree at core_hz: " + line)
     if not cases or len(cases) != int(done[1]):
         raise Refused("MEM-DONE says %s cases, the log has %d" % (done[1], len(cases)))
     return header, cases

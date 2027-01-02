@@ -23,6 +23,7 @@
  *   SYNC-BENCH case=<name> dst=<mem> src=<mem> map=<mem> surface=<WxH> rect=<WxH> at=<x>,<y>
  *       covered=<n> alpha_px=<n> ranges=<n> rect_lines=<n> range_lines=<n>  (one line)
  *   SYNC-BENCH time case=<name> op=<op> cycles_min=<n> cycles_median=<n> cycles_max=<n>
+ *       ns_median=<n>  (one line)
  *   SYNC-BENCH check case=<name> rect=<ok|fail> ranges=<ok|fail> all=<ok|fail>
  *       control=<differs|same|none> crc=<hex>  (one line)
  *   SYNC-BENCH error ...   something went wrong; SYNC-DONE then says fail
@@ -40,6 +41,7 @@
 #include <cmsis_core.h>
 #include <fsl_clock.h>
 
+#include <inttypes.h>
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
@@ -398,6 +400,12 @@ static void sort_u32(uint32_t *v, size_t n)
 	}
 }
 
+/* Cycles at core_hz to ns, rounded; used only after a case's timed passes. */
+static uint64_t cycles_to_ns(uint32_t cycles)
+{
+	return ((uint64_t)cycles * 1000000000ull + core_hz / 2u) / core_hz;
+}
+
 enum way { WAY_NONE, WAY_RECT, WAY_RANGES, WAY_ALL };
 
 /*
@@ -571,8 +579,9 @@ static void run_case(const struct placement *pl, enum overlay o)
 
 		sort_u32(v, ITERATIONS);
 		printk("SYNC-BENCH time case=%s op=%s cycles_min=%u cycles_median=%u "
-		       "cycles_max=%u\n",
-		       j.name, op_name[op], v[0], v[(ITERATIONS - 1) / 2], v[ITERATIONS - 1]);
+		       "cycles_max=%u ns_median=%" PRIu64 "\n",
+		       j.name, op_name[op], v[0], v[(ITERATIONS - 1) / 2], v[ITERATIONS - 1],
+		       cycles_to_ns(v[(ITERATIONS - 1) / 2]));
 	}
 	if (check_case(&j)) {
 		cases_done++;

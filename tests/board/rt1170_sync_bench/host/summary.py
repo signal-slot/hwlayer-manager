@@ -5,7 +5,9 @@ Usage: python3 -I summary.py CONSOLE_LOG
 
 Anything before a line's keyword (a log prefix, serial noise) is ignored, as
 are CR line ends and other lines. The first table has the facts of each case,
-the second its times; us and "% of blend" come from the medians.
+the second its times; us and "% of blend" come from the medians. A time line
+says the median a second time in ns, (cycles * 10^9 + core_hz / 2) // core_hz;
+the two must agree.
 
 Exit: 0 tables written; 1 the log is incomplete, failed or inconsistent
 (nothing on stdout); 2 usage or read error.
@@ -27,7 +29,7 @@ CASE = re.compile(
 )
 TIME = re.compile(
     r"SYNC-BENCH time case=(\S+) op=(\S+) "
-    r"cycles_min=(\d+) cycles_median=(\d+) cycles_max=(\d+)$"
+    r"cycles_min=(\d+) cycles_median=(\d+) cycles_max=(\d+) ns_median=(\d+)$"
 )
 CHECK = re.compile(
     r"SYNC-BENCH check case=(\S+) rect=(ok|fail) ranges=(ok|fail) all=(ok|fail) "
@@ -52,6 +54,7 @@ class Log:
         self.clock = []  # (m7_root, sys_clock) Hz of the info clock lines
         self.cases = {}  # name -> groups of CASE after the name
         self.times = {}  # name -> {op: (min, median, max)}
+        self.medians = []  # (cycles_median, ns_median, line) of the time lines
         self.checks = {}  # name -> groups of CHECK after the name
         self.errors = []
         self.bad = []
@@ -90,6 +93,7 @@ def take(log, line):
         if not 0 < low <= median <= high:
             raise Refused("impossible figures: " + line)
         log.times[name][op] = (low, median, high)
+        log.medians.append((median, int(match.group(6)), line))
         return True
     match = CHECK.match(line)
     if match:
@@ -134,6 +138,10 @@ def parse(text):
     for clock in log.clock:
         if int(clock[log.header[2] == "sys_clock"]) != int(log.header[1]):
             raise Refused("core_hz of the header and the info clock line differ")
+    hz = int(log.header[1])
+    for median, ns, line in log.medians:
+        if ns != (median * 10**9 + hz // 2) // hz:
+            raise Refused("cycles_median and ns_median disagree at core_hz: " + line)
     if not log.cases or len(log.cases) != int(log.done[1]):
         raise Refused("SYNC-DONE says %s cases, the log has %d" % (log.done[1], len(log.cases)))
     for name, facts in log.cases.items():

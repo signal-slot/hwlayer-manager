@@ -16,9 +16,9 @@ printf '%s\r\n' \
     '*** Booting Zephyr OS build v4.5.0 ***' \
     'MEM-BENCH v1 board=synthetic core_hz=1000000000 clock_from=m7_root dcache=on icache=on dcache_bytes=32768 iterations=20' \
     'MEM-INFO buffers dtcm_dst=0x20000000' \
-    'MEM case=dtcm-read-16384 region=dtcm op=read bytes=16384 cycles_min=8000 cycles_median=8192 cycles_max=9000' \
-    '[00:00:01.000,000] <inf> app: MEM case=sdram-flush-dirty-131072 region=sdram op=flush-dirty bytes=131072 cycles_min=60000 cycles_median=65536 cycles_max=70000' \
-    'xx@@MEM case=sdram-ocram-copy-16384 region=sdram-ocram op=copy bytes=16384 cycles_min=16000 cycles_median=16384 cycles_max=17000' \
+    'MEM case=dtcm-read-16384 region=dtcm op=read bytes=16384 cycles_min=8000 cycles_median=8192 cycles_max=9000 ns_median=8192' \
+    '[00:00:01.000,000] <inf> app: MEM case=sdram-flush-dirty-131072 region=sdram op=flush-dirty bytes=131072 cycles_min=60000 cycles_median=65536 cycles_max=70000 ns_median=65536' \
+    'xx@@MEM case=sdram-ocram-copy-16384 region=sdram-ocram op=copy bytes=16384 cycles_min=16000 cycles_median=16384 cycles_max=17000 ns_median=16384' \
     'MEM-DONE status=ok cases=3 errors=0' \
     > "$work/good.txt"
 
@@ -58,6 +58,21 @@ refused zero 'impossible'
 # A stopped cycle counter: only the smallest sample of a case is 0.
 sed 's/cycles_min=8000 /cycles_min=0 /' "$work/good.txt" > "$work/zeromin.txt"
 refused zeromin 'impossible figures: .*cycles_min=0 '
+# A digit lost from one of the two forms of the median, or from core_hz.
+sed 's/cycles_median=8192 /cycles_median=812 /;s/cycles_min=8000 /cycles_min=800 /' "$work/good.txt" > "$work/lostcycles.txt"
+refused lostcycles 'ns_median disagree'
+sed 's/ns_median=8192/ns_median=819/' "$work/good.txt" > "$work/lostns.txt"
+refused lostns 'ns_median disagree'
+sed 's/core_hz=1000000000/core_hz=100000000/' "$work/good.txt" > "$work/losthz.txt"
+refused losthz 'ns_median disagree'
+sed 's/ ns_median=8192//' "$work/good.txt" > "$work/nons.txt"
+refused nons 'malformed'
+
+# The app's rounding: 8192 cycles at 996 MHz are 8224.9 ns, said as 8225.
+sed 's/core_hz=1000000000/core_hz=996000000/;s/ns_median=8192/ns_median=8225/;s/ns_median=65536/ns_median=65799/;s/ns_median=16384/ns_median=16450/' "$work/good.txt" > "$work/round.txt"
+python3 -I "$summary" "$work/round.txt" > /dev/null 2> "$work/err" && ok "rounded ns accepted" || bad "rounding: $(cat "$work/err")"
+sed 's/ns_median=8225/ns_median=8224/' "$work/round.txt" > "$work/down.txt"
+refused down 'ns_median disagree'
 : > "$work/empty.txt"
 refused empty 'no MEM-BENCH'
 

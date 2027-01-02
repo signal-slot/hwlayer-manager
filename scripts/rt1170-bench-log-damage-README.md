@@ -48,8 +48,8 @@ These values are printed as the damaged line says them:
 | engine report | `ENGINE-INFO at=end` | `main_stack_size`, `main_stack_unused` | read once at the end |
 | producer report | `PRODUCER-BENCH` | `board`, `iterations` | the log has no second line with them |
 | frame report | `FRAME-INFO app=` | `board` | board name |
-| mem summary | `MEM-BENCH` | `board`, `core_hz`, `dcache_bytes`, `iterations` | header only; **a wrong `core_hz` gives wrong MB/s** |
-| mem summary | `MEM case=` | `cycles_min` | cycles only, and a smaller minimum is still `<= median` |
+| mem summary | `MEM-BENCH` | `board`, `dcache_bytes`, `iterations` | header only |
+| mem summary | `MEM case=` | `cycles_min` | no ns form, and a smaller minimum is still `<= median` |
 | sync summary | `SYNC-BENCH v1` | `board`, `dcache_bytes`, `iterations` | header only |
 | sync summary | `SYNC-BENCH time` | `cycles_min` | as for mem |
 
@@ -60,12 +60,9 @@ figure-to-figure checks of the three `rt1170-*-report.py` readers are made by
 their command line only; scripts that load their `parse()` and `validate()`
 (budget scenarios, frame bounds, TCM compare, blend vs memory) do not get them.
 
-Beyond what these logs reach: in the mem and sync summaries a median or a
-maximum that loses a digit is noticed only because it then breaks
-`min <= median <= max`; a maximum far enough above its median would not. The
+Beyond what these logs reach: in the mem and sync summaries the median is said
+twice (`cycles_median` and `ns_median`, which must agree at `core_hz`), but the
+maximum is not: a maximum that loses a digit is noticed only because it then
+breaks `median <= max`, so one far enough above its median would not be. The
 test covers one damage per copy, not two at once, and not a line cut so that
 it joins the next one.
-
-The mem and sync apps print no second figure for a time, so closing those
-limits needs a change to the apps (ns next to the cycles, as the other benches
-print), which this test does not make.

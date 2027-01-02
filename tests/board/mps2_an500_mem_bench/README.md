@@ -78,11 +78,11 @@ Correct refusals of the app, observed on 2026-12-31 (without `-icount`):
 
 `host/summary.py` refuses both logs (exit 1) and repeats the `MEM-ERROR` lines.
 
-## Emulated run, 2026-12-31
+## Emulated run, 2027-01-02
 
 Zephyr v4.5.0, Zephyr SDK 1.0.1, QEMU 8.2.2 (`1:8.2.2+ds-0ubuntu1.20`). The
 build exited 0 without warnings. The console output, below a header that marks
-it as emulated, is in [`qemu-run-2026-12-31.txt`](qemu-run-2026-12-31.txt). It
+it as emulated, is in [`qemu-run-2027-01-02.txt`](qemu-run-2027-01-02.txt). It
 ends with:
 
 ```
@@ -90,13 +90,17 @@ MEM-DONE status=ok cases=40 errors=0
 ```
 
 40 is the number of cases that the RT1170 README gives. Runs with 1, 3 and 1000
-iterations, without `-icount`, ended with the same line.
+iterations, without `-icount`, ended with the same line on 2026-12-31 (before
+`ns_median` was added; not repeated).
+
+The fake clock is 1 GHz, so here every `ns_median` equals its `cycles_median`:
+the run does not exercise the rounding (the host test does).
 
 The scripts that read this log, run from the repository root:
 
 ```sh
-python3 -I tests/board/rt1170_mem_bench/host/summary.py tests/board/mps2_an500_mem_bench/qemu-run-2026-12-31.txt
-python3 -I scripts/rt1170-blend-vs-memory.py BLEND_LOG tests/board/mps2_an500_mem_bench/qemu-run-2026-12-31.txt
+python3 -I tests/board/rt1170_mem_bench/host/summary.py tests/board/mps2_an500_mem_bench/qemu-run-2027-01-02.txt
+python3 -I scripts/rt1170-blend-vs-memory.py BLEND_LOG tests/board/mps2_an500_mem_bench/qemu-run-2027-01-02.txt
 ```
 
 The first exits 0 with 40 rows. The second also needs a blend-bench log at the

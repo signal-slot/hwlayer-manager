@@ -17,20 +17,20 @@ printf '%s\r\n' \
     'SYNC-BENCH v1 board=synthetic core_hz=1000000000 clock_from=m7_root dcache=on icache=on dcache_bytes=32768 iterations=20' \
     'SYNC-BENCH info clock m7_root_hz=1000000000 sys_clock_hw_cycles_per_sec=25000000 SystemCoreClock=0 (unused)' \
     'SYNC-BENCH case=960x540-text5 dst=SDRAM src=SDRAM map=SDRAM surface=1920x1080 rect=960x540 at=480,270 covered=25920 alpha_px=9720 ranges=1620 rect_lines=64800 range_lines=3240' \
-    'SYNC-BENCH time case=960x540-text5 op=blend cycles_min=7900000 cycles_median=8000000 cycles_max=8100000' \
-    '[00:00:01.000,000] <inf> app: SYNC-BENCH time case=960x540-text5 op=rect cycles_min=390000 cycles_median=400000 cycles_max=410000' \
-    'SYNC-BENCH time case=960x540-text5 op=ranges-list cycles_min=190000 cycles_median=200000 cycles_max=210000' \
-    'SYNC-BENCH time case=960x540-text5 op=ranges-flush cycles_min=90000 cycles_median=100000 cycles_max=110000' \
-    'xx@@SYNC-BENCH time case=960x540-text5 op=ranges-total cycles_min=280000 cycles_median=300000 cycles_max=320000' \
-    'SYNC-BENCH time case=960x540-text5 op=all cycles_min=7000 cycles_median=8000 cycles_max=9000' \
+    'SYNC-BENCH time case=960x540-text5 op=blend cycles_min=7900000 cycles_median=8000000 cycles_max=8100000 ns_median=8000000' \
+    '[00:00:01.000,000] <inf> app: SYNC-BENCH time case=960x540-text5 op=rect cycles_min=390000 cycles_median=400000 cycles_max=410000 ns_median=400000' \
+    'SYNC-BENCH time case=960x540-text5 op=ranges-list cycles_min=190000 cycles_median=200000 cycles_max=210000 ns_median=200000' \
+    'SYNC-BENCH time case=960x540-text5 op=ranges-flush cycles_min=90000 cycles_median=100000 cycles_max=110000 ns_median=100000' \
+    'xx@@SYNC-BENCH time case=960x540-text5 op=ranges-total cycles_min=280000 cycles_median=300000 cycles_max=320000 ns_median=300000' \
+    'SYNC-BENCH time case=960x540-text5 op=all cycles_min=7000 cycles_median=8000 cycles_max=9000 ns_median=8000' \
     'SYNC-BENCH check case=960x540-text5 rect=ok ranges=ok all=ok control=differs crc=0123abcd' \
     'SYNC-BENCH case=256x256-empty.ocram dst=OCRAM src=OCRAM map=OCRAM surface=256x256 rect=256x256 at=0,0 covered=0 alpha_px=0 ranges=0 rect_lines=8192 range_lines=0' \
-    'SYNC-BENCH time case=256x256-empty.ocram op=blend cycles_min=900 cycles_median=1000 cycles_max=1100' \
-    'SYNC-BENCH time case=256x256-empty.ocram op=rect cycles_min=900 cycles_median=1000 cycles_max=1100' \
-    'SYNC-BENCH time case=256x256-empty.ocram op=ranges-list cycles_min=90 cycles_median=100 cycles_max=110' \
-    'SYNC-BENCH time case=256x256-empty.ocram op=ranges-flush cycles_min=9 cycles_median=10 cycles_max=11' \
-    'SYNC-BENCH time case=256x256-empty.ocram op=ranges-total cycles_min=99 cycles_median=110 cycles_max=121' \
-    'SYNC-BENCH time case=256x256-empty.ocram op=all cycles_min=900 cycles_median=1000 cycles_max=1100' \
+    'SYNC-BENCH time case=256x256-empty.ocram op=blend cycles_min=900 cycles_median=1000 cycles_max=1100 ns_median=1000' \
+    'SYNC-BENCH time case=256x256-empty.ocram op=rect cycles_min=900 cycles_median=1000 cycles_max=1100 ns_median=1000' \
+    'SYNC-BENCH time case=256x256-empty.ocram op=ranges-list cycles_min=90 cycles_median=100 cycles_max=110 ns_median=100' \
+    'SYNC-BENCH time case=256x256-empty.ocram op=ranges-flush cycles_min=9 cycles_median=10 cycles_max=11 ns_median=10' \
+    'SYNC-BENCH time case=256x256-empty.ocram op=ranges-total cycles_min=99 cycles_median=110 cycles_max=121 ns_median=110' \
+    'SYNC-BENCH time case=256x256-empty.ocram op=all cycles_min=900 cycles_median=1000 cycles_max=1100 ns_median=1000' \
     'SYNC-BENCH check case=256x256-empty.ocram rect=ok ranges=ok all=ok control=none crc=89abcdef' \
     'SYNC-DONE status=ok cases=2 errors=0' \
     > "$work/good.txt"
@@ -85,6 +85,13 @@ refused order 'impossible'
 # A stopped cycle counter: only the smallest sample of an op is 0.
 sed 's/cycles_min=7000 /cycles_min=0 /' "$work/good.txt" > "$work/zeromin.txt"
 refused zeromin 'impossible figures: .*cycles_min=0 '
+# A digit lost from one of the two forms of the median.
+sed 's/cycles_median=8000 /cycles_median=800 /;s/cycles_min=7000 /cycles_min=700 /' "$work/good.txt" > "$work/lostcycles.txt"
+refused lostcycles 'ns_median disagree'
+sed 's/ns_median=8000$/ns_median=800/;s/ns_median=8000\r$/ns_median=800\r/' "$work/good.txt" > "$work/lostns.txt"
+refused lostns 'ns_median disagree'
+sed 's/ ns_median=8000000//' "$work/good.txt" > "$work/nons.txt"
+refused nons 'malformed'
 
 # A digit lost from the facts of a case.
 for edit in 's/surface=1920x1080/surface=920x1080/' 's/rect=960x540/rect=96x540/' \
@@ -107,7 +114,7 @@ one() {
     echo 'SYNC-BENCH v1 board=synthetic core_hz=1000000000 clock_from=m7_root dcache=on icache=on dcache_bytes=32768 iterations=20'
     echo "SYNC-BENCH case=$1 dst=M src=M map=M surface=$2 rect=$3 at=$4 covered=$5 alpha_px=$6 ranges=$7 rect_lines=$8 range_lines=$9"
     for op in blend rect ranges-list ranges-flush ranges-total all; do
-        echo "SYNC-BENCH time case=$1 op=$op cycles_min=9 cycles_median=10 cycles_max=11"
+        echo "SYNC-BENCH time case=$1 op=$op cycles_min=9 cycles_median=10 cycles_max=11 ns_median=10"
     done
     control=differs; [ "$5" = 0 ] && control=none
     echo "SYNC-BENCH check case=$1 rect=ok ranges=ok all=ok control=$control crc=89abcdef"

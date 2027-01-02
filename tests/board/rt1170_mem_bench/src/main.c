@@ -16,6 +16,7 @@
  *       dcache=<on|off> icache=<on|off> dcache_bytes=<n> iterations=<n>   (one line)
  *   MEM-INFO ...        build facts, buffer addresses, DWT check
  *   MEM case=<name> region=<r> op=<op> bytes=<n> cycles_min=<n> cycles_median=<n> cycles_max=<n>
+ *       ns_median=<n>   (one line)
  *   MEM-ERROR ...       something went wrong; MEM-DONE then says fail
  *   MEM-DONE status=<ok|fail> cases=<n> errors=<n>
  */
@@ -30,6 +31,7 @@
 #include <cmsis_core.h>
 #include <fsl_clock.h>
 
+#include <inttypes.h>
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
@@ -194,13 +196,19 @@ static void sort_u32(uint32_t *v, size_t n)
 	}
 }
 
+/* Cycles at core_hz to ns, rounded; used only after a case's timed passes. */
+static uint64_t cycles_to_ns(uint32_t cycles)
+{
+	return ((uint64_t)cycles * 1000000000ull + core_hz / 2u) / core_hz;
+}
+
 static void report(const char *region, const char *op, size_t bytes, uint32_t *v)
 {
 	sort_u32(v, ITERATIONS);
 	printk("MEM case=%s-%s-%zu region=%s op=%s bytes=%zu cycles_min=%u cycles_median=%u "
-	       "cycles_max=%u\n",
+	       "cycles_max=%u ns_median=%" PRIu64 "\n",
 	       region, op, bytes, region, op, bytes, v[0], v[(ITERATIONS - 1) / 2],
-	       v[ITERATIONS - 1]);
+	       v[ITERATIONS - 1], cycles_to_ns(v[(ITERATIONS - 1) / 2]));
 	case_lines++;
 }
 
