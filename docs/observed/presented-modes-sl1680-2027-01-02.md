@@ -10,6 +10,8 @@ toward M1, M2 or M3. The page recommends no default mode.
 Tags: **observed 2027-01-02** (printed on the board, or a statistic of those values), **inferred** (a subtraction
 between records, a ratio or a conclusion), **read from source**, **not measured**. Board identifiers are left out.
 
+**Recomputed 2027-01-02** (plan #506, item `audit-modes-a`) from the raw logs and `conditions.txt`: the derived figures (tables, run order, periods with R from the `output` record, misses, bench and prediction tables, stills comparison) and the tags; changed: `commit to flip ms` in the per-run table (15 rows) and the first-frame table (14 rows), 0.001 ms too high (rounded to nearest instead of down); not recomputable: the ages of the stills.
+
 ## Result in short
 
 | set | mode, overlay | blend ms | refresh periods per frame |
@@ -106,31 +108,31 @@ Per run, medians over 299 frames. Temperature, blend, dropped, missed and timeou
 
 | run | °C before / after | blend ms | commit without blend ms | commit to flip ms | periods: frames | dropped | `missed_vblanks` | `latch_timeouts` |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| opinplace-run1 | 35 / 36 | 117.347 | 0.162 | 128.841 | 8: 299 | 0 | 2086 | 0 |
+| opinplace-run1 | 35 / 36 | 117.347 | 0.162 | 128.840 | 8: 299 | 0 | 2086 | 0 |
 | opinplace-run2 | 37 / 37 | 117.375 | 0.169 | 128.787 | 8: 299 | 0 | 2086 | 0 |
 | opinplace-run3 | 37 / 37 | 117.348 | 0.161 | 128.819 | 8: 299 | 0 | 2086 | 0 |
 | opinplace-run4 | 38 / 38 | 117.359 | 0.170 | 128.814 | 8: 299 | 0 | 2086 | 0 |
-| opinplace-run5 | 38 / 37 | 117.358 | 0.166 | 128.792 | 8: 299 | 0 | 2086 | 0 |
-| opdirect-run1 | 36 / 37 | 11.063 | 0.098 | 12.166 | 1: 298, 2: 1 | 0 | 1 | 0 |
-| opdirect-run2 | 37 / 37 | 11.058 | 0.087 | 12.204 | 1: 299 | 0 | 0 | 0 |
-| opdirect-run3 | 37 / 37 | 11.060 | 0.082 | 12.198 | 1: 299 | 0 | 0 | 0 |
+| opinplace-run5 | 38 / 37 | 117.358 | 0.166 | 128.791 | 8: 299 | 0 | 2086 | 0 |
+| opdirect-run1 | 36 / 37 | 11.063 | 0.098 | 12.165 | 1: 298, 2: 1 | 0 | 1 | 0 |
+| opdirect-run2 | 37 / 37 | 11.058 | 0.087 | 12.203 | 1: 299 | 0 | 0 | 0 |
+| opdirect-run3 | 37 / 37 | 11.060 | 0.082 | 12.197 | 1: 299 | 0 | 0 | 0 |
 | opdirect-run4 | 38 / 38 | 11.058 | 0.092 | 12.195 | 1: 299 | 0 | 0 | 0 |
-| opdirect-run5 | 37 / 38 | 11.056 | 0.091 | 12.208 | 1: 299 | 0 | 0 | 0 |
+| opdirect-run5 | 37 / 38 | 11.056 | 0.091 | 12.207 | 1: 299 | 0 | 0 | 0 |
 | pminplace-run1 | 37 / 37 | 123.304 | 0.163 | 128.818 | 8: 299 | 0 | 2086 | 0 |
 | pminplace-run2 | 37 / 37 | 123.294 | 0.165 | 128.825 | 8: 299 | 0 | 2086 | 0 |
-| pminplace-run3 | 37 / 37 | 123.309 | 0.171 | 128.810 | 8: 299 | 0 | 2086 | 0 |
-| pminplace-run4 | 38 / 37 | 123.299 | 0.163 | 128.810 | 8: 299 | 0 | 2086 | 0 |
-| pminplace-run5 | 38 / 37 | 123.296 | 0.167 | 128.809 | 8: 299 | 0 | 2086 | 0 |
+| pminplace-run3 | 37 / 37 | 123.309 | 0.171 | 128.809 | 8: 299 | 0 | 2086 | 0 |
+| pminplace-run4 | 38 / 37 | 123.299 | 0.163 | 128.809 | 8: 299 | 0 | 2086 | 0 |
+| pminplace-run5 | 38 / 37 | 123.296 | 0.167 | 128.808 | 8: 299 | 0 | 2086 | 0 |
 | pmshadows1-run1 | 37 / 37 | 83.709 | 0.203 | 95.468 | 6: 299 | 0 | 1490 | 0 |
-| pmshadows1-run2 | 37 / 37 | 83.659 | 0.203 | 95.444 | 6: 299 | 0 | 1490 | 0 |
-| pmshadows1-run3 | 37 / 37 | 83.632 | 0.202 | 95.436 | 6: 299 | 0 | 1490 | 0 |
-| pmshadows1-run4 | 37 / 37 | 83.653 | 0.200 | 95.464 | 6: 299 | 0 | 1490 | 0 |
+| pmshadows1-run2 | 37 / 37 | 83.659 | 0.203 | 95.443 | 6: 299 | 0 | 1490 | 0 |
+| pmshadows1-run3 | 37 / 37 | 83.632 | 0.202 | 95.435 | 6: 299 | 0 | 1490 | 0 |
+| pmshadows1-run4 | 37 / 37 | 83.653 | 0.200 | 95.463 | 6: 299 | 0 | 1490 | 0 |
 | pmshadows1-run5 | 37 / 37 | 83.709 | 0.203 | 95.453 | 6: 299 | 0 | 1490 | 0 |
-| pmshadows3-run1 | 37 / 37 | 23.061 | 0.200 | 28.719 | 2: 299 | 0 | 298 | 0 |
+| pmshadows3-run1 | 37 / 37 | 23.061 | 0.200 | 28.718 | 2: 299 | 0 | 298 | 0 |
 | pmshadows3-run2 | 37 / 37 | 23.212 | 0.200 | 28.738 | 2: 299 | 0 | 298 | 0 |
-| pmshadows3-run3 | 37 / 37 | 23.123 | 0.196 | 28.719 | 2: 299 | 0 | 298 | 0 |
+| pmshadows3-run3 | 37 / 37 | 23.123 | 0.196 | 28.718 | 2: 299 | 0 | 298 | 0 |
 | pmshadows3-run4 | 37 / 38 | 23.253 | 0.200 | 28.738 | 2: 299 | 0 | 298 | 0 |
-| pmshadows3-run5 | 37 / 38 | 23.091 | 0.203 | 28.746 | 2: 299 | 0 | 298 | 0 |
+| pmshadows3-run5 | 37 / 38 | 23.091 | 0.203 | 28.745 | 2: 299 | 0 | 298 | 0 |
 
 ## First frame (modeset)
 
@@ -138,29 +140,29 @@ Submission 1 sets the mode and is in none of the figures above. Blend and commit
 
 | run | blend ms | commit without blend ms | commit ms | commit to flip ms |
 | --- | --- | --- | --- | --- |
-| opinplace-run1 | 117.510 | 3.279 | 120.789 | 120.659 |
+| opinplace-run1 | 117.510 | 3.279 | 120.789 | 120.658 |
 | opinplace-run2 | 117.513 | 2.332 | 119.845 | 119.720 |
-| opinplace-run3 | 117.683 | 16.899 | 134.582 | 134.435 |
+| opinplace-run3 | 117.683 | 16.899 | 134.582 | 134.434 |
 | opinplace-run4 | 117.530 | 1.089 | 118.619 | 118.493 |
-| opinplace-run5 | 117.654 | 0.489 | 118.143 | 118.017 |
-| opdirect-run1 | 11.112 | 7.207 | 18.319 | 18.175 |
-| opdirect-run2 | 11.162 | 10.824 | 21.986 | 21.881 |
-| opdirect-run3 | 11.152 | 9.142 | 20.294 | 20.200 |
-| opdirect-run4 | 11.036 | 10.202 | 21.238 | 21.148 |
+| opinplace-run5 | 117.654 | 0.489 | 118.143 | 118.016 |
+| opdirect-run1 | 11.112 | 7.207 | 18.319 | 18.174 |
+| opdirect-run2 | 11.162 | 10.824 | 21.986 | 21.880 |
+| opdirect-run3 | 11.152 | 9.142 | 20.294 | 20.199 |
+| opdirect-run4 | 11.036 | 10.202 | 21.238 | 21.147 |
 | opdirect-run5 | 11.045 | 7.804 | 18.849 | 18.750 |
-| pminplace-run1 | 123.393 | 13.567 | 136.960 | 136.843 |
-| pminplace-run2 | 123.423 | 11.610 | 135.033 | 134.873 |
-| pminplace-run3 | 123.622 | 11.790 | 135.412 | 135.273 |
-| pminplace-run4 | 123.499 | 13.082 | 136.581 | 136.449 |
-| pminplace-run5 | 123.742 | 11.314 | 135.056 | 134.919 |
+| pminplace-run1 | 123.393 | 13.567 | 136.960 | 136.842 |
+| pminplace-run2 | 123.423 | 11.610 | 135.033 | 134.872 |
+| pminplace-run3 | 123.622 | 11.790 | 135.412 | 135.272 |
+| pminplace-run4 | 123.499 | 13.082 | 136.581 | 136.448 |
+| pminplace-run5 | 123.742 | 11.314 | 135.056 | 134.918 |
 | pmshadows1-run1 | 84.542 | 2.710 | 87.252 | 87.113 |
 | pmshadows1-run2 | 83.734 | 10.261 | 93.995 | 93.845 |
 | pmshadows1-run3 | 84.279 | 8.737 | 93.016 | 92.864 |
 | pmshadows1-run4 | 84.019 | 13.224 | 97.243 | 97.092 |
 | pmshadows1-run5 | 83.969 | 5.060 | 89.029 | 88.882 |
-| pmshadows3-run1 | 23.797 | 1.436 | 25.233 | 25.089 |
+| pmshadows3-run1 | 23.797 | 1.436 | 25.233 | 25.088 |
 | pmshadows3-run2 | 23.643 | 1.544 | 25.187 | 25.043 |
-| pmshadows3-run3 | 23.275 | 0.848 | 24.123 | 23.985 |
+| pmshadows3-run3 | 23.275 | 0.848 | 24.123 | 23.984 |
 | pmshadows3-run4 | 23.551 | 16.597 | 40.148 | 40.019 |
 | pmshadows3-run5 | 23.687 | 10.079 | 33.766 | 33.612 |
 

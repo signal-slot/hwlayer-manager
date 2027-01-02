@@ -17,6 +17,8 @@ The sets, each with the tag `a73` (cpu6) or `a53` (cpu0): `opinplace` and `opdir
 first) have the premultiplied half-alpha one. `control` is the opaque scene on two planes, not composed: runs 1 and 2 on
 cpu6, runs 3 and 4 on cpu0.
 
+**Recomputed 2027-01-02** (plan #506, item `audit-modes-a`) from the raw logs and `conditions.txt`: the derived figures (tables, run order, periods with R from the `output` record, time outside the blend, late frames, misses, bench and prediction tables, stills comparison) and the tags; changed: `commit_to_flip_us` in the per-run first-frame tables, 1 us too high in 27 rows (rounded to nearest instead of down).
+
 ## Result in short
 
 5 runs of 300 frames per set and core; submission 1 (the modeset) is left out, so 1495 frames per cell.
@@ -240,62 +242,62 @@ Each run, in us:
 | log | blend_us | commit_us | commit_minus_blend_us | commit_to_flip_us |
 |---|---|---|---|---|
 | opinplacea73-run1 | 140973 | 144375 | 3402 | 144255 |
-| opinplacea73-run2 | 141039 | 142791 | 1752 | 142672 |
+| opinplacea73-run2 | 141039 | 142791 | 1752 | 142671 |
 | opinplacea73-run3 | 140611 | 143335 | 2724 | 143212 |
-| opinplacea73-run4 | 140738 | 141200 | 462 | 141083 |
-| opinplacea73-run5 | 141108 | 145405 | 4297 | 145289 |
-| opdirecta73-run1 | 11700 | 14055 | 2355 | 13933 |
+| opinplacea73-run4 | 140738 | 141200 | 462 | 141082 |
+| opinplacea73-run5 | 141108 | 145405 | 4297 | 145288 |
+| opdirecta73-run1 | 11700 | 14055 | 2355 | 13932 |
 | opdirecta73-run2 | 11758 | 25003 | 13245 | 24877 |
 | opdirecta73-run3 | 11743 | 27098 | 15355 | 26969 |
-| opdirecta73-run4 | 11771 | 26399 | 14628 | 26277 |
+| opdirecta73-run4 | 11771 | 26399 | 14628 | 26276 |
 | opdirecta73-run5 | 11827 | 15900 | 4073 | 15775 |
 | pminplacea73-run1 | 147243 | 160520 | 13277 | 160393 |
 | pminplacea73-run2 | 147776 | 160053 | 12277 | 159932 |
 | pminplacea73-run3 | 146490 | 160241 | 13751 | 160121 |
-| pminplacea73-run4 | 147404 | 160279 | 12875 | 160161 |
-| pminplacea73-run5 | 147612 | 160356 | 12744 | 160239 |
+| pminplacea73-run4 | 147404 | 160279 | 12875 | 160160 |
+| pminplacea73-run5 | 147612 | 160356 | 12744 | 160238 |
 | pmshadows1a73-run1 | 85635 | 89966 | 4331 | 89844 |
-| pmshadows1a73-run2 | 85762 | 91552 | 5790 | 91441 |
+| pmshadows1a73-run2 | 85762 | 91552 | 5790 | 91440 |
 | pmshadows1a73-run3 | 85580 | 91567 | 5987 | 91448 |
 | pmshadows1a73-run4 | 85572 | 89975 | 4403 | 89856 |
 | pmshadows1a73-run5 | 85799 | 88645 | 2846 | 88528 |
-| pmshadows3a73-run1 | 23166 | 33545 | 10379 | 33423 |
+| pmshadows3a73-run1 | 23166 | 33545 | 10379 | 33422 |
 | pmshadows3a73-run2 | 23358 | 37702 | 14344 | 37586 |
 | pmshadows3a73-run3 | 23005 | 34167 | 11162 | 34044 |
-| pmshadows3a73-run4 | 22953 | 34795 | 11842 | 34656 |
+| pmshadows3a73-run4 | 22953 | 34795 | 11842 | 34655 |
 | pmshadows3a73-run5 | 23425 | 36521 | 13096 | 36402 |
-| control-run1 | - | 13862 | - | 13793 |
+| control-run1 | - | 13862 | - | 13792 |
 | control-run2 | - | 11101 | - | 11037 |
 
 | log | blend_us | commit_us | commit_minus_blend_us | commit_to_flip_us |
 |---|---|---|---|---|
 | opinplacea53-run1 | 146345 | 147302 | 957 | 147160 |
 | opinplacea53-run2 | 146838 | 161992 | 15154 | 161847 |
-| opinplacea53-run3 | 146628 | 162131 | 15503 | 161988 |
+| opinplacea53-run3 | 146628 | 162131 | 15503 | 161987 |
 | opinplacea53-run4 | 147096 | 160321 | 13225 | 160175 |
 | opinplacea53-run5 | 146730 | 158696 | 11966 | 158553 |
 | opdirecta53-run1 | 10293 | 16792 | 6499 | 16651 |
-| opdirecta53-run2 | 10345 | 11681 | 1336 | 11539 |
-| opdirecta53-run3 | 10227 | 13312 | 3085 | 13171 |
-| opdirecta53-run4 | 10398 | 11211 | 813 | 11073 |
+| opdirecta53-run2 | 10345 | 11681 | 1336 | 11538 |
+| opdirecta53-run3 | 10227 | 13312 | 3085 | 13170 |
+| opdirecta53-run4 | 10398 | 11211 | 813 | 11072 |
 | opdirecta53-run5 | 10367 | 15594 | 5227 | 15456 |
 | pminplacea53-run1 | 152047 | 165015 | 12968 | 164870 |
-| pminplacea53-run2 | 153411 | 166702 | 13291 | 166561 |
+| pminplacea53-run2 | 153411 | 166702 | 13291 | 166560 |
 | pminplacea53-run3 | 151343 | 162552 | 11209 | 162404 |
-| pminplacea53-run4 | 151871 | 167832 | 15961 | 167693 |
-| pminplacea53-run5 | 151786 | 162495 | 10709 | 162352 |
-| pmshadows1a53-run1 | 96845 | 108590 | 11745 | 108447 |
+| pminplacea53-run4 | 151871 | 167832 | 15961 | 167692 |
+| pminplacea53-run5 | 151786 | 162495 | 10709 | 162351 |
+| pmshadows1a53-run1 | 96845 | 108590 | 11745 | 108446 |
 | pmshadows1a53-run2 | 96890 | 107876 | 10986 | 107733 |
-| pmshadows1a53-run3 | 96821 | 110407 | 13586 | 110272 |
+| pmshadows1a53-run3 | 96821 | 110407 | 13586 | 110271 |
 | pmshadows1a53-run4 | 96939 | 107993 | 11054 | 107847 |
-| pmshadows1a53-run5 | 97085 | 109427 | 12342 | 109289 |
-| pmshadows3a53-run1 | 48925 | 54082 | 5157 | 53943 |
-| pmshadows3a53-run2 | 48934 | 52501 | 3567 | 52356 |
+| pmshadows1a53-run5 | 97085 | 109427 | 12342 | 109288 |
+| pmshadows3a53-run1 | 48925 | 54082 | 5157 | 53942 |
+| pmshadows3a53-run2 | 48934 | 52501 | 3567 | 52355 |
 | pmshadows3a53-run3 | 48911 | 54623 | 5712 | 54486 |
-| pmshadows3a53-run4 | 48894 | 53191 | 4297 | 53053 |
-| pmshadows3a53-run5 | 49024 | 54753 | 5729 | 54598 |
-| control-run3 | - | 7253 | - | 7181 |
-| control-run4 | - | 14120 | - | 14043 |
+| pmshadows3a53-run4 | 48894 | 53191 | 4297 | 53052 |
+| pmshadows3a53-run5 | 49024 | 54753 | 5729 | 54597 |
+| control-run3 | - | 7253 | - | 7180 |
+| control-run4 | - | 14120 | - | 14042 |
 
 ## Late and dropped frames
 
