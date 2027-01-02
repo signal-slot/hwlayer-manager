@@ -18,6 +18,8 @@ such as a stopped counter or a cache that is off. For each case the page gives:
 
 Section 11 does the same for the placements of
 [`tests/board/rt1170_tcm_bench`](../tests/board/rt1170_tcm_bench/README.md).
+Section 13 has the bounds for the image of the blend bench that runs from RAM
+(case names ending in `.code-itcm`). Sections 1 to 10 are about the flash image.
 
 ## 1. Check table
 
@@ -1108,3 +1110,129 @@ arm-zephyr-eabi-objdump -d --no-show-raw-insn <build>/producer/zephyr/zephyr.elf
   replay was made for the 64x64 and `no-overlay` frames. The 360x640 frames use
   its code misses, and for data every line the span touches.
 - The scripts are not committed.
+
+## 13. The RAM image of the blend bench (`.code-itcm` cases)
+
+Written 2027-01-02, **before any board run** of the image that
+[`RAM-IMAGE.md`](../tests/board/rt1170_blend_bench/RAM-IMAGE.md) describes:
+`rt1170_blend_bench` built with `ram.overlay` and `ram.conf`, which runs from ITCM
+and writes no flash. Nothing here is measured. **It is never M1 to M3 evidence and
+not the choice of the M3-06 third target**, which stays with the owner.
+
+Tags as in section 11: **[S]** read from source, that is from the app, its
+overlay, the linked image or a cited page. **[I]** inferred: counted, calculated or
+assumed. Every bound and every time in this section, and every statement without a
+tag, is **[I]**.
+
+**Result:** each case has the same bounds as the flash image's case of the same
+name without `.code-itcm`. The instruction counts are equal, and neither formula
+contains the two things that differ, where the code and the stack are. This
+does not say that the two images will give the same figure (13.2).
+
+### 13.1 Cases and where everything is
+
+All **[S]**: `cases[]`, `places[]` and `main()` in
+`tests/board/rt1170_blend_bench/src/main.c`, `ram.overlay`, and the symbol
+addresses of the linked image.
+
+| cases, each with `opaque`, `premul100`, `premul25` | `path=` | destination | source | coverage map (not for `opaque`) | stack | code and constants |
+|---|---|---|---|---|---|---|
+| `64x64-*-blend.dtcm.code-itcm` | `blend` | DTCM, not cached | DTCM, not cached | DTCM, not cached | OCRAM at 0x20200000, cached | ITCM |
+| `64x64-*-blend.ocram.code-itcm` | `blend` | OCRAM1, cached | OCRAM2, cached | OCRAM2, cached | the same | ITCM |
+| `256x256-*-blend.ocram.code-itcm` | `blend` | OCRAM1, cached | OCRAM2, cached | OCRAM2, cached | the same | ITCM |
+| `64x64-*-blend+sync.ocram.code-itcm` | `blend+sync` | OCRAM1, cached | OCRAM2, cached | OCRAM2, cached | the same | ITCM |
+| `256x256-*-blend+sync.ocram.code-itcm` | `blend+sync` | OCRAM1, cached | OCRAM2, cached | OCRAM2, cached | the same | ITCM |
+
+That is 9 `blend` and 6 `blend+sync` cases, 15 in all. No buffer is in SDRAM, and
+no case has the size of an output or of the A1-A6 overlay. The destination has the
+overlay's size, so the cases are the same for both output settings.
+
+### 13.2 What differs from the flash image
+
+| | flash image | RAM image | effect on the bounds |
+|---|---|---|---|
+| instructions per call | section 3, rows `.dtcm` and `.ocram` | the same I, T, L and M; the pixel loop has the same instructions (13.6) | none |
+| code | flash through the I-cache | ITCM, `memcpy` and `memset` included **[S]** | none. The floor counts issue slots only. The question figure charges no code fetch; here none can miss |
+| constants | flash, cached | ITCM, not cached | none: too few to show |
+| stack | SDRAM, cached | OCRAM at 0x20200000, cached **[S]** | none: the formulas take its 12 loads per pixel as cache hits, in both images |
+| buffers | DTCM, OCRAM1, OCRAM2 | the same **[S]** | none: the line transfer of section 5 (83.3 ns) is used unchanged |
+| core and bus clock | set at boot by `soc.c` | the same code and PLL options **[S]** | none: 996 MHz and 240 MHz |
+
+Assumptions that are new or carry more weight here:
+
+- **ITCM has no wait states** for a fetch. The manual does not promise it (11.5). Wait
+  states would raise a figure; they cannot take it below the floor.
+- **The loop starts at 0x6a72**, 2 bytes into a 64-bit fetch. What that costs is not
+  known, as in 11.5.
+- **Stack refills are left out**, as in section 6. In the `.dtcm` cases nothing in the
+  call competes with the stack for the D-cache. In the `.ocram` cases it can happen.
+  For scale only: the worst count of 11.3 (2616 + 699 refills over 230400 pixels, a
+  different layout), at 2 x 83.3 ns each, is 2.4 ns per pixel.
+- **The OCRAM at 0x20200000 is a third bank**, described in the devicetree as shared
+  with the M4. Its speed is not in the sources read. Only those refills depend on it.
+
+**Do not read the equal bounds as equal figures.** A difference between the two
+images in the same case is a code or stack effect, whose sign this page does not
+predict. Quote a figure of this image with its suffix.
+
+### 13.3 Bounds, `path=blend`
+
+Formulas of sections 4 and 5, rounded as in section 6. Every figure is inferred.
+ms per call, because these cases are not a frame.
+
+**RAM image**
+
+| case | floor cycles/px | floor ns/px | floor ms/call | question above ns/px | question above ms/call |
+|---|---|---|---|---|---|
+| `64x64-opaque-blend.dtcm.code-itcm` | 33.9 | 34.0 | 0.139 | 127 | 0.517 |
+| `64x64-premul100-blend.dtcm.code-itcm` | 35.3 | 35.5 | 0.145 | 132 | 0.539 |
+| `64x64-premul25-blend.dtcm.code-itcm` | 45.0 | 45.1 | 0.046 | 177 | 0.181 |
+| `64x64-opaque-blend.ocram.code-itcm` | 33.9 | 34.0 | 0.139 | 158 | 0.645 |
+| `64x64-premul100-blend.ocram.code-itcm` | 35.3 | 35.5 | 0.145 | 174 | 0.710 |
+| `64x64-premul25-blend.ocram.code-itcm` | 45.0 | 45.2 | 0.046 | 250 | 0.255 |
+| `256x256-opaque-blend.ocram.code-itcm` | 33.6 | 33.7 | 2.211 | 157 | 10.3 |
+| `256x256-premul100-blend.ocram.code-itcm` | 34.7 | 34.9 | 2.288 | 171 | 11.2 |
+| `256x256-premul25-blend.ocram.code-itcm` | 43.9 | 44.0 | 0.722 | 245 | 4.004 |
+
+### 13.4 Bounds, `path=blend+sync`
+
+Formulas of section 7. The clean loop is the same 5 instructions, here in ITCM
+**[S]**. Every figure is inferred.
+
+**RAM image**
+
+| case | N | calls | floor cycles/px | floor ns/px | floor ms/call | question above ns/px | question above ms/call |
+|---|---|---|---|---|---|---|---|
+| `64x64-opaque-blend+sync.ocram.code-itcm` | 512 | 1 | 34.2 | 34.3 | 0.140 | 171 | 0.699 |
+| `64x64-premul100-blend+sync.ocram.code-itcm` | 512 | 1 | 35.6 | 35.7 | 0.146 | 187 | 0.763 |
+| `64x64-premul25-blend+sync.ocram.code-itcm` | 128 | 1 | 45.2 | 45.4 | 0.046 | 263 | 0.269 |
+| `256x256-opaque-blend+sync.ocram.code-itcm` | 8192 | 1 | 33.8 | 33.9 | 2.227 | 160 | 10.5 |
+| `256x256-premul100-blend+sync.ocram.code-itcm` | 8192 | 1 | 35.0 | 35.1 | 2.304 | 175 | 11.5 |
+| `256x256-premul25-blend+sync.ocram.code-itcm` | 2048 | 1 | 44.1 | 44.3 | 0.726 | 253 | 4.131 |
+
+### 13.5 What these bounds catch and what they do not
+
+Section 9 holds, with these differences:
+
+| fault | what changes for the RAM image |
+|---|---|
+| I-cache off | **not caught, and does not matter**: ITCM is fetched without the I-cache, so the 3.4 us per pixel of section 9 do not apply |
+| D-cache off | **may stay inside**. The stack is in OCRAM, not SDRAM: at the peak rate (one 240 MHz clock per load) its 12 loads add only 50 ns per pixel, and the real cost is not known. Read the `CACHE` line first. The app also refuses its `blend+sync` cases then, and the run ends with `status=fail` **[S]** |
+| counter stopped, dual issue not effective, wrong clock | as in section 9 |
+
+A figure **below the floor** is wrong, or the image does not hold the loop of section
+2 ([`rt1170-blend-loop-check.py`](../scripts/rt1170-blend-loop-check-README.md) tells).
+For a figure **above the upper one**, look first at the `CACHE` line, then at ITCM
+wait states: those would show in all cases alike, the `.dtcm` ones included.
+
+### 13.6 How this was worked out
+
+Repository commit `2ab75ea5295a`, the toolchain of section 10, built with the
+commands of `RAM-IMAGE.md` for board revisions B and A. `ce_blend` was run in the
+emulator of section 10 from the linked image, once for each of the 9 `blend` cases,
+with the app's buffers, sizes and pixels. Both revisions gave the I, B, T, L and M of
+section 3 (rows `.dtcm` and `.ocram`), and so did the flash image of that commit.
+Every run returned the covered count. The pixel loop passed
+`rt1170-blend-loop-check.py` in all three images. The bounds were then
+calculated from section 3. The emulator has no timing, and the scripts are not
+committed.

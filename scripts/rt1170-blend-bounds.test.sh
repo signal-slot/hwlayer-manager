@@ -20,9 +20,10 @@ import sys
 here, work = sys.argv[1:]
 script = os.path.join(here, "rt1170-blend-bounds.py")
 page = os.path.join(here, os.pardir, "docs", "rt1170-blend-expectation.md")
-bench = os.path.join(here, os.pardir, "tests", "board", "rt1170_blend_bench", "src", "main.c")
-extract = os.path.join(here, os.pardir, "tests", "board", "rt1170_blend_bench", "host",
-                       "extract.sh")
+app = os.path.join(here, os.pardir, "tests", "board", "rt1170_blend_bench")
+bench = os.path.join(app, "src", "main.c")
+overlay = os.path.join(app, "ram.overlay")
+extract = os.path.join(app, "host", "extract.sh")
 failed = []
 
 
@@ -47,9 +48,17 @@ def run(*args):
     return p.returncode, p.stdout, p.stderr
 
 
-def bench_cases(out_w, out_h):
-    """(name, path) of every case main.c builds for one output size."""
+def bench_cases(out_w, out_h, ram=False):
+    """(name, path) of every case main.c builds for one output size.
+
+    ram: for the RAM image, which has no SDRAM cases and a suffix of its own.
+    """
     src = open(bench).read()
+    code = ""
+    if ram:
+        code = re.search(r'#define CODE_SUFFIX "([^"]+)"', src).group(1)
+        src, cut = re.subn(r"^#if HAS_SDRAM\n.*?^#endif\n", "", src, flags=re.S | re.M)
+        assert cut, "the SDRAM cases of main.c not found"
     body = re.search(r"static const struct bench_case cases\[\] = \{(.*?)\n\};", src, re.S)
     body = re.sub(r"/\*.*?\*/", "", body.group(1), flags=re.S)
     size = {"OUT_W": out_w, "OUT_H": out_h, "OUT_W / 2": out_w // 2, "OUT_H / 2": out_h // 2}
@@ -63,8 +72,9 @@ def bench_cases(out_w, out_h):
                 continue
             w, h = (size[v] if v in size else int(v) for v in (w, h))
             for kind in ("opaque", "premul100", "premul25"):
-                found.append(("%dx%d-%s-blend%s%s" % (
-                    w, h, kind, "+sync" if path == "blend+sync" else "", suffix[mem]), path))
+                found.append(("%dx%d-%s-blend%s%s%s" % (
+                    w, h, kind, "+sync" if path == "blend+sync" else "", suffix[mem], code),
+                    path))
     return found
 
 
@@ -116,6 +126,24 @@ for w, h in ((1920, 1080), (720, 1280)):
            rc == 0 and "45 cases: 45 inside." in out, "rc %d\n%s%s" % (rc, out, err))
 expect("every bench case has a bound", not unbounded, "\n".join(unbounded))
 
+# The RAM image (RAM-IMAGE.md): code in ITCM, no SDRAM, the same cases at both
+# output settings. The page's tables have a row for each and no other row.
+settings = re.sub(r"/\*.*?\*/", "", open(overlay).read(), flags=re.S)
+expect("ram.overlay: code in ITCM, no SDRAM", "zephyr,flash = &itcm;" in settings
+       and re.search(r'&sdram0 \{\s*status = "disabled";', settings), settings)
+ram = bench_cases(1920, 1080, ram=True)
+expect("RAM image: 15 cases, the same at both outputs",
+       len(ram) == 15 and ram == bench_cases(720, 1280, ram=True), str(ram))
+expect("RAM image: names end in .code-itcm", all(n.endswith(".code-itcm") for n, _ in ram), str(ram))
+listed = re.findall(r"^\| `([^`*]+\.code-itcm)` \|", open(page).read(), flags=re.M)
+expect("RAM image: one row in the page per case", sorted(listed) == sorted(n for n, _ in ram),
+       str(listed))
+for output in ("1920x1080", "720x1280"):
+    rc, out, err = run(write("ram.log", log(output, [c + (100,) for c in ram])))
+    expect("RAM image, %s: all inside, exit 0" % output,
+           rc == 0 and "15 cases: 15 inside." in out and "D-cache that is off may stay" in out,
+           "rc %d\n%s%s" % (rc, out, err))
+
 # The table is chosen by output size: same name, different figures.
 for output, floor, above in (("1920x1080", "33.6", "182"), ("720x1280", "33.6", "182"),
                              ("720x1280", "34.8", "205"), ("1920x1080", "34.7", "205")):
@@ -135,6 +163,29 @@ for ns, verdict, code in ((34.0, "inside (plausible, not confirmed)", 0),
            rc == code and rows(out).get(name, "").endswith("| %s |" % verdict),
            "rc %d\n%s%s" % (rc, out, err))
     expect("%s ns: says the log has no clock" % ns, "states no core clock" in out, out)
+
+# RAM image: both ends of the bounds, for each buffer memory and for blend+sync.
+for name, path, floor, above in (
+        ("64x64-opaque-blend.dtcm.code-itcm", "blend", 34.0, 127),
+        ("256x256-premul25-blend.ocram.code-itcm", "blend", 44.0, 245),
+        ("256x256-opaque-blend+sync.ocram.code-itcm", "blend+sync", 33.9, 160)):
+    for ns, verdict, code in ((floor, "inside (plausible, not confirmed)", 0),
+                              (above, "inside (plausible, not confirmed)", 0),
+                              (floor - 0.01, "below floor (wrong until explained)", 1),
+                              (above + 0.01, "above (explain first)", 1)):
+        rc, out, err = run(write("v.log", log("1920x1080", [(name, path, ns)])))
+        expect("%s, %.2f ns: %s" % (name, ns, verdict), rc == code and rows(out).get(name)
+               == "| %s | %s | %.2f | %.1f | %d | %s |" % (name, path, ns, floor, above, verdict),
+               "rc %d\n%s%s" % (rc, out, err))
+
+# The suffix has to fit: a flash case the RAM image lacks, and a path mix-up.
+rc, out, err = run(write("ram.log", log("1920x1080", [
+    ("64x64-opaque-blend.code-itcm", "blend", 100),
+    ("64x64-opaque-blend.ocram.code-itcm", "blend+sync", 100)])))
+expect("RAM suffix on other cases: no bound", rc == 1 and "2 cases: 2 no bound." in out, out + err)
+name = "64x64-opaque-blend"
+rc, out, err = run(write("flash.log", log("1920x1080", [(name + ".ocram", "blend", 100)])))
+expect("flash image: no word about the RAM image", rc == 0 and "RAM image" not in out, out + err)
 
 # Cases the page does not have are listed, tcm-bench names among them.
 tcm = "360x640-opaque-blend.code-flash.stack-sdram.src-sdram"
@@ -175,6 +226,11 @@ expect("other clock: below floor in cycles", r[name] ==
 expect("other clock: the rest is not called inside", r["64x64-premul100-blend"].endswith(
     "| not below floor; question above not compared |"), out)
 expect("other clock: no bound", r["7x7-opaque-blend"].endswith("| no bound |"), out)
+itcm = name + ".dtcm.code-itcm"  # floor 33.9 cycles
+rc, out, err = run(write("clock.log", console("1920x1080", 700000000, [(itcm, "blend", 42.9, 30)])))
+expect("other clock: RAM image below floor in cycles", rc == 1 and rows(out).get(itcm) ==
+       "| %s | blend | 42.90 | 30.00 | 33.9 | 127 | below floor (wrong until explained) |" % itcm,
+       out + err)
 
 
 def refused(what, args, text):
@@ -202,12 +258,17 @@ logfile = write("ok.log", ok)
 refused("no argument", [], "usage")
 refused("missing log", [os.path.join(work, "missing")], "missing")
 
-# The script needs all six tables; a page that lost or renamed one is refused.
+# The script needs all eight tables; a page that lost or renamed one is refused.
 real = open(page).read()
 head6 = "## 6. Bounds, `path=blend`"
 for what, old, new in (
         ("heading of section 6 gone", head6, "## 6. Limits"),
         ("heading of section 7 gone", "## 7. Bounds, `path=blend+sync`", "## 7. Limits"),
+        ("heading of a RAM image table gone", "### 13.4 Bounds, `path=blend+sync`", "### 13.4 Limits"),
+        ("a RAM image case without its suffix", "`64x64-opaque-blend.dtcm.code-itcm` | 33.9",
+         "`65x65-opaque-blend.dtcm` | 33.9"),
+        ("a RAM image case in another table", "`64x64-opaque-blend.dtcm` | 33.9",
+         "`65x65-opaque-blend.dtcm.code-itcm` | 33.9"),
         ("a build label gone", "**720x1280 build**\n\n| case | floor", "\n| case | floor"),
         ("a column renamed", "floor ns/px", "floor ns per px"),
         ("a bound that is no number", "| 33.9 | 34.0 |", "| 33.9 | about 34 |")):
