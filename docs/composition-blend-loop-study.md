@@ -29,6 +29,16 @@ if a board run shows that premultiplied blends need it: they cost about 3.2 KB
 more. (a) alone is not worth a change for this target. See
 [Recommendation](#recommendation).
 
+**Note, 2027-01-02: premultiplied sources at full plane alpha.** The candidate
+`premul_lanes` in
+[`composition-blend-thumbv7em-codegen.md`](composition-blend-thumbv7em-codegen.md#cheaper-bit-exact-row-loops-study-2027-01-01)
+is smaller and needs fewer instructions per pixel than the six loops below. It
+holds only for `Premultiplied` at plane alpha `0xFFFF`; other plane alphas and
+`Coverage` have no candidate there. Its counts are read from compiled code: no
+board was run, instructions are not cycles, and the cost of its branch on each
+pixel's alpha is not counted. It is a study in a test, and the library is not
+changed.
+
 ## The variants
 
 All keep `#![no_std]`, `#![forbid(unsafe_code)]` and an empty dependency list.
@@ -282,7 +292,8 @@ The direct loops were also counted by hand (13 / 4 and 15 / 4).
 2. **Hold the six loops of (b) back until a board run asks for them.** They
    take premultiplied from 80 to 48 instead of 70, for about 3.2 KB more code.
    Applied on top of step 1 the result is variant (c), and (c) is the choice if
-   premultiplied overlays matter as much as opaque ones.
+   premultiplied overlays matter as much as opaque ones. At full plane alpha,
+   see the note of 2027-01-02 under [Result](#result) first.
 3. **Do not implement (a) alone**: 7 of 80 instructions, with more stack
    stores.
 
