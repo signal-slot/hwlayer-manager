@@ -18,7 +18,7 @@ use drm::control::{connector, crtc, Device as ControlDevice, Mode};
 use drm::Device as BasicDevice;
 
 use crate::draw::{self, Op, Palette};
-use crate::precompose::Precompose;
+use crate::precompose::{BlenderMode, Precompose};
 use crate::producer::Producers;
 use crate::provoke::{self, Provoke};
 use crate::provoked_backend::Provoked;
@@ -78,6 +78,9 @@ pub struct Options {
     /// `--overlay` (`rotate` only): what layer 1 is; `None` without the
     /// option, which draws as [`Overlay::Opaque`] and records nothing.
     pub overlay: Option<Overlay>,
+    /// `--blend-mode` (with `--precompose` only): the blender's strategy;
+    /// `None` without the option, which blends in place and records nothing.
+    pub blend_mode: Option<BlenderMode>,
 }
 
 /// Layer 1 of `rotate` (`--overlay`).
@@ -504,7 +507,10 @@ impl Session {
         }
         Ok(Self {
             engine,
-            precompose: options.precompose.then(Precompose::new),
+            precompose: options
+                .precompose
+                .then(|| Precompose::new(options.blend_mode, out.size))
+                .transpose()?,
             output: out.id,
             size: out.size,
             refresh_mhz: out.refresh_mhz,
@@ -579,8 +585,9 @@ impl Session {
             .copied()
             .ok_or("the reopened backend does not report the output")?;
         // The old engine's buffers are forgotten: so are their bindings.
-        if self.precompose.is_some() {
-            self.precompose = Some(Precompose::new());
+        // The new one has the same mode, with a shadow of the new size.
+        if let Some(old) = &self.precompose {
+            self.precompose = Some(Precompose::new(old.mode(), out.size)?);
         }
         self.engine = engine;
         self.size = out.size;

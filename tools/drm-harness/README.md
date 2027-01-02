@@ -77,6 +77,7 @@ drm-harness [OPTIONS] <SCENARIO>
 | `--dlm-dir <DIR>` | `$DLM_RUNTIME_PATH`, else `/var/run/drm-lease-manager` | `dlm`: socket directory |
 | `--producers local\|external` | `local` | who allocates and draws the buffers, see [Producers](#producers) |
 | `--max-compositions 1\|2` | 1 | with `--precompose` or `precompose-fill` only: how many compositions the engine may plan for one frame (`Engine::set_max_compositions`); with 2 the `VERDICT` reason adds the per-frame counts. See [Stopped producer and two compositions](#stopped-producer-and-two-compositions-cpu-pre-composition) |
+| `--blend-mode in-place\|direct\|shadow-s1\|shadow-s3` | in place, nothing added | with `--precompose` only (not `precompose-fill`), for measurements: how the blender writes a composed frame, see [Blend mode](#blend-mode) |
 | `--trace <FILE>` | off | write the engine's structured trace to FILE, see [Trace](#trace) |
 | `--frame-records` | off | `rotate` only: print one `frame_times` record per committed frame, see [Frame records](#frame-records) |
 | `--overlay opaque\|premultiplied` | `opaque` | `rotate` only, with or without `--precompose`; refused with any other scenario (also `all`) and with `--producers external`: what the top layer is, see [Rotate overlay](#rotate-overlay) |
@@ -137,6 +138,38 @@ When the option is given, with either value, the `step` record of `rotate` has
 one more, last field, `overlay=opaque` or `overlay=premultiplied`. Without the
 option the layers, pixels and output lines are those of `opaque` and there is
 no such field.
+
+## Blend mode
+
+`--blend-mode` is for measurements. It selects the strategy of the
+`--precompose` blender (`DrmBlender::set_strategy`). A CPU blend is not
+hardware composition, and no figure from these runs counts toward M1, M2 or M3.
+It needs `--precompose`; `precompose-fill` implies that option but refuses
+this one.
+
+| `--blend-mode` | Blender strategy | Heap (`W`x`H` output) |
+|----------------|------------------|-----------------------|
+| `in-place` | blend in the destination's mapping (the default) | 0 |
+| `direct` | write opaque operations without reading the destination; the others in place | 0 |
+| `shadow-s1` | blend in a heap shadow, sources read from their mappings | `4*W*H` |
+| `shadow-s3` | the same, each blended source copied to heap first | `8*W*H` |
+
+The shadow holds the whole output, and is allocated again at the new size
+after a mode change. With the option:
+
+- one record per run, when the first blender is made:
+  `blend_mode mode=<mode> shadow_pixels=<W*H or 0> heap_bytes=<bytes>`;
+- every `compose` record ends with `mode=<mode> path=<path>`. `path` is what
+  the blender did: `in-place`, `direct`, `shadow-s1` or `shadow-s3`, several
+  joined with `+`, or `-` if the engine did not blend or the blend reported no
+  path;
+- the `VERDICT` note of a run with composed frames is `composed N (...); blend
+  mode <mode> (<path> <frames>[, <path> <frames>])`, counting committed frames.
+
+`path` can differ from the mode. An opaque layer needs no shadow, so a shadow
+mode shows `direct` for it; `rotate` exercises the shadow only with
+`--overlay premultiplied`. `direct` shows `in-place` for a layer that reads
+the destination. `blend_us` is the whole blend call in every mode.
 
 ## Frame records
 

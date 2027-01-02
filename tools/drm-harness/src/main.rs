@@ -49,6 +49,7 @@ use composition_drm::DriverProfile;
 
 use crate::draw::Palette;
 use crate::lease::LeaseRequest;
+use crate::precompose::BlenderMode;
 use crate::provoke::Provoke;
 use crate::record::{blocked_line, verdict_line, Record};
 use crate::recovery::Loss;
@@ -214,6 +215,14 @@ fn usage() -> String {
          \x20                       `compose` record per composed commit, and the VERDICT reason\n\
          \x20                       ends with `composed N (...)` or `precompose: no composition`.\n\
          \x20                       A composed frame is not hardware composition\n\
+         \x20 --blend-mode <MODE>   with --precompose only (not precompose-fill), for\n\
+         \x20                       measurements: how the CPU blender writes a composed frame,\n\
+         \x20                       in-place, direct, shadow-s1 or shadow-s3, the shadow\n\
+         \x20                       holding the whole output. A CPU blend is not hardware\n\
+         \x20                       composition. Prints a `blend_mode` record; `compose` records\n\
+         \x20                       end with mode= and path= (what the blender did); the VERDICT\n\
+         \x20                       reason adds the frames of each path [default: in place,\n\
+         \x20                       nothing added]\n\
          \x20 --max-compositions <N>\n\
          \x20                       with --precompose (or precompose-fill) only: 1 or 2\n\
          \x20                       [default: 1]; how many compositions the engine may plan\n\
@@ -549,6 +558,7 @@ fn parse(args: &[String]) -> Result<Command, String> {
     let mut max_compositions = 1;
     let mut frame_records = false;
     let mut overlay = None;
+    let mut blend_mode = None;
     let mut palette = Palette::HARNESS;
     let mut trace = None;
     let mut check_file = None;
@@ -611,6 +621,7 @@ fn parse(args: &[String]) -> Result<Command, String> {
                 frame_records = true;
             }
             "--overlay" if mode == "run" => overlay = Some(Overlay::parse(&value(key)?)?),
+            "--blend-mode" if mode == "run" => blend_mode = Some(BlenderMode::parse(&value(key)?)?),
             "--layer" if mode == "producer" => {
                 let n = number(key, value(key)?)?;
                 layer = Some(u32::try_from(n).map_err(|_| "--layer: too large".to_string())?);
@@ -863,6 +874,13 @@ fn parse(args: &[String]) -> Result<Command, String> {
             return Err("--overlay is not for --producers external".into());
         }
     }
+    // Before precompose-fill sets `precompose`: it does not take the option.
+    if blend_mode.is_some() && (!precompose || precompose_rows::is_scenario(&scenario)) {
+        return Err(format!(
+            "--blend-mode is for --precompose runs of {}",
+            precompose::SCENARIOS.join(", ")
+        ));
+    }
     precompose_rows::check_options(&scenario, precompose, max_compositions, &producers, provoke)?;
     if precompose_rows::is_scenario(&scenario) {
         // The fill row is a `--precompose` row of its own.
@@ -888,6 +906,7 @@ fn parse(args: &[String]) -> Result<Command, String> {
         max_compositions,
         frame_records,
         overlay,
+        blend_mode,
     });
     if fenced {
         let fence_options = fences::FenceOptions::new(
@@ -1033,7 +1052,8 @@ fn run(options: &Options, scenario: &str, args: &[String]) -> ExitCode {
             }
         };
         if options.precompose {
-            reason = format!("{reason}; {}", precompose::verdict_note());
+            let note = precompose::verdict_note(options.blend_mode);
+            reason = format!("{reason}; {note}");
             if options.max_compositions > 1 {
                 let note = precompose_rows::verdict_note(options.max_compositions);
                 reason = format!("{reason}; {note}");
@@ -1711,6 +1731,36 @@ mod tests {
             assert!(parse(&args(bad)).is_err(), "{bad}");
         }
         assert!(usage().contains("--overlay"));
+    }
+
+    #[test]
+    fn blend_mode_parses_with_precompose_only_and_is_off_by_default() {
+        for text in ["rotate", "--precompose rotate", "precompose-fill"] {
+            assert_eq!(options(text).0.blend_mode, None, "{text}");
+        }
+        for name in ["in-place", "direct", "shadow-s1", "shadow-s3"] {
+            for scenario in precompose::SCENARIOS {
+                let (o, _) = options(&format!("--blend-mode {name} --precompose {scenario}"));
+                assert_eq!(o.blend_mode.map(BlenderMode::name), Some(name));
+            }
+        }
+        let (o, _) = options("--precompose --blend-mode=shadow-s3 rotate");
+        assert_eq!(o.blend_mode, Some(BlenderMode::ShadowS3));
+        for bad in [
+            "--blend-mode direct rotate",
+            "--blend-mode direct all",
+            "--blend-mode direct precompose-fill",
+            "--precompose --blend-mode direct precompose-fill",
+            "--precompose --blend-mode direct move",
+            "--precompose --blend-mode shadow rotate",
+            "--precompose --blend-mode rotate",
+            "--precompose --blend-mode= rotate",
+            "trace-check --blend-mode direct f",
+            "lessor --lease x --dlm-dir d --blend-mode direct",
+        ] {
+            assert!(parse(&args(bad)).is_err(), "{bad}");
+        }
+        assert!(usage().contains("--blend-mode"));
     }
 
     #[test]
