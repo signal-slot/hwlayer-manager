@@ -8,7 +8,7 @@ Mechanical check of the i.MX RT1170 pages. The file name chooses the shape:
   `rt1170-blend-bench-runs`, `rt1170-probes`, `rt1170-sync-bench`,
   `rt1170-engine-producer-bench`, `rt1170-latch-probe`, `rt1170-tcm-bench`,
   `rt1170-lcdifv2-latch-probe`, `rt1170-elcdif-underflow`,
-  `rt1170-event-delay`
+  `rt1170-event-delay`, `rt1170-scanout-bench`, `rt1170-copy-bench`
 
 ```
 sh scripts/check-rt1170-pages.sh <page.md>...
