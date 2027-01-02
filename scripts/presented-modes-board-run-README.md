@@ -104,7 +104,7 @@ serial number or credential goes into a file of the repository; they come from t
 
    All five runs must exit 0, each `VERDICT` line must say PASS and name its mode, and `.err` files are read. Do not go
    on with a mode that fails; record it. Smoke figures go into no table.
-7. **Timed runs**, started detached. Print them first with `--dry-run`.
+7. **Warm up** ([Warm-up and level check](#warm-up-and-level-check)), then **timed runs**, started detached. Print them first with `--dry-run`.
 
         setsid sh ./presented-modes-board-run.sh --harness ./drm-harness --out timed --device D \
             --cpu N --pin-governor --controls 2 --delay 10 >driver.out 2>&1 </dev/null &
@@ -125,10 +125,108 @@ serial number or credential goes into a file of the repository; they come from t
    command of the [mode](#runs) with `--frames 600`, take one frame with `kvm-snapshot.sh`
    ([README](kvm-snapshot-README.md)), look at it, and run `strip-photo-meta.py` on it. Without a KVM the page says the
    picture is not measured.
-10. **End state.** `sh display-guard.sh restore /tmp/presented-modes-display.state` and read its verdict lines; read
+10. **End state.** First `sh precompose-board-conditions.sh restore warmup-state.txt` if the
+    [warm-up](#warm-up-and-level-check) pinned the governor. Then `sh display-guard.sh restore /tmp/presented-modes-display.state` and read its verdict lines; read
     the governor back and compare it with the one found; copy the results to the host and check them; remove `$W` and
     the state file; check that no harness, driver or bench process is left. Nothing is installed, no module loaded, no
     reboot, no boot, udev or seat setting changed.
+
+## Warm-up and level check
+
+On the Raspberry Pi 4 the in-place blend of one and the same frame has two stable levels that follow the board's
+temperature: presented 60.1 ms and 61.9 ms, bench 58.4 ms and 60.4 ms (observed 2027-01-01,
+`docs/observed/rpi4-blend-drift-*.md`). A comparison of modes that crosses the step mixes temperature with mode. The
+effect on other boards is not measured unless a page about that board says otherwise. Do these six things in every
+session; they fit between steps 6 and 10 of the [session](#session), in `$W`, with the display clients stopped.
+
+### 1. Follow the board's page
+
+Look for `docs/observed/blend-warmup-<board>-*.md`; on the Raspberry Pi 4, `docs/observed/rpi4-blend-drift-*.md`. If
+it is there, follow its advice on how to warm up (run count, temperature, level to reach), including "no warm-up". It
+replaces the rule of point 2. Points 3 to 6 still apply.
+
+### 2. Otherwise warm up by hand
+
+The driver always runs all five modes, so the warm-up uses the harness. Pin the governor first, **once** per session
+and per core type, and keep the state file: a second `pin` on the same file would record `performance` as the governor
+found. With a tag use `warmup-state-<tag>.txt`, and restore it before pinning the other core type.
+
+    mkdir warmup
+    sh precompose-board-conditions.sh pin N warmup-state.txt
+
+The driver's and the bench script's `--pin-governor` then find `performance` and leave it; step 10 restores the governor
+found before the warm-up, also when the session ends early.
+
+Then at least 5 in-place runs of 300 frames, which count toward nothing, with the command of the
+[`opinplace` set](#runs), started detached like the timed runs. Add `--connector C` after `--device D` if the timed runs
+have it, leave out `taskset -c N` on a board without `taskset`, and on a tagged core write `warmup<tag>-run$i`:
+
+    setsid sh -c 'for i in 1 2 3 4 5; do
+        sh precompose-board-conditions.sh snapshot >warmup/warmup-run$i.before.txt
+        taskset -c N ./drm-harness --device D --source kernel-lease --planes= --precompose \
+            --blend-mode in-place --overlay opaque --frame-records --frames 300 rotate \
+            >warmup/warmup-run$i.log 2>warmup/warmup-run$i.err
+        echo "exit=$?" >>warmup/warmup-run$i.err
+        sh precompose-board-conditions.sh snapshot >warmup/warmup-run$i.after.txt
+    done; : >warmup/done-run5' >warmup.out 2>&1 </dev/null &
+
+When `warmup/done-run5` exists, copy `warmup/` to the host, check that every `.err` ends in `exit=0`, and read the
+medians (`R` is the refresh period in µs, `1000000000 / refresh_mhz`):
+
+    for f in warmup/*.log; do
+        echo "$f"
+        python3 -I scripts/compose-latch-metrics.py --refresh-us R "$f" | grep '^STAT metric=blend_us '
+    done
+
+The board has **settled** when, over the last three runs, the medians are within 0.5 % of each other and the
+temperatures in the `after` snapshots are within 1 °C. If not, run more (`for i in 6 7 8`, marker `done-run8`) and read
+again. After 20 runs that have not settled, go on and say so on the page. Start the timed runs within 5 minutes of the
+last warm-up run.
+
+**Where the logs go:** the `warmup/` subdirectory of the page's raw directory,
+`presented-modes-<board>-<run date>/warmup/`. Neither `check-presented-compose-page.sh` nor
+`presented-modes-table.py` reads subdirectories (tried on synthetic logs: the checker printed `ok` and the table was
+byte for byte the same with and without `warmup/`). Do not put `warmup-run<N>.log` in the raw directory itself: the
+checker fails on it (`set warmup is not one of …`).
+
+### 3. Check the level in every round
+
+Each round has two in-place runs, `opinplace<tag>-run<N>` and `pminplace<tag>-run<N>`, where `N` is the round. On the
+host, after the timed runs:
+
+    for f in timed/*inplace*-run*.log; do
+        echo "$f"
+        python3 -I scripts/compose-latch-metrics.py --refresh-us R "$f" | grep '^STAT metric=blend_us '
+    done
+
+Compare each median with the median of the same set (and tag) over all rounds. If either in-place run of a round differs
+by more than 1 %, **repeat the whole round** and say so on the page, with both medians. Warm up again if point 4 asks for
+it, then, here for round 3 and with the `--connector` and `--tag` of the timed runs:
+
+    setsid sh ./presented-modes-board-run.sh --harness ./drm-harness --out repeat-r3 --device D \
+        --cpu N --pin-governor --rounds 1 --delay 10 >repeat-r3.out 2>&1 </dev/null &
+
+In the raw directory, move all files of the replaced round (`<set><tag>-run3.*` of the five sets, and their metrics
+files) into `discarded/`, which the checker and the table script do not read either. Copy the repeat's
+`<set><tag>-run1.*` in as `-run6.*` (then `-run7`, …) and make their metrics files. Keep the repeat's meta and `DONE`
+in `conditions.txt`. Repeat a round at most twice; after that keep the last and say on the page that its level differs.
+
+### 4. Warm up again after a pause
+
+After more than about 5 minutes without a run, warm up again (point 2, or as the board's page says) before anything that
+is counted. Give the new warm-up runs the next free numbers.
+
+### 5. Bench references after the warm-up
+
+Take them (step 8) on a warm board: right after the timed runs, or after a new warm-up if point 4 asks for one. Compare
+bench and presented figures only from the same level.
+
+### 6. Temperature beside every run
+
+The driver writes `<stem>.before.txt` and `<stem>.after.txt`, and the loop of point 2 does the same. For a run started by
+hand (smoke, still), run `sh precompose-board-conditions.sh snapshot` before and after it. The bench script records
+conditions per set, not per run. On the page, give the temperature before and after every run, warm-up and discarded
+runs included, and beside each round its in-place medians.
 
 ## Page
 
