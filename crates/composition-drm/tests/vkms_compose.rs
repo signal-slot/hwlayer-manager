@@ -1,15 +1,19 @@
 //! Pre-composition against the kernel's virtual KMS driver
 //! (`docs/precomposition-design.md`, §8 step 3).
 //!
-//! A frame of two layers, an opaque base and a translucent premultiplied
-//! ARGB8888 overlay, is presented with the overlay in the compose mask
+//! A frame of two layers, an opaque base and a 256x256 overlay, is presented
+//! with the overlay in the compose mask
 //! through a DRM lease that holds only the connector, the CRTC and the
 //! primary plane (`docs/vkms-one-plane-compose-source.md`, option B), so the
-//! planner must blend the overlay into the base's buffer. vkms's CRC of
+//! planner must blend the overlay into the base's buffer. The overlay is a
+//! translucent premultiplied ARGB8888 one for the in-place blender and for
+//! the shadow with both sources (S1, S3), and an opaque XRGB8888 one for the
+//! direct path, each over dumb-buffer and DMA-BUF bindings, and
+//! `DrmBlender::last_paths` must name the mode. vkms's CRC of
 //! that frame must equal the CRC of the same picture rendered flat into one
 //! buffer on the same plane. The flat picture is rendered on the host with
-//! `composition-blend` itself, the code the blender runs, so rounding cannot
-//! differ; the test checks the blender's mapping, the destination pixels it
+//! `composition_blend::blend`, the integer blend every mode of the blender
+//! must match byte for byte, so rounding cannot differ; the test checks the blender's mapping, the destination pixels it
 //! writes and the commit order, not that the integer blend equals vkms's
 //! 16-bit one.
 //!
@@ -34,7 +38,9 @@ use composition_core::{
     BlendMode, BufferFlags, BufferId, BufferInfo, DisplayEvent, Engine, Frame, Layer, LayerMask,
     Modifier, OutputId, PixelFormat, Rect, Size, SubmissionId, ALPHA_OPAQUE,
 };
-use composition_drm::{BufferLayout, Card, DrmBackend, DrmBlender, DrmOptions};
+use composition_drm::{
+    BlendStrategy, BufferLayout, Card, DrmBackend, DrmBlender, DrmOptions, ShadowSource,
+};
 use drm::control::Device as ControlDevice;
 
 /// The tests share one device and one DRM master role.
@@ -218,11 +224,25 @@ fn overlay_picture() -> Vec<u32> {
     px
 }
 
-/// What the composed frame must show: the base with the overlay blended at
-/// [`AT`] by `composition-blend`, the code the blender runs.
-fn flat_picture(size: Size) -> Vec<u32> {
+/// The opaque overlay, XRGB8888: a pattern unlike the base's, with the
+/// unused byte zero, which the composed frame must not depend on.
+fn opaque_overlay_picture() -> Vec<u32> {
+    let mut px = Vec::with_capacity((OVERLAY.width * OVERLAY.height) as usize);
+    for y in 0..OVERLAY.height {
+        for x in 0..OVERLAY.width {
+            let r = x & 0xFF;
+            let g = 0xFF - (y & 0xFF);
+            let b = (x + y) & 0xFF;
+            px.push(r << 16 | g << 8 | b);
+        }
+    }
+    px
+}
+
+/// What the composed frame must show: the base with `overlay` blended at
+/// [`AT`] in `mode` by `composition_blend::blend`.
+fn flat_picture(size: Size, overlay: &[u32], mode: cb::SrcMode) -> Vec<u32> {
     let mut px = base_picture(size);
-    let overlay = overlay_picture();
     let written = cb::blend(
         &mut cb::SurfaceMut {
             pixels: &mut px,
@@ -232,7 +252,7 @@ fn flat_picture(size: Size) -> Vec<u32> {
         },
         AT,
         &cb::Surface {
-            pixels: &overlay,
+            pixels: overlay,
             width: OVERLAY.width,
             height: OVERLAY.height,
             stride: OVERLAY.width,
@@ -245,7 +265,7 @@ fn flat_picture(size: Size) -> Vec<u32> {
         },
         &cb::Params {
             dst_format: cb::DstFormat::Xrgb8888,
-            mode: cb::SrcMode::Premultiplied,
+            mode,
             plane_alpha: ALPHA_OPAQUE,
         },
         None,
@@ -332,12 +352,68 @@ enum Binding {
     DmaBuf,
 }
 
+/// How the blender is set to write the overlay.
+#[derive(Clone, Copy, Debug)]
+enum Mode {
+    InPlace,
+    Direct,
+    ShadowS1,
+    ShadowS3,
+}
+
+impl Mode {
+    /// The name in the COMPOSE lines, which is also what
+    /// `DrmBlender::last_paths` must show.
+    fn name(self) -> &'static str {
+        match self {
+            Mode::InPlace => "in-place",
+            Mode::Direct => "direct",
+            Mode::ShadowS1 => "shadow-s1",
+            Mode::ShadowS3 => "shadow-s3",
+        }
+    }
+
+    fn strategy(self) -> BlendStrategy {
+        // Just what the overlay needs, so that it cannot grow unnoticed.
+        let capacity = (OVERLAY.width * OVERLAY.height) as usize;
+        let shadow = |source| BlendStrategy::Shadow { source, capacity };
+        match self {
+            Mode::InPlace => BlendStrategy::InPlace,
+            Mode::Direct => BlendStrategy::Direct,
+            Mode::ShadowS1 => shadow(ShadowSource::Mapped),
+            Mode::ShadowS3 => shadow(ShadowSource::Copied),
+        }
+    }
+
+    /// The overlay's format, blend mode and picture, and the source mode of
+    /// the flat picture. The direct path only differs from in place for an
+    /// opaque overlay, the shadow only for one that reads the destination.
+    fn overlay(self) -> (PixelFormat, BlendMode, Vec<u32>, cb::SrcMode) {
+        match self {
+            Mode::Direct => (
+                XRGB,
+                BlendMode::Opaque,
+                opaque_overlay_picture(),
+                cb::SrcMode::Opaque,
+            ),
+            Mode::InPlace | Mode::ShadowS1 | Mode::ShadowS3 => (
+                ARGB,
+                BlendMode::Premultiplied,
+                overlay_picture(),
+                cb::SrcMode::Premultiplied,
+            ),
+        }
+    }
+}
+
 const BASE: BufferId = BufferId(1);
 const TOP: BufferId = BufferId(2);
 const FLAT: BufferId = BufferId(3);
 const PLAIN: BufferId = BufferId(4);
 
-fn composed_frame_equals_flat_picture(binding: Binding) {
+fn composed_frame_equals_flat_picture(mode: Mode, binding: Binding) {
+    let (top_format, top_blend, top_picture, src_mode) = mode.overlay();
+    let name = mode.name();
     let vkms = vkms();
     let (_lessor, mut engine) = vkms.one_plane_engine();
     let (out, size) = output(&engine);
@@ -358,9 +434,9 @@ fn composed_frame_equals_flat_picture(binding: Binding) {
         &mut engine,
         TOP,
         OVERLAY,
-        ARGB,
+        top_format,
         BufferFlags::NONE,
-        &overlay_picture(),
+        &top_picture,
     );
     buffer(
         &mut engine,
@@ -368,7 +444,7 @@ fn composed_frame_equals_flat_picture(binding: Binding) {
         size,
         XRGB,
         BufferFlags::NONE,
-        &flat_picture(size),
+        &flat_picture(size, &top_picture, src_mode),
     );
     buffer(
         &mut engine,
@@ -380,10 +456,11 @@ fn composed_frame_equals_flat_picture(binding: Binding) {
     );
 
     let mut blender = DrmBlender::new();
+    blender.set_strategy(mode.strategy()).unwrap();
     let mut exported = Vec::new();
     for (id, size, format, pitch) in [
         (BASE, size, XRGB, base_pitch),
-        (TOP, OVERLAY, ARGB, top_pitch),
+        (TOP, OVERLAY, top_format, top_pitch),
     ] {
         match binding {
             Binding::Dumb => blender.bind_dumb(engine.backend(), id).unwrap(),
@@ -408,7 +485,7 @@ fn composed_frame_equals_flat_picture(binding: Binding) {
         Rect::new(AT.0 as i32, AT.1 as i32, OVERLAY.width, OVERLAY.height),
         1,
     );
-    top.blend = BlendMode::Premultiplied;
+    top.blend = top_blend;
     let layers = [Layer::new(BASE, whole(size), whole(size), 0), top];
     let frame = Frame {
         output: out,
@@ -430,6 +507,8 @@ fn composed_frame_equals_flat_picture(binding: Binding) {
         .commit_with_blender(&frame, &plan, Some(&mut blender))
         .unwrap();
     assert_eq!(engine.buffer_blended(BASE), Some(true));
+    // A fallback (to in place, say) would pass the CRC check: refuse it.
+    assert_eq!(blender.last_paths().to_string(), name);
     let events = wait_presented(&mut engine, submission);
     // The overlay is free as soon as the blend returns, before the latch.
     let released = events
@@ -444,11 +523,11 @@ fn composed_frame_equals_flat_picture(binding: Binding) {
         .unwrap();
     assert!(released < presented, "{events:?}");
     let composed = vkms.crc();
-    println!("COMPOSE {binding:?}: composed crc {composed}");
+    println!("COMPOSE {name} {binding:?}: composed crc {composed}");
 
     show(&mut engine, out, FLAT, size);
     let flat = vkms.crc();
-    println!("COMPOSE {binding:?}: flat crc {flat}");
+    println!("COMPOSE {name} {binding:?}: flat crc {flat}");
     assert_eq!(
         composed, flat,
         "composed frame differs from the flat picture"
@@ -457,25 +536,61 @@ fn composed_frame_equals_flat_picture(binding: Binding) {
     // The CRC sees the overlay: the base alone differs.
     show(&mut engine, out, PLAIN, size);
     let plain = vkms.crc();
-    println!("COMPOSE {binding:?}: base-only crc {plain}");
+    println!("COMPOSE {name} {binding:?}: base-only crc {plain}");
     assert_ne!(plain, composed);
 
     for id in [BASE, TOP] {
         assert!(blender.unbind(id));
     }
-    println!("COMPOSE {binding:?}: PASS (vkms, not a hardware result)");
+    println!("COMPOSE {name} {binding:?}: PASS (vkms, not a hardware result)");
 }
 
 #[test]
 #[ignore = "needs root and vkms"]
 fn composed_frame_over_dumb_mappings_equals_flat_picture() {
-    composed_frame_equals_flat_picture(Binding::Dumb);
+    composed_frame_equals_flat_picture(Mode::InPlace, Binding::Dumb);
 }
 
 #[test]
 #[ignore = "needs root and vkms"]
 fn composed_frame_over_dma_buf_mappings_equals_flat_picture() {
-    composed_frame_equals_flat_picture(Binding::DmaBuf);
+    composed_frame_equals_flat_picture(Mode::InPlace, Binding::DmaBuf);
+}
+
+#[test]
+#[ignore = "needs root and vkms"]
+fn direct_composed_frame_over_dumb_mappings_equals_flat_picture() {
+    composed_frame_equals_flat_picture(Mode::Direct, Binding::Dumb);
+}
+
+#[test]
+#[ignore = "needs root and vkms"]
+fn direct_composed_frame_over_dma_buf_mappings_equals_flat_picture() {
+    composed_frame_equals_flat_picture(Mode::Direct, Binding::DmaBuf);
+}
+
+#[test]
+#[ignore = "needs root and vkms"]
+fn shadow_s1_composed_frame_over_dumb_mappings_equals_flat_picture() {
+    composed_frame_equals_flat_picture(Mode::ShadowS1, Binding::Dumb);
+}
+
+#[test]
+#[ignore = "needs root and vkms"]
+fn shadow_s1_composed_frame_over_dma_buf_mappings_equals_flat_picture() {
+    composed_frame_equals_flat_picture(Mode::ShadowS1, Binding::DmaBuf);
+}
+
+#[test]
+#[ignore = "needs root and vkms"]
+fn shadow_s3_composed_frame_over_dumb_mappings_equals_flat_picture() {
+    composed_frame_equals_flat_picture(Mode::ShadowS3, Binding::Dumb);
+}
+
+#[test]
+#[ignore = "needs root and vkms"]
+fn shadow_s3_composed_frame_over_dma_buf_mappings_equals_flat_picture() {
+    composed_frame_equals_flat_picture(Mode::ShadowS3, Binding::DmaBuf);
 }
 
 /// Host check of the pictures, so that a mistake in them shows without
@@ -496,7 +611,7 @@ fn pictures_are_premultiplied_and_the_overlay_shows() {
     assert!(overlay.iter().any(|p| (1..0xFF).contains(&(p >> 24))));
     let size = Size::new(640, 480);
     let base = base_picture(size);
-    let flat = flat_picture(size);
+    let flat = flat_picture(size, &overlay, cb::SrcMode::Premultiplied);
     assert_ne!(base, flat);
     let row = (AT.1 + 10) as usize * size.width as usize;
     let x = AT.0 as usize;
@@ -506,5 +621,34 @@ fn pictures_are_premultiplied_and_the_overlay_shows() {
     assert_eq!(
         flat[row + right],
         overlay[10 * OVERLAY.width as usize + OVERLAY.width as usize - 5]
+    );
+}
+
+/// Host check of the opaque overlay of the direct mode: it replaces the
+/// base in its rectangle, whatever its unused byte holds, and nowhere else.
+#[test]
+fn opaque_overlay_replaces_the_base_in_its_rectangle() {
+    let overlay = opaque_overlay_picture();
+    assert!(overlay.iter().all(|p| p >> 24 == 0));
+    let size = Size::new(640, 480);
+    let base = base_picture(size);
+    let flat = flat_picture(size, &overlay, cb::SrcMode::Opaque);
+    for y in 0..size.height {
+        for x in 0..size.width {
+            let at = (y * size.width + x) as usize;
+            let inside = (AT.0..AT.0 + OVERLAY.width).contains(&x)
+                && (AT.1..AT.1 + OVERLAY.height).contains(&y);
+            if inside {
+                let from = ((y - AT.1) * OVERLAY.width + x - AT.0) as usize;
+                assert_eq!(flat[at], overlay[from] | 0xFF00_0000, "({x}, {y})");
+            } else {
+                assert_eq!(flat[at], base[at], "({x}, {y})");
+            }
+        }
+    }
+    // It is not the translucent frame, so the two CRC checks are distinct.
+    assert_ne!(
+        flat,
+        flat_picture(size, &overlay_picture(), cb::SrcMode::Premultiplied)
     );
 }
