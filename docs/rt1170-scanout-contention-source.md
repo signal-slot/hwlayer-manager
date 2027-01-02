@@ -291,10 +291,11 @@ To settle the slowdown, in one run with one image:
 | A control without SDRAM buffers | shows that the SDRAM is the cause | yes: `64x64-premul.dtcm` |
 | Buffer addresses | row conflicts | yes: `SCANOUT-MEM` and `scan_buf` |
 | A second scan format | half the bytes should cost roughly half | yes, as a second build: `CONFIG_SCANOUT_BENCH_SCAN_RGB565` |
-| The A1-A6 overlay, 360x640, and a `premul25` case | the cases the budget leaves undecided | **no** |
-| SEMC root clock: `CLOCK_GetRootClockFreq(kCLOCK_Root_Semc)` (HC:805, HC:2188) | 198 MHz or not, and so the peak rate | **no** |
-| `SEMC->BMCR0`, `BMCR1`, `SDRAMCR0` to `SDRAMCR3`; `LCDIF->CTRL2`; `NIC_GetReadQos` for LCDIF and CM7 | explains the figure and lets it be compared with another boot path. Whether the QoS registers can be read safely is not known: read them last | **no** |
-| A plain SDRAM read loop, off and on | it only waits for memory, so it shows *u* better than a blend | **no** |
+| The A1-A6 overlay, 360x640, and a `premul25` case | the cases the budget leaves undecided | yes: `360x640-opaque`, `360x640-premul100`, `360x640-premul25` |
+| SEMC root clock: `CLOCK_GetRootClockFreq(kCLOCK_Root_Semc)` (HC:805, HC:2188) | 198 MHz or not, and so the peak rate | yes: `semc_root_hz` in `SCANOUT-CLOCK` |
+| `SEMC->BMCR0`, `BMCR1`, `SDRAMCR0` to `SDRAMCR3`; `LCDIF->CTRL2` | explains the figure and lets it be compared with another boot path | yes: `SCANOUT-BUS` |
+| `NIC_GetReadQos` for LCDIF and CM7 | the same, for the bus switch | **no**: whether these registers can be read safely is not known |
+| A plain SDRAM read loop, off and on | it only waits for memory, so it shows *u* better than a blend | yes: `720x1280-read`, one word of every cache line |
 
 **Reading it.** From section 6.3, *u* is at least `1 - T_off / T_on`. All **[I]**:
 
@@ -306,5 +307,5 @@ To settle the slowdown, in one run with one image:
   figures without scanout may then be used in the budget, for the cases and the
   format measured.
 
-The "no" rows are suggestions for a later version. The first five rows are enough
-for the slowdown at 720x1280.
+"Yes" means that the app prints it, not that a board has: the app has not been run.
+The first five rows are enough for the slowdown at 720x1280.
