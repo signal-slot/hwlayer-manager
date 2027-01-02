@@ -3,7 +3,8 @@
  *
  * Times the same ce_blend call with the DWT cycle counter while the eLCDIF is
  * stopped and while it reads its frame buffer from the same SDRAM. Blocks of
- * the two alternate within one run. README.md gives the method, every line
+ * the two alternate within one run. One more case reads the SDRAM and blends
+ * nothing. README.md gives the method, every line
  * printed, how scanout is stopped and the limits.
  *
  * Not a display backend: the scanned buffer is never blended into. Portability
@@ -87,6 +88,16 @@ typedef uint16_t scan_px;
 #define SMALL 64u
 #define PX_ALPHA 0xFF000000u
 
+/* Pixel values of tests/board/rt1170_blend_bench, for the cases it has too. */
+#define PX_BASE 0xFF002080u        /* the destination */
+#define PX_OPAQUE 0xFFFF0000u      /* opaque overlay */
+#define PX_TRANSLUCENT 0x80804020u /* premultiplied, alpha 0x80 */
+
+#define DCACHE_LINE 32u
+#if defined(CONFIG_DCACHE)
+BUILD_ASSERT(CONFIG_DCACHE_LINE_SIZE == DCACHE_LINE, "the read loop takes one word of each line");
+#endif
+
 #define MAP_WORDS(w, h) ((size_t)(h) * DIV_ROUND_UP(DIV_ROUND_UP((w), 16u), 32u))
 
 /* SDRAM (zephyr,sram). The eLCDIF reads scan_buf and nothing else. */
@@ -100,22 +111,37 @@ static uint32_t dtcm_dst[SMALL * SMALL] __dtcm_noinit_section __aligned(32);
 static uint32_t dtcm_src[SMALL * SMALL] __dtcm_noinit_section __aligned(32);
 static uint32_t dtcm_map[MAP_WORDS(SMALL, SMALL)] __dtcm_noinit_section __aligned(32);
 
+/* OPAQUE and PREMUL have pixels that depend on their position. The BENCH kinds
+ * have the content of the same names in tests/board/rt1170_blend_bench. READ
+ * makes no blend: it only reads the source buffer. */
+enum kind { OPAQUE, PREMUL, BENCH_OPAQUE, BENCH_PREMUL100, BENCH_PREMUL25, READ };
+static const char *const kind_name[] = {"opaque",    "premul",   "opaque",
+					"premul100", "premul25", "read"};
+
 struct bench_case {
 	uint32_t w, h; /* of the source, centred on the destination */
-	uint8_t blend;
+	enum kind kind;
 	bool dtcm; /* all buffers in DTCM, and the destination as large as the source */
 };
 
 static const struct bench_case cases[] = {
-	{PANEL_W, PANEL_H, CE_BLEND_OPAQUE, false},
-	{PANEL_W, PANEL_H, CE_BLEND_PREMULTIPLIED, false},
-	{SMALL, SMALL, CE_BLEND_PREMULTIPLIED, false},
-	{SMALL, SMALL, CE_BLEND_PREMULTIPLIED, true},
+	{PANEL_W, PANEL_H, OPAQUE, false},
+	{PANEL_W, PANEL_H, PREMUL, false},
+	/* The overlay of rows A1-A6: half by half, so centred is at (w/4, h/4). */
+	{PANEL_W / 2, PANEL_H / 2, BENCH_OPAQUE, false},
+	{PANEL_W / 2, PANEL_H / 2, BENCH_PREMUL100, false},
+	{PANEL_W / 2, PANEL_H / 2, BENCH_PREMUL25, false},
+	{SMALL, SMALL, PREMUL, false},
+	{SMALL, SMALL, PREMUL, true},
+	{PANEL_W, PANEL_H, READ, false},
 };
 
-/* One ce_blend call, ready to make. */
+/* One timed call, ready to make. */
 struct job {
 	char name[32];
+	enum kind kind;
+	uint32_t covered;  /* pixels the call has to return */
+	uint32_t read_sum; /* READ: what the words read add up to */
 	ce_blend_surface dst, src;
 	ce_blend_params params;
 	uint32_t *map;
@@ -360,6 +386,15 @@ static void print_state(const char *when)
 	       r->VDCTRL4, r->STAT);
 }
 
+/* What the SDRAM controller and the eLCDIF's bus side are set to. Only read. */
+static void print_bus_settings(void)
+{
+	printk("SCANOUT-BUS semc_bmcr0=0x%08x semc_bmcr1=0x%08x semc_sdramcr0=0x%08x "
+	       "semc_sdramcr1=0x%08x semc_sdramcr2=0x%08x semc_sdramcr3=0x%08x lcdif_ctrl2=0x%08x\n",
+	       SEMC->BMCR0, SEMC->BMCR1, SEMC->SDRAMCR0, SEMC->SDRAMCR1, SEMC->SDRAMCR2,
+	       SEMC->SDRAMCR3, LCDIF_REGS->CTRL2);
+}
+
 static bool measure_period(void)
 {
 	uint32_t nominal = period;
@@ -396,20 +431,44 @@ static uint32_t base_pixel(uint32_t x, uint32_t y)
 	return PX_ALPHA | (y << 12) | x;
 }
 
-static uint32_t source_pixel(uint8_t blend, uint32_t x, uint32_t y)
+static uint32_t dest_pixel(enum kind k, uint32_t x, uint32_t y)
 {
-	if (blend == CE_BLEND_OPAQUE) {
+	return k == BENCH_OPAQUE || k == BENCH_PREMUL100 || k == BENCH_PREMUL25 ? PX_BASE
+										: base_pixel(x, y);
+}
+
+/* Rows that are not fully transparent: in premul25 the top quarter, rounded up. */
+static uint32_t covered_rows(enum kind k, uint32_t h)
+{
+	return k == BENCH_PREMUL25 ? DIV_ROUND_UP(h, 4u) : h;
+}
+
+/* h is the height of the source. */
+static uint32_t source_pixel(enum kind k, uint32_t x, uint32_t y, uint32_t h)
+{
+	switch (k) {
+	case PREMUL:
+		return 0x80000020u | ((y & 0x7Fu) << 16) | ((x & 0x7Fu) << 8);
+	case BENCH_OPAQUE:
+		return PX_OPAQUE;
+	case BENCH_PREMUL100:
+	case BENCH_PREMUL25:
+		return y < covered_rows(k, h) ? PX_TRANSLUCENT : 0u;
+	default:
 		return base_pixel(x, y) ^ 0x00A50000u;
 	}
-	return 0x80000020u | ((y & 0x7Fu) << 16) | ((x & 0x7Fu) << 8);
 }
 
 /* Worked out here and not with the crate, as tests/board/rt1170_frame_bench:
- * s + d * 127 / 255 per channel, to the nearest integer. */
-static uint32_t expected_pixel(uint8_t blend, uint32_t s, uint32_t d)
+ * s + d * 127 / 255 per channel, to the nearest integer. Every premultiplied
+ * source pixel has alpha 0x80, or is 0 and leaves the destination as it is. */
+static uint32_t expected_pixel(enum kind k, uint32_t s, uint32_t d)
 {
-	if (blend == CE_BLEND_OPAQUE) {
+	if (k == OPAQUE || k == BENCH_OPAQUE) {
 		return s | PX_ALPHA;
+	}
+	if (k == READ || s == 0u) {
+		return d;
 	}
 
 	uint32_t r = ((s >> 16) & 0xFFu) + (((d >> 16) & 0xFFu) * 127u + 127u) / 255u;
@@ -419,18 +478,38 @@ static uint32_t expected_pixel(uint8_t blend, uint32_t s, uint32_t d)
 	return PX_ALPHA | (r << 16) | (g << 8) | b;
 }
 
-static int64_t blend(const struct job *j)
+/* Loads one word of every cache line of the source, so that the core does
+ * little but wait for the memory. Returns the pixels of the lines read, or -1
+ * if the words do not add up. */
+static int64_t read_source(const struct job *j)
 {
+	const volatile uint32_t *p = j->src.pixels;
+	uint32_t sum = 0;
+
+	for (size_t i = 0; i < j->src.len; i += DCACHE_LINE / sizeof(*p)) {
+		sum += p[i];
+	}
+	return sum == j->read_sum ? (int64_t)j->src.len : -1;
+}
+
+/* The timed call. */
+static int64_t run_job(const struct job *j)
+{
+	if (j->kind == READ) {
+		return read_source(j);
+	}
 	return ce_blend(&j->dst, &j->src, &j->params, j->map, j->map_words);
 }
 
 static bool make_job(const struct bench_case *bc, struct job *j)
 {
 	uint32_t dw = bc->dtcm ? bc->w : PANEL_W, dh = bc->dtcm ? bc->h : PANEL_H;
-	bool opaque = bc->blend == CE_BLEND_OPAQUE;
+	bool premul = bc->kind == PREMUL || bc->kind == BENCH_PREMUL100 || bc->kind == BENCH_PREMUL25;
 	size_t room = bc->dtcm ? ARRAY_SIZE(dtcm_map) : ARRAY_SIZE(sdram_map);
 
 	*j = (struct job){
+		.kind = bc->kind,
+		.covered = bc->w * covered_rows(bc->kind, bc->h),
 		.dst = {.pixels = bc->dtcm ? dtcm_dst : sdram_dst,
 			.len = (size_t)dw * dh,
 			.width = dw,
@@ -447,13 +526,13 @@ static bool make_job(const struct bench_case *bc, struct job *j)
 			   .dst_x = (dw - bc->w) / 2u,
 			   .dst_y = (dh - bc->h) / 2u,
 			   .alpha = CE_ALPHA_OPAQUE,
-			   .blend = bc->blend},
+			   .blend = premul ? CE_BLEND_PREMULTIPLIED : CE_BLEND_OPAQUE},
 		/* As drm-harness and the blend bench: no map for an opaque source. */
-		.map = opaque ? NULL : bc->dtcm ? dtcm_map : sdram_map,
-		.map_words = opaque ? 0 : ce_blend_map_words(bc->w, bc->h),
+		.map = !premul ? NULL : bc->dtcm ? dtcm_map : sdram_map,
+		.map_words = premul ? ce_blend_map_words(bc->w, bc->h) : 0,
 	};
 	snprintk(j->name, sizeof(j->name), "%ux%u-%s%s", bc->w, bc->h,
-		 opaque ? "opaque" : "premul", bc->dtcm ? ".dtcm" : "");
+		 kind_name[bc->kind], bc->dtcm ? ".dtcm" : "");
 	if (j->map_words > room) {
 		FAIL("case=%s the map needs %zu words", j->name, j->map_words);
 		return false;
@@ -461,39 +540,48 @@ static bool make_job(const struct bench_case *bc, struct job *j)
 	return true;
 }
 
-/* Fills the buffers, blends once and compares every pixel of the destination. */
-static bool prepare(const struct job *j, int phase)
+/* Fills the buffers, makes the call once and compares every pixel of the
+ * destination. */
+static bool prepare(struct job *j, int phase)
 {
 	const ce_blend_params *p = &j->params;
 	uint32_t bad = 0;
 
+	j->read_sum = 0;
 	for (uint32_t y = 0; y < j->src.height; y++) {
 		for (uint32_t x = 0; x < j->src.width; x++) {
-			j->src.pixels[(size_t)y * j->src.stride + x] = source_pixel(p->blend, x, y);
+			size_t i = (size_t)y * j->src.stride + x;
+			uint32_t s = source_pixel(j->kind, x, y, j->src.height);
+
+			j->src.pixels[i] = s;
+			if (i % (DCACHE_LINE / sizeof(s)) == 0) {
+				j->read_sum += s;
+			}
 		}
 	}
 	for (uint32_t y = 0; y < j->dst.height; y++) {
 		for (uint32_t x = 0; x < j->dst.width; x++) {
-			j->dst.pixels[(size_t)y * j->dst.stride + x] = base_pixel(x, y);
+			j->dst.pixels[(size_t)y * j->dst.stride + x] = dest_pixel(j->kind, x, y);
 		}
 	}
 
-	int64_t n = blend(j);
+	int64_t n = run_job(j);
 
 	for (uint32_t y = 0; y < j->dst.height; y++) {
 		for (uint32_t x = 0; x < j->dst.width; x++) {
-			uint32_t want = base_pixel(x, y);
+			uint32_t want = dest_pixel(j->kind, x, y);
 
 			if (x - p->dst_x < p->src_width && y - p->dst_y < p->src_height) {
-				want = expected_pixel(
-					p->blend,
-					source_pixel(p->blend, x - p->dst_x, y - p->dst_y), want);
+				uint32_t s = source_pixel(j->kind, x - p->dst_x, y - p->dst_y,
+							  p->src_height);
+
+				want = expected_pixel(j->kind, s, want);
 			}
 			bad += j->dst.pixels[(size_t)y * j->dst.stride + x] != want;
 		}
 	}
 
-	bool ok = bad == 0 && n == (int64_t)p->src_width * p->src_height;
+	bool ok = bad == 0 && n == j->covered;
 
 	printk("SCANOUT-CHECK case=%s phase=%d %s covered=%" PRId64 " pixels=%u bad=%u\n", j->name,
 	       phase, ok ? "ok" : "fail", n, (uint32_t)j->dst.len, bad);
@@ -509,7 +597,6 @@ static bool prepare(const struct job *j, int phase)
 static bool run_block(const struct job *j, int block, enum scan scan, uint32_t *out)
 {
 	LCDIF_Type *r = LCDIF_REGS;
-	const int64_t covered = (int64_t)j->params.src_width * j->params.src_height;
 	const uint32_t active = scan == SCAN_ON ? CTRL_ACTIVE : 0u;
 	uint32_t uf_calls = 0, uf_gaps = 0, seen = 0;
 	uint64_t sum = 0;
@@ -542,15 +629,15 @@ static bool run_block(const struct job *j, int block, enum scan scan, uint32_t *
 
 		uint32_t ms = k_uptime_get_32();
 		uint32_t c0 = cycles();
-		int64_t n = blend(j);
+		int64_t n = run_job(j);
 		uint32_t c1 = cycles();
 
 		ms = k_uptime_get_32() - ms;
 		uf_calls += (take_flags() & kELCDIF_TxFifoUnderflow) != 0;
 		seen |= flags_seen;
-		if (n != covered) {
-			FAIL("case=%s block=%d sample %u wrote %" PRId64 " pixels", j->name, block,
-			     i, n);
+		if (n != j->covered) {
+			FAIL("case=%s block=%d sample %u returned %" PRId64 ", not %u pixels",
+			     j->name, block, i, n, j->covered);
 			return false;
 		}
 		if (!span_ok(j->name, c1 - c0, ms)) {
@@ -610,7 +697,7 @@ static uint32_t print_case(const struct job *j, enum scan scan, uint32_t *v, uin
 
 	printk("SCANOUT-CASE case=%s covered=%u scan=%s n=%u min=%u median=%u max=%u ns_min=%" PRId64
 	       " ns_median=%" PRId64 " ns_max=%" PRId64 "\n",
-	       j->name, j->params.src_width * j->params.src_height, scan_name[scan], n, v[0], median,
+	       j->name, j->covered, scan_name[scan], n, v[0], median,
 	       v[n - 1], to_ns(v[0]), to_ns(median), to_ns(v[n - 1]));
 	return median;
 }
@@ -700,6 +787,7 @@ static bool measure(void)
 		return false;
 	}
 	print_state("never_started");
+	print_bus_settings();
 	for (size_t c = 0; c < ARRAY_SIZE(cases); c++) {
 		struct job j;
 
@@ -750,8 +838,10 @@ static bool start_up(void)
 	}
 	/* Core clock from the CCM; SystemCoreClock is stale on this part. */
 	core_hz = CLOCK_GetRootClockFreq(kCLOCK_Root_M7);
-	printk("SCANOUT-CLOCK core_hz=%u sys_clock_hw_cycles_per_sec=%u lcdif_root_hz=%u\n",
-	       core_hz, (uint32_t)sys_clock_hw_cycles_per_sec(), lcdif_hz);
+	printk("SCANOUT-CLOCK core_hz=%u sys_clock_hw_cycles_per_sec=%u lcdif_root_hz=%u "
+	       "semc_root_hz=%u\n",
+	       core_hz, (uint32_t)sys_clock_hw_cycles_per_sec(), lcdif_hz,
+	       CLOCK_GetRootClockFreq(kCLOCK_Root_Semc));
 	if (core_hz == 0 || lcdif_hz == 0) {
 		FAIL("a clock root reads 0 Hz");
 		return false;

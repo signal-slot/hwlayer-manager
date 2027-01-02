@@ -7,6 +7,7 @@ while it reads its frame buffer from the same SDRAM. The difference is what
 scanout costs the blend. The budget needs it, because a blend has to fit while
 the panel is being refreshed
 ([`docs/precomposition-latch-budget.md`](../../../docs/precomposition-latch-budget.md)).
+One more case only reads SDRAM, for comparison.
 
 **Status: host build only, not run on a board** (2027-01-02). **Nothing is
 measured yet**; no number in this file is a board figure.
@@ -31,13 +32,20 @@ Without `--shield`, `CMakeLists.txt` selects `rk055hdmipi4ma0`.
 
 | Option (`-- -DCONFIG_...=...`) | Default | Meaning |
 |---|---|---|
-| `CONFIG_SCANOUT_BENCH_SAMPLES` | 16 | Timed blends per block |
+| `CONFIG_SCANOUT_BENCH_SAMPLES` | 16 | Timed calls per block |
 | `CONFIG_SCANOUT_BENCH_ROUNDS` | 2 | Rounds of four blocks (off, on, on, off) per case |
 | `CONFIG_SCANOUT_BENCH_SCAN_XRGB8888` | y | The screen buffer has 4 bytes per pixel, as a blended destination would |
 | `CONFIG_SCANOUT_BENCH_SCAN_RGB565` | n | 2 bytes per pixel instead, the shield's default and that of the other eLCDIF probes: half the bytes per frame |
 | `CONFIG_BOOT_DELAY` | 45000 | ms of uptime before the header, to attach the console again after a power cycle. `main` waits for it itself, as in [`../rt1170_blend_bench`](../rt1170_blend_bench/README.md) ("Boot delay"). `SCANOUT-BOOT` and driver messages come before it |
 
-After the boot delay expect about half a minute to two minutes (inferred).
+After the boot delay expect about half a minute to two and a half minutes
+(inferred). The app makes 1152 timed calls. Waiting for their start points and
+for starts and stops takes about 20 s. The calls themselves take about 12 s at the
+floors of [`docs/rt1170-blend-expectation.md`](../../../docs/rt1170-blend-expectation.md),
+and about 100 s at its "question above" times if scanout also makes the `on`
+calls 1.96 times as long (the 128-byte row of section 6.3 of
+[`docs/rt1170-scanout-contention-source.md`](../../../docs/rt1170-scanout-contention-source.md)).
+The pixel checks add a few seconds. Nothing in the app limits the total.
 
 ### Host build 2027-01-02 (task image)
 
@@ -48,15 +56,17 @@ describes.
 
 | Revision | Scan format | FLASH | RAM (SDRAM) | DTCM |
 |---|---|---|---|---|
-| A | XRGB8888 | 70880 B of 16 MB | 11082496 B of 64 MB | 33024 B of 256 KB |
-| B | XRGB8888 | 71080 B of 64 MB | 11082496 B of 64 MB | 33024 B of 256 KB |
-| B | RGB565 | 71064 B of 64 MB | 9239296 B of 64 MB | 33024 B of 256 KB |
+| A | XRGB8888 | 71388 B of 16 MB | 11082752 B of 64 MB | 33024 B of 256 KB |
+| B | XRGB8888 | 71588 B of 64 MB | 11082752 B of 64 MB | 33024 B of 256 KB |
+| B | RGB565 | 71572 B of 64 MB | 9239552 B of 64 MB | 33024 B of 256 KB |
 
 The app's source also ran on the host against a small model of the controller,
-outside this repository, with a stand-in for the blend: a normal run, underflows,
-a controller that does not stop, frames that go on after the stop, no frames, and
-a cycle counter that stops. The last four ended in `status=fail`. That checks the
-app's logic and says nothing about the RT1170.
+outside this repository, linked with the blend library built for the host: a
+normal run with each scan format, underflows, a controller that does not stop,
+frames that go on after the stop, no frames, and a cycle counter that stops. The
+last four ended in `status=fail`. So did two copies of the source with a planted
+error, in the sum of the read loop and in the pixels expected under the
+transparent rows. That checks the app's logic and says nothing about the RT1170.
 
 ## Cases
 
@@ -64,11 +74,20 @@ app's logic and says nothing about the RT1170.
 |---|---|---|
 | `720x1280-opaque` | full frame, opaque XRGB8888 | SDRAM |
 | `720x1280-premul` | full frame, premultiplied, alpha 0x80 | SDRAM |
+| `360x640-opaque` | the A1-A6 overlay, `0xFFFF0000` everywhere, at (180, 320) on a 720 x 1280 destination | SDRAM |
+| `360x640-premul100` | the same place, premultiplied `0x80804020` everywhere | SDRAM |
+| `360x640-premul25` | the same place, `0x80804020` in the top quarter (160 rows), the rest fully transparent (0). 57600 pixels are covered | SDRAM |
 | `64x64-premul` | 64 x 64, centred on a 720 x 1280 destination | SDRAM |
 | `64x64-premul.dtcm` | the same source, 64 x 64 destination | DTCM: the control, which scanout should hardly affect |
+| `720x1280-read` | no blend: loads one word of every 32-byte line of a 720 x 1280 source | SDRAM |
 
 The screen buffer, `scan_buf`, is a fourth SDRAM buffer that only the eLCDIF
-reads. Premultiplied cases build the coverage map inside the timed call, as the
+reads. Each case's name carries the size of its source. The `360x640` cases have
+the size (half the width by half the height), place and pixels of the cases of the
+same names in [`../rt1170_blend_bench`](../rt1170_blend_bench/README.md), over its
+destination `0xFF002080`. The pixels of the other cases depend on their position.
+`720x1280-read` writes no pixel, so the core does little but wait for SDRAM.
+Premultiplied cases build the coverage map inside the timed call, as the
 blend bench does.
 
 ## How scanout is stopped and started
@@ -102,8 +121,10 @@ sets in the last two.
 
 ## Method
 
-1. Each case fills its buffers, blends once and compares every pixel with values
-   worked out without the crate.
+1. Each case fills its buffers, makes its call once and compares every pixel of
+   the destination with values worked out without the crate. In `720x1280-read` the
+   destination must be unchanged, and in every call the words read must add up to
+   the sum worked out while filling.
 2. `pre` block of every case; then start, frame period, stop.
 3. Per case the blocks run off, on, on, off, and again. A steady drift adds the
    same to both sides.
@@ -121,13 +142,14 @@ Angle brackets are placeholders; `<case>` is a name from "Cases".
 SCANOUT-BOOT app=rt1170_scanout_bench starting display drivers
 SCANOUT-BENCH v1 app=rt1170_scanout_bench board=<target> soc=<name> panel=<compatible> output=<WxH> scan_format=<XRGB8888|RGB565> samples=<n> blocks=<n>
 SCANOUT-INFO display=<name> ready=<0|1> panel=<name> ready=<0|1>
-SCANOUT-CLOCK core_hz=<n> sys_clock_hw_cycles_per_sec=<n> lcdif_root_hz=<n>
+SCANOUT-CLOCK core_hz=<n> sys_clock_hw_cycles_per_sec=<n> lcdif_root_hz=<n> semc_root_hz=<n>
 SCANOUT-CACHE dcache=<on|off> icache=<on|off> ccr=<hex>
 SCANOUT-DWT lsr=<hex> unlocked=<0|1> ctrl=<hex> count_check_cycles=<n>
 SCANOUT-INFO scan_buf=<hex> ce_blend=<hex> main_stack=<hex>
 SCANOUT-INFO at=<start|end> uptime_ms=<n>
 SCANOUT-INFO display_blanking_off returned <n>
 SCANOUT-STATE when=<never_started|started|stopped> ctrl=<hex> run=<0|1> dotclk=<0|1> ctrl1=<hex> cur_buf=<hex> next_buf=<hex> vdctrl4=<hex> stat=<hex>
+SCANOUT-BUS semc_bmcr0=<hex> semc_bmcr1=<hex> semc_sdramcr0=<hex> semc_sdramcr1=<hex> semc_sdramcr2=<hex> semc_sdramcr3=<hex> lcdif_ctrl2=<hex>
 SCANOUT-MEM case=<case> mem=<SDRAM|DTCM> dst=<hex> dst_surface=<WxH> at=<x>,<y> src=<hex> map=<hex> map_words=<n>
 SCANOUT-CHECK case=<case> phase=<1|2> <ok|fail> covered=<n> pixels=<n> bad=<n>
 SCANOUT-FRAME frames=<n> period_ns=<n> nominal_ns=<n> scan_bytes=<n>
@@ -143,18 +165,19 @@ SCANOUT-DONE status=<ok|fail> errors=<n>
 | `SCANOUT-BOOT` | Printed before the display drivers start, before the boot delay. If the log stops here, a driver hung in its init |
 | `SCANOUT-BENCH` | The header: build target, SoC, panel controller, panel size, format on screen, calls per block, blocks per case without the `pre` one |
 | `SCANOUT-INFO display=` | Whether the two display devices are ready |
-| `SCANOUT-CLOCK` | Clock roots read at run time. ns figures use `core_hz` |
+| `SCANOUT-CLOCK` | Clock roots read at run time. ns figures use `core_hz`. `semc_root_hz` is the clock root of the SDRAM controller (SEMC) |
 | `SCANOUT-CACHE`, `SCANOUT-DWT` | The cache bits of `SCB->CCR`; cycle counter set-up and the check that it counts |
 | `SCANOUT-INFO scan_buf=` | Addresses of the screen buffer, the blend's code and main's stack |
 | `SCANOUT-INFO at=` | Uptime at both ends; a host that timestamps the lines can check the clock with them |
 | `SCANOUT-INFO display_blanking_off` | Only if that call did not return 0 |
 | `SCANOUT-STATE` | Controller registers before the first start, after it, and after the first stop. `run` and `dotclk` are the two bits of `ctrl` |
-| `SCANOUT-MEM` | Where a case's buffers are; `map=0x00000000` is no map |
-| `SCANOUT-CHECK` | The pixel check, before the `pre` block (1) and before the others (2). `bad` counts wrong pixels |
+| `SCANOUT-BUS` | Registers as read once before the first start, after the driver has set its format; the app never writes them. SEMC `BMCR0` and `BMCR1` are the weights by which the SDRAM controller orders requests, `SDRAMCR0` to `SDRAMCR3` its SDRAM set-up and timing. LCDIF `CTRL2` has the burst length (`BURST_LEN_8`, bit 20) and the number of outstanding requests (bits 21 to 23) |
+| `SCANOUT-MEM` | Where a case's buffers are; `map=0x00000000` is no map. `720x1280-read` uses only `src` in its timed calls |
+| `SCANOUT-CHECK` | The pixel check, before the `pre` block (1) and before the others (2). `bad` counts wrong pixels. `covered` is what the call returned: the pixels blended, for `premul25` those of the top quarter, for `720x1280-read` the pixels of the lines read, or -1 if their sum was wrong |
 | `SCANOUT-FRAME` | Mean frame period, the one computed from the timings and the LCDIF root, and the bytes scanned per frame |
 | `SCANOUT-BLOCK` | One block. `block=0` is `pre`. `ctrl_before` and `ctrl_after` are `CTRL` around its calls. `frame_done`, `vsync` and `bus_error` say whether that flag was seen. `state_ok=1`: `RUN` and `DOTCLK_MODE` are both set (on) or both clear (pre, off) at both ends, frames ended only when on, and the controller is on `scan_buf`. `crc` is the register's CRC of the last frame sent |
 | `underflow_calls`, `underflow_gaps` | Timed calls, and waits before them, in which the TX FIFO underflow flag was set |
-| `SCANOUT-CASE` | Min, median and max in cycles, then in ns, over all calls of that kind |
+| `SCANOUT-CASE` | Min, median and max in cycles, then in ns, over all calls of that kind. `covered` as in `SCANOUT-CHECK` |
 | `SCANOUT-DIFF` | Difference of the medians, and in thousandths of the second one |
 | `SCANOUT-ERROR` | Why a run failed: a device, clock, counter, cache or pixel check, a wait that timed out, or a controller that was not in the state asked for |
 | `SCANOUT-DONE` | Always the last line. `ok`: every block ran in its state, every check passed. **Underflows do not make it `fail`** |
@@ -187,11 +210,16 @@ SCANOUT-DONE status=ok errors=0
 4. **Then `on_minus_off` of the SDRAM cases** is the cost of scanout. Compare it
    with the spread from min to max, and the `mean_cycles` of the off blocks with
    each other: a difference no larger than those is not an effect.
-5. **Underflows** in the on blocks mean that the panel lost data while the blend
+5. **`720x1280-read`** shows the effect on code that only waits for SDRAM. From it,
+   1 - off / on is a lower limit for the share of time that scanout occupies the
+   bus, with the assumptions of section 6.3 of
+   [`docs/rt1170-scanout-contention-source.md`](../../../docs/rt1170-scanout-contention-source.md).
+   It is not a blend time.
+6. **Underflows** in the on blocks mean that the panel lost data while the blend
    ran. The time is then that of a blend that starved the display, not one that
    fits. The flag is sticky: a count is the number of calls with at least one
    underflow, not of underflows.
-6. `crc` should be the same in all on blocks without underflows, because the
+7. `crc` should be the same in all on blocks without underflows, because the
    picture never changes. The app does not check it.
 
 If the controller never stops, the run fails before any `on` block. The `pre`
@@ -210,6 +238,11 @@ blocks, in the log by then, are the off figures; on figures need another build.
   could give another cost.
 - **One reader.** Nothing else uses the bus, and the eLCDIF keeps the driver's
   default bus settings.
+- **The bus priorities are not printed.** The read-QoS registers of the bus switch
+  (NIC-301) are left alone, because it is not known whether reading them is safe.
+- **`720x1280-read` is one access pattern:** ascending, one line at a time, no
+  writes. It is not the SDRAM's best rate; `../rt1170_mem_bench` times other reads,
+  without scanout.
 - **The panel is not observed.** While scanout is stopped it gets no video, so
   expect it to go blank, flicker or keep a wrong picture, also after a restart.
   The app needs no panel as far as the source shows (inferred).
